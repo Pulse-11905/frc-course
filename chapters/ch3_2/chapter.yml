@@ -1,9 +1,9 @@
 # Chapter 3.2: Driver controls. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
 # Limits: calibrated on GitHub (calibration.json: 6 reference runs + 3 per wrong over 3 seeds, run
-# 48548651031). Kept at the driver profile's / the course's numbers where calibration proposed
+# 48548651031 on the draft; recalibrated on main, run 48632325642, limits unchanged). Kept at the driver profile's / the course's numbers where calibration proposed
 # tighter ones, every wrong far outside: curve 0.10 m/s (ref <= 0.03, squared >= 0.68), accel
-# 6.5 m/s² (= MAX_ACCEL_MPS2 + loop jitter; ref <= 6.3, no limit >= 115), slow 0.10 m/s (ref 0,
-# slow-command 3.22), LEDs 0.25 s (ref <= 0.06 s on the draft's 0.04 s debounce), auto-off 15° (ref -5°, the deployed
+# 6.5 m/s² (= MAX_ACCEL_MPS2 + loop jitter, over 0.2 s; ref <= 6.19, no limit 23), slow 0.10 m/s (ref 0,
+# slow-command 3.22), LEDs 0.25 s (ref 0.12-0.15 s on 2.2's 0.1 s debounce), auto-off 15° (ref -5°, the deployed
 # angle; auto-still-on ~105°), manual arm >= 15° (ref 35-51°, no-manual 0). Docs' tables repeat them.
 # Drafted in parallel with Phase 2 on template + 0.1–1.4 + 3.1; restacked on M2's reference
 # (integrate/phase3). What changed with Phase 2 under it: the LEDs follow 2.2's debounced

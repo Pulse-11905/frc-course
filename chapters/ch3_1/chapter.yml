@@ -1,11 +1,13 @@
 # Chapter 3.1: Driving well. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
 # Limits: calibrated on GitHub (calibration.json: 6 reference runs + 3 per wrong over 3 seeds, run
-# 48556207026). Kept at the course's numbers where calibration proposed tighter ones, every wrong
-# far outside: hold 3° (ref <= 0.28°, no-hold >= 16.6°), snap 3° (ref <= 1.36°: a P-only heading
-# controller against the drive's untuned kS leaves ~1.3°; long-way >= 171°), short 15° (ref 0,
-# long-way >= 532°), blue/red 10° (ref <= 0.72°, wrongs ~180°). Docs' grader-checks tables repeat them.
+# 48556207026 on the draft; recalibrated on main, run 48628699969, limits unchanged). Kept at the
+# course's numbers where calibration proposed tighter ones, every wrong far outside: hold 3° (ref
+# <= 0.29°, no-hold >= 16.6°), snap 3° (ref <= 1.37°: a P-only heading controller against the
+# drive's kS leaves ~1.3°; long-way >= 171°), short 15° (ref 0, long-way >= 532°), blue/red 10° (ref
+# <= 0.86°, wrongs ~180°). Docs' grader-checks tables repeat them.
 # Known flake: the public blue run is sometimes 'unsure' (one push barely moves the simulated robot;
-# the re-run passes): seen only in wrong states so far, cause in the maple-sim drive not found.
+# the re-run passes): on main also once in a reference calibration run (48618268353: the code asked
+# for 2.67 m/s, the simulated drive didn't move for one push after the re-enable); cause not found.
 # Drafted in parallel with Phase 2 on template + 0.1–1.4; restacked on M2's reference (integrate/phase3).
 # The driver's snap button is POV up (held): the left trigger it was drafted on is 2.1's intake.
 id: "3.1"

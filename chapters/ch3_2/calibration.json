@@ -31,21 +31,21 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 6.5,
-      "proposedLimit": 6.64,
+      "proposedLimit": 6.81,
       "reference": {
         "n": 6,
-        "min": 6.026,
-        "max": 6.0374,
-        "mean": 6.0319666666666665,
-        "std": 0.004003609482565622
+        "min": 6.0031,
+        "max": 6.1901,
+        "mean": 6.046733333333333,
+        "std": 0.06843572816072684
       },
       "wrong": {
         "no-accel-limit": {
           "n": 3,
-          "min": 115.01,
-          "max": 115.24,
-          "mean": 115.09333333333332,
-          "std": 0.10402991022884424,
+          "min": 23.0,
+          "max": 23.0,
+          "mean": 23.0,
+          "std": 0.0,
           "failedAll": true
         }
       },
@@ -79,39 +79,17 @@
       "problems": [],
       "ok": true
     },
-    "3.2.3-rumble": {
-      "kind": "realtime",
-      "comparator": "<=",
-      "currentLimit": 0.25,
-      "proposedLimit": 0.0706,
-      "reference": {
-        "n": 6,
-        "min": 0.040488,
-        "max": 0.060584,
-        "mean": 0.054621,
-        "std": 0.008168680880860342
-      },
-      "wrong": {
-        "rumble-forever": {
-          "n": 0,
-          "failedAll": true
-        }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
-    },
     "3.2.3-leds": {
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.25,
-      "proposedLimit": 0.0718,
+      "proposedLimit": 0.172,
       "reference": {
         "n": 6,
-        "min": 0.040488,
-        "max": 0.061389,
-        "mean": 0.05490216666666667,
-        "std": 0.008365395177289726
+        "min": 0.118068,
+        "max": 0.154232,
+        "mean": 0.12772350000000002,
+        "std": 0.01304107752130424
       },
       "wrong": {},
       "notes": [],
@@ -122,13 +100,13 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 15.0,
-      "proposedLimit": -4.56,
+      "proposedLimit": -3.79,
       "reference": {
         "n": 6,
-        "min": -5.0666,
-        "max": -5.0653,
-        "mean": -5.0658666666666665,
-        "std": 0.0005088112507490931
+        "min": -4.218,
+        "max": -4.2062,
+        "mean": -4.213283333333333,
+        "std": 0.004593624809329712
       },
       "wrong": {},
       "notes": [],
@@ -139,13 +117,13 @@
       "kind": "realtime",
       "comparator": ">=",
       "currentLimit": 15.0,
-      "proposedLimit": 27.5,
+      "proposedLimit": 27.6,
       "reference": {
         "n": 6,
-        "min": 35.4474,
-        "max": 51.2711,
-        "mean": 43.42563333333334,
-        "std": 6.423725292919124
+        "min": 35.3725,
+        "max": 50.9826,
+        "mean": 43.18643333333333,
+        "std": 6.36525168333682
       },
       "wrong": {},
       "notes": [],
@@ -157,13 +135,6 @@
     "no-accel-limit": {
       "fails": [
         "3.2.2-accel"
-      ],
-      "ok": true,
-      "unknownChecks": []
-    },
-    "rumble-forever": {
-      "fails": [
-        "3.2.3-rumble"
       ],
       "ok": true,
       "unknownChecks": []
@@ -192,15 +163,12 @@
   "runs": 6,
   "wrongRuns": 3,
   "graderVersion": "1.0.0",
-  "shardSecsMax": 201.1,
-  "shardSecsSum": 1070.7,
-  "runSecsMean": 59.4,
+  "shardSecsMax": 253.9,
+  "shardSecsSum": 1117.1,
+  "runSecsMean": 74.3,
   "wrongFails": {
     "no-accel-limit": [
       "3.2.2-accel"
-    ],
-    "rumble-forever": [
-      "3.2.3-rumble"
     ],
     "slow-command": [
       "3.2.2-slow"
@@ -232,21 +200,21 @@
     },
     "3.2.2-accel": {
       "reference": [
-        6.0374,
-        6.026,
-        6.0301,
-        6.0306,
-        6.0308,
-        6.0369
+        6.0077,
+        6.0031,
+        6.0042,
+        6.1901,
+        6.0704,
+        6.0049
       ],
       "wrong": {
         "no-accel-limit": [
-          115.01,
-          115.03,
-          115.24,
-          115.12,
-          115.03,
-          115.01
+          23.0,
+          23.0,
+          23.0,
+          23.0,
+          23.0,
+          23.0
         ]
       }
     },
@@ -270,52 +238,38 @@
         ]
       }
     },
-    "3.2.3-rumble": {
-      "reference": [
-        0.040488,
-        0.060506,
-        0.060584,
-        0.059702,
-        0.060319,
-        0.046127
-      ],
-      "wrong": {
-        "rumble-forever": []
-      }
-    },
     "3.2.3-leds": {
       "reference": [
-        0.040488,
-        0.060506,
-        0.060584,
-        0.061389,
-        0.060319,
-        0.046127
+        0.118281,
+        0.121121,
+        0.13408,
+        0.118068,
+        0.120559,
+        0.154232
       ],
       "wrong": {}
     },
     "3.2.4-auto-off": {
       "reference": [
-        -5.0653,
-        -5.0656,
-        -5.0666,
-        -5.0665,
-        -5.0658,
-        -5.0654
+        -4.218,
+        -4.2112,
+        -4.2173,
+        -4.2176,
+        -4.2094,
+        -4.2062
       ],
       "wrong": {}
     },
     "3.2.4-manual-arm": {
       "reference": [
-        51.2711,
-        35.6001,
-        43.5027,
-        51.2444,
-        35.4474,
-        43.4881
+        50.9765,
+        35.3725,
+        43.1925,
+        50.9826,
+        35.4034,
+        43.1911
       ],
       "wrong": {}
     }
-  },
-  "source": "GitHub prove.yml run 48548651031 (commit a69038f)"
+  }
 }
