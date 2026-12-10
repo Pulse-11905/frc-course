@@ -193,6 +193,7 @@ public final class ScenarioMain {
       world = wb.mode(World.Mode.REALTIME).build().makeCurrent();
       world.start();
       waitForPhoenix();
+      out.put("devices", deviceConfigs());
       program.start();
       CallCounter.watch(program.thread(), spec.instrumentPackage());
       runRealtime(script);
@@ -407,6 +408,39 @@ public final class ScenarioMain {
   }
 
   // ---------------------------------------------------------------- script runners
+
+  /**
+   * Diagnostics in run.json: what the mechanism Talons are actually configured with when the script
+   * starts, read back through the world's own handles (a config the robot's constructor failed to
+   * apply shows up here as Phoenix's defaults).
+   */
+  private Map<String, Object> deviceConfigs() {
+    Map<String, Object> d = new LinkedHashMap<>();
+    var ports = new LinkedHashMap<String, frccourse.world.io.MotorPort>();
+    ports.put("arm", world.arm().motor());
+    ports.put("elevatorLeader", world.elevator().leader());
+    for (var e : ports.entrySet()) {
+      if (!(e.getValue() instanceof PhoenixTalonPort p)) continue;
+      var c = new com.ctre.phoenix6.configs.TalonFXConfiguration();
+      long t0 = System.nanoTime();
+      var st = p.talon().getConfigurator().refresh(c, 0.5);
+      Map<String, Object> m = new LinkedHashMap<>();
+      m.put("status", String.valueOf(st));
+      m.put("refreshMs", Math.round((System.nanoTime() - t0) / 1e5) / 10.0);
+      m.put("sensorToMechanismRatio", c.Feedback.SensorToMechanismRatio);
+      m.put("feedbackSource", String.valueOf(c.Feedback.FeedbackSensorSource));
+      m.put("inverted", String.valueOf(c.MotorOutput.Inverted));
+      m.put("neutralMode", String.valueOf(c.MotorOutput.NeutralMode));
+      m.put("statorLimitAmps", c.CurrentLimits.StatorCurrentLimitEnable ? c.CurrentLimits.StatorCurrentLimit : 0);
+      m.put("slot0kP", c.Slot0.kP);
+      m.put("slot0kG", c.Slot0.kG);
+      m.put("motionMagicCruise", c.MotionMagic.MotionMagicCruiseVelocity);
+      m.put("motionMagicAccel", c.MotionMagic.MotionMagicAcceleration);
+      d.put(e.getKey(), m);
+      System.out.println("[course] device " + e.getKey() + " " + m);
+    }
+    return d;
+  }
 
   private void waitForPhoenix() throws InterruptedException {
     var port = (PhoenixTalonPort) world.arm().motor();

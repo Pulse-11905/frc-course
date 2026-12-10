@@ -311,6 +311,17 @@ public final class GradeMain {
         String name = c.scenario() + "-s" + o.seed + ".wpilog";
         Files.createDirectories(out.resolve("logs"));
         Files.copy(log, out.resolve("logs").resolve(name), StandardCopyOption.REPLACE_EXISTING);
+        Path console = o.run.dir.resolve("console.log");
+        if (Files.exists(console)) {
+          // the scenario JVM's output (Phoenix and robot messages): diagnostics next to the log
+          Files.copy(console, out.resolve("logs").resolve(c.scenario() + "-s" + o.seed + ".console.log"),
+              StandardCopyOption.REPLACE_EXISTING);
+        }
+        Path runJson = o.run.dir.resolve("run.json");
+        if (Files.exists(runJson)) {
+          Files.copy(runJson, out.resolve("logs").resolve(c.scenario() + "-s" + o.seed + ".run.json"),
+              StandardCopyOption.REPLACE_EXISTING);
+        }
         e.put("log", "logs/" + name);
       }
     }
