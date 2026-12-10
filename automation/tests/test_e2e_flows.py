@@ -211,7 +211,10 @@ class MaterialsDeliveryTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         main = fake.branch_files("pulse-test/dan-robot", "main")
         self.assertIn(".github/PULL_REQUEST_TEMPLATE/pro.md", main)
-        self.assertNotIn(materials.PR_TEMPLATE, main)          # 1.5 isn't written: no core template yet
+        if (REAL_COURSE / "chapters/ch1_5/chapter.yml").exists():   # 1.5 written: its core template
+            self.assertIn(materials.PR_TEMPLATE, main)
+        else:                                                         # not written: no core template yet
+            self.assertNotIn(materials.PR_TEMPLATE, main)
         for f in (REAL_COURSE / "chapters/pro/materials").rglob("*"):
             if f.is_file() and ".github" not in f.parts:
                 self.assertIn(f.relative_to(REAL_COURSE / "chapters/pro/materials").as_posix(), main)
@@ -219,7 +222,8 @@ class MaterialsDeliveryTest(unittest.TestCase):
         self.assertEqual(prog["unlocked"][-2:], ["pro", "1.5"])
         note = fake.comments[("pulse-test/dan-robot", 12)][0]["body"]
         self.assertIn('dir="rtl"', note)
-        self.assertIn("עוד לא פורסם", note)                     # 1.5 isn't published yet (Hebrew)
+        if not (REAL_COURSE / "chapters/ch1_5/chapter.yml").exists():
+            self.assertIn("עוד לא פורסם", note)                 # 1.5 isn't published yet (Hebrew)
 
     def test_deliver_catch_up(self):
         fake = FakeGitHub()
@@ -703,10 +707,24 @@ class AssembleCliTest(unittest.TestCase):
                                                   "--template", str(REAL_TEMPLATE)])
             self.assertEqual(code, 0, log)
             self.assertFalse((out / "WRONG.yml").exists())
-            code, _, _, log = cli(assemble.main, ["--upto", "1.5", "--out", str(Path(d) / "t"),
+            unwritten = _first_unwritten()
+            if unwritten is None:
+                return  # every chapter is written: nothing left to refuse
+            cid, folder = unwritten
+            code, _, _, log = cli(assemble.main, ["--upto", cid, "--out", str(Path(d) / "t"),
                                                   "--course-root", str(REAL_COURSE), "--template", str(REAL_TEMPLATE)])
             self.assertEqual(code, 2)
-            self.assertIn("chapter 1.5 (ch1_5) isn't written yet", log)
+            self.assertIn(f"chapter {cid} ({folder}) isn't written yet", log)
+
+
+def _first_unwritten():
+    """The first chapter in order.yml whose folder has no chapter.yml yet, or None."""
+    import yaml
+    order = yaml.safe_load((REAL_COURSE / "chapters/order.yml").read_text(encoding="utf-8"))
+    for ch in order["chapters"]:
+        if not (REAL_COURSE / "chapters" / ch["folder"] / "chapter.yml").exists():
+            return str(ch["id"]), ch["folder"]
+    return None
 
 
 if __name__ == "__main__":
