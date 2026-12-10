@@ -46,7 +46,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version-file: .course/.python-version
 
       - run: python -m pip install --quiet "PyYAML>=6,<7"
 
@@ -67,7 +67,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version-file: .course/.java-version   # the course pins the JDK in one place
 
       - name: Set up Gradle (with cache)
         if: steps.check.outputs.ok == 'true'
