@@ -88,7 +88,7 @@ checks:
     comparator: "<="
     limit: 0
     hidden: true
-    fidelity: {uses: [shooter], tol: 0}
+    fidelity: {uses: [shooter], tol: 0, runnable: false, why: "counts configure() calls inside the given MotorIOTalonFX, which the stepped fake replaces"}
     graph: {keys: [LoggedRobot/UserCodeMS, Course/Perf/ConfigApplies]}
     whereToLook:
       en: "`Course/Perf/ConfigApplies` (every configure() of a motor) after enable, next to `LoggedRobot/UserCodeMS`: each step up is a loop that waited for a device."

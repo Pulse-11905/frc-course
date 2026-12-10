@@ -20,6 +20,8 @@ chapter.yml, per check (all optional)::
       uses: [elevator]      # mechanisms the check depends on (drive arm intake elevator indexer shooter leds)
       tol: 0.005            # |stepped - real time| allowed, in the check's unit
       fastTier: true        # trusted for fast-tier grading: a disagreement fails the nightly run (alert)
+      runnable: false       # known not to mean anything stepped, with `why` (e.g. it counts calls
+      why: "..."            # inside given code the stepped fake replaces)
 
 Commands::
 
@@ -226,6 +228,8 @@ def compare_pair(course: Course, pair: dict) -> list[dict]:
         for seed, r in sorted(rseeds.items()):
             s = sseeds.get(seed) or {}
             ok, why = runnable(cfg.get("uses"), s.get("fidelity"))
+            if cfg.get("runnable") is False:
+                ok, why = False, cfg.get("why") or "chapter.yml: not runnable stepped"
             rv, sv = r.get("value"), s.get("value")
             delta = sv - rv if isinstance(rv, (int, float)) and isinstance(sv, (int, float)) else None
             rvd, svd = verdict(r.get("status")), verdict(s.get("status"))
