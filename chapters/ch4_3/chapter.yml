@@ -1,0 +1,151 @@
+# Chapter 4.3: Shooting from anywhere. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# Limits from courseauto.calibrate (calibration.json; 6 reference / 3 per wrong runs over the
+# hidden seeds); the docs' grader-checks tables repeat them. 4.3.3-table is a count: its limit stays
+# 0. 4.3.3-aim: the reference stays under 0.6 deg (no-aim 60-115 deg); 2.0 deg leaves room for a
+# student's own aim tolerance. 4.3.4-hits is 5 shots (20 % steps): the reference scored 5/5 every
+# run, fixed-rpm at most 3/5; 80 % allows one miss to the world's 1 % shot noise at 2.5-2.8 m.
+# Built before Phases 1.5-3 existed; now on main's end of Phase 2. The shots are Phase 2's real
+# ones: the given HighShot (materials) is how Phase 4's commands ask for the high shot, and the
+# student makes one from their Scoring.shoot, which gains an `alsoReady` gate (4.5 uses it). The
+# limits above were calibrated on the stand-in shooter (frc.robot.standin, gone): recalibrate after
+# the Phase 3 rebase (chapters/.skip-unwritten leaves out 3.1-M3 until then).
+# Bindings: driver POV left (held) = shoot from anywhere, operator POV up = the sweep (the
+# draft's driver right trigger and operator B are 2.1's shoot and shooter spin-up).
+id: "4.3"
+folder: ch4_3
+title: {en: Shooting from anywhere, he: "לירות מכל מקום"}
+hours: 1
+phase: 4
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/subsystems/shooter/ShotTable.java
+  - src/main/java/frc/robot/commands/ShootFromAnywhere.java
+  - src/main/java/frc/robot/commands/Scoring.java
+  - src/main/java/frc/robot/RobotContainer.java
+proofKeys: [ShootFromAnywhere/DistanceM, ShootFromAnywhere/Rpm, Shooter/VelocityRpm, World/GamePiece/Scored]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "Feel it: a fixed RPM", he: "להרגיש: RPM קבוע"}
+    pain: true
+    painCheckboxes:
+      - {id: near, en: "the fixed RPM scores from about 1.2 m, where it was tuned", he: "ה־RPM הקבוע קולע מבערך `1.2 m`, איפה שכוילו אותו", required: true}
+      - {id: far, en: "from farther away the same RPM falls short", he: "ממרחק גדול יותר אותו RPM נופל קצר", required: true}
+      - {id: aim, en: "the robot shoots wherever its front happens to point", he: "הרובוט יורה לאן שהחזית שלו במקרה מכוונת", required: true}
+      - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
+  - n: 2
+    title: {en: "The sweep", he: "הסריקה"}
+  - n: 3
+    title: {en: "The table, the distance and the aim", he: "הטבלה, המרחק והכיוון"}
+  - n: 4
+    title: {en: "Proof: hits across distances", he: "הוכחה: פגיעות מכל המרחקים"}
+checks:
+  - id: "4.3.2-sweep"
+    task: 2
+    kind: realtime
+    scenario: sweep-once
+    title: {en: "Operator POV up runs the sweep, and its data is logged", he: "`POV up` של המפעיל מריץ את הסריקה, והנתונים שלה נרשמים ללוג"}
+    unit: shots
+    comparator: ">="
+    limit: 13
+    hidden: true
+    graph: {keys: [ShotSweep/Rpm, ShotSweep/DistanceM, Shooter/VelocityRpm]}
+    whereToLook:
+      en: "`ShotSweep/Rpm` and `ShotSweep/DistanceM` after the operator's POV up is pressed, and the `shot` events: one per RPM from 3800 to 5000."
+      he: "‏`ShotSweep/Rpm` ו־`ShotSweep/DistanceM` אחרי לחיצה על `POV up` של המפעיל, ואירועי ה־`shot`: אחד לכל RPM מ־`3800` עד `5000`."
+    hints:
+      - en: "When the operator's POV up is pressed, does anything start? What does the robot need to know about that button?"
+        he: "כשלוחצים על `POV up` של המפעיל, משהו מתחיל? מה הרובוט צריך לדעת על הכפתור הזה?"
+      - en: "The sweep is given: you only bind it, once, to the operator's POV up, so that a press starts it and it runs to the end on its own."
+        he: "הסריקה נתונה: אתם רק מחברים אותה, פעם אחת, ל־`POV up` של המפעיל, כך שלחיצה מתחילה אותה והיא רצה עד הסוף בעצמה."
+      - en: "Read the chapter page's task on the sweep."
+        he: "קראו בעמוד הפרק את המשימה על הסריקה."
+        link: "chapters/ch4_3.md#task-2"
+    patterns:
+      no-sweep: {en: "No sweep shot was fired: the operator's POV up doesn't start the sweep.", he: "אף זריקה של הסריקה לא נורתה: `POV up` של המפעיל לא מתחיל את הסריקה."}
+  - id: "4.3.3-table"
+    task: 3
+    kind: contract
+    scenario: shots
+    title: {en: "The table's RPMs score", he: "ה־RPM של הטבלה קולע"}
+    unit: distances
+    comparator: "<="
+    limit: 0
+    hidden: true
+    whereToLook:
+      en: "The graph: your `ShotTable.rpmFor` from 1.5 m to 3.0 m between the lowest and highest RPM that score high from each distance (the world's shot model, without noise)."
+      he: "הגרף: `ShotTable.rpmFor` שלכם מ־`1.5 m` עד `3.0 m`, בין ה־RPM הנמוך והגבוה ביותר שקולעים גבוה מכל מרחק (מודל הירי של העולם, בלי רעש)."
+    hints:
+      - en: "Look at your sweep data from one distance: which RPMs scored, which fell short, which went long?"
+        he: "הסתכלו על נתוני הסריקה ממרחק אחד: אילו RPM קלעו, אילו נפלו קצר, אילו עפו רחוק?"
+      - en: "At each distance, the RPM in the middle of the scoring range is the safest. Between the distances you measured, interpolate."
+        he: "בכל מרחק, ה־RPM באמצע טווח הקליעה הוא הבטוח ביותר. בין המרחקים שמדדתם, עשו אינטרפולציה."
+      - en: "Read the chapter page's section on lookup tables."
+        he: "קראו בעמוד הפרק את החלק על טבלאות חיפוש."
+        link: "chapters/ch4_3.md#lookup-table"
+    patterns:
+      fixed-rpm: {en: "The table gives the same RPM at every distance.", he: "הטבלה נותנת את אותו RPM בכל מרחק."}
+  - id: "4.3.3-aim"
+    task: 3
+    kind: realtime
+    scenario: shots
+    title: {en: "The robot faces the goal when it shoots", he: "הרובוט פונה לשער כשהוא יורה"}
+    unit: deg
+    comparator: "<="
+    limit: 2.0
+    hidden: true
+    graph: {keys: [World/Drive/HeadingDegrees, ShootFromAnywhere/HeadingErrorDeg]}
+    whereToLook:
+      en: "The robot's true heading at each `shot` event against the direction from the robot to the goal; your own `ShootFromAnywhere/HeadingErrorDeg` should agree."
+      he: "הכיוון האמיתי של הרובוט בכל אירוע `shot` מול הכיוון מהרובוט לשער; `ShootFromAnywhere/HeadingErrorDeg` שלכם צריך להסכים."
+    hints:
+      - en: "Which way must the robot's front point to face the goal from where it stands? What do you need to know to work that out?"
+        he: "לאן החזית של הרובוט צריכה להצביע כדי לפנות לשער מהמקום שבו הוא עומד? מה צריך לדעת כדי לחשב את זה?"
+      - en: "Turn in place with a controller on the heading error, and shoot only once the error has stayed small for a moment. Angles wrap around: the short way from 170° to −170° is 20°."
+        he: "הסתובבו במקום עם בקר על שגיאת הכיוון, וירו רק אחרי שהשגיאה נשארה קטנה לרגע. זוויות מסתובבות: הדרך הקצרה מ־`170°` ל־`-170°` היא `20°`."
+      - en: "Read the chapter page's section on aiming."
+        he: "קראו בעמוד הפרק את החלק על כיוון."
+        link: "chapters/ch4_3.md#aiming"
+    patterns:
+      no-shot: {en: "Not every shot was fired: the command never fed the ball, or the robot had no ball.", he: "לא כל הזריקות נורו: הפקודה אף פעם לא הזינה את הכדור, או שלרובוט לא היה כדור."}
+      no-aim: {en: "The robot shot without turning toward the goal.", he: "הרובוט ירה בלי להסתובב לכיוון השער."}
+  - id: "4.3.4-hits"
+    task: 4
+    kind: realtime
+    scenario: shots
+    title: {en: "Shots score from every distance", he: "זריקות קולעות מכל מרחק"}
+    unit: "%"
+    comparator: ">="
+    limit: 80
+    hidden: true
+    graph: {keys: [ShootFromAnywhere/DistanceM, ShootFromAnywhere/Rpm, Shooter/VelocityRpm]}
+    whereToLook:
+      en: "The graph: each of the five shots at its true distance and the flywheel's RPM when the ball left, between the lowest and highest RPM that score high. The `shot` events in `run.json` say high/low/miss, the RPM, the elevator height and the true distance; compare them with your `ShootFromAnywhere/DistanceM` and `/Rpm`."
+      he: "הגרף: כל אחת מחמש הזריקות במרחק האמיתי שלה וה־RPM של גלגל התנופה כשהכדור יצא, בין ה־RPM הנמוך והגבוה ביותר שקולעים גבוה. אירועי ה־`shot` ב־`run.json` אומרים high/low/miss, את ה־RPM, את גובה המעלית ואת המרחק האמיתי; השוו אותם ל־`ShootFromAnywhere/DistanceM` ול־`/Rpm` שלכם."
+    hints:
+      - en: "For a miss: was the distance your code used the true distance to the goal at the moment of the shot, and was the RPM the table's for that distance?"
+        he: "בהחטאה: האם המרחק שהקוד שלכם השתמש בו היה המרחק האמיתי לשער ברגע הזריקה, והאם ה־RPM היה של הטבלה למרחק הזה?"
+      - en: "The distance is from the robot's center to the goal, on the field, from the pose estimate, read while the shot is being prepared. If the estimate is off, or old, so is the distance."
+        he: "המרחק הוא ממרכז הרובוט לשער, על המגרש, מה־pose המשוערך, ונקרא בזמן שהזריקה מתכוננת. אם ה־pose טועה, או ישן, גם המרחק טועה."
+      - en: "Read the chapter page's section on the distance from the pose."
+        he: "קראו בעמוד הפרק את החלק על המרחק מה־pose."
+        link: "chapters/ch4_3.md#distance"
+    patterns:
+      distance-off: {en: "A shot that missed was fired at an RPM far from your table's RPM for the true distance: the distance your code used wasn't the true one.", he: "זריקה שהחטיאה נורתה ב־RPM רחוק מה־RPM של הטבלה שלכם למרחק האמיתי: המרחק שהקוד שלכם השתמש בו לא היה האמיתי."}
+      fixed-rpm: {en: "Every shot left at the same RPM, whatever the distance.", he: "כל הזריקות יצאו באותו RPM, בלי קשר למרחק."}
+      no-shot: {en: "Not every shot was fired: the command never fed the ball, or the robot had no ball.", he: "לא כל הזריקות נורו: הפקודה אף פעם לא הזינה את הכדור, או שלרובוט לא היה כדור."}
+proof:
+  task: 4
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show your table against the sweep data, and the shots from the scenario with their results? 2. Does the text say why one RPM can't score from every distance and how the table and the aim fix it (the cause, not just the symptom)? 3. Is anything left unexplained, for example a shot that scored only just, or a distance where the scoring range is narrow?"
+    he: "1. האם הגרף מראה את הטבלה שלכם מול נתוני הסריקה, ואת הזריקות מהתרחיש עם התוצאות שלהן? 2. האם הטקסט אומר למה RPM אחד לא יכול לקלוע מכל מרחק ואיך הטבלה והכיוון פותרים את זה (הסיבה, לא רק הסימפטום)? 3. האם נשאר משהו לא מוסבר, למשל זריקה שקלעה בקושי, או מרחק שבו טווח הקליעה צר?"
+summary:
+  en: "You proved your table gives a scoring RPM at every distance from 1.5 m to 3 m, the robot turns to face the goal before it shoots, and its shots score from distances it has never seen."
+  he: "הוכחתם שהטבלה שלכם נותנת RPM שקולע בכל מרחק מ־`1.5 m` עד `3 m`, שהרובוט מסתובב לפנות לשער לפני שהוא יורה, ושהזריקות שלו קולעות ממרחקים שהוא לא ראה מעולם."
+reviewChecklist:
+  - {en: "Does a comment say where the table's numbers come from (which sweep, which rule)?", he: "האם הערה אומרת מאיפה המספרים של הטבלה (איזו סריקה, איזה כלל)?"}
+  - {en: "Is the distance computed from the pose estimate, in one place?", he: "האם המרחק מחושב מה־pose המשוערך, במקום אחד?"}
+  - {en: "Does the aim take the short way round (continuous input)?", he: "האם הכיוון לוקח את הדרך הקצרה (קלט רציף)?"}
+  - {en: "Do the aim tolerance and settle time have names and units?", he: "האם לסבולת הכיוון ולזמן ההתייצבות יש שמות ויחידות?"}
+calibration: {seeds: [1001, 1002, 1003]}

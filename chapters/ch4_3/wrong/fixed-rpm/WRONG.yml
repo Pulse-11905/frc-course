@@ -1,0 +1,2 @@
+fails: ["4.3.3-table", "4.3.4-hits"]
+pattern: fixed-rpm
