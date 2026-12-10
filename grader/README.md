@@ -263,8 +263,9 @@ runs the scenario again (`run/HostStalls`, `GradeMain.runClean`):
   ran on, the arm overshot 0.21° instead of 0.004°, and the run was discarded ("Talon 21 status
   stale", 305 ms); normal runs show status ages up to ~11 ms.
 * **The machine**: each run records `host` (CPUs, system CPU load max/mean, 1-minute load average
-  where the OS has one); results.json `hostStalls` carries the maxima, and the CI summaries print
-  them, to tell whether the runner is CPU-starved.
+  where the OS has one, the JVM's stop-the-world GC pauses); results.json `hostStalls` carries the
+  CPU/load maxima, and the CI summaries print them, to tell whether the runner is CPU-starved. A
+  physics stall that overlaps a GC pause is labelled so in `hostStall.stalls` (and on the console).
 * **Explained gaps**: stalls the scenario injects on purpose (`DsScript.stallOnce/stallEvery`; the
   loop hook marks the window around its own sleep, `run.json` `injectedStalls`) never count, and
   neither do robot-loop gaps in the first 0.5 s after an enable (the first loop is slow, spike
