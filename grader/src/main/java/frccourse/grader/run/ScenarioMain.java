@@ -511,6 +511,8 @@ public final class ScenarioMain {
       RobotProgram.setButton(b.port(), b.button(), b.pressed());
     } else if (s instanceof DsScript.Axis a) {
       RobotProgram.setAxis(a.port(), a.axis(), a.value());
+    } else if (s instanceof DsScript.Pov p) {
+      RobotProgram.setPov(p.port(), p.degrees());
     } else if (s instanceof DsScript.Mark m) {
       marks.put(m.name(), RobotController.getFPGATime());
     } else if (s instanceof DsScript.StallOnce so) {

@@ -144,7 +144,7 @@ Calibration rewrites limits in chapter.yml without recompiling.
 `enable()`, `enableAutonomous()`, `disable()`, `waitS(s)`, `waitUntil(what, world -> bool,
 timeoutS)` (on timeout the mark `"<what>:timeout"` is set and the script goes on), `press(button)`
 (held 0.1 s), `hold(button)`, `release(button)`, `hold(port, button)`, `axis(port, axis, value)`,
-`mark(name)`, `stallOnce(ms)`, `stallEvery(periodS, ms)` (main-loop stalls, real time),
+`pov(port, degrees)` (the d-pad: `Xbox.POV_UP`, ..., `Xbox.POV_CENTER` to let go; from 3.1), `mark(name)`, `stallOnce(ms)`, `stallEvery(periodS, ms)` (main-loop stalls, real time),
 `fault(Fault)`, `clearFault(Fault)`, `world(what, world -> ...)`. Buttons and axes: `Xbox.*`
 (driver = port 0, operator = port 1). The controller layout is fixed by the course (template
 `RobotContainer` javadoc, `MechanismBindings`).
