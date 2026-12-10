@@ -210,8 +210,11 @@ def set_output(name: str, value: Any) -> None:
     path = os.environ.get("GITHUB_OUTPUT")
     if path:
         with open(path, "a", encoding="utf-8") as f:
-            if "\n" in value:
-                f.write(f"{name}<<__EOF__\n{value}\n__EOF__\n")
+            if "\n" in value or "\r" in value:
+                # a random delimiter, so a value can never end the block early and inject outputs
+                import uuid
+                delim = f"ghadelimiter_{uuid.uuid4()}"
+                f.write(f"{name}<<{delim}\n{value}\n{delim}\n")
             else:
                 f.write(f"{name}={value}\n")
     else:

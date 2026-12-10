@@ -42,23 +42,24 @@ jobs:
     concurrency:
       group: grade-${{ github.repository }}-${{ github.event.pull_request.number }}-${{ github.event.action == 'edited' && 'edit' || 'run' }}
       cancel-in-progress: true
+    # Least privilege: the checklist is a PR comment (pull-requests: write covers PR comments)
+    # and graphs go to the grader-assets branch (contents: write). Tokens are given only to the
+    # steps that call GitHub: the Gradle steps run the student's own build scripts, which must
+    # not see the org bot token (or a persisted GITHUB_TOKEN in .git/config).
     permissions:
       contents: write        # grader-assets branch
-      pull-requests: write   # checklist comment
-      issues: write
-      actions: read
+      pull-requests: write   # checklist comment, reading the PR's files and commits
     env:
       COURSE_REPO: ${{ inputs.course-repo }}
       COURSE_DOCS_URL: ${{ inputs.docs-url }}
       PYTHONPATH: .course/automation
-      GITHUB_TOKEN: ${{ github.token }}
-      COURSE_BOT_TOKEN: ${{ secrets.COURSE_BOT_TOKEN }}
     steps:
       - name: Check out the student's code
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Check out the course repo at the pinned ref
         uses: actions/checkout@v4
@@ -77,6 +78,8 @@ jobs:
 
       - name: Work out the chapter and what to run
         id: prep
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: python -m courseauto.grade prepare --course-root .course --student-root .
 
       - name: Set up Java 17
@@ -139,19 +142,29 @@ jobs:
             "-Pchapter=$CHAPTER" -Pset=hidden -Pout=build/course/hidden "${EXTRA[@]}" \
             2>&1 | tee build/course/gradle-hidden.log
 
+      # Step outputs reach the shell through env, never through ${{ }} in a script: the chapter
+      # comes from the PR body/branch name (validated against order.yml, but keep the rule).
       - name: Post the checklist
         if: steps.prep.outputs.pr_only != 'true'
+        env:
+          CHAPTER: ${{ steps.prep.outputs.chapter }}
+          GITHUB_TOKEN: ${{ github.token }}
+          COURSE_BOT_TOKEN: ${{ secrets.COURSE_BOT_TOKEN }}   # only for "grader unsure" alerts
         run: >-
           python -m courseauto.grade report --course-root .course --student-root .
-          --chapter "${{ steps.prep.outputs.chapter }}"
+          --chapter "$CHAPTER"
           --public build/course/public --public-log build/course/gradle-public.log
           --hidden build/course/hidden --hidden-log build/course/gradle-hidden.log
 
       - name: Re-check the PR description
         if: steps.prep.outputs.pr_only == 'true'
+        env:
+          CHAPTER: ${{ steps.prep.outputs.chapter }}
+          GITHUB_TOKEN: ${{ github.token }}
+          COURSE_BOT_TOKEN: ${{ secrets.COURSE_BOT_TOKEN }}
         run: >-
           python -m courseauto.grade report --course-root .course --student-root .
-          --chapter "${{ steps.prep.outputs.chapter }}" --from-state
+          --chapter "$CHAPTER" --from-state
 
       - name: Upload results, graphs and logs
         if: always() && steps.prep.outputs.pr_only != 'true'

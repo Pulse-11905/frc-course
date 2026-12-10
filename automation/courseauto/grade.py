@@ -188,7 +188,7 @@ def cmd_prepare(args) -> int:
     number = pr.get("number")
     repo = os.environ.get("GITHUB_REPOSITORY")
     if number and repo and os.environ.get("GITHUB_TOKEN"):
-        gh = GitHub(os.environ["GITHUB_TOKEN"])
+        gh = GitHub.from_env("GITHUB_TOKEN")      # honors GITHUB_API_URL (GHES, tests)
         c = gh.find_comment(repo, number, st.CHECKLIST_MARKER)
         state = st.load(c.get("body") if c else None, cid)
         ev = state.get("event") or {}
@@ -324,8 +324,11 @@ def cmd_report(args) -> int:
     files = gh.paginate(f"/repos/{repo}/pulls/{number}/files")
     commits = gh.paginate(f"/repos/{repo}/pulls/{number}/commits")
     roster = _roster(args.course_root)
-    bot = GitHub(os.environ["COURSE_BOT_TOKEN"]) if os.environ.get("COURSE_BOT_TOKEN") else None
-    pushed_at = fresh.get("updated_at") or iso(utcnow())
+    bot = GitHub.from_env("COURSE_BOT_TOKEN") if os.environ.get("COURSE_BOT_TOKEN") else None
+    # The push time is the PR's updated_at *in the event* (when the push happened), not now: a
+    # re-run (event mode's /event-start re-runs the last grade run) keeps its old push time, and
+    # the grading time itself never counts against 5.3's 10 minutes.
+    pushed_at = pr.get("updated_at") or fresh.get("updated_at") or iso(utcnow())
     body, failed, _ = report(
         gh, repo=repo, pr_number=number, course=course, chapter_id=cid, lang=norm_lang(lang), view=view,
         dirs={"public": args.public, "hidden": args.hidden}, pr=fresh, files=files, commits=commits,

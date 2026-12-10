@@ -29,7 +29,7 @@ from typing import Any, Callable
 from . import grade, prchecks
 from .chapters import Chapter, Course
 from .common import CourseError, append_step_summary, load_course_yml, load_event, run_cli, tr
-from .gh import GitHub, download, urllib_transport
+from .gh import GitHub, download, is_attachment_url, urllib_transport
 
 API_URL = "https://api.anthropic.com/v1/messages"
 MODEL = "claude-opus-5-5"
@@ -101,6 +101,8 @@ S = {  # Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK
         "skipped": "AI review skipped: no `ANTHROPIC_API_KEY` is set for this repo. The mentor "
                    "reads the proof in the weekly batch.",
         "no_proof": "The proof section is empty, so there was nothing for the AI to read.",
+        "failed": "AI review didn't run this time ({why}). Nothing is blocked; the mentor reads the "
+                  "proof in the weekly batch.",
     },
     "he": {
         "head": "**עצות AI על ההוכחה שלכם** (עצה בלבד; המנטור מחליט)",
@@ -116,6 +118,8 @@ S = {  # Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK
         "skipped": "ה־AI לא קרא את ההוכחה: לא הוגדר `ANTHROPIC_API_KEY` ל־repo. המנטור יקרא את "
                    "ההוכחה באצווה השבועית.",
         "no_proof": "חלק ההוכחה ריק, אז לא היה ל־AI מה לקרוא.",
+        "failed": "ה־AI לא קרא את ההוכחה הפעם ({why}). שום דבר לא חסום; המנטור יקרא את ההוכחה "
+                  "באצווה השבועית.",
     },
 }
 
@@ -216,13 +220,16 @@ def call_claude(body: dict, api_key: str, transport: Callable | None = None) -> 
     except ValueError:
         raise CourseError(f"Claude API returned {status}, not JSON")
     if status >= 400:
-        raise CourseError(f"Claude API error {status}: {(data.get('error') or {}).get('message')}")
+        err = data.get("error") if isinstance(data, dict) else None
+        raise CourseError(f"Claude API error {status}: {(err or {}).get('message') if isinstance(err, dict) else err}")
     return data
 
 
 def parse_answer(resp: dict) -> dict:
     if resp.get("stop_reason") == "refusal":
         raise CourseError("the model declined to review this proof")
+    if resp.get("stop_reason") == "max_tokens":
+        raise CourseError("the model's answer was cut off (max_tokens)")
     texts = [b.get("text", "") for b in resp.get("content", []) if b.get("type") == "text"]
     text = "".join(texts).strip()
     try:
@@ -288,7 +295,7 @@ def proof_flow(gh: GitHub, repo: str, pr: dict, chapter: Chapter, lang: str, api
         return "empty"
     fetch = fetch or (lambda u: download(u, os.environ.get("GITHUB_TOKEN")))
     images = []
-    for u in image_urls(proof)[:MAX_IMAGES]:
+    for u in [u for u in image_urls(proof) if is_attachment_url(u)][:MAX_IMAGES]:
         try:
             data = fetch(u)
         except CourseError as e:
@@ -298,7 +305,13 @@ def proof_flow(gh: GitHub, repo: str, pr: dict, chapter: Chapter, lang: str, api
         if media and len(data) <= MAX_IMAGE_BYTES:
             images.append((media, data))
     body = build_proof_request(chapter, scrub(proof, names), images, lang)
-    ans = parse_answer(call_claude(body, api_key, transport))
+    try:
+        ans = parse_answer(call_claude(body, api_key, transport))
+    except CourseError as e:   # advice only: an API problem must not fail the job or hide anything
+        note = t["failed"].format(why=str(e)[:200])
+        append_step_summary(note)
+        print(f"warning: {note}")
+        return "error"
     comment, revise = render_proof_advice(ans, lang)
     gh.upsert_comment(repo, pr["number"], MARKER_PROOF, comment)
     if revise:
@@ -339,8 +352,11 @@ def peer_flow(gh: GitHub, repo: str, pr: dict, review: dict, chapter: Chapter, l
     if api_key:
         clean = [dict(path=c.get("path"), line=c.get("line") or c.get("original_line"),
                       body=scrub(c.get("body") or "", names)) for c in comments]
-        ans = parse_answer(call_claude(build_peer_request(chapter, scrub(review.get("body") or "", names),
-                                                          clean, lang), api_key, transport))
+        try:
+            ans = parse_answer(call_claude(build_peer_request(chapter, scrub(review.get("body") or "", names),
+                                                              clean, lang), api_key, transport))
+        except CourseError as e:   # the line-comment count still gets posted
+            print(f"warning: AI advice on the review skipped: {e}")
     gh.comment(repo, pr["number"], render_peer_advice(n, ans, lang, reviewer))
     return "ok" if n >= MIN_LINE_COMMENTS else "thin"
 

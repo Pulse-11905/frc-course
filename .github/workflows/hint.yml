@@ -28,7 +28,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-      issues: write
       actions: write      # /event-start re-runs the latest grade run
     env:
       PYTHONPATH: .course/automation

@@ -15,7 +15,7 @@ from typing import Any
 from . import state as st
 from .chapters import Chapter, docs_url
 from .common import COMPARATOR_SYMBOL, code, fmt_num, tr
-from .results import BAD
+from .results import BAD, regression_failed
 
 SYMBOL = {"pass": "✓", "fail": "✗", "error": "✗", "unsure": "?", "skip": "–", "waiting": "–"}
 
@@ -291,6 +291,7 @@ def render(view: dict, state: dict, chapter: Chapter | None, lang: str = "en",
 
     entries = list(view.get("checks", [])) + list(view.get("prChecks", []))
     n_bad = sum(1 for c in entries if c.get("status") in BAD and c.get("blocking", True) is not False)
+    n_bad += 1 if regression_failed(view) else 0
     if build.get("ok", True):
         out.append(s(lang, "all_pass") if n_bad == 0 else s(lang, "to_fix", n=n_bad))
         out.append("")

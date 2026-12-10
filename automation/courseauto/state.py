@@ -23,7 +23,7 @@ import re
 import zlib
 from typing import Any
 
-from .results import BAD, is_blocking_failure, seeds as result_seeds
+from .results import BAD, is_blocking_failure, regression_failed, seeds as result_seeds
 
 CHECKLIST_MARKER = "<!-- courseauto:checklist -->"
 STATE_PREFIX = "courseauto:state:v1"
@@ -123,7 +123,7 @@ def record_run(state: dict, view: dict, sha: str, at: str, run_id: Any = None) -
     sha7 = (sha or "unknown")[:7]
     log = state.setdefault("pushLog", [])
     entries = list(view.get("checks", [])) + list(view.get("prChecks", []))
-    bad = (not (view.get("build") or {}).get("ok", True)) or any(is_blocking_failure(c) for c in entries)
+    bad = (not (view.get("build") or {}).get("ok", True)) or any(is_blocking_failure(c) for c in entries)         or regression_failed(view)
     existing = next((e for e in log if e[0] == sha7), None)
     if existing is None:
         log.append([sha7, 1 if bad else 0])

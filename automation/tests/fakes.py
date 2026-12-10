@@ -35,6 +35,15 @@ class FakeGitHub:
         self.reruns: list = []
         self.log: list[tuple[str, str, object]] = []
         self.diffs: dict[tuple[str, int], str] = {}
+        self.auth: list[tuple[str, str, str | None]] = []      # (method, path, bearer token or None)
+        # setup_student: repos, settings, access, rulesets
+        self.repos: dict[str, dict] = {}
+        self.collaborators: dict[str, dict[str, str]] = {}
+        self.team_repos: dict[tuple[str, str], dict[str, str]] = {}
+        self.team_members: dict[tuple[str, str], list[str]] = {}
+        self.teams: dict[tuple[str, str], int] = {}
+        self.rulesets: dict[str, list[dict]] = {}
+        self.bypass_tokens: set[str] = set()       # tokens whose user is a ruleset bypass actor
         self._id = 1000
 
     def client(self) -> GitHub:
@@ -82,6 +91,8 @@ class FakeGitHub:
         q = dict(urllib.parse.parse_qsl(u.query))
         data = json.loads(body) if body else None
         self.log.append((method, path, data))
+        auth = headers.get("Authorization") or ""
+        self.auth.append((method, path, auth[7:] if auth.startswith("Bearer ") else None))
         status, out = self.route(method, path, q, data, headers)
         if isinstance(out, (bytes, bytearray)):
             return status, {}, bytes(out)
@@ -91,13 +102,52 @@ class FakeGitHub:
         page, per = int(q.get("page", 1)), int(q.get("per_page", 30))
         return items[(page - 1) * per: page * per]
 
+    def tokens_for(self, method: str, path_re: str) -> set:
+        return {t for m, p, t in self.auth if m == method and re.search(path_re, p)}
+
     def route(self, method, path, q, data, headers):
+        mm = re.match(r"^/orgs/([^/]+)/teams/([^/]+)(/.*)?$", path)
+        if mm:
+            org, team, rest = mm.group(1), mm.group(2), mm.group(3) or ""
+            if not rest and method == "GET":
+                return 200, {"id": self.teams.setdefault((org, team), 4200 + len(self.teams)), "slug": team}
+            m2 = re.match(r"^/memberships/([^/]+)$", rest)
+            if m2 and method == "PUT":
+                self.team_members.setdefault((org, team), []).append(m2.group(1))
+                return 200, {"state": "pending"}
+            m2 = re.match(r"^/repos/([^/]+/[^/]+)$", rest)
+            if m2 and method == "PUT":
+                self.team_repos.setdefault((org, team), {})[m2.group(1)] = data["permission"]
+                return 204, None
+        if re.match(r"^/orgs/", path):
+            return 200, {"id": 42}
         m = re.match(r"^/repos/([^/]+/[^/]+)(/.*)?$", path)
         if not m:
-            if re.match(r"^/orgs/", path):
-                return 200, {"id": 42}
             return 404, {"message": "Not Found"}
         repo, rest = m.group(1), m.group(2) or ""
+
+        # repos: generate from a template, settings, collaborators, rulesets
+        if rest == "/generate" and method == "POST":
+            new = f"{data['owner']}/{data['name']}"
+            if new in self.repos:
+                return 422, {"message": "name already exists"}
+            self.repos[new] = {"full_name": new, "private": data.get("private"), "template": repo}
+            src = self.refs.get((repo, "main"))
+            if src:
+                self.refs[(new, "main")] = src
+            return 201, self.repos[new]
+        if rest == "" and method == "PATCH":
+            self.repos.setdefault(repo, {"full_name": repo}).update(data)
+            return 200, self.repos[repo]
+        if rest == "" and method == "GET":
+            return (200, self.repos[repo]) if repo in self.repos else (404, {"message": "Not Found"})
+        mm = re.match(r"^/collaborators/([^/]+)$", rest)
+        if mm and method == "PUT":
+            self.collaborators.setdefault(repo, {})[mm.group(1)] = data["permission"]
+            return 201, {}
+        if rest == "/rulesets" and method == "POST":
+            self.rulesets.setdefault(repo, []).append(data)
+            return 201, dict(data, id=len(self.rulesets[repo]))
 
         # comments
         mm = re.match(r"^/issues/(\d+)/comments$", rest)
@@ -223,6 +273,12 @@ class FakeGitHub:
             return 201, {"object": {"sha": data["sha"]}}
         mm = re.match(r"^/git/refs/heads/(.+)$", rest)
         if mm and method == "PATCH":
+            auth = headers.get("Authorization") or ""
+            token = auth[7:] if auth.startswith("Bearer ") else None
+            protected = any(r.get("enforcement") == "active" and any(x["type"] == "pull_request" for x in r["rules"])
+                            for r in self.rulesets.get(repo, []))
+            if protected and mm.group(1) == "main" and token not in self.bypass_tokens:
+                return 422, {"message": "Repository rule violations found\n\nChanges must be made through a pull request."}
             self.refs[(repo, mm.group(1))] = data["sha"]
             return 200, {"object": {"sha": data["sha"]}}
         return 404, {"message": f"fake: no route {method} {path}"}

@@ -138,9 +138,18 @@ def is_blocking_failure(entry: dict) -> bool:
     return entry.get("status") in BAD and entry.get("blocking", True) is not False
 
 
+def regression_failed(view: dict) -> bool:
+    """The regression line is a ✗ (an earlier milestone's public scenario broke)."""
+    reg = view.get("regression") or {}
+    return bool(reg.get("milestone")) and reg.get("status") in BAD
+
+
 def job_failed(view: dict) -> bool:
-    """The grade job fails on any ✗ (fail/error) except non-blocking lines; ``unsure`` never fails."""
+    """The grade job fails on any ✗ (fail/error) except non-blocking lines; ``unsure`` never fails.
+    A ✗ on the regression line counts: the PR broke earlier work."""
     if not (view.get("build") or {}).get("ok", True):
+        return True
+    if regression_failed(view):
         return True
     for c in view.get("checks", []) + view.get("prChecks", []):
         if is_blocking_failure(c):

@@ -196,7 +196,8 @@ def setup(gh, roster: dict, *, github: str, name: str, language: str, pro: bool,
         t = gh.get(f"/orgs/{org}/teams/{roster['botTeam']}")
         bot_team_id = (t or {}).get("id")
         gh.put(f"/orgs/{org}/teams/{roster['botTeam']}/repos/{repo}", {"permission": "push"})
-    gh.post(f"/repos/{repo}/rulesets", ruleset_body(bot_team_id))
+    # The setup commit goes to main BEFORE the ruleset exists: afterwards only a bypass actor may
+    # update main directly, and the token running setup (e.g. a mentor's admin token) may not be one.
     files = {"course.yml": course_yml(name, language, pro).encode("utf-8")}
     tpl = first_pr_template(course, language)
     if tpl:
@@ -206,6 +207,7 @@ def setup(gh, roster: dict, *, github: str, name: str, language: str, pro: bool,
         if raw is not None:
             files[wf] = fill_placeholders(raw.decode("utf-8"), org, course_repo).encode("utf-8")
     gh.commit_files(repo, "main", files, "Set up course settings")
+    gh.post(f"/repos/{repo}/rulesets", ruleset_body(bot_team_id))
     for lname, color, desc in LABELS:
         gh.ensure_label(repo, lname, color, desc)
     return repo
