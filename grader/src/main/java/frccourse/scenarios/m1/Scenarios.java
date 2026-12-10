@@ -55,7 +55,14 @@ public final class Scenarios implements ChapterScenarios {
             s.realtime()
                 .timeoutS(120)
                 .world(w -> w.gamePieces(false).randomBoot(true).asBuiltArm(true).recordSeconds(80, 2))
-                .script(ds -> ds.enable().waitS(0.5).mark("start").press(Xbox.BACK).waitS(40).mark("end")));
+                .script(ds -> ds.enable().waitS(0.5).mark("start").press(Xbox.BACK)
+                    // ends once the self-test is done and nothing moves any more; a slow or stuck
+                    // self-test still runs to where the old fixed 40 s wait ended (DONE_CAP_S)
+                    .deadline(DONE_CAP_S)
+                    .waitUntilLogged("done", STEP, "done"::equals, MIN_RUN_S, DONE_CAP_S)
+                    .waitS(AFTER_DONE_S)
+                    .waitUntil("settled", settled(SETTLED_S), DONE_CAP_S)
+                    .mark("end")));
 
     c.metric("M1.1-complete", Scenarios::complete);
     c.metric("M1.1-elevator", Scenarios::elevator);
@@ -97,6 +104,38 @@ public final class Scenarios implements ChapterScenarios {
       g.add(new TimeSeries("SelfTest/Step: " + steps.get(i).value(), new double[] {a, Math.max(a + 0.05, b)}, new double[] {-0.1 - 0.05 * (i % 2), -0.1 - 0.05 * (i % 2)}), Graph.Style.SETPOINT);
     }
     return g;
+  }
+
+  /**
+   * The run ends {@value #AFTER_DONE_S} s after {@code SelfTest/Step} becomes {@code done} (logged at
+   * least {@value #MIN_RUN_S} s after Back, as the checks count it), once the arm and the carriage
+   * have also been still for {@value #SETTLED_S} s (whatever the robot does after its self-test still
+   * counts for M1.1-safe), and {@value #DONE_CAP_S} s after Back at the latest: the old fixed length,
+   * so a self-test that never says done, or says it late, is measured exactly as before.
+   */
+  static final double AFTER_DONE_S = 1.5;
+
+  static final double SETTLED_S = 0.5;
+  static final double DONE_CAP_S = 40;
+
+  /** Still: the arm within 0.5° and the carriage within 5 mm over the last {@code forS} seconds (truth). */
+  static java.util.function.Predicate<frccourse.world.World> settled(double forS) {
+    java.util.ArrayDeque<double[]> samples = new java.util.ArrayDeque<>();
+    return w -> {
+      double t = System.nanoTime() / 1e9;
+      if (!samples.isEmpty() && t - samples.peekLast()[0] < 0.01) return false;
+      samples.addLast(new double[] {t, w.arm().angleDeg(), w.elevator().heightM()});
+      while (t - samples.peekFirst()[0] > forS) samples.removeFirst();
+      if (t - samples.peekFirst()[0] < forS - 0.02) return false;
+      double aLo = Double.MAX_VALUE, aHi = -Double.MAX_VALUE, hLo = Double.MAX_VALUE, hHi = -Double.MAX_VALUE;
+      for (double[] x : samples) {
+        aLo = Math.min(aLo, x[1]);
+        aHi = Math.max(aHi, x[1]);
+        hLo = Math.min(hLo, x[2]);
+        hHi = Math.max(hHi, x[2]);
+      }
+      return aHi - aLo < 0.5 && hHi - hLo < 0.005;
+    };
   }
 
   /** No self-test is done this soon after Back (homing alone takes longer): seconds. */

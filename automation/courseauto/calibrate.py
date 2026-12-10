@@ -28,7 +28,8 @@ chapter.yml extension read here (optional)::
     calibration: {seeds: [101, 202, 303, 404, 505]}
 
 The grader is run as a subprocess (``gradlew -I <course>/gradle/course-init.gradle courseGrade
--Pchapter=<id> -Pset=hidden -Pseed=<seed> -Pout=<dir> [-Pchecks=<ids>]``); tests inject a fake runner.
+-Pchapter=<id> -Pset=hidden -Pseed=<seed> -Pout=<dir> -Pregression=false [-Pchecks=<ids>]``); tests inject a fake
+runner.
 """
 
 from __future__ import annotations
@@ -36,9 +37,11 @@ from __future__ import annotations
 import argparse
 import math
 import os
+import random
 import statistics
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Callable
 
@@ -59,6 +62,10 @@ STOP_NEAR_SPREADS = 3.0   # past the limit by >= 3x the wrong's own near-side ha
 # (repo, chapter, set, seed, out, checks=None): ``checks`` = grade only these check ids
 Runner = Callable[..., dict]
 
+# A build that died downloading dependencies (HTTP 429 / 5xx) is built again after these pauses.
+RESOLUTION_TRIES = 4
+RESOLUTION_BACKOFF_S = (30, 90, 180)
+
 
 def gradle_runner(course_root: Path) -> Runner:
     init = (course_root / "gradle" / "course-init.gradle").resolve()
@@ -67,7 +74,9 @@ def gradle_runner(course_root: Path) -> Runner:
             checks: "list[str] | None" = None) -> dict:
         # absolute: on Windows a bare "gradlew.bat" is looked up next to python, not in cwd
         exe = str(Path(repo).resolve() / ("gradlew.bat" if os.name == "nt" else "gradlew"))
-        cmd = [exe, "-I", str(init), "courseGrade", f"-Pchapter={chapter}", f"-Pset={set_}", f"-Pout={out}"]
+        # calibration never reads the regression line (an older ref's grader ignores the flag)
+        cmd = [exe, "-I", str(init), "courseGrade", f"-Pchapter={chapter}", f"-Pset={set_}", f"-Pout={out}",
+               "-Pregression=false"]
         if seed is not None:
             cmd.append(f"-Pseed={seed}")
         if checks:
@@ -75,9 +84,18 @@ def gradle_runner(course_root: Path) -> Runner:
             cmd.append("-Pchecks=" + ",".join(checks))
         out.mkdir(parents=True, exist_ok=True)
         log = out / "gradle.log"
-        with open(log, "w", encoding="utf-8") as f:
-            subprocess.run(cmd, cwd=repo, stdout=f, stderr=subprocess.STDOUT, check=False)
-        return results.load_or_build_failure(out, chapter, set_, str(log))
+        for attempt in range(RESOLUTION_TRIES):
+            with open(log, "w", encoding="utf-8") as f:
+                subprocess.run(cmd, cwd=repo, stdout=f, stderr=subprocess.STDOUT, check=False)
+            res = results.load_or_build_failure(out, chapter, set_, str(log))
+            if attempt + 1 == RESOLUTION_TRIES or not results.transient_resolution_failure(
+                    res, log.read_text(encoding="utf-8", errors="replace")):
+                return res
+            pause = RESOLUTION_BACKOFF_S[attempt] * random.uniform(1, 1.5)
+            print(f"[calibrate] the build failed downloading dependencies (rate limit or server error); "
+                  f"building again in {pause:.0f} s", flush=True)
+            time.sleep(pause)
+        return res
     return run
 
 

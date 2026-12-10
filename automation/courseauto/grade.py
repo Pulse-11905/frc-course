@@ -5,6 +5,9 @@
            (baseline: for a ``baselineGraphs`` chapter, the commit that delivered its materials,
            which the workflow checks out and passes as ``-Pbaseline``; empty otherwise);
            ``--handoff`` also writes them as JSON for the course side (``courseauto.ops``)
+    python -m courseauto.grade public-green --course-root .course --chapter 1.2 --public build/course/public \
+        [--public-log gradle-public.log]
+        -> step output green: the public grade has no ✗ (grade.yml runs the hidden set only then)
     python -m courseauto.grade report --course-root .course --student-root . \
         --public build/course/public [--hidden build/course/hidden] \
         [--public-log gradle-public.log] [--hidden-log gradle-hidden.log]
@@ -225,6 +228,16 @@ def cmd_prepare(args) -> int:
     return 0
 
 
+def cmd_public_green(args) -> int:
+    """grade.yml: the hidden set runs (on a ready PR) only when the public grade has no ✗ (a build
+    failure, a blocking check, the regression line): until then it would add nothing to the verdict."""
+    view = build_view(Course(args.course_root), args.chapter, args.public, None, args.public_log)
+    green = not results.job_failed(view)
+    set_output("green", "true" if green else "false")
+    print("public set: " + ("no ✗, the hidden set runs" if green else "a ✗, the hidden set waits until it passes"))
+    return 0
+
+
 # ------------------------------------------------------------------ report
 
 def build_view(course: Course, chapter_id: str, public_dir: str | None, hidden_dir: str | None,
@@ -265,6 +278,9 @@ def report(gh: GitHub, *, repo: str, pr_number: int, course: Course, chapter_id:
     from . import event as event_mod
 
     chapter = course.chapter(chapter_id)
+    # grade.yml runs the hidden set on a ready PR only once the public one has no ✗: say why it's missing
+    view["hiddenWaits"] = (not pr.get("draft", False) and "hidden" not in (view.get("sets") or ["hidden"])
+                           and results.job_failed({k: v for k, v in view.items() if k != "prChecks"}))
     entries, outside = prchecks.run_all(chapter, pr.get("body") or "", files, commits,
                                         view.get("checks", []), bot_logins)
     view["prChecks"] = entries
@@ -386,8 +402,13 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--hidden-log", default=None)
             p.add_argument("--from-state", action="store_true",
                            help="PR description edited: re-run only the PR checks, reuse the last grader results")
+    p = sub.add_parser("public-green")
+    p.add_argument("--course-root", default=".course")
+    p.add_argument("--chapter", required=True)
+    p.add_argument("--public", required=True)
+    p.add_argument("--public-log", default=None)
     args = ap.parse_args(argv)
-    return cmd_prepare(args) if args.cmd == "prepare" else cmd_report(args)
+    return {"prepare": cmd_prepare, "report": cmd_report, "public-green": cmd_public_green}[args.cmd](args)
 
 
 if __name__ == "__main__":

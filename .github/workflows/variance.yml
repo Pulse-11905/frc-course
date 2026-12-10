@@ -53,6 +53,18 @@ on:
         description: free text shown in the run name (tools/ci_prove.py finds its run by it)
         type: string
         default: ""
+      parallel:
+        description: scenario JVMs at once per grade (-Pparallel); empty = the grader's default
+        type: string
+        default: ""
+      group:
+        description: a newer run with the same group cancels this one (empty = never)
+        type: string
+        default: ""
+
+concurrency:
+  group: variance-${{ inputs.group != '' && inputs.group || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -119,6 +131,12 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
       PYTHONPATH: .ci/automation
+      # One Gradle-home cache for every job that builds robot code (prove, calibration and variance
+      # shards): read-only shards restore what the last prove jobs resolved (Spotless, jgit, WPILib,
+      # vendor deps), not an old entry of their own job; a new entry per run keeps it current.
+      GRADLE_BUILD_ACTION_CACHE_KEY_JOB: robot-builds
+      GRADLE_BUILD_ACTION_CACHE_KEY_JOB_INSTANCE: shared
+      GRADLE_BUILD_ACTION_CACHE_KEY_JOB_EXECUTION: ${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -151,6 +169,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: true    # the prove jobs save the cache; dozens of shards needn't
+      - name: Retry dependency downloads (HTTP 429 / 5xx from Maven Central) instead of failing the build
+        run: |
+          mkdir -p ~/.gradle
+          printf '%s\n' 'systemProp.org.gradle.internal.repository.max.retries=6' \
+            'systemProp.org.gradle.internal.repository.initial.backoff=2000' >> ~/.gradle/gradle.properties
       - name: Hidden-seed runs
         env:
           CHAPTER: ${{ matrix.chapter }}
@@ -159,6 +182,7 @@ jobs:
           INDICES: ${{ matrix.indices }}
           CHECKS: ${{ matrix.checks }}
           KEY: ${{ matrix.key }}
+          ORG_GRADLE_PROJECT_parallel: ${{ inputs.parallel }}
         run: >-
           python -m courseauto.ciprove shard --course-root course --template template
           --chapter "$CHAPTER" --state "$STATE" --total "$TOTAL" --indices "$INDICES" --checks "$CHECKS"
@@ -237,6 +261,12 @@ jobs:
         include: ${{ fromJSON(needs.decide.outputs.shards) }}
     env:
       PYTHONPATH: .ci/automation
+      # One Gradle-home cache for every job that builds robot code (prove, calibration and variance
+      # shards): read-only shards restore what the last prove jobs resolved (Spotless, jgit, WPILib,
+      # vendor deps), not an old entry of their own job; a new entry per run keeps it current.
+      GRADLE_BUILD_ACTION_CACHE_KEY_JOB: robot-builds
+      GRADLE_BUILD_ACTION_CACHE_KEY_JOB_INSTANCE: shared
+      GRADLE_BUILD_ACTION_CACHE_KEY_JOB_EXECUTION: ${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -269,6 +299,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: true    # the prove jobs save the cache; dozens of shards needn't
+      - name: Retry dependency downloads (HTTP 429 / 5xx from Maven Central) instead of failing the build
+        run: |
+          mkdir -p ~/.gradle
+          printf '%s\n' 'systemProp.org.gradle.internal.repository.max.retries=6' \
+            'systemProp.org.gradle.internal.repository.initial.backoff=2000' >> ~/.gradle/gradle.properties
       - name: Hidden-seed runs
         env:
           CHAPTER: ${{ matrix.chapter }}
@@ -277,6 +312,7 @@ jobs:
           INDICES: ${{ matrix.indices }}
           CHECKS: ${{ matrix.checks }}
           KEY: ${{ matrix.key }}
+          ORG_GRADLE_PROJECT_parallel: ${{ inputs.parallel }}
         run: >-
           python -m courseauto.ciprove shard --course-root course --template template
           --chapter "$CHAPTER" --state "$STATE" --total "$TOTAL" --indices "$INDICES" --checks "$CHECKS"
