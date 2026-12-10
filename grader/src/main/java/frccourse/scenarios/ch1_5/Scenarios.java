@@ -8,6 +8,7 @@ import frccourse.grader.api.Measurement;
 import frccourse.grader.api.RunContext;
 import frccourse.grader.api.RunContext.TimeSeries;
 import frccourse.grader.api.SourceTree;
+import frccourse.grader.api.Variation;
 import frccourse.grader.api.Xbox;
 import frccourse.scenarios.ch1_2.ArmMoves;
 import frccourse.scenarios.ch1_2.ArmMoves.Segment;
@@ -30,15 +31,14 @@ import java.util.Locale;
  *       voltage). Its log is what students fit in the SysId tool.
  *   <li>{@code moves}: off the stowed stop to 45° (not graded), then six goTo moves 2 s apart (B
  *       45°, X 20°, LB 75°, Y stow; no deploy, so the given auto-stow stays out of it). Checks 1.5.2-gains (Slot 0 read back from the Talon
- *       against the arm's true feedforward) and 1.5.3-tracking (true angle vs the logged profile
- *       setpoint).
+ *       against the arm's true feedforward) and 1.5.3-tracking (where the arm ends each move:
+ *       true angle vs the goal; the hidden sets always include 20°).
  *   <li>1.5.3-tuning-off: source only ({@code Constants.tuningMode}).
  * </ul>
  *
  * Hidden variations: the order of the moves.
  */
 public final class Scenarios implements ChapterScenarios {
-  static final double SETTLE_TOL_DEG = 1.0;
   /** The feedforward is compared at steady speeds up to this (arm rotations per second). */
   static final double FF_MAX_RPS = 0.5;
 
@@ -76,6 +76,7 @@ public final class Scenarios implements ChapterScenarios {
                   ArmMoves.NO_DEPLOY,
                   6,
                   "moves");
+          List<Target> moves = withLow(seq, v);
           s.realtime()
               .world(w -> w.gamePieces(false).asBuiltArm(true))
               .script(
@@ -84,7 +85,7 @@ public final class Scenarios implements ChapterScenarios {
                     // pressed into by gravity sticks for a moment, whatever the gains
                     ds.enable().waitS(0.6).world("read Slot 0", ArmFeedforward::recordSlot0);
                     ds.press(Xbox.B).waitS(1.9);
-                    ArmMoves.run(ds, "move", seq, 2.0);
+                    ArmMoves.run(ds, "move", moves, 2.0);
                   });
         });
 
@@ -92,6 +93,19 @@ public final class Scenarios implements ChapterScenarios {
     c.metric("1.5.2-gains", Scenarios::gains);
     c.metric("1.5.3-tracking", Scenarios::tracking);
     c.contract("1.5.3-tuning-off", Scenarios::tuningOff);
+  }
+
+  /**
+   * The hidden move set always includes 20° (X), where gravity pulls hardest of the targets: a
+   * set of only 75° and 105° moves can't tell measured gains from guessed ones. Returns {@code
+   * seq} itself when it has 20° already (the public set does).
+   */
+  static List<Target> withLow(List<Target> seq, Variation v) {
+    if (seq.contains(ArmMoves.LOW)) return seq;
+    List<Target> out = new ArrayList<>(seq);
+    out.set(2, ArmMoves.LOW); // its neighbours aren't 20°: the set had none
+    v.note("the third move made X 20°");
+    return out;
   }
 
   // ---------------------------------------------------------------- SysId
@@ -188,35 +202,39 @@ public final class Scenarios implements ChapterScenarios {
 
   // ---------------------------------------------------------------- tracking
 
+  /** The last part of each move over which the arm must sit on its goal (seconds). */
+  static final double LANDING_S = 0.5;
+
+  /**
+   * Where the arm ends up: for each move, the mean |true angle − goal| over the last {@value
+   * #LANDING_S} s before the next button (the arm has long finished its profile by then); the worst
+   * move. Feedforward short of gravity leaves the arm sitting below every goal by about
+   * (missing kG · cos angle) / kP, largest near level: the hidden move sets always include 20°.
+   * Measured on truth alone, so it doesn't depend on when the 20 ms log sampled the setpoint
+   * (which made a tracking-vs-setpoint metric unreliable on CI runners).
+   */
   static Measurement tracking(RunContext run) {
     List<Segment> segs = ArmMoves.segments(run, "move");
-    Graph g = ArmMoves.angleGraph(run, "Arm on the moves: true angle vs the profile setpoint", segs);
-    double[] e = ArmMoves.tracking(run, segs, SETTLE_TOL_DEG, run.loggedChanges("Arm/SetpointDegrees"), 0.04);
-    if (e == null) {
-      return Measurement.of(Double.POSITIVE_INFINITY).graph(g).note("Arm/SetpointDegrees isn't logged");
-    }
-    Measurement m = Measurement.of(e[0]).window(Math.max(0, e[1] - 0.6), e[1] + 0.6).graph(g);
-    // signed error on the way up and on the way down: short of gravity, the arm sits below its
-    // setpoint both ways (behind it going up, ahead of it going down)
-    TimeSeries sp = run.logged("Arm/SetpointDegrees");
-    double up = 0, down = 0;
-    int nu = 0, nd = 0;
-    for (Segment s : segs) {
-      double start = run.truthAt(ArmMoves.ANGLE, s.startS());
-      double dir = Math.signum(s.target() - start);
-      if (Math.abs(s.target() - start) < 5) continue;
-      for (double t = s.startS() + 0.2; t < s.startS() + 0.8; t += 0.02) {
-        double err = run.truthAt(ArmMoves.ANGLE, t) - sp.at(t);
-        if (dir > 0) {
-          up += err;
-          nu++;
-        } else {
-          down += err;
-          nd++;
-        }
+    Graph g = ArmMoves.angleGraph(run, "Arm on the moves: true angle vs the goal and the profile", segs);
+    double worst = Double.NEGATIVE_INFINITY, signed = 0, a = 0, b = 0;
+    for (Segment seg : segs) {
+      double start = run.truthAt(ArmMoves.ANGLE, seg.startS());
+      if (Math.abs(seg.target() - start) < 2) continue;
+      double target = seg.target();
+      TimeSeries last = run.truth(ArmMoves.ANGLE, seg.endS() - LANDING_S, seg.endS(), 0.002);
+      double err = last.map("e", x -> Math.abs(x - target)).mean();
+      if (err > worst) {
+        worst = err;
+        signed = last.map("e", x -> x - target).mean();
+        a = seg.endS() - LANDING_S;
+        b = seg.endS();
       }
     }
-    if (e[0] > 0.5 && nu > 0 && nd > 0 && up / nu < -0.2 && down / nd < -0.1) m.pattern("lags-up");
+    if (!Double.isFinite(worst)) {
+      return Measurement.of(Double.POSITIVE_INFINITY).graph(g).note("no move in the run");
+    }
+    Measurement m = Measurement.of(worst).window(a, b).graph(g);
+    if (worst > 0.6 && signed < 0) m.pattern("lags-up");
     return m;
   }
 

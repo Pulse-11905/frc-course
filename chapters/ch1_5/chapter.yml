@@ -2,7 +2,12 @@
 # The world's "as-built arm" starts here (World.Builder.asBuiltArm, robot-spec arm.asBuilt): the
 # arm got its roller and cable chain after the spec's CAD numbers were written, so the gains worked
 # out from the spec in 1.2 are guesses now, and only a measurement (SysId) finds the true ones.
-# Limits: see the calibration note below the checks.
+# 1.5.3-tracking measures where the arm ends each move (true angle vs goal over the last 0.5 s), on
+# truth only. Before, it compared truth with the logged 50 Hz profile setpoint during the move: a
+# setpoint sample can arrive a loop late, and allowing for that (40 ms) also hid most of the guessed
+# gains' error, so on GitHub's runners guessed-gains read 0.08-0.86° against the reference's
+# 0.07-0.54°. Landing error from the earlier local runs: reference <= 0.27° (the 20° moves), high-kp
+# 0.45°, guessed-gains 1.0-1.07°, start 1.2°; the hidden sets always include a 20° move. Limit 0.6°.
 id: "1.5"
 folder: ch1_5
 title: {en: "Characterize and tune", he: "אפיון וכיול"}
@@ -79,25 +84,25 @@ checks:
     task: 3
     kind: realtime
     scenario: moves
-    title: {en: "The arm rides its profile", he: "הזרוע נוסעת על הפרופיל שלה"}
+    title: {en: "The arm lands on its goals", he: "הזרוע נוחתת על היעדים שלה"}
     unit: deg
     comparator: "<="
-    limit: 0.5
+    limit: 0.6
     hidden: true
-    graph: {keys: [Arm/SetpointDegrees, World/Arm/AngleDegrees]}
+    graph: {keys: [World/Arm/AngleDegrees, Arm/SetpointDegrees]}
     whereToLook:
-      en: "`World/Arm/AngleDegrees` against `Arm/SetpointDegrees` on the moves, especially the shaded one."
-      he: "`World/Arm/AngleDegrees` מול `Arm/SetpointDegrees` בתנועות, במיוחד בזו הצבועה."
+      en: "`World/Arm/AngleDegrees` against the goal at the end of each move (the shaded part: the last half second before the next button). Where is the arm furthest from its goal, and is it above or below?"
+      he: "`World/Arm/AngleDegrees` מול היעד בסוף כל תנועה (החלק הצבוע: חצי השנייה האחרונה לפני הכפתור הבא). איפה הזרוע הכי רחוקה מהיעד שלה, והאם היא מעליו או מתחתיו?"
     hints:
-      - en: "Is the arm behind its setpoint the whole move, or only while speeding up or slowing down? Each points at a different gain."
-        he: "האם הזרוע מאחורי ה־setpoint שלה לאורך כל התנועה, או רק בזמן האצה או האטה? כל אחד מצביע על gain אחר."
-      - en: "Feedforward does most of the work once it's measured; kP and the Motion Magic limits clean up the rest. Make them tunable, tune them live in the sim, then copy the values you settle on into the code."
-        he: "כשה־feedforward נמדד, הוא עושה את רוב העבודה; kP והמגבלות של Motion Magic מנקים את השאר. הפכו אותם לניתנים לכיוונון, כווננו אותם בזמן ריצה בסימולציה, ואז העתיקו לקוד את הערכים שבחרתם."
+      - en: "After the profile has finished, what is still pushing the arm away from its goal, and at which angle does that push matter most?"
+        he: "אחרי שהפרופיל הסתיים, מה עדיין דוחף את הזרוע הרחק מהיעד שלה, ובאיזו זווית הדחיפה הזו הכי משמעותית?"
+      - en: "If the feedforward holds up the real arm's weight, the closed loop has nothing left to fight at rest. Measure it rather than make kP bigger to hide it; then tune kP and the Motion Magic limits live and copy the values you settle on into the code."
+        he: "אם ה־feedforward מחזיק את המשקל של הזרוע האמיתית, ללולאה הסגורה לא נשאר נגד מה להילחם במנוחה. מדדו אותו במקום להגדיל את kP כדי להסתיר אותו; אחר כך כווננו בזמן ריצה את kP ואת המגבלות של Motion Magic, והעתיקו לקוד את הערכים שבחרתם."
       - en: "Read the chapter page's section on live tuning."
         he: "קראו בעמוד הפרק את החלק על כיוונון בזמן ריצה."
         link: "chapters/ch1_5.md#tuning"
     patterns:
-      lags-up: {en: "The arm sits below its setpoint both ways: behind it going up, ahead of it going down. Its feedforward is short of what gravity needs.", he: "הזרוע נמצאת מתחת ל־setpoint שלה בשני הכיוונים: מאחוריו בדרך למעלה, לפניו בדרך למטה. ה־feedforward שלה חסר ממה שהכבידה צריכה."}
+      lags-up: {en: "The arm settles below its goals, most near level: its feedforward is short of what gravity needs.", he: "הזרוע מתייצבת מתחת ליעדים שלה, הכי הרבה ליד האופקי: ה־feedforward שלה חסר ממה שהכבידה צריכה."}
   - id: "1.5.3-tuning-off"
     task: 3
     kind: contract
