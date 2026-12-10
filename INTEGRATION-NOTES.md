@@ -164,6 +164,31 @@ each wrong = its reference + its mistake. What changed under them:
   From 4.1 on, M3's public scenario is every PR's regression line (it picks "Square Test" in the
   "Auto Choices" chooser and enables autonomous).
 
+- **3.2's scenarios, hardened on main**: every scripted button is held 0.3 s, and the overrides
+  scenario uses its own `startSafe` that holds driver A / operator X / driver X until the world
+  shows the result (Phase2's 0.1 s taps were missed on a loaded runner: the first enabled loops
+  stall). `3.2.2-accel` takes the change of the request over 0.2 s (ten loops, sample-and-hold on
+  the change-only log, the window's start 5 ms late so it always holds ten changes): with Phase
+  2's subsystems ahead of the drive command, one late loop made a two-loop difference read 7.08
+  m/s² on the 6 m/s² ramp. Limit unchanged (6.5).
+
+### Proof
+
+- 3.1, 3.2, 3.3, M3 PROVED on public and hidden on `3e24000`
+  (https://github.com/Pulse-11905/frc-course/actions/runs/48618268353); 3.3 and M3 calibration OK
+  there (3.3 showed no starvation 'unsure' in this run: slip 0.009 m/s, ghost 0.04 m against
+  limits 0.15 / 0.12).
+- 3.1 re-proved and calibration OK on `361267e`
+  (https://github.com/Pulse-11905/frc-course/actions/runs/48628699969). On the first run one of
+  six reference blue runs was 'unsure' (the known maple-sim flake in 3.1's chapter.yml: the code
+  asked for 2.67 m/s and the simulated drive didn't move for one push after the re-enable).
+- 3.2 re-proved and calibration OK on `e623cb9`
+  (https://github.com/Pulse-11905/frc-course/actions/runs/48632325642).
+- Spot check on `3e24000`: M2 and 2.5 PROVED
+  (https://github.com/Pulse-11905/frc-course/actions/runs/48618287674).
+- No limit changed. `tools/check_docs.py` clean, `mkdocs build --strict` passes, the automation
+  unit tests pass (152, 3 skipped).
+
 ## What Phase 4 must change to stack on this
 
 Phase 4 is on `chapter/ch4_3`, `chapter/ch4_4`, `chapter/ch4_5`, `chapter/m4` and
