@@ -124,7 +124,31 @@ rootProject { p ->
             }
         }
 
+        // Chapters whose checks run the student's own JUnit tests (chapter.yml `studentTests:`,
+        // chapter 5.2): courseGrade first compiles the tests and writes their classpath.
+        def studentTestChapters = (new File(courseHome, 'chapters').listFiles() ?: [])
+            .collect { new File(it, 'chapter.yml') }
+            .findAll { it.isFile() && it.text =~ /(?m)^studentTests:/ }
+            .collect { def m = (it.text =~ /(?m)^id:\s*"?([^"\s]+)"?/); m.find() ? m.group(1) : null }
+            .findAll { it != null }
+        def testClasspathFile = p.layout.buildDirectory.file('course/test.classpath')
+        def courseTestClasspath = p.tasks.register('courseTestClasspath') {
+            group = 'course'
+            description = "Writes build/course/test.classpath (the student's compiled tests + their runtime classpath)."
+            dependsOn p.sourceSets.test.classesTaskName
+            outputs.file testClasspathFile
+            outputs.upToDateWhen { false }
+            doLast {
+                def f = testClasspathFile.get().asFile
+                f.parentFile.mkdirs()
+                f.text = p.sourceSets.test.runtimeClasspath.files.collect { shortPath(it) }.join(File.pathSeparator)
+            }
+        }
+
         def configureGrade = { JavaExec t, boolean single ->
+            if (studentTestChapters.contains(p.findProperty('chapter')?.toString())) {
+                t.dependsOn courseTestClasspath
+            }
             t.group = 'course'
             t.dependsOn courseArgfile
             t.mainClass = 'frccourse.grader.GradeMain'
