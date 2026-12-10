@@ -41,6 +41,20 @@ class CiProveTest(unittest.TestCase):
         self.assertEqual(wrongs, {f"wrong:{w}" for w in ciprove.wrong_names(self.c, "1.1")})
         self.assertEqual(len({s["key"] for s in shards}), len(shards))
 
+    def test_pack_small_chapters_into_one_job(self):
+        ex = self.c.existing()
+        jobs = ciprove.pack(self.c, ex)
+        flat = [c for j in jobs for c in j.split(",")]
+        self.assertEqual(sorted(flat), sorted(ex))                     # every chapter exactly once
+        est = {c: ciprove.expected_prove_secs(self.c, c) for c in ex}
+        cap = max([ciprove.PACK_MIN_SECS, *est.values()])
+        for j in jobs:
+            self.assertLessEqual(sum(est[c] for c in j.split(",")), cap, j)
+        self.assertLess(len(jobs), len(ex))
+        self.assertEqual(ciprove.pack(self.c, ["1.2"]), ["1.2"])
+        plan = ciprove.plan_for(self.c, ["1.2", "1.7"], "prove", False, 6, 3, 3)
+        self.assertEqual(plan["prove"], ["1.2", "1.7"])                # the plan job doesn't pack
+
     def test_report_and_gate(self):
         ch = self.c.chapter("0.1")
         ids = [k["id"] for k in ch.checks]

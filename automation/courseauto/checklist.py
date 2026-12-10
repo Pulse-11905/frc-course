@@ -67,6 +67,7 @@ S = {
                "non-Pro way here; Pro features belong in the Pro chapter.",
         "nonblocking": "(doesn't block)",
         "hidden_pass": "hidden ✓",
+        "hidden_waits": "The hidden scenarios haven't run yet: they run once every public check passes.",
         "proof": "Proof",
         "footer": "Reply `/hint <task>` (for example `/hint 3`) for a hint on a ✗ line. Measured "
                   "values come from the course world's truth, not from your logs.",
@@ -115,6 +116,7 @@ S = {
                "שייכות לפרק ה־Pro.",
         "nonblocking": "(לא חוסם)",
         "hidden_pass": "נסתר ✓",
+        "hidden_waits": "התרחישים הנסתרים עוד לא רצו: הם ירוצו ברגע שכל הבדיקות הפומביות עוברות.",
         "proof": "הוכחה",
         "footer": "הגיבו `/hint <task>` (למשל `/hint 3`) כדי לקבל רמז על שורה עם ✗. הערכים "
                   "הנמדדים באים מהאמת של עולם הקורס, לא מהלוגים שלכם.",
@@ -309,6 +311,9 @@ def render(view: dict, state: dict, chapter: Chapter | None, lang: str = "en",
     if build.get("ok", True):
         out.append(s(lang, "all_pass") if n_bad == 0 else s(lang, "to_fix", n=n_bad))
         out.append("")
+        if view.get("hiddenWaits"):
+            out.append(s(lang, "hidden_waits"))
+            out.append("")
 
     contract = view.get("contract") or {}
     files = contract.get("allowedFilesViolations") or []

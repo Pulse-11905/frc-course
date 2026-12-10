@@ -137,6 +137,49 @@ class ResultsTest(unittest.TestCase):
             self.assertIn("cannot find symbol", r["build"]["message"])
             self.assertTrue(results.job_failed(r))
 
+    def test_a_build_that_died_downloading_dependencies_is_transient(self):
+        log = ("> Could not resolve org.eclipse.jgit:org.eclipse.jgit:6.7.0.\n"
+               "   > Could not GET 'https://repo.maven.apache.org/maven2/x.pom'. Received status code 429 from "
+               "server: Too Many Requests")
+        failed = {"build": {"ok": False}}
+        self.assertTrue(results.transient_resolution_failure(failed, log))
+        self.assertTrue(results.transient_resolution_failure(failed, "Could not GET 'x'. Received status code 503"))
+        self.assertFalse(results.transient_resolution_failure(failed, "Arm.java:3: error: cannot find symbol"))
+        self.assertFalse(results.transient_resolution_failure({"build": {"ok": True}}, log))
+
+    def test_hidden_set_waits_for_a_green_public_set(self):
+        # grade.yml's public-green step: the hidden set runs on a ready PR only when the public has no ✗
+        import contextlib, io, json, os, tempfile
+        from unittest import mock
+        from courseauto import checklist, grade
+        from helpers import RESULTS
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "out")
+            for name, want in (("public", "false"), ("hidden", "false")):
+                with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": out}), contextlib.redirect_stdout(io.StringIO()):
+                    grade.main(["public-green", "--course-root", str(COURSE), "--chapter", "1.2",
+                                "--public", str(RESULTS / name)])
+                with open(out, encoding="utf-8") as f:
+                    self.assertTrue(f.read().strip().endswith("green=" + want), name)
+                os.remove(out)
+            green = os.path.join(d, "green")
+            os.makedirs(green)
+            r = load_results("public")
+            r["checks"] = [dict(c, status="pass") for c in r["checks"]]
+            r["regression"] = None
+            with open(os.path.join(green, "results.json"), "w", encoding="utf-8") as f:
+                json.dump(r, f)
+            with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": out}), contextlib.redirect_stdout(io.StringIO()):
+                grade.main(["public-green", "--course-root", str(COURSE), "--chapter", "1.2", "--public", green])
+            with open(out, encoding="utf-8") as f:
+                self.assertTrue(f.read().strip().endswith("green=true"))
+        # the checklist says why there is no hidden run
+        v = results.merge(load_results("public"), None)
+        body = checklist.render(dict(v, hiddenWaits=True), {}, course().chapter("1.2"), "en", include_state=False)
+        self.assertIn("hidden scenarios haven't run yet", body)
+        self.assertNotIn("hidden scenarios haven't run yet",
+                         checklist.render(v, {}, course().chapter("1.2"), "en", include_state=False))
+
 
 class StateTest(unittest.TestCase):
     def test_round_trip_and_survives_rerender(self):

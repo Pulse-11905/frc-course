@@ -95,7 +95,8 @@ A slow robot loop of your own is never mistaken for this.
 When every line is green, mark the PR **Ready for review**. The grader then also runs the
 **hidden** scenarios: the same checks with other random seeds, boot positions, noise and faults.
 A hidden ✗ tells you what was different ("arm booted at −30°"), never the exact values. Code that
-only passes the public runs isn't done yet.
+only passes the public runs isn't done yet. While a public line is ✗, the hidden scenarios wait: they
+run on the first push after every public line is green.
 
 ## Merge = next chapter {#merge}
 

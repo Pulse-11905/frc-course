@@ -31,6 +31,13 @@ public final class DsScript {
 
   public record WaitUntil(String what, Predicate<World> condition, double timeoutS) implements Step {}
 
+  /** Wait until the robot logs {@code key} with a value {@code accept} takes: see {@link #waitUntilLogged}. */
+  public record WaitUntilLogged(String what, String key, Predicate<String> accept, double notBeforeS, double timeoutS)
+      implements Step {}
+
+  /** Every later wait ends by this many seconds from now at the latest: see {@link #deadline}. */
+  public record Deadline(double seconds) implements Step {}
+
   public record Button(int port, int button, boolean pressed) implements Step {}
 
   public record Axis(int port, int axis, double value) implements Step {}
@@ -78,6 +85,37 @@ public final class DsScript {
   public DsScript waitUntil(String what, Predicate<World> condition, double timeoutS) {
     steps.add(new WaitUntil(what, condition, timeoutS));
     return this;
+  }
+
+  /**
+   * Real time only: wait until the robot's AdvantageKit output {@code key} (as logged with {@code
+   * Logger.recordOutput}, e.g. {@code "SelfTest/Step"}) changes to a value {@code accept} takes, at
+   * least {@code notBeforeS} after this step starts (a value logged earlier, or already there, doesn't
+   * count). The harness watches the outputs through its own AdvantageKit data receiver, added before
+   * the robot is constructed. Marks {@code what} when it happens, {@code what:timeout} if it never
+   * does (or the outputs can't be watched: then it waits the whole {@code timeoutS}, as before).
+   */
+  public DsScript waitUntilLogged(String what, String key, Predicate<String> accept, double notBeforeS,
+      double timeoutS) {
+    steps.add(new WaitUntilLogged(what, key, accept, notBeforeS, timeoutS));
+    return this;
+  }
+
+  /**
+   * From now on no wait ({@link #waitS}, {@link #waitUntil}, {@link #waitUntilLogged}) goes past
+   * {@code seconds} from now: a script that ends early on a condition still ends no later than a fixed
+   * wait of {@code seconds} would have.
+   */
+  public DsScript deadline(double seconds) {
+    steps.add(new Deadline(seconds));
+    return this;
+  }
+
+  /** The AdvantageKit output keys the script waits on ({@link #waitUntilLogged}). */
+  public java.util.Set<String> loggedKeys() {
+    java.util.Set<String> keys = new java.util.LinkedHashSet<>();
+    for (Step s : steps) if (s instanceof WaitUntilLogged w) keys.add(w.key());
+    return keys;
   }
 
   /** Press and release a driver button (held 0.1 s). */

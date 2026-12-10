@@ -107,4 +107,30 @@ class HostStallPolicyTest {
     assertEquals(60.0, j.get("thresholdMs"));
     assertEquals(0.0, j.get("phoenixWorstGapMs"));
   }
+
+  static GradeMain grader(String... kv) throws Exception {
+    java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
+    m.put("course", Path.of("..").toAbsolutePath().normalize().toString());
+    m.put("out", "build/tmp/rerun-test");
+    for (int i = 0; i + 1 < kv.length; i += 2) m.put(kv[i], kv[i + 1]);
+    return new GradeMain(m);
+  }
+
+  @Test
+  void theRerunAndFailFastSwitchesAreOffForStudents() throws Exception {
+    // a student's grade passes none of them: every real-time ✗ is rerun, nothing stops early
+    GradeMain student = grader();
+    assertTrue(student.rerunAllowed(check("1.2.2-hold")));
+    assertFalse(student.failFast());
+    // a prove's start state: no rerun at all, stop at the first ✗
+    GradeMain start = grader("rerun", "false", "failFast", "true");
+    assertFalse(start.rerunAllowed(check("1.2.2-hold")));
+    assertTrue(start.failFast());
+    // a prove's wrong solution: only the ✗ its WRONG.yml names go unconfirmed
+    GradeMain wrong = grader("noRerun", "1.2.2-hold,1.2.3-move");
+    assertFalse(wrong.rerunAllowed(check("1.2.2-hold")));
+    assertFalse(wrong.rerunAllowed(check("1.2.3-move")));
+    assertTrue(wrong.rerunAllowed(check("1.2.4-track")));
+    assertTrue(GradeMain.bad("fail") && GradeMain.bad("error") && !GradeMain.bad("unsure") && !GradeMain.bad("skip"));
+  }
 }

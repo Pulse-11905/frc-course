@@ -5,15 +5,23 @@ course's init script, and checks:
 
 * the start state builds and the chapter's own checks are not all green (unless chapter.yml has
   ``startPasses: <reason>``, e.g. 5.4 with a dry-run upgrade kit: then it's reported, not a mismatch);
-* the reference passes every check (public, and hidden with --hidden);
+* the reference passes every check (public, and hidden with --hidden), and its public grade's
+  regression line (the latest milestone's public scenarios) passes;
 * each wrong solution fails exactly the checks its WRONG.yml names (public set);
 * a chapter with ``event:`` (5.3): each event failure, as tools/prove_event.py proves it.
+
+The reference is graded first; if it doesn't pass (or breaks the regression line), the chapter
+stops there: NOT PROVED, the other states not graded.
 
 For a chapter with ``baselineGraphs: true`` the reference is graded with ``-Pbaseline=<the start
 state>`` (the materials commit), so its graphs show the "before" faded behind the "after".
 
     PYTHONPATH=automation python tools/prove_chapter.py --chapter 1.1 --work <scratch dir>
         [--template ../template] [--hidden] [--states start,reference,wrong:no-current-limit]
+
+Only the reference's public grade runs the regression line; the start state is graded with
+``-Prerun=false -PfailFast=true`` (it only has to show one ✗) and each wrong solution with
+``-PnoRerun=<its WRONG.yml fails>`` (an expected ✗ needn't be confirmed; any other ✗ is still rerun).
 
 Prints one line per check and state, the time each grade took, and exits 1 on any mismatch.
 Results stay in <work>/<state>-<set>/ (results.json, graphs, logs) for tools/render_checklist.py.
@@ -40,11 +48,21 @@ def grade(repo: Path, chapter: str, set_: str, out: Path, extra: list[str] | Non
     exe = str(repo / ("gradlew.bat" if os.name == "nt" else "gradlew"))
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    with open(out.parent / (out.name + ".gradle.log"), "w", encoding="utf-8") as log:
-        subprocess.run([exe, "-q", "-I", str(init), "courseGrade", f"-Pchapter={chapter}", f"-Pset={set_}",
-                        f"-Pout={out}"] + (extra or []), cwd=repo, stdout=log, stderr=subprocess.STDOUT, check=False)
-    return results.load_or_build_failure(out, chapter, set_, str(out.parent / (out.name + ".gradle.log"))), \
-        time.time() - t0
+    log_path = out.parent / (out.name + ".gradle.log")
+    for pause in (30, 90, 180, None):
+        with open(log_path, "w", encoding="utf-8") as log:
+            subprocess.run([exe, "-q", "-I", str(init), "courseGrade", f"-Pchapter={chapter}", f"-Pset={set_}",
+                            f"-Pout={out}"] + (extra or []), cwd=repo, stdout=log, stderr=subprocess.STDOUT,
+                           check=False)
+        res = results.load_or_build_failure(out, chapter, set_, str(log_path))
+        # a build that died downloading dependencies (Maven Central's HTTP 429, a 5xx) says nothing
+        # about the chapter: build again after a pause
+        if pause is None or not results.transient_resolution_failure(
+                res, log_path.read_text(encoding="utf-8", errors="replace")):
+            break
+        print(f"   (the build failed downloading dependencies; building again in {pause} s)", flush=True)
+        time.sleep(pause)
+    return res, time.time() - t0
 
 
 def main() -> int:
@@ -62,35 +80,60 @@ def main() -> int:
     work = Path(args.work)
     wrongs = assemble.wrong_names(course, ch.id)
     states = args.states.split(",") if args.states else ["start", "reference"] + [f"wrong:{w}" for w in wrongs]
+    # the reference first: if it doesn't pass, nothing else can be judged, so the chapter stops there
+    states.sort(key=lambda s: 0 if s == "reference" else 1)
     ok = True
+    assembled: set[str] = set()
+    start_repo = work / "repo-start"
+    stopped = False
     for st in states:
         kind, _, name = st.partition(":")
         repo = work / ("repo-" + st.replace(":", "-"))
         stage = "reference" if kind == "reference" else "start"
-        assemble.assemble(course, Path(args.template), ch.id, stage, repo, name or None, False, True)
-        sets = ["public", "hidden"] if (kind == "reference" and args.hidden) else ["public"]
         extra = []
-        start_repo = work / "repo-start"
-        if kind == "reference" and ch.data.get("baselineGraphs") and start_repo.is_dir():
+        if kind == "reference" and ch.data.get("baselineGraphs") and "start" in states:
+            # the start state (the materials commit) is the reference's graphs' "before"
+            assemble.assemble(course, Path(args.template), ch.id, "start", start_repo, None, False, True)
+            assembled.add("start")
             extra = [f"-Pbaseline={start_repo}"]
+        if st not in assembled:
+            assemble.assemble(course, Path(args.template), ch.id, stage, repo, name or None, False, True)
+        sets = ["public", "hidden"] if (kind == "reference" and args.hidden) else ["public"]
         for set_ in sets:
-            res, secs = grade(repo, ch.id, set_, work / f"{st.replace(':', '-')}-{set_}", extra if set_ == "public" else None)
+            # the regression line (the latest milestone's public scenarios on this code) is read only
+            # on the reference's public grade; everywhere else it would be minutes of runs nobody reads
+            reads_regression = kind == "reference" and set_ == "public"
+            flags = (extra if set_ == "public" else []) + ([] if reads_regression else ["-Pregression=false"])
+            # a ✗ the state is meant to have needn't be confirmed by the real-time rerun: the start
+            # state only has to show one (stop there), a wrong solution the ones its WRONG.yml names
+            # (any other ✗ is still rerun, as for a student)
+            if kind == "start":
+                flags += ["-Prerun=false", "-PfailFast=true"]
+            elif kind == "wrong":
+                expect_fail = [str(x) for x in assemble.wrong_meta(course, ch.id, name).get("fails") or []]
+                if expect_fail:
+                    flags.append("-PnoRerun=" + ",".join(expect_fail))
+            res, secs = grade(repo, ch.id, set_, work / f"{st.replace(':', '-')}-{set_}", flags)
             # a check the grader left unsure because the machine paused in every attempt measured
             # nothing: grade that state again (twice at most) rather than call the chapter wrong
             for again in range(2):
                 stalled = [c["id"] for c in res.get("checks") or []
                            if c.get("status") == "unsure" and c.get("reason") == "host stalled"]
+                if reads_regression and (res.get("regression") or {}).get("status") == "unsure":
+                    stalled.append("the regression line")    # results.json doesn't say why: assume a pause
                 if not stalled:
                     break
                 print(f"== {ch.id} {st} {set_}: {', '.join(stalled)} measured nothing (the machine paused in every "
                       f"attempt); grading again")
-                res, more = grade(repo, ch.id, set_, work / f"{st.replace(':', '-')}-{set_}",
-                                  extra if set_ == "public" else None)
+                res, more = grade(repo, ch.id, set_, work / f"{st.replace(':', '-')}-{set_}", flags)
                 secs += more
             print(f"== {ch.id} {st} {set_}: {secs:.0f} s (grader {res.get('durationSec')} s)")
             if not (res.get("build") or {}).get("ok", True):
                 print("   BUILD FAILED:\n" + str(res["build"].get("message"))[:2000])
                 ok = False
+                stopped = stopped or kind == "reference"
+                if stopped:
+                    break
                 continue
             failed = []
             for c in res["checks"]:
@@ -113,9 +156,20 @@ def main() -> int:
                 if bad:
                     print(f"   MISMATCH: the reference doesn't pass {bad}")
                     ok = False
+                    stopped = True
+                reg = res.get("regression")
+                if reads_regression and reg:
+                    print(f"   regression ({reg.get('milestone')} public scenarios): {reg.get('status')}"
+                          + (f" {reg.get('failed')}" if reg.get("failed") else ""))
+                    if reg.get("status") != "pass":
+                        print(f"   MISMATCH: the reference breaks the regression line ({reg.get('milestone')})")
+                        ok = False
+                        stopped = True
                 if ch.id != "pro" and res.get("contract", {}).get("proFeatures"):
                     print("   MISMATCH: the reference uses Pro features in a core chapter")
                     ok = False
+                if stopped:
+                    break
             elif kind == "start":
                 if not failed and ch.data.get("startPasses"):
                     print(f"   ok: the start state passes every check (startPasses: {ch.data['startPasses']})")
@@ -129,9 +183,14 @@ def main() -> int:
                     ok = False
                 else:
                     print(f"   ok: fails exactly {expect}")
+        if stopped:
+            rest = states[states.index(st) + 1:]
+            print(f"== {ch.id}: the reference doesn't pass, so the rest isn't judged"
+                  + (f" (skipped: {', '.join(rest)})" if rest else ""))
+            break
     # 5.3's event mode (chapter.yml `event:`): the reference fails what each failure names with
     # -Pevent=<id>, and the reference + event-fixes/<id>/ passes (tools/prove_event.py)
-    if ch.data.get("event") and (not args.states or "event" in states):
+    if ch.data.get("event") and (not args.states or "event" in states) and not stopped:
         from prove_event import prove_events
 
         ok = prove_events(course, ch, Path(args.template), work, args.hidden) and ok
