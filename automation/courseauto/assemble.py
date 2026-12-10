@@ -6,13 +6,15 @@
 "Start of chapter N"  = template + for each earlier chapter (materials + reference) + N's materials.
 "Reference at N"      = start + N's reference.
 "Wrong <name> at N"   = start + N's ``wrong/<name>/`` (its WRONG.yml / README are not copied).
-Optional chapters (Pro) are layered in only with ``--pro``. Missing chapters are a clear error.
+Optional chapters (Pro) are layered in only with ``--pro``. Missing chapters are a clear error,
+except the ones in ``TEMP_SKIP_UNWRITTEN`` (temporary, see there).
 """
 
 from __future__ import annotations
 
 import argparse
 import shutil
+import sys
 from pathlib import Path
 
 from .chapters import Course
@@ -20,6 +22,13 @@ from .common import DEFAULT_TEMPLATE_ROOT, CourseError, load_yaml, run_cli
 
 IGNORE_DIRS = {".git", "build", ".gradle", "bin", "out", "__pycache__"}
 WRONG_META = {"WRONG.yml", "WRONG.yaml", "README.md", "README.txt", "README"}
+
+# TEMPORARY (INTEGRATION-NOTES.md, "5.1 and 5.2 on main"): Phase 5 landed on main before Phases 3
+# and 4, so the states of 5.1 and later are assembled without them. Each chapter listed here is
+# left out of a state while it isn't written (no chapters/<folder>/chapter.yml), with a warning;
+# a written one is layered in as usual, and the target chapter itself is never skipped. Delete
+# this set (and its use in layers()) once Phases 3 and 4 are on main.
+TEMP_SKIP_UNWRITTEN = frozenset({"3.1", "3.2", "3.3", "M3", "4.1", "4.2", "4.3", "4.4", "4.5", "M4"})
 
 
 def overlay(src: Path, dest: Path, skip_names: set[str] = frozenset()) -> list[str]:
@@ -66,22 +75,6 @@ def copy_template(template: Path, dest: Path) -> None:
         shutil.copy2(template / rel, target)
 
 
-def unwritten_ok(course: Course) -> set[str]:
-    """TEMPORARY, while chapters land out of order: the chapter ids listed in
-    ``chapters/.skip-unwritten`` (one per line, ``#`` comments) may be missing; a later chapter's
-    state is then assembled without them. Only listed ids: any other missing chapter is still an
-    error. The integrator deletes the file once those chapters exist."""
-    p = course.root / "chapters" / ".skip-unwritten"
-    if not p.is_file():
-        return set()
-    ids = set()
-    for line in p.read_text(encoding="utf-8").splitlines():
-        line = line.split("#", 1)[0].strip()
-        if line:
-            ids.add(line)
-    return ids
-
-
 def layers(course: Course, upto: str, stage: str, wrong: str | None = None,
            pro: bool = False) -> list[tuple[str, Path]]:
     """The ordered overlays (label, dir) for a state. Raises CourseError on anything missing."""
@@ -91,10 +84,10 @@ def layers(course: Course, upto: str, stage: str, wrong: str | None = None,
         raise CourseError("--wrong goes on top of the start state; use --stage start")
     target = course.chapter(upto)
     out: list[tuple[str, Path]] = []
-    skippable = unwritten_ok(course)
     for cid in course.before(upto, pro) + [upto]:
         ch = course.chapter(cid)
-        if not ch.exists and cid != upto and cid in skippable:
+        if not ch.exists and cid != upto and cid in TEMP_SKIP_UNWRITTEN:
+            print(f"assemble: leaving out unwritten chapter {cid} (TEMP_SKIP_UNWRITTEN)", file=sys.stderr)
             continue
         if not ch.exists:
             raise CourseError(f"chapter {cid} ({ch.folder}) isn't written yet: chapters/{ch.folder}/chapter.yml "

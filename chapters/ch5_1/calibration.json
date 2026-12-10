@@ -1,0 +1,164 @@
+{
+  "chapter": "5.1",
+  "checks": {
+    "5.1.2-trace": {
+      "kind": "contract",
+      "comparator": ">=",
+      "currentLimit": 2,
+      "proposedLimit": 1.8,
+      "reference": {
+        "n": 6,
+        "min": 2,
+        "max": 2,
+        "mean": 2.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "no-tracing": {
+          "n": 3,
+          "min": 0,
+          "max": 0,
+          "mean": 0.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "5.1.3-config": {
+      "kind": "contract",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "apply-on-change": {
+          "n": 3,
+          "min": 2,
+          "max": 3,
+          "mean": 2.6666666666666665,
+          "std": 0.4714045207910317,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "5.1.3-file": {
+      "kind": "contract",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "table-in-initialize": {
+          "n": 3,
+          "min": 2,
+          "max": 3,
+          "mean": 2.6666666666666665,
+          "std": 0.4714045207910317,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "5.1.3-shot": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 2.0,
+      "proposedLimit": 0.459,
+      "reference": {
+        "n": 6,
+        "min": 0.412334,
+        "max": 0.41695,
+        "mean": 0.41455116666666664,
+        "std": 0.0014569937561827676
+      },
+      "wrong": {
+        "config-removed": {
+          "n": 0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "wrong": {
+    "apply-on-change": {
+      "fails": [
+        "5.1.3-config"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "config-removed": {
+      "fails": [
+        "5.1.3-shot"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "no-tracing": {
+      "fails": [
+        "5.1.2-trace"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "table-in-initialize": {
+      "fails": [
+        "5.1.3-file"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ok": true,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "graderVersion": "1.0.0",
+  "shardSecsMax": 159.2,
+  "shardSecsSum": 666.3,
+  "runSecsMean": 36.9,
+  "wrongFails": {
+    "apply-on-change": [
+      "5.1.3-config"
+    ],
+    "config-removed": [
+      "5.1.3-shot"
+    ],
+    "no-tracing": [
+      "5.1.2-trace"
+    ],
+    "table-in-initialize": [
+      "5.1.3-file"
+    ]
+  },
+  "date": "2026-12-10",
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48624108841",
+  "ciSha": "11f2a8ea86157480bfc933400da3ee33368e65ba"
+}

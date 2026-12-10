@@ -1,0 +1,154 @@
+# Milestone M3: drive a measured path. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN
+# CHECK. A milestone's task is one self-test command (plan 06 "M3": drive a 3 m square and return):
+# `SquareTest.m3(drive)`, the auto chooser's "Square Test", drives the square by the robot's own
+# odometry (forward, left, back, right from its start pose, heading held) and stops where it
+# started. It logs SquareTest/Side (1-4) and SquareTest/Done (fixed names, the given stub). Sim:
+# required (the hidden set starts it facing each of four ways, the square elsewhere on the field).
+# Robot: optional, on carpet; robot mode measures complete and path from the robot's own log (its
+# odometry stands in for truth) with robotLimit; the end point is measured with a tape and written
+# in the issue. Every check is a same-run quantity graded against world truth.
+# From chapter 4.1 on, every PR runs this milestone's public scenario as its regression line.
+# Limits (calibrated on GitHub, run 48556021029: 6 reference runs + 3 per wrong over seeds
+# 1001-1003; calibration.json). Set above the proposals on purpose, so a reasonable student
+# solution (slower cruise, a few cm of tolerance) passes, while every wrong stays well out:
+# complete 20 s (reference 12.4-12.7 s), path 0.08 m (reference 0.014-0.015 m; nominal-radius
+# 0.098-0.10, no-slowdown 0.15-0.17, loose-tolerance 0.21-0.22), odometry 0.05 m (reference
+# 0.0015-0.004 m; nominal-radius 0.11), return 0.10 m, a tape-measure bound (reference 0.017-0.02
+# m; loose-tolerance 0.25-0.26; no-slowdown 0.04-0.07 passes it: its last side stops within 5 cm
+# and the drive brakes). robotLimits are looser guesses until a real robot run exists.
+id: M3
+folder: m3
+title: {en: "Milestone 3: drive a measured path", he: "אבן דרך 3: נסיעה במסלול מדוד"}
+hours: 0.5
+phase: 3
+milestone: true
+allowedFiles:
+  - src/main/java/frc/robot/commands/SquareTest.java
+  - src/main/java/frc/robot/RobotContainer.java
+proofKeys: [Odometry/Robot, World/RobotPose3d, SquareTest/Side]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "The square test", he: "מבחן הריבוע"}
+checks:
+  - id: "M3.1-complete"
+    task: 1
+    kind: realtime
+    scenario: square
+    title: {en: "The square test runs to the end", he: "מבחן הריבוע רץ עד הסוף"}
+    unit: s
+    comparator: "<="
+    limit: 20.0
+    robotLimit: 30.0
+    hidden: true
+    graph: {keys: [SquareTest/Side, SquareTest/Done, World/Drive/SpeedMps]}
+    whereToLook:
+      en: "`SquareTest/Side` from the moment autonomous is enabled: it should count 1, 2, 3, 4, and then `SquareTest/Done` should turn true."
+      he: "`SquareTest/Side` מהרגע שמפעילים autonomous: הוא צריך לספור 1, 2, 3, 4, ואחר כך `SquareTest/Done` צריך להפוך ל־true."
+    hints:
+      - en: "Which side is the last one that started? What is it waiting for before it ends?"
+        he: "איזו צלע היא האחרונה שהתחילה? למה היא מחכה לפני שהיא מסתיימת?"
+      - en: "A sequence moves on only when each command ends. A side that waits to be exactly on the corner may never get there: give it a tolerance it can reach, and make sure the robot still moves when it's close."
+        he: "רצף ממשיך רק כשכל פקודה מסתיימת. צלע שמחכה להיות בדיוק על הפינה אולי אף פעם לא תגיע לשם: תנו לה סבולת שאפשר להגיע אליה, ובדקו שהרובוט עדיין זז כשהוא קרוב."
+      - en: "Read the milestone page's section on the square test."
+        he: "קראו בעמוד אבן הדרך את החלק על מבחן הריבוע."
+        link: "chapters/m3.md#the-square"
+    patterns:
+      never-started: {en: "SquareTest/Side was never logged: is the Square Test in the auto chooser, under the name \"Square Test\"?", he: "‏`SquareTest/Side` אף פעם לא נרשם: האם מבחן הריבוע נמצא ב־auto chooser, בשם \"Square Test\"?"}
+      stuck: {en: "The test started but never logged Done: one of its sides never ends.", he: "המבחן התחיל אבל אף פעם לא רשם Done: אחת הצלעות שלו לא מסתיימת."}
+  - id: "M3.1-path"
+    task: 1
+    kind: realtime
+    scenario: square
+    title: {en: "The robot really drives the square", he: "הרובוט באמת נוסע בריבוע"}
+    unit: m
+    comparator: "<="
+    limit: 0.08
+    robotLimit: 0.15
+    hidden: true
+    graph: {keys: [World/RobotPose3d, Odometry/Robot, SquareTest/Side]}
+    whereToLook:
+      en: "The true pose (`World/RobotPose3d`) against the 3 m square laid out from where the robot started, in the shaded part: is the robot outside the square there, past a corner, or is the whole square bigger or smaller?"
+      he: "המיקום האמיתי (`World/RobotPose3d`) מול הריבוע של `3 m` שנפרש מהמקום שבו הרובוט התחיל, בחלק הצבוע: האם הרובוט מחוץ לריבוע שם, אחרי פינה, או שכל הריבוע גדול או קטן מדי?"
+    hints:
+      - en: "Where is the robot farthest from the square: at a corner, along a side, or all the way round? What does that say about the cause?"
+        he: "איפה הרובוט הכי רחוק מהריבוע: בפינה, לאורך צלע, או לאורך כל הדרך? מה זה אומר על הסיבה?"
+      - en: "A robot can't stop in zero distance: if it drives full speed until the corner, it runs past. Slow down in proportion to the distance left. If it follows its odometry well and still misses the square, the odometry is wrong: that's chapter 3.3."
+        he: "רובוט לא יכול לעצור במרחק אפס: אם הוא נוסע במהירות מלאה עד הפינה, הוא עובר אותה. האטו ביחס למרחק שנשאר. אם הוא עוקב היטב אחרי האודומטריה שלו ועדיין מפספס את הריבוע, האודומטריה לא נכונה: זה פרק 3.3."
+      - en: "Read the milestone page's section on ending a side."
+        he: "קראו בעמוד אבן הדרך את החלק על סיום צלע."
+        link: "chapters/m3.md#ending-a-side"
+    patterns:
+      never-started: {en: "SquareTest/Side was never logged: is the Square Test in the auto chooser, under the name \"Square Test\"?", he: "‏`SquareTest/Side` אף פעם לא נרשם: האם מבחן הריבוע נמצא ב־auto chooser, בשם \"Square Test\"?"}
+      stuck: {en: "The robot never drove the whole square: one of the sides never ended.", he: "הרובוט לא נסע את כל הריבוע: אחת הצלעות לא הסתיימה."}
+      overshoot: {en: "The robot runs past a corner: it can't stop in zero distance.", he: "הרובוט עובר פינה: הוא לא יכול לעצור במרחק אפס."}
+      cuts-corners: {en: "The robot never gets near a corner: each side ends too early, so the next one cuts the corner.", he: "הרובוט אף פעם לא מגיע קרוב לפינה: כל צלע מסתיימת מוקדם מדי, אז הבאה חותכת את הפינה."}
+      odometry-off: {en: "The robot follows its odometry, but the odometry is off from the truth: are 3.3's wheel radius and slip current still in TunerConstants?", he: "הרובוט עוקב אחרי האודומטריה שלו, אבל האודומטריה סוטה מהאמת: האם רדיוס הגלגל וזרם ההחלקה מ־3.3 עדיין ב־`TunerConstants`?"}
+  - id: "M3.1-odometry"
+    task: 1
+    kind: realtime
+    scenario: square
+    title: {en: "Odometry stays with the robot around the square", he: "האודומטריה נשארת עם הרובוט לאורך הריבוע"}
+    unit: m
+    comparator: "<="
+    limit: 0.05
+    hidden: true
+    graph: {keys: [Odometry/Robot, World/RobotPose3d]}
+    whereToLook:
+      en: "The distance between `Odometry/Robot` and the true pose (`World/RobotPose3d`) around the square: does it grow steadily along the sides, or jump when a side starts?"
+      he: "המרחק בין `Odometry/Robot` למיקום האמיתי (`World/RobotPose3d`) לאורך הריבוע: האם הוא גדל בהתמדה לאורך הצלעות, או קופץ כשצלע מתחילה?"
+    hints:
+      - en: "Odometry adds up what the wheels say. When does a wheel's count stop matching how far the robot really went?"
+        he: "אודומטריה מחברת את מה שהגלגלים אומרים. מתי הספירה של גלגל מפסיקה להתאים למרחק שהרובוט באמת עבר?"
+      - en: "Two numbers from chapter 3.3 decide it: the wheel radius (every meter counted is off by the same fraction) and the slip current (a spinning wheel counts ground it didn't cover)."
+        he: "שני מספרים מפרק 3.3 קובעים את זה: רדיוס הגלגל (כל מטר שנספר סוטה באותו אחוז) וזרם ההחלקה (גלגל שמסתובב במקום סופר קרקע שהוא לא עבר)."
+      - en: "Read chapter 3.3's section on the wheel radius."
+        he: "קראו בפרק 3.3 את החלק על רדיוס הגלגל."
+        link: "chapters/ch3_3.md#wheel-radius"
+    patterns:
+      never-started: {en: "SquareTest/Side was never logged: is the Square Test in the auto chooser, under the name \"Square Test\"?", he: "‏`SquareTest/Side` אף פעם לא נרשם: האם מבחן הריבוע נמצא ב־auto chooser, בשם \"Square Test\"?"}
+      stuck: {en: "The robot never drove the whole square: one of the sides never ended.", he: "הרובוט לא נסע את כל הריבוע: אחת הצלעות לא הסתיימה."}
+      radius: {en: "The error grows steadily with the distance driven: that's the wheel radius.", he: "השגיאה גדלה בהתמדה עם המרחק שנסעתם: זה רדיוס הגלגל."}
+      slip: {en: "The wheels slipped during the test (World/Drive/MaxSlipMps): that's the slip current, or a side that starts too hard.", he: "הגלגלים החליקו בזמן המבחן (`World/Drive/MaxSlipMps`): זה זרם ההחלקה, או צלע שמתחילה חזק מדי."}
+  - id: "M3.1-return"
+    task: 1
+    kind: realtime
+    scenario: square
+    title: {en: "The robot ends where it started", he: "הרובוט מסיים במקום שבו התחיל"}
+    unit: m
+    comparator: "<="
+    limit: 0.10
+    hidden: true
+    graph: {keys: [World/RobotPose3d, Odometry/Robot]}
+    whereToLook:
+      en: "The true distance from the start point at the end (half a second after `SquareTest/Done`): the number a tape measure gives on the carpet."
+      he: "המרחק האמיתי מנקודת ההתחלה בסוף (חצי שנייה אחרי `SquareTest/Done`): המספר שסרט מידה נותן על השטיח."
+    hints:
+      - en: "The robot thinks it's back. Where is it really, and in which direction is it off: past the start, or to the side?"
+        he: "הרובוט חושב שהוא חזר. איפה הוא באמת, ולאיזה כיוון הוא סוטה: אחרי נקודת ההתחלה, או הצידה?"
+      - en: "Past the start means the last side doesn't slow down before the end. Short of it means the last side ends too early: its tolerance is too loose. To the side means the odometry collected an error around the square."
+        he: "אחרי נקודת ההתחלה אומר שהצלע האחרונה לא מאטה לפני הסוף. לפני נקודת ההתחלה אומר שהצלע האחרונה מסתיימת מוקדם מדי: הסבולת שלה רחבה מדי. הצידה אומר שהאודומטריה צברה שגיאה לאורך הריבוע."
+      - en: "Read the milestone page's section on ending a side."
+        he: "קראו בעמוד אבן הדרך את החלק על סיום צלע."
+        link: "chapters/m3.md#ending-a-side"
+    patterns:
+      never-started: {en: "SquareTest/Side was never logged: is the Square Test in the auto chooser, under the name \"Square Test\"?", he: "‏`SquareTest/Side` אף פעם לא נרשם: האם מבחן הריבוע נמצא ב־auto chooser, בשם \"Square Test\"?"}
+      stuck: {en: "The robot never drove the whole square: one of the sides never ended.", he: "הרובוט לא נסע את כל הריבוע: אחת הצלעות לא הסתיימה."}
+      overshoot: {en: "The robot ran past the start and stopped beyond it: the last side doesn't slow down.", he: "הרובוט עבר את נקודת ההתחלה ועצר אחריה: הצלע האחרונה לא מאטה."}
+      odometry-off: {en: "The robot stopped where its odometry said the start was, and the odometry was off.", he: "הרובוט עצר איפה שהאודומטריה שלו אמרה שנקודת ההתחלה, והאודומטריה סטתה."}
+      stopped-short: {en: "The robot stopped before it got back to the start: is the last side's tolerance too loose?", he: "הרובוט עצר לפני שהגיע חזרה לנקודת ההתחלה: האם הסבולת של הצלע האחרונה רחבה מדי?"}
+proof:
+  task: 1
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show the whole square test in sim: the true path's distance from the square and the odometry's error, side by side? 2. Does the text say how the command ends each side, and why the characterized values from 3.3 keep the odometry, and so the path, close to the truth? 3. Is any difference left unexplained, for example the distance the robot ends from its start?"
+    he: "1. האם הגרף מראה את כל מבחן הריבוע בסימולציה: המרחק של המסלול האמיתי מהריבוע והשגיאה של האודומטריה, צלע אחרי צלע? 2. האם הטקסט מסביר איך הפקודה מסיימת כל צלע, ולמה הערכים שאופיינו ב־3.3 שומרים את האודומטריה, ולכן את המסלול, קרובים לאמת? 3. האם נשאר הבדל לא מוסבר, למשל המרחק שבו הרובוט מסיים מנקודת ההתחלה?"
+summary:
+  en: "You proved the robot drives a 3 m square by its own odometry and comes back to where it started, with the odometry staying with the true pose all the way round."
+  he: "הוכחתם שהרובוט נוסע בריבוע של `3 m` לפי האודומטריה שלו וחוזר למקום שבו התחיל, והאודומטריה נשארת עם המיקום האמיתי לאורך כל הדרך."
+reviewChecklist:
+  - {en: "Does each side log SquareTest/Side before it drives, and Done only when the robot is back?", he: "האם כל צלע רושמת `SquareTest/Side` לפני שהיא נוסעת, ו־Done רק כשהרובוט חזר?"}
+  - {en: "Is the square laid out from where the robot starts (its pose and heading then), not from fixed field coordinates?", he: "האם הריבוע נפרש מהמקום שבו הרובוט מתחיל (המיקום והכיוון שלו אז), ולא מקואורדינטות קבועות במגרש?"}
+  - {en: "Can a disable stop it at any point, and is it safe to run again from anywhere?", he: "האם disable יכול לעצור אותו בכל שלב, והאם בטוח להריץ אותו שוב מכל מקום?"}
+  - {en: "If there's a robot run: is its log from a commit on main, built clean, and the end point measured with a tape?", he: "אם יש ריצה על הרובוט: האם הלוג שלה מ־commit ב־main, בבנייה נקייה, ונקודת הסיום נמדדה עם סרט מידה?"}
+calibration: {seeds: [1001, 1002, 1003]}

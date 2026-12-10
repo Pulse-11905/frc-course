@@ -139,6 +139,7 @@ the template's `CourseHooks` every robot loop) writes a subset into the robot's 
 | `Drive/XMeters`, `Drive/YMeters`, `Drive/HeadingDegrees` | true pose (m, deg) |
 | `Drive/VxMps`, `Drive/VyMps`, `Drive/OmegaDegPerSec`, `Drive/SpeedMps`, `Drive/DistanceMeters` | true field velocity, path length |
 | `Drive/MaxSlipMps`, `Drive/WallContact`, `Drive/GyroYawDegrees` | worst wheel slip now, 0/1, what the Pigeon reads |
+| `Drive/DroppedSeconds` | real time the drive never simulated so far (the machine fell > 20 ms behind); non-zero = the run's physics ran slow |
 | `Drive/<FL\|FR\|BL\|BR>/WheelSpeedMps`, `/GroundSpeedMps`, `/SlipMps`, `/SteerDegrees`, `/DriveVolts`, `/DriveCurrentAmps`, `/WheelRotations` | per module (maple-sim) |
 | `Vision/<front\|back>/TagCount`, `/BadFrame` (0 none, 1–4 = `Fault.BadFrame` ordinal + 1), `/Frames`, `/Dead` | per camera (vision on) |
 

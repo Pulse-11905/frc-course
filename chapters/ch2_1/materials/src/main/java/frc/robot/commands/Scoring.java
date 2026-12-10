@@ -34,8 +34,8 @@ public final class Scoring {
 
   /**
    * Task 3: raise the elevator and spin the shooter up at the same time, wait until both are ready,
-   * feed the ball (giving up after {@link #FEED_TIMEOUT_S}), then lower the elevator. Nothing may
-   * still be running when it ends.
+   * feed the ball until it has gone (giving up after {@link #FEED_TIMEOUT_S}), then lower the
+   * elevator. Nothing may still be running when it ends.
    */
   public static Command shoot(Elevator elevator, Shooter shooter, Indexer indexer, boolean high) {
     return Commands.none().withName("Shoot");

@@ -1,0 +1,2 @@
+fails: ["5.2.3-turn"]
+pattern: asserts-bug

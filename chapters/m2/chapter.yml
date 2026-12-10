@@ -78,7 +78,7 @@ checks:
         link: "chapters/m2.md#interruptions"
     patterns:
       not-cancelled: {en: "The second click didn't stop the intake: the roller kept turning.", he: "הלחיצה השנייה לא עצרה את האיסוף: הגלגלת המשיכה להסתובב."}
-      no-intake: {en: "The roller never turned after the click, so there was nothing to cancel: does the cycle start with your intake?", he: "הגלגלת אף פעם לא הסתובבה אחרי הלחיצה, אז לא היה מה לבטל: האם המחזור מתחיל באיסוף שלכם?"}
+      no-intake: {en: "The roller never turned after the click, so there was nothing to cancel: does the cycle start with your intake, and had the clean part's cycle ended before this click?", he: "הגלגלת אף פעם לא הסתובבה אחרי הלחיצה, אז לא היה מה לבטל: האם המחזור מתחיל באיסוף שלכם, והאם המחזור של החלק הנקי הסתיים לפני הלחיצה הזו?"}
       collides: {en: "The arm and the carriage collided around the cancel.", he: "הזרוע והקרון התנגשו סביב הביטול."}
   - id: "M2.1-drop"
     task: 1

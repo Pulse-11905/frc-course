@@ -49,7 +49,7 @@ checks:
         link: "chapters/m1.md#steps"
     patterns:
       never-started: {en: "SelfTest/Step never appeared: is the self-test bound to the driver's Back button?", he: "‏`SelfTest/Step` אף פעם לא הופיע: האם הבדיקה העצמית מחוברת לכפתור Back של הנהג?"}
-      stuck: {en: "The self-test started but never reached done: one of its steps never ends.", he: "הבדיקה העצמית התחילה אבל אף פעם לא הגיעה ל־done: אחד השלבים שלה לא מסתיים."}
+      stuck: {en: "The self-test started but never reached done: one of its steps never ends, or another command that needs the arm or the elevator (a button, the arm's auto-stow) cancelled it.", he: "הבדיקה העצמית התחילה אבל אף פעם לא הגיעה ל־done: אחד השלבים שלה לא מסתיים, או שפקודה אחרת שצריכה את הזרוע או את המעלית (כפתור, ה־auto-stow של הזרוע) ביטלה אותה."}
   - id: "M1.1-elevator"
     task: 1
     kind: realtime
@@ -73,7 +73,7 @@ checks:
         he: "קראו בעמוד אבן הדרך את החלק על השלבים של הבדיקה העצמית."
         link: "chapters/m1.md#steps"
     patterns:
-      not-homed: {en: "The elevator never homed during the self-test.", he: "המעלית אף פעם לא עשתה homing בזמן הבדיקה העצמית."}
+      not-homed: {en: "The elevator never homed during the self-test: did the `home` step finish, or did the self-test stop before it could?", he: "המעלית אף פעם לא עשתה homing בזמן הבדיקה העצמית: האם השלב `home` הסתיים, או שהבדיקה העצמית נעצרה לפני שהוא הספיק?"}
   - id: "M1.1-arm"
     task: 1
     kind: realtime
