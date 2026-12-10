@@ -1,0 +1,205 @@
+# Chapter 5.4: Season upgrade. Schema: DESIGN.md §3 (+ `seam`, below). Hebrew = MACHINE DRAFT,
+# NEEDS A HUMAN CHECK.
+#
+# PARAMETERIZED: the upgrade is data. `tools/upgrade_kit.py make --from <old template> --to <new
+# template>` writes the season's kit into materials/upgrade/ (kit.yml with every pin on both
+# sides, the new vendordeps, changed build files, KIT.md). 5.4.1-versions reads kit.yml; nothing in
+# this file, the grader or the docs names a version. The kit's `to` must be the stack the course
+# itself runs on (the same-scenario checks load the world into the student's robot): the course
+# upgrades first, then makes the kit. Each season: port the course, make the kit (with the
+# rehearsal's findings as --changes, see kits/README.md), re-prove, recalibrate.
+#
+# ACTIVE KIT: a dry run, made with --from and --to both the course's current template. No newer
+# release of the course's stack exists, so it changes no version. The first real kit is the move to
+# the next WPILib season: kits/<name>/ holds its rehearsal on this chapter's real start (the 5.3
+# reference on the old stack) and the API changes it found.
+#
+# BASE: proved on the end of M3 + 5.1-5.3, with 4.1-M4 left out by assemble's TEMPORARY
+# TEMP_SKIP_UNWRITTEN (INTEGRATION-NOTES.md, "5.3 and 5.4 on main"). The draft's stand-in (0.1's
+# raw-TalonFX indexer moved onto MotorIO in the reference) is gone: 2.1's given indexer is on
+# MotorIO. The only given file outside the IO layer that owns a vendor device is 3.2's CANdle
+# wrapper (Leds.java), listed in `seam`. Once Phase 4 lands, add any given file of it that owns a
+# vendor device (4.1's vision, if its name has no "IO") to `seam`, then re-prove and recalibrate on
+# the end of M4.
+#
+# REFERENCE and START with a dry-run kit: the reference is the applied kit (its vendordeps, the
+# same files as the template's), so the start already is the reference and passes every check:
+# `startPasses` below tells prove_chapter.py so. A real kit replaces it: the reference becomes the
+# applied kit plus the API fixes from the rehearsal (kits/<season>/), startPasses goes, and the
+# start (the assembled one) fails 5.4.1-versions. The real start of this chapter is a student
+# repo on the old stack (kits/README.md).
+startPasses: "dry-run upgrade kit (materials/upgrade/kit.yml changes no version): nothing to upgrade yet"
+id: "5.4"
+folder: ch5_4
+title: {en: Season upgrade, he: "שדרוג עונה"}
+hours: 0.5
+phase: 5
+milestone: false
+# The IO seam (Java glob, repo-relative): where vendor devices, control requests, status signals
+# and sim state may be imported. 5.4.1-seam flags every other file under src/main/java.
+seam:
+  - "src/main/java/**/*IO*.java"                          # the IO layer: ArmIOTalonFX, MotorIOTalonFX, ...
+  - "src/main/java/frc/robot/subsystems/drive/**"         # the template's CTRE swerve (given)
+  - "src/main/java/frc/robot/generated/**"                # Tuner X's generated constants (given)
+  - "src/main/java/frc/robot/util/PhoenixUtil.java"       # given
+  - "src/main/java/frc/robot/pro/**"                      # the optional Pro chapter's IO
+  - "src/main/java/frc/robot/subsystems/arm/ArmSlowReads.java"   # 1.1's given slow-getter variant
+  - "src/main/java/frc/robot/subsystems/arm/ArmPidOnRio.java"    # 1.2's given pain variant
+  # Given files of Phases 2-3 (the two IO files also match the *IO* glob; listed so a rename can't drop them)
+  - "src/main/java/frc/robot/subsystems/indexer/PieceSensorIO.java"  # 2.1: the CANrange
+  - "src/main/java/frc/robot/subsystems/arm/ArmIOMotorIO.java"       # 2.1: the stepped arm
+  - "src/main/java/frc/robot/subsystems/leds/Leds.java"              # 3.2: the given CANdle wrapper
+allowedFiles:
+  - build.gradle
+  - settings.gradle
+  - gradle/**
+  - vendordeps/**
+  - .wpilib/**
+  - src/main/java/**
+  - src/test/java/**
+proofKeys: []
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "Upgrade to the season's versions, behind one seam", he: "לשדרג לגרסאות של העונה, מאחורי שכבה אחת"}
+    pain: true
+    painCheckboxes:
+      - {id: breaks, en: "I applied the whole kit, built, and wrote down every compile error and its file before fixing any (or that there were none)", he: "החלתי את כל הערכה, בניתי, ורשמתי כל שגיאת קומפילציה ואת הקובץ שלה לפני שתיקנתי משהו (או שלא היו כאלה)", required: true}
+      - {id: where, en: "for each file that broke, I noted whether it's behind the IO seam", he: "לכל קובץ שנשבר, רשמתי אם הוא מאחורי שכבת ה־IO", required: true}
+      - {id: notes, en: "I read the release notes of WPILib and of each vendor whose version changed", he: "קראתי את הערות השחרור של WPILib ושל כל יצרן שהגרסה שלו השתנתה", required: true}
+      - {id: nothing, en: "nothing broke: the kit changed no version", he: "שום דבר לא נשבר: הערכה לא שינתה אף גרסה"}
+checks:
+  - id: "5.4.1-versions"
+    task: 1
+    kind: contract
+    title: {en: "On the season's versions", he: "על הגרסאות של העונה"}
+    unit: pins
+    comparator: "<="
+    limit: 0
+    hidden: true
+    whereToLook:
+      en: "The check's message: each pin in `build.gradle`, `settings.gradle`, the Gradle wrapper, `.wpilib/` and `vendordeps/` that isn't the kit's (`upgrade/kit.yml`)."
+      he: "ההודעה של הבדיקה: כל נעיצה ב־`build.gradle`, ב־`settings.gradle`, ב־Gradle wrapper, ב־`.wpilib/` וב־`vendordeps/` שאינה של הערכה (`upgrade/kit.yml`)."
+    hints:
+      - en: "Which files decide which library versions your robot is built with?"
+        he: "אילו קבצים קובעים עם אילו גרסאות של ספריות הרובוט שלכם נבנה?"
+      - en: "Replace each vendordep with the kit's whole file (matched by its uuid, not its file name), delete the ones the kit removes, and take the kit's build files."
+        he: "החליפו כל vendordep בקובץ השלם מהערכה (לפי ה־uuid שלו, לא לפי שם הקובץ), מחקו את אלה שהערכה מסירה, וקחו את קובצי הבנייה של הערכה."
+      - en: "Read the chapter page's section on applying the kit, and `upgrade/KIT.md`."
+        he: "קראו בעמוד הפרק את החלק על החלת הערכה, ואת `upgrade/KIT.md`."
+        link: "chapters/ch5_4.md#apply-the-kit"
+    patterns:
+      stale: {en: "Some library or build pin is still on the old version, or a file the kit removes is still there.", he: "ספרייה או נעיצה בבנייה עדיין על הגרסה הישנה, או שקובץ שהערכה מסירה עדיין קיים."}
+      hand-edited: {en: "A vendordep has the kit's version number but isn't the kit's file: was its version line edited by hand?", he: "ל־vendordep יש את מספר הגרסה של הערכה, אבל הוא לא הקובץ של הערכה: האם שורת הגרסה שלו נערכה ביד?"}
+  - id: "5.4.1-seam"
+    task: 1
+    kind: contract
+    title: {en: "Vendor calls only behind the IO seam", he: "קריאות ליצרנים רק מאחורי שכבת ה־IO"}
+    unit: files
+    comparator: "<="
+    limit: 0
+    hidden: true
+    whereToLook:
+      en: "The check's message: files outside the IO layer that import a vendor's devices, control requests or status signals."
+      he: "ההודעה של הבדיקה: קבצים מחוץ לשכבת ה־IO שמייבאים התקנים, בקשות שליטה או אותות מצב של יצרן."
+    hints:
+      - en: "Next season, which files will you have to touch when a vendor renames something?"
+        he: "בעונה הבאה, באילו קבצים תצטרכו לגעת כשיצרן משנה שם של משהו?"
+      - en: "Keep every device, control request and status signal inside the IO classes; mechanisms talk to an IO interface."
+        he: "השאירו כל התקן, בקשת שליטה ואות מצב בתוך מחלקות ה־IO; המנגנונים מדברים עם ממשק IO."
+      - en: "Read the chapter page's section on the seam, and chapter 1.3's page."
+        he: "קראו בעמוד הפרק את החלק על השכבה, ואת העמוד של פרק 1.3."
+        link: "chapters/ch5_4.md#the-seam"
+    patterns:
+      leak: {en: "A mechanism or command uses a vendor's device or request directly, outside the IO layer.", he: "מנגנון או פקודה משתמשים ישירות בהתקן או בבקשה של יצרן, מחוץ לשכבת ה־IO."}
+  - id: "5.4.1-arm"
+    task: 1
+    kind: realtime
+    scenario: moves
+    title: {en: "Same as before: the arm's moves (1.3's check)", he: "כמו קודם: התנועות של הזרוע (הבדיקה של 1.3)"}
+    unit: deg
+    comparator: "<="
+    limit: 1.0
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, Arm/PositionDegrees, Arm/SetpointDegrees]}
+    whereToLook:
+      en: "`World/Arm/AngleDegrees` against the goals as the arm deploys and stows (the carriage homed and up first, as in chapter 2.4's tests): 1.3's check, after the upgrade."
+      he: "‏`World/Arm/AngleDegrees` מול היעדים כשהזרוע יורדת ועולה (קודם homing לקרון והוא למעלה, כמו בבדיקות של פרק 2.4): הבדיקה של 1.3, אחרי השדרוג."
+    hints:
+      - en: "The arm passed this before the upgrade. What did you change in its IO class to make it compile?"
+        he: "הזרוע עברה את זה לפני השדרוג. מה שיניתם במחלקת ה־IO שלה כדי שתתקמפל?"
+      - en: "A renamed setting is easy to drop by accident: check that every configuration value still reaches the motor, with the same units."
+        he: "קל לאבד בטעות הגדרה ששמה שונה: בדקו שכל ערך בהגדרות עדיין מגיע למנוע, באותן יחידות."
+      - en: "Read the chapter page's section on proving nothing changed."
+        he: "קראו בעמוד הפרק את החלק על להוכיח ששום דבר לא השתנה."
+        link: "chapters/ch5_4.md#prove-nothing-changed"
+    patterns: {}
+  - id: "5.4.1-elevator"
+    task: 1
+    kind: realtime
+    scenario: homing
+    title: {en: "Same as before: elevator homing (1.4's check)", he: "כמו קודם: ה־homing של המעלית (הבדיקה של 1.4)"}
+    unit: m
+    comparator: "<="
+    limit: 0.01
+    hidden: true
+    graph: {keys: [World/Elevator/HeightMeters, Elevator/HeightMeters]}
+    whereToLook:
+      en: "`World/Elevator/HeightMeters` at the high goal after homing: the same check as 1.4's, after the upgrade."
+      he: "‏`World/Elevator/HeightMeters` ביעד הגבוה אחרי ה־homing: אותה בדיקה כמו של 1.4, אחרי השדרוג."
+    hints:
+      - en: "The elevator passed this before the upgrade. What changed on its path from code to motor?"
+        he: "המעלית עברה את זה לפני השדרוג. מה השתנה בדרך שלה מהקוד למנוע?"
+      - en: "Compare the run's log with one from before the upgrade, key by key, around homing."
+        he: "השוו את הלוג של ההרצה ללוג מלפני השדרוג, מפתח אחרי מפתח, סביב ה־homing."
+      - en: "Read the chapter page's section on proving nothing changed."
+        he: "קראו בעמוד הפרק את החלק על להוכיח ששום דבר לא השתנה."
+        link: "chapters/ch5_4.md#prove-nothing-changed"
+    patterns: {}
+  - id: "5.4.1-shot"
+    task: 1
+    kind: realtime
+    scenario: shoot
+    title: {en: "Same as before: the flywheel spin-up (5.1's check)", he: "כמו קודם: ההאצה של גלגל התנופה (הבדיקה של 5.1)"}
+    unit: s
+    comparator: "<="
+    limit: 2.0
+    hidden: true
+    graph: {keys: [World/Shooter/VelocityRps, Shooter/VelocityRpm]}
+    whereToLook:
+      en: "`World/Shooter/VelocityRps` against the shot table in each shot: the same check as 5.1's, after the upgrade."
+      he: "‏`World/Shooter/VelocityRps` מול טבלת הירי בכל ירייה: אותה בדיקה כמו של 5.1, אחרי השדרוג."
+    hints:
+      - en: "The flywheel passed this before the upgrade. Did its configuration or its control request change?"
+        he: "גלגל התנופה עבר את זה לפני השדרוג. האם ההגדרות שלו או בקשת השליטה שלו השתנו?"
+      - en: "Compare the run's log with one from before the upgrade, around the first shot."
+        he: "השוו את הלוג של ההרצה ללוג מלפני השדרוג, סביב הירייה הראשונה."
+      - en: "Read the chapter page's section on proving nothing changed."
+        he: "קראו בעמוד הפרק את החלק על להוכיח ששום דבר לא השתנה."
+        link: "chapters/ch5_4.md#prove-nothing-changed"
+    patterns:
+      no-gains: {en: "The flywheel never spins up: its configuration never reaches the motor.", he: "גלגל התנופה אף פעם לא מסתובב: ההגדרות שלו לא מגיעות למנוע."}
+proof:
+  task: 1
+  needsGraph: false
+  rubric:
+    en: "1. Does the proof list what broke in the upgrade, file by file, and show that every fix is inside the IO layer? 2. Does the text say how you know behavior didn't change (which checks, which logs compared), not just that it compiles? 3. Is anything left unexplained, such as a deprecation warning still in the build or a release-note change you didn't act on?"
+    he: "1. האם ההוכחה מפרטת מה נשבר בשדרוג, קובץ אחרי קובץ, ומראה שכל תיקון נמצא בתוך שכבת ה־IO? 2. האם הטקסט אומר איך אתם יודעים שההתנהגות לא השתנתה (אילו בדיקות, אילו לוגים הושוו), ולא רק שזה מתקמפל? 3. האם נשאר משהו לא מוסבר, כמו אזהרת deprecation שעדיין בבנייה או שינוי בהערות השחרור שלא טיפלתם בו?"
+summary:
+  en: "You proved the robot moved to the season's libraries without changing what it does: every break was fixed inside the IO seam, and the same scenarios pass as before."
+  he: "הוכחתם שהרובוט עבר לספריות של העונה בלי לשנות את מה שהוא עושה: כל שבירה תוקנה בתוך שכבת ה־IO, ואותם תרחישים עוברים כמו קודם."
+reviewChecklist:
+  - {en: "Are the vendordep files the kit's whole files, not hand-edited version lines?", he: "האם קובצי ה־vendordep הם הקבצים השלמים מהערכה, ולא שורות גרסה שנערכו ביד?"}
+  - {en: "Is every fix for a renamed or removed API inside an IO class?", he: "האם כל תיקון ל־API ששמו שונה או שהוסר נמצא בתוך מחלקת IO?"}
+  - {en: "Are deprecation warnings fixed now rather than left for next season?", he: "האם אזהרות deprecation תוקנו עכשיו ולא נשארו לעונה הבאה?"}
+  - {en: "Was the upgrade one commit (or a few) that is easy to revert?", he: "האם השדרוג היה קומיט אחד (או כמה) שקל לעשות לו revert?"}
+# LIMITS: 5.4.1-arm/-elevator/-shot keep the limits of the checks they re-run (1.3.2-sim, 1.4.4-home,
+# 5.1.3-shot, which is 2.0 s on main): "the same checks pass after the upgrade" means the same bar,
+# not a tighter one. The arm and homing scenarios are this chapter's own since the move to main
+# (1.2's test-angle buttons are the superstructure's from 2.4 on, and the interlock refuses 1.4's
+# homing with the arm up): see Scenarios.java.
+# Calibration (calibration.json, GitHub runners, on the DRAFT base: redo on the end of M4): ref arm 0.28 / shot 0.55-0.57 / elevator 0.00014,
+# wrongs 92 deg (lost-motion-magic), 1 (hand-edited-vendordep, seam-leak). One of 6 reference
+# elevator runs measured 0.6 m (rerun 0.00014 m, "unsure"): 1.4's homing scenario gives homing a
+# fixed 4.6-5.4 s before pressing "high"; most likely a loaded runner needed longer (1.4 to check).
+calibration: {seeds: [1001, 1002, 1003]}

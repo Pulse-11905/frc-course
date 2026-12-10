@@ -66,6 +66,7 @@ World w = World.builder()            // RobotSpec.course() by default
     .driveOptions(o -> o.bumps(4, 0.5).gyroDriftDegPerMin(0.3))   // v3 extras, all off by default
     .vision(true)                    // 4.1+: the cameras (needs the photonlib vendordep)
     .canIdRemap(23, 24)              // 5.3: "the roller is really wired to 24"
+    .sensorDeadAtBoot(22)            // 5.3: the arm's CANcoder keeps its power-on reading
     .build();
 w.makeCurrent();                     // CourseHooks logs World.current() under World/...
 w.start();                           // real time; stepped: w.step(0.02)
@@ -172,7 +173,8 @@ goal. Calibrated so the spec's shots (low 0.20 m / 3200 rpm, high 0.60 m / 4200 
 `SensorDead(canId)` (CANcoder 22 or CANrange 42), `RangeNoise(stdM, flicker)`, `PieceDrop()`,
 `PieceJam()`, `IndexerJam()`, `ArmDisturbance(torqueNm, seconds)`, `Bump(speedMps, directionDeg,
 spinDegPerSec)` (drive), `VisionBadFrames(kind, camera, fraction)`, `CameraDead(camera)` (vision;
-see the v3/v4 sections). Wiring faults (5.3) are a builder option: `canIdRemap(robotId, wiredId)`.
+see the v3/v4 sections). Wiring faults (5.3) are a builder option: `canIdRemap(robotId, wiredId)`;
+so is a sensor that dies at power-on, `sensorDeadAtBoot(canId)` (it keeps its first, boot reading).
 
 `:world:test` extracts WPILib's, OpenCV's and photontargeting's desktop natives
 (`extractTestNatives`) like GradleRIO's test task does: maple-sim touches NetworkTables and the

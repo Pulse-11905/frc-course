@@ -1,0 +1,2 @@
+fails: ["5.4.1-seam"]
+pattern: leak
