@@ -1,0 +1,4 @@
+# The tracker's HELD state only ends by feeding: a dropped ball stays "held", and the shoot command
+# trusts it and spins up for nothing.
+fails: ["2.3.3-safe", "2.3.3-logged"]
+pattern: out-of-step

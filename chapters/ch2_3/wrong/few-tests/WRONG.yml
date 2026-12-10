@@ -1,0 +1,3 @@
+# Only two tests (the normal cycle and a drop): no timeout and no flickering-sensor test.
+fails: ["2.3.4-tests"]
+pattern: too-few-tests

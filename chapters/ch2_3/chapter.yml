@@ -1,0 +1,149 @@
+# Chapter 2.3: Game-piece state + tests. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# Stepped, with the noisy sensor (taught in 2.2) and the drop / jam faults (world v2) that start
+# here. Two source-only contract checks: the enum and the record (task 2), and the student's own
+# tests (task 4). The tests themselves run in the student's CI build (`./gradlew build` runs
+# `test`): a failing test fails the build, so "the tests pass on their code" is the build check.
+# Limits from calibration (GitHub run 48537391733): safe 0.2 s (ref 0.10-0.12 s, the sensor's debounce;
+# wrongs 0.94-1.2 s), logged 0.2 s (ref 0, no-drop-detect >= 1.24 s).
+# Task 5 (the teammate's breaking change) is graded by its PR checkboxes: the grader can't yet run
+# the student's tests against planted copies (open item, see the docs page).
+id: "2.3"
+folder: ch2_3
+title: {en: "Game-piece state + tests", he: "מצב פריט המשחק + בדיקות"}
+hours: 2
+phase: 2
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/gamepiece/**
+  - src/main/java/frc/robot/commands/Scoring.java
+  - src/main/java/frc/robot/RobotContainer.java
+  - src/test/java/frc/robot/gamepiece/**
+proofKeys: [GamePiece/State, World/GamePiece/State, Indexer/HasPiece, World/Shooter/CurrentAmps, World/Indexer/VelocityRps]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "Feel it: the ball slips out", he: "להרגיש: הכדור מחליק החוצה"}
+    pain: true
+    painCheckboxes:
+      - {id: air, en: "with the ball gone, the shoot command still spun up, raised the elevator and fed nothing", he: "כשהכדור כבר לא שם, פקודת הירי עדיין האיצה, הרימה את המעלית והזינה כלום", required: true}
+      - {id: nobody-knows, en: "nothing in the code knows where the ball is between commands", he: "שום דבר בקוד לא יודע איפה הכדור בין פקודות", required: true}
+      - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
+  - n: 2
+    title: {en: "Java: enums with data and records", he: "ג'אווה: enums עם נתונים ו־records"}
+  - n: 3
+    title: {en: "The state machine", he: "מכונת המצבים"}
+  - n: 4
+    title: {en: "Tests on simulated time", he: "בדיקות על זמן מדומה"}
+  - n: 5
+    title: {en: "Feel it, part 2: a teammate's change", he: "להרגיש, חלק 2: שינוי של חבר צוות"}
+    pain: true
+    painCheckboxes:
+      - {id: caught, en: "with the teammate's GamePieceTracker, at least one of my tests failed", he: "עם ה־GamePieceTracker של חבר הצוות, לפחות אחת הבדיקות שלי נכשלה", required: true}
+      - {id: which, en: "I wrote which test failed and what the teammate's change broke", he: "כתבתי איזו בדיקה נכשלה ומה השינוי של חבר הצוות שבר", required: true}
+      - {id: restored, en: "I put my own tracker back and the tests pass again", he: "החזרתי את ה־tracker שלי והבדיקות עוברות שוב", required: true}
+checks:
+  - id: "2.3.2-types"
+    task: 2
+    kind: contract
+    title: {en: "The GamePiece enum and the ShotSetpoint record exist", he: "ה־enum ‏GamePiece וה־record ‏ShotSetpoint קיימים"}
+    unit: missing
+    comparator: "<="
+    limit: 0
+    hidden: true
+    whereToLook:
+      en: "Your `src/main/java` files: an `enum GamePiece` with the constants `NONE`, `INTAKING`, `HELD`, `FEEDING`, and a `record ShotSetpoint(...)`."
+      he: "הקבצים שלכם ב־`src/main/java`: ‏`enum GamePiece` עם הקבועים `NONE`, `INTAKING`, `HELD`, `FEEDING`, ו־`record ShotSetpoint(...)`."
+    hints:
+      - en: "Which values can 'where is the ball' take, and is that list ever going to change while the robot runs?"
+        he: "אילו ערכים יכולים להיות ל'איפה הכדור', והאם הרשימה הזאת תשתנה אי פעם בזמן שהרובוט רץ?"
+      - en: "A fixed list of named values is an enum; two numbers that always travel together are a record."
+        he: "רשימה קבועה של ערכים עם שמות היא enum; שני מספרים שתמיד הולכים יחד הם record."
+      - en: "Read the chapter page's Java primers."
+        he: "קראו בעמוד הפרק את הפרימרים של ג'אווה."
+        link: "chapters/ch2_3.md#java-enums"
+    patterns:
+      missing-types: {en: "The enum or the record isn't there under those exact names (the console note says which).", he: "ה־enum או ה־record לא קיימים בשמות האלה בדיוק (ההערה בקונסול אומרת מה חסר)."}
+  - id: "2.3.3-safe"
+    task: 3
+    kind: stepped
+    scenario: faults
+    title: {en: "Nothing runs for a ball that isn't there", he: "שום דבר לא רץ בשביל כדור שלא קיים"}
+    unit: s
+    comparator: "<="
+    limit: 0.2
+    hidden: true
+    graph: {keys: [World/GamePiece/State, World/Shooter/CurrentAmps, World/Indexer/VelocityRps, World/Elevator/HeightMeters]}
+    whereToLook:
+      en: "The shaded part: `World/GamePiece/State` is 0 (no ball) while `World/Shooter/CurrentAmps` or `World/Indexer/VelocityRps` says the shooter or the indexer is still working. The run has a normal cycle first, then a drop while holding, a drop during the spin-up, and a jam."
+      he: "החלק הצבוע: `World/GamePiece/State` הוא 0 (אין כדור) בזמן ש־`World/Shooter/CurrentAmps` או `World/Indexer/VelocityRps` אומרים שהשוגר או ה־indexer עדיין עובדים. בריצה יש קודם מחזור רגיל, ואז נפילה בזמן החזקה, נפילה בזמן ההאצה, ותקיעה."
+    hints:
+      - en: "When the driver pulls the shoot trigger, what does the shoot command know about the ball? And a second later?"
+        he: "כשהנהג לוחץ על הדק הירי, מה פקודת הירי יודעת על הכדור? ושנייה אחר כך?"
+      - en: "Keep one object that knows where the ball is, moved only by the sensor and by timeouts. Let the commands ask it before they start, and stop when it changes its mind."
+        he: "תחזיקו אובייקט אחד שיודע איפה הכדור, שזז רק לפי החיישן ולפי זמנים קצובים. תנו לפקודות לשאול אותו לפני שהן מתחילות, ולעצור כשהוא משנה את דעתו."
+      - en: "Read the chapter page's section on the state machine."
+        he: "קראו בעמוד הפרק את החלק על מכונת המצבים."
+        link: "chapters/ch2_3.md#state-machine"
+    patterns:
+      no-normal-shot: {en: "The normal cycle (intake, then shoot) didn't score, so the faults can't be judged: is the state machine too careful to ever shoot?", he: "המחזור הרגיל (איסוף, ואז ירי) לא הבקיע, אז אי אפשר לשפוט את התקלות: האם מכונת המצבים זהירה מכדי לירות אי פעם?"}
+      acts-without-ball: {en: "The shooter or the indexer kept working with no ball in the robot: the shoot command doesn't know, or doesn't ask, where the ball is.", he: "השוגר או ה־indexer המשיכו לעבוד בלי כדור ברובוט: פקודת הירי לא יודעת, או לא שואלת, איפה הכדור."}
+  - id: "2.3.3-logged"
+    task: 3
+    kind: stepped
+    scenario: faults
+    title: {en: "The logged state follows the ball", he: "המצב בלוג עוקב אחרי הכדור"}
+    unit: s
+    comparator: "<="
+    limit: 0.2
+    hidden: true
+    graph: {keys: [GamePiece/State, World/GamePiece/State]}
+    whereToLook:
+      en: "`GamePiece/State` (yours: HELD or FEEDING = the ball is in the robot) against `World/GamePiece/State` (2 = held) over the whole run. The shaded part is where they disagree for longer than the sensor's debounce."
+      he: "`GamePiece/State` (שלכם: HELD או FEEDING = הכדור ברובוט) מול `World/GamePiece/State` (2 = מוחזק) לאורך כל הריצה. החלק הצבוע הוא איפה שהם לא מסכימים יותר זמן מה־debounce של החיישן."
+    hints:
+      - en: "In the shaded part, what did the sensor say, and what did your state machine decide?"
+        he: "בחלק הצבוע, מה החיישן אמר, ומה מכונת המצבים שלכם החליטה?"
+      - en: "Every state should list every way out of it: the sensor, a command starting, a timeout. A ball can leave a state without anyone asking."
+        he: "כל מצב צריך לפרט כל דרך לצאת ממנו: החיישן, פקודה שמתחילה, זמן קצוב. כדור יכול לעזוב מצב בלי שאף אחד ביקש."
+      - en: "Read the chapter page's section on the state machine."
+        he: "קראו בעמוד הפרק את החלק על מכונת המצבים."
+        link: "chapters/ch2_3.md#state-machine"
+    patterns:
+      not-logged: {en: "GamePiece/State isn't in the log: log the state every loop under that key.", he: "‏`GamePiece/State` לא נמצא בלוג: רשמו את המצב בכל לולאה תחת המפתח הזה."}
+      out-of-step: {en: "Your logged state says the ball is somewhere it isn't, for longer than a debounce.", he: "המצב שלכם בלוג אומר שהכדור במקום שהוא לא נמצא בו, יותר זמן מ־debounce."}
+  - id: "2.3.4-tests"
+    task: 4
+    kind: contract
+    title: {en: "Your tests for the state machine", he: "הבדיקות שלכם למכונת המצבים"}
+    unit: tests
+    comparator: ">="
+    limit: 4
+    hidden: true
+    whereToLook:
+      en: "`@Test` methods in your `src/test/java` files that use `GamePieceTracker`."
+      he: "מתודות `@Test` בקבצים שלכם ב־`src/test/java` שמשתמשים ב־`GamePieceTracker`."
+    hints:
+      - en: "Which stories can the ball live through: the good one, and which bad ones?"
+        he: "אילו סיפורים הכדור יכול לעבור: הטוב, ואילו רעים?"
+      - en: "One test per story: a normal cycle, a drop, a timeout, a flickering sensor. Each sets the fake sensor, runs loops on simulated time, and checks the state."
+        he: "בדיקה אחת לכל סיפור: מחזור רגיל, נפילה, זמן קצוב, חיישן מהבהב. כל אחת קובעת את החיישן המזויף, מריצה לולאות על זמן מדומה, ובודקת את המצב."
+      - en: "Read the chapter page's section on tests with simulated time."
+        he: "קראו בעמוד הפרק את החלק על בדיקות עם זמן מדומה."
+        link: "chapters/ch2_3.md#sim-time-tests"
+    patterns:
+      too-few-tests: {en: "Fewer than four tests use GamePieceTracker.", he: "פחות מארבע בדיקות משתמשות ב־`GamePieceTracker`."}
+proof:
+  task: 3
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show your logged state against the true ball state through the faults run, with the shooter and the indexer? 2. Does the text say how each fault is detected (which input, which timeout) and why the robot ends safe after it (the cause, not just 'it works')? 3. Is anything left unexplained, for example the lag between a drop and your state changing?"
+    he: "1. האם הגרף מראה את המצב שלכם בלוג מול המצב האמיתי של הכדור לאורך ריצת התקלות, עם השוגר וה־indexer? 2. האם הטקסט אומר איך כל תקלה מזוהה (איזה קלט, איזה זמן קצוב) ולמה הרובוט מסיים בטוח אחריה (הסיבה, לא רק 'זה עובד')? 3. האם נשאר משהו לא מוסבר, למשל העיכוב בין נפילה לשינוי במצב שלכם?"
+summary:
+  en: "You proved the robot always knows where the ball is, stops at once when it isn't where the robot expected, logs it, and that your own tests catch a teammate's change that breaks it."
+  he: "הוכחתם שהרובוט תמיד יודע איפה הכדור, עוצר מיד כשהוא לא איפה שהרובוט ציפה, רושם את זה בלוג, ושהבדיקות שלכם תופסות שינוי של חבר צוות ששובר את זה."
+reviewChecklist:
+  - {en: "Does every state list all its ways out, including a timeout where it should end by itself?", he: "האם כל מצב מפרט את כל הדרכים לצאת ממנו, כולל זמן קצוב איפה שהוא אמור להסתיים לבד?"}
+  - {en: "Is the state changed in one place only (the state machine), never by the commands directly?", he: "האם המצב משתנה במקום אחד בלבד (מכונת המצבים), ואף פעם לא ישירות על ידי הפקודות?"}
+  - {en: "Does each test tell one story, with a name that says which?", he: "האם כל בדיקה מספרת סיפור אחד, עם שם שאומר איזה?"}
+  - {en: "Are the enum's data and the record's fields named with units?", he: "האם לנתונים של ה־enum ולשדות של ה־record יש שמות עם יחידות?"}
+calibration: {seeds: [1001, 1002, 1003]}
