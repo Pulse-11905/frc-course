@@ -127,6 +127,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: 6    # the org has ~20 concurrent jobs, shared by every author's runs
       matrix:
         chapter: ${{ fromJSON(needs.plan.outputs.chapters) }}
     env:
@@ -192,6 +193,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: 6    # the org has ~20 concurrent jobs, shared by every author's runs
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
