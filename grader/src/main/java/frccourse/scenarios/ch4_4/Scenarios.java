@@ -30,7 +30,8 @@ import java.util.Set;
  * Chapter 4.4 (Autonomous): PathPlanner autos, named commands, a safe default with an alert, the
  * alliance flip. Real time, vision on, the robot placed off its intended start pose ({@code
  * startPoseNoise}, from this chapter on), the pickup zone real ({@code inPickupZone(null)}). Every
- * run first homes the elevator in teleop ({@link Phase2#home}), then disables: the pre-match routine.
+ * run first homes the elevator in teleop ({@link Phase2#startSafe}: arm down, home, stow), then
+ * disables: the pre-match routine.
  *
  * <ul>
  *   <li>{@code auto}: blue. Disabled with nothing chosen for 1 s, then "Two Piece" is chosen on the
@@ -102,11 +103,11 @@ public final class Scenarios implements ChapterScenarios {
   static void script(DsScript ds, boolean red, String choice, double autoS) {
     // the alliance, explicitly (the simulated DS's own default isn't blue)
     ds.world(red ? "red alliance" : "blue alliance", w -> alliance(red));
-    // Before the match, as the pre-match routine would: the elevator homed (operator X in teleop,
-    // chapter 1.4). The autos' intake and shots move it through the student's superstructure,
-    // which refuses to move an elevator that isn't homed.
-    ds.waitS(0.5).enable().waitS(0.3);
-    Phase2.home(ds);
+    // Before the match, as the pre-match routine would: the elevator homed in teleop (the arm down
+    // first: the interlock refuses homing under a raised arm), then stowed. The autos' intake and
+    // shots move it through the student's superstructure, which refuses an un-homed elevator.
+    ds.waitS(0.5);
+    Phase2.startSafe(ds);
     ds.disable().waitS(0.5);
     // disabled with nothing chosen, as the robot sits on the field before the match
     ds.waitS(1.0).world("read the alerts", w -> alertsWithNothing = alerts());

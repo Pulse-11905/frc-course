@@ -47,9 +47,9 @@ import java.util.regex.Pattern;
  * Hidden variations: the five distances and bearings, which way and how far the robot is turned.
  *
  * <p>The shots are Phase 2's: the student's intake (driver left trigger) and {@code Scoring} shot
- * through the superstructure, so every run first homes the elevator (operator X, {@link
- * Phase2#home}); an elevator that isn't homed refuses to move and the shot would leave from the
- * bottom.
+ * through the superstructure, so every run starts as Phase 2's do ({@link Phase2#startSafe}: arm
+ * down, home the elevator, stow): an elevator that isn't homed refuses to move and the shot would
+ * leave from the bottom, and the interlock refuses homing while the arm is up.
  */
 public final class Scenarios implements ChapterScenarios {
   static final Translation2d GOAL = new Translation2d(0.0, 3.0);
@@ -119,8 +119,7 @@ public final class Scenarios implements ChapterScenarios {
                           .startPose(at[0]))
               .script(
                   ds -> {
-                    ds.enable().waitS(0.5);
-                    Phase2.home(ds);
+                    Phase2.startSafe(ds);
                     ds.waitS(0.5);
                     for (int i = 0; i < SHOTS; i++) {
                       final int n = i;
@@ -170,8 +169,7 @@ public final class Scenarios implements ChapterScenarios {
                           .startPose(new Pose2d(x, 3.0, Rotation2d.k180deg)))
               .script(
                   ds -> {
-                    ds.enable().waitS(0.5);
-                    Phase2.home(ds);
+                    Phase2.startSafe(ds);
                     sweep(ds.mark("sweep"))
                         .waitUntil(SWEEP_SHOTS + " shots", w -> w.pieces().shots() >= SWEEP_SHOTS, 120)
                         .waitS(0.5)
@@ -195,8 +193,7 @@ public final class Scenarios implements ChapterScenarios {
                           .startPose(new Pose2d(SWEEP_FIRST_M, 3.0, Rotation2d.k180deg)))
               .script(
                   ds -> {
-                    ds.enable().waitS(0.5);
-                    Phase2.home(ds);
+                    Phase2.startSafe(ds);
                     for (int i = 0; i < SWEEP_DISTANCES; i++) {
                       final double x = SWEEP_FIRST_M + i * SWEEP_STEP_M;
                       if (i > 0) {

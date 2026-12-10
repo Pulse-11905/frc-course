@@ -93,10 +93,11 @@ public final class Scenarios implements ChapterScenarios {
               ds.world("blue alliance", w -> blue());
               ds.world("choose " + AUTO, w -> choose(AUTO));
               if (kind != null) ds.fault(new Fault.VisionBadFrames(kind, null, 0.2));
-              // Before the match, as the pre-match routine would: the elevator homed (operator X,
-              // chapter 1.4): the superstructure refuses to move an elevator that isn't homed
-              ds.waitS(0.5).enable().waitS(0.3);
-              Phase2.home(ds);
+              // Before the match, as the pre-match routine would: arm down, the elevator homed
+              // (operator X), stowed (Phase2.startSafe): the superstructure refuses to move an
+              // elevator that isn't homed, and the interlock refuses homing under a raised arm
+              ds.waitS(0.5);
+              Phase2.startSafe(ds);
               ds.disable().waitS(1.0).enableAutonomous().mark("auto").waitS(AUTO_S).mark("end").disable().waitS(0.3);
             });
   }
