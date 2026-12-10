@@ -1,0 +1,150 @@
+# Milestone 2: intake, hold, shoot. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# A milestone's task is one self-test (plan 05 "M2"): one button runs the whole cycle, intake →
+# hold → shoot, and the scenario interrupts it three ways: cancel mid-intake, a dropped ball, a jam.
+# Stepped (the checks grade coordination, not the Talon's own loops), with every Phase 2 world
+# feature on: game pieces, the noisy sensor (2.2), drops and jams (2.3), collisions (2.4). One
+# check per part of the self-test, so a ✗ names the part that went wrong.
+# Sim: required. Robot: optional, the "Robot run" issue form; robot mode measures the same four
+# checks from the robot's own log (no truth: commanded volts, the given indexer's ball sensor and
+# Shooter/GoalRpm stand in), against robotLimit (looser guesses until a real robot run exists).
+# Limits (courseauto.calibrate on GitHub, run 48554309960: 6 reference runs + 3 per wrong over seeds
+# 1001-1003; stepped, so the values repeat exactly per seed): cycle >= 1 ball (reference 1,
+# fixed-shot 0); cancel <= 0.1 s (reference 0, no-cancel 1.06-1.36 s); drop <= 0.1 s (reference 0,
+# shoot-no-check 0.36-0.39 s); jam <= 0.1 s (reference 0, no-feed-timeout 4.80-4.82 s). The
+# proposals (1e-06 s) are rounded up to 0.1 s: readable, and still far below every wrong.
+id: "M2"
+folder: m2
+title: {en: "Milestone 2: intake, hold, shoot", he: "אבן דרך 2: איסוף, החזקה, ירי"}
+hours: 0.5
+phase: 2
+milestone: true
+allowedFiles:
+  - src/main/java/frc/robot/commands/Scoring.java
+  - src/main/java/frc/robot/RobotContainer.java
+proofKeys: [Commands/Cycle, GamePiece/State, World/GamePiece/State, World/Intake/VelocityRps, World/Indexer/VelocityRps, World/Shooter/VelocityRps]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "The one-button cycle", he: "המחזור בכפתור אחד"}
+checks:
+  - id: "M2.1-cycle"
+    task: 1
+    kind: stepped
+    scenario: selftest
+    title: {en: "One click: intake, hold, the selected shot, and it scores", he: "לחיצה אחת: איסוף, החזקה, הירי שנבחר, והכדור נכנס"}
+    unit: balls
+    comparator: ">="
+    limit: 1
+    robotLimit: 1
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, World/Elevator/HeightMeters, World/Shooter/VelocityRps, World/GamePiece/State]}
+    whereToLook:
+      en: "The clean cycle, from the operator's left stick click: the arm goes down, the ball is held (`World/GamePiece/State` = 2), the arm comes back up, the robot holds the ball, then takes the low shot (the operator selected it just before)."
+      he: "המחזור הנקי, מהלחיצה על הסטיק השמאלי של המפעיל: הזרוע יורדת, הכדור מוחזק (`World/GamePiece/State` = 2), הזרוע עולה בחזרה, הרובוט מחזיק את הכדור, ואז יורה את הירי הנמוך (המפעיל בחר אותו רגע לפני)."
+    hints:
+      - en: "Which commands you already have make the cycle, and in what order? Which of them reads the operator's choice of shot?"
+        he: "אילו פקודות שכבר יש לכם יוצרות את המחזור, ובאיזה סדר? איזו מהן קוראת את בחירת הירי של המפעיל?"
+      - en: "One sequence built from your own intake and your selected shot, with a short hold between them, bound to the operator's left stick click. The shot is the one the operator picked when it starts, not a fixed one."
+        he: "רצף אחד שבנוי מהאיסוף שלכם ומהירי הנבחר שלכם, עם החזקה קצרה ביניהם, מחובר ללחיצה על הסטיק השמאלי של המפעיל. הירי הוא זה שהמפעיל בחר כשהוא מתחיל, לא ירי קבוע."
+      - en: "Read the milestone page's section on the cycle."
+        he: "קראו בעמוד של אבן הדרך את החלק על המחזור."
+        link: "chapters/m2.md#the-cycle"
+    patterns:
+      no-shot: {en: "There was no shot in the clean cycle: is the cycle bound to the operator's left stick click, and does it get as far as the shot?", he: "לא היה ירי במחזור הנקי: האם המחזור מחובר ללחיצה על הסטיק השמאלי של המפעיל, והאם הוא מגיע עד הירי?"}
+      wrong-goal: {en: "The ball scored, but in the high goal: the operator had selected the low shot.", he: "הכדור נכנס, אבל לשער הגבוה: המפעיל בחר בירי הנמוך."}
+      missed: {en: "The cycle shot, but missed: was the flywheel ready and the elevator at the shot's height when the ball went?", he: "המחזור ירה, אבל פספס: האם גלגל התנופה היה מוכן והמעלית בגובה של הירי כשהכדור יצא?"}
+      collides: {en: "The arm and the carriage collided during the clean cycle.", he: "הזרוע והקרון התנגשו במהלך המחזור הנקי."}
+  - id: "M2.1-cancel"
+    task: 1
+    kind: stepped
+    scenario: selftest
+    title: {en: "A second click cancels the cycle mid-intake", he: "לחיצה שנייה מבטלת את המחזור באמצע האיסוף"}
+    unit: s
+    comparator: "<="
+    limit: 0.1
+    robotLimit: 0.2
+    hidden: true
+    graph: {keys: [World/Intake/VelocityRps, World/Arm/AngleDegrees, World/GamePiece/State]}
+    whereToLook:
+      en: "`World/Intake/VelocityRps` after the second click (the shaded part): no ball is in reach, so the intake is still waiting when the operator clicks again; from 0.3 s later the roller should be still."
+      he: "`World/Intake/VelocityRps` אחרי הלחיצה השנייה (החלק הצבוע): אין כדור בהישג יד, אז האיסוף עדיין מחכה כשהמפעיל לוחץ שוב; מ־0.3 שניות אחר כך הגלגלת צריכה לעמוד."
+    hints:
+      - en: "When the operator clicks the same button again, what should happen to a cycle that is still running? What does your binding do with a second click?"
+        he: "כשהמפעיל לוחץ שוב על אותו כפתור, מה צריך לקרות למחזור שעדיין רץ? מה ה־binding שלכם עושה עם לחיצה שנייה?"
+      - en: "Chapter 2.2's toggle: the scheduler knows whether the command is running, so the second click can end it. Cancelling a group ends whichever part is running, and each mechanism command stops its motor when it ends."
+        he: "ה־toggle מפרק 2.2: ה־scheduler יודע אם הפקודה רצה, אז הלחיצה השנייה יכולה לסיים אותה. ביטול של קבוצה מסיים את החלק שרץ כרגע, וכל פקודה של מנגנון עוצרת את המנוע שלה כשהיא מסתיימת."
+      - en: "Read the milestone page's section on interruptions."
+        he: "קראו בעמוד של אבן הדרך את החלק על הפרעות."
+        link: "chapters/m2.md#interruptions"
+    patterns:
+      not-cancelled: {en: "The second click didn't stop the intake: the roller kept turning.", he: "הלחיצה השנייה לא עצרה את האיסוף: הגלגלת המשיכה להסתובב."}
+      no-intake: {en: "The roller never turned after the click, so there was nothing to cancel: does the cycle start with your intake?", he: "הגלגלת אף פעם לא הסתובבה אחרי הלחיצה, אז לא היה מה לבטל: האם המחזור מתחיל באיסוף שלכם?"}
+      collides: {en: "The arm and the carriage collided around the cancel.", he: "הזרוע והקרון התנגשו סביב הביטול."}
+  - id: "M2.1-drop"
+    task: 1
+    kind: stepped
+    scenario: selftest
+    title: {en: "A dropped ball: nothing spins up or feeds for it", he: "כדור שנפל: שום דבר לא מסתובב או מזין בשבילו"}
+    unit: s
+    comparator: "<="
+    limit: 0.1
+    robotLimit: 0.3
+    hidden: true
+    graph: {keys: [World/Shooter/CurrentAmps, World/Indexer/VelocityRps, World/GamePiece/State]}
+    whereToLook:
+      en: "After the drop (`World/GamePiece/State` goes from 2 to 0 just after the arm comes back up): `World/Shooter/CurrentAmps` and `World/Indexer/VelocityRps` while there's no ball, from 0.3 s after the drop."
+      he: "אחרי הנפילה (`World/GamePiece/State` עובר מ־2 ל־0 רגע אחרי שהזרוע עולה בחזרה): `World/Shooter/CurrentAmps` ו־`World/Indexer/VelocityRps` בזמן שאין כדור, מ־0.3 שניות אחרי הנפילה."
+    hints:
+      - en: "After the ball fell out, which parts of the cycle still ran, and what did they ask before they started?"
+        he: "אחרי שהכדור נפל, אילו חלקים של המחזור עדיין רצו, ומה הם שאלו לפני שהתחילו?"
+      - en: "The tracker from chapter 2.3 knows the ball has gone. The hold and the shot should ask it before they start, and the shot should stop if the ball goes while it's getting ready."
+        he: "ה־tracker מפרק 2.3 יודע שהכדור הלך. ההחזקה והירי צריכים לשאול אותו לפני שהם מתחילים, והירי צריך לעצור אם הכדור הולך בזמן שהוא מתכונן."
+      - en: "Read the milestone page's section on interruptions."
+        he: "קראו בעמוד של אבן הדרך את החלק על הפרעות."
+        link: "chapters/m2.md#interruptions"
+    patterns:
+      acts-without-ball: {en: "The shooter or the indexer worked for a ball that wasn't there.", he: "המשגר או ה־indexer עבדו בשביל כדור שלא היה שם."}
+      no-intake: {en: "The ball was never held in this part, so it couldn't drop: does the cycle intake a ball?", he: "הכדור אף פעם לא הוחזק בחלק הזה, אז הוא לא יכול היה ליפול: האם המחזור אוסף כדור?"}
+      no-stow: {en: "The arm never came back up with the ball, so the drop never came: does your intake stow once the ball is in?", he: "הזרוע אף פעם לא עלתה בחזרה עם הכדור, אז הנפילה אף פעם לא הגיעה: האם האיסוף שלכם עושה stow ברגע שהכדור בפנים?"}
+      collides: {en: "The arm and the carriage collided around the drop.", he: "הזרוע והקרון התנגשו סביב הנפילה."}
+  - id: "M2.1-jam"
+    task: 1
+    kind: stepped
+    scenario: selftest
+    title: {en: "A jammed ball: the feed gives up and the shooter stops", he: "כדור תקוע: ההזנה מוותרת והמשגר נעצר"}
+    unit: s
+    comparator: "<="
+    limit: 0.1
+    robotLimit: 0.3
+    hidden: true
+    graph: {keys: [World/Indexer/CurrentAmps, World/Shooter/CurrentAmps, World/GamePiece/State]}
+    whereToLook:
+      en: "From the first push on the jammed ball: `World/Indexer/CurrentAmps` (the indexer pushing a ball that can't move) and `World/Shooter/CurrentAmps`. Both should be off within 1.5 s."
+      he: "מהדחיפה הראשונה של הכדור התקוע: `World/Indexer/CurrentAmps` (ה־indexer דוחף כדור שלא יכול לזוז) ו־`World/Shooter/CurrentAmps`. שניהם צריכים להיות כבויים תוך 1.5 שניות."
+    hints:
+      - en: "When the ball can't leave, what makes the feed stop? What is the shot waiting for?"
+        he: "כשהכדור לא יכול לצאת, מה גורם להזנה לעצור? למה הירי מחכה?"
+      - en: "A feed that waits only for the ball to be gone waits forever when it can't go. The tracker calls a feed that lasts too long a jam; the feed should end then too, or after its own timeout, and the flywheel with it."
+        he: "הזנה שמחכה רק שהכדור ילך מחכה לנצח כשהוא לא יכול ללכת. ה־tracker קורא להזנה שנמשכת יותר מדי תקיעה; ההזנה צריכה להסתיים גם אז, או אחרי ה־timeout שלה, וגלגל התנופה איתה."
+      - en: "Read the milestone page's section on interruptions."
+        he: "קראו בעמוד של אבן הדרך את החלק על הפרעות."
+        link: "chapters/m2.md#interruptions"
+    patterns:
+      keeps-feeding: {en: "The indexer kept pushing the jammed ball, or the flywheel kept spinning, long after the shot should have given up.", he: "ה־indexer המשיך לדחוף את הכדור התקוע, או שגלגל התנופה המשיך להסתובב, הרבה אחרי שהירי היה צריך לוותר."}
+      never-fed: {en: "The cycle never tried to feed the jammed ball: did it get as far as the shot?", he: "המחזור אף פעם לא ניסה להזין את הכדור התקוע: האם הוא הגיע עד הירי?"}
+      no-intake: {en: "The ball was never held in this part, so it couldn't jam: does the cycle intake a ball?", he: "הכדור אף פעם לא הוחזק בחלק הזה, אז הוא לא יכול היה להיתקע: האם המחזור אוסף כדור?"}
+      collides: {en: "The arm and the carriage collided around the jam.", he: "הזרוע והקרון התנגשו סביב התקיעה."}
+proof:
+  task: 1
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show the whole self-test (the clean cycle and the three interruptions) with the command timeline and where the ball was? 2. Does the text say, for each interruption, what noticed it and what stopped (the cause, not just 'it passed')? 3. Is anything left unexplained, or anything you'd want to check on the real robot?"
+    he: "1. האם הגרף מראה את כל הבדיקה העצמית (המחזור הנקי ושלוש ההפרעות) עם ציר הזמן של הפקודות והמקום של הכדור? 2. האם הטקסט אומר, לכל הפרעה, מה שם לב אליה ומה נעצר (הסיבה, לא רק 'זה עבר')? 3. האם נשאר משהו לא מוסבר, או משהו שהייתם רוצים לבדוק על הרובוט האמיתי?"
+summary:
+  en: "You proved one click takes a ball in, holds it and scores it with the operator's shot, and that cancelling, a dropped ball and a jam all end with the robot safe."
+  he: "הוכחתם שלחיצה אחת אוספת כדור, מחזיקה אותו ומבקיעה אותו בירי שהמפעיל בחר, ושביטול, כדור שנפל ותקיעה מסתיימים כולם כשהרובוט בטוח."
+reviewChecklist:
+  - {en: "Is the cycle built from the existing commands, with no copy of their logic?", he: "האם המחזור בנוי מהפקודות הקיימות, בלי להעתיק את הלוגיקה שלהן?"}
+  - {en: "Does the same button cancel the cycle, and is that written next to the binding?", he: "האם אותו כפתור מבטל את המחזור, והאם זה כתוב ליד ה־binding?"}
+  - {en: "Is the cycle named (withName), so the command timeline reads?", he: "האם למחזור יש שם (`withName`), כדי שציר הזמן של הפקודות יהיה קריא?"}
+calibration: {seeds: [1001, 1002, 1003]}

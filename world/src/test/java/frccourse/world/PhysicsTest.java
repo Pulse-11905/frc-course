@@ -123,4 +123,18 @@ class PhysicsTest {
     w.loseEnergy(0.12);
     assertEquals(before * Math.sqrt(0.88), w.velocityRadPerSec(), 1e-9);
   }
+
+  @Test
+  void queuedEnergyLossAppliesOnTheNextStep() {
+    WheelPhysics w = new WheelPhysics(new WheelPhysics.Params(KRAKEN, 2, 1, 0.0032, 0.05, 0.00005));
+    double[] v = {10, 10};
+    for (int i = 0; i < 3000; i++) w.step(0.001, v);
+    double steady = w.velocityRadPerSec();
+    w.loseEnergyFromAnyThread(0.12);
+    assertEquals(steady, w.velocityRadPerSec(), 1e-12, "nothing changes before the next step");
+    w.step(0.000001, v);
+    assertEquals(steady * Math.sqrt(0.88), w.velocityRadPerSec(), 1e-3);
+    w.step(0.000001, v);
+    assertTrue(w.velocityRadPerSec() < steady * 0.95, "applied once, not undone");
+  }
 }

@@ -1,0 +1,4 @@
+# The burst bound (task 1) and nothing else: open-loop spinUp, and the given Burst that waits for
+# speed once and then feeds every ball straight after the previous one. The chapter's pain.
+fails: ["2.5.2-recovery", "2.5.3-gate", "2.5.4-burst"]
+pattern: slow-recovery

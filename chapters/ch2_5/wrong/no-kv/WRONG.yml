@@ -1,0 +1,4 @@
+# Velocity loop with kP and kS only, no kV: the loop needs a large error to make the voltage a speed
+# needs, so the flywheel settles far below its goal and is never ready.
+fails: ["2.5.2-recovery", "2.5.3-gate", "2.5.4-burst"]
+pattern: not-at-speed

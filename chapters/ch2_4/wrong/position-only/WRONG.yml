@@ -1,0 +1,4 @@
+# The interlock and the routes look only at where the arm and the carriage are now, not where they
+# are going: a direct "arm stow" while the carriage is on its way down to the low shot is allowed.
+fails: ["2.4.4-interlock"]
+pattern: collides

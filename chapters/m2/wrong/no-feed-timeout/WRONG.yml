@@ -1,0 +1,4 @@
+# The feed runs until the ball is gone, with no timeout: a jammed ball never goes, so the indexer
+# pushes and the flywheel spins until the end.
+fails: ["M2.1-jam"]
+pattern: keeps-feeding
