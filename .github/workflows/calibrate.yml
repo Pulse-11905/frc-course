@@ -200,7 +200,8 @@ jobs:
   decide:
     name: decide
     needs: [plan, runs]
-    if: always() && needs.plan.result == 'success'
+    # not after a cancel: a decision on missing first runs would start every remaining run
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -246,7 +247,7 @@ jobs:
   more:
     name: more ${{ matrix.key }}
     needs: [plan, decide]
-    if: always() && needs.decide.result == 'success' && needs.decide.outputs.shards != '[]'
+    if: ${{ !cancelled() && needs.decide.result == 'success' && needs.decide.outputs.shards != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
