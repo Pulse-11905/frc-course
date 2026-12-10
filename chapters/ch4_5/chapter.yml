@@ -7,8 +7,9 @@
 # slow-profile is 6.9 s and up. 4.5.3-gates is a count: its limit stays 0.
 # Built before Phases 1.5-3 existed; now on main's end of Phase 2 (+ 4.1-4.4). The shot is the
 # student's HighShot (4.3: Scoring.shoot with an alsoReady gate), the at-speed gate the shooter's
-# ready() (2.5); the limits above were calibrated on 4.3's stand-in shooter: recalibrate after the
-# Phase 3 rebase (chapters/.skip-unwritten leaves out 3.1-M3 until then).
+# ready() (2.5); the limits above were calibrated on 4.3's stand-in shooter; on main's end of M3 a
+# calibration run (48636777571) was OK with them; the next calibration happens on the 2027 port.
+# Auto-align stands down while automation (3.2) is off.
 # The button is the driver's POV right (held): the draft's driver Back is M1's self-test.
 id: "4.5"
 folder: ch4_5

@@ -13,13 +13,13 @@
 # 0.06-0.08 m from a reference at 0.04-0.07 m, but one proving run's hidden seed reached 0.096 m,
 # and shoot-from-anywhere lands at 0.10-0.11 m on it: a limit near there would make that wrong fail
 # tracking on some runs and not others).
-# Built before Phases 1.5-3 existed; now on main's end of Phase 2 (+ 4.1-4.5): AutoAlign and the
-# Intake/Shoot named commands are Phase 2's real intake and the student's HighShot (4.3). Still
-# uses 4.4's STAND-IN alliance helper (StandInAlliance) until Phase 3 lands (chapters/.skip-unwritten
-# leaves out 3.1-M3 until then). The limits above were calibrated on the stand-ins: recalibrate after
-# the Phase 3 rebase, and re-prove after any change to the 4.4/4.5 references (the reference
-# RobotContainer is 4.5's plus two lines: "AlignAndShoot" registered through PathPlannerSeam, and
-# the "Two Piece Vision" option).
+# Built before Phases 1.5-3 existed; now on main's end of M3 (+ 4.1-4.5): AutoAlign and the
+# Intake/Shoot named commands are Phase 2's real intake and the student's HighShot (4.3); the paths
+# flip with 3.1's AllianceFlip. The reference RobotContainer is 4.5's plus two lines ("AlignAndShoot"
+# registered through PathPlannerSeam, the "Two Piece Vision" option): re-prove after any change to
+# the 4.4/4.5 references. A calibration run on main's end of M3 (48636777571) had one reference run
+# score neither ball (1 of 7, re-run 0: unsure, not a fail); the scenarios then switched to 3.2's
+# hardened safe start. The next calibration happens on the 2027 port.
 id: M4
 folder: m4
 title: {en: "Milestone 4: two-piece auto with vision", he: "אבן דרך 4: אוטונומי של שני פריטים עם ראייה"}

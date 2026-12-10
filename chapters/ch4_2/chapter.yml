@@ -4,8 +4,8 @@
 # 6-51). 4.2.4-no-jumps keeps 0.12 m (calibration proposed 0.104: reference 0.058-0.089, but a
 # public prove run reached 0.099; the wrongs that should fail it are >= 0.26 m; no-distance-scaling,
 # which shouldn't, reaches ~0.11). The docs' grader-checks tables repeat them.
-# Built before Phases 1.5-3 existed; now stacked on main's end of Phase 2 + 4.1. Until Phase 3
-# lands, 3.1-M3 are left out of the assembly (chapters/.skip-unwritten). Re-prove after it.
+# Built before Phases 1.5-3 existed; now on main's end of M3 + 4.1 (proved there; a calibration run,
+# 48636777571, OK with these limits; the next calibration happens on the 2027 port).
 # Recalibrated on main's Phase 2 (run 48617019041, limits unchanged): no-jumps reference 0.07-0.08 m
 # (proposed 0.0925) vs no-off-field-rule 1.35-3.55 and no-stale-rule 0.24-0.26.
 id: "4.2"

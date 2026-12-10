@@ -6,14 +6,10 @@
 # Built before Phases 1.5-3 existed; now on main's end of Phase 2 (+ 4.1-4.3). The "Intake" /
 # "Shoot" named commands are Phase 2's real Scoring.intake and 4.3's ShootFromAnywhere through the
 # student's HighShot; the scenarios home the elevator before the match (teleop, operator X), as
-# M4's do. Limits calibrated on the stand-ins: recalibrate after the Phase 3 rebase.
-# STAND-INS until Phase 3 lands (chapters/.skip-unwritten leaves out 3.1-M3 until then):
-# - frc.robot.standin.StandInAlliance (materials) stands in for chapter 3.1's alliance helper
-#   (frc.robot.util.AllianceFlip.isRed): the reference passes StandInAlliance::isRed to
-#   PathPlannerSeam.configure; the integrator switches it to AllianceFlip::isRed and deletes it.
-# - materials replace Drive.java whole: the template's, with getChassisSpeeds() made public (the
-#   only change). The integrator merges it with Phase 3's Drive.java (3.3 replaces it too), or the
-#   template makes getChassisSpeeds() public and this file leaves the materials.
+# M4's do. Limits calibrated on the stand-ins; on main's end of M3 a calibration run (48636777571)
+# was OK with them; the next calibration happens on the 2027 port. The reference passes 3.1's
+# AllianceFlip::isRed to PathPlannerSeam.configure. The materials replace Drive.java whole: 3.3's
+# materials Drive with getChassisSpeeds() made public (the only change).
 id: "4.4"
 folder: ch4_4
 title: {en: Autonomous, he: "אוטונומי"}

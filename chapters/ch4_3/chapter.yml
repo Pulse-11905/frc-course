@@ -7,8 +7,9 @@
 # Built before Phases 1.5-3 existed; now on main's end of Phase 2. The shots are Phase 2's real
 # ones: the given HighShot (materials) is how Phase 4's commands ask for the high shot, and the
 # student makes one from their Scoring.shoot, which gains an `alsoReady` gate (4.5 uses it). The
-# limits above were calibrated on the stand-in shooter (frc.robot.standin, gone): recalibrate after
-# the Phase 3 rebase (chapters/.skip-unwritten leaves out 3.1-M3 until then).
+# limits above were calibrated on the stand-in shooter (frc.robot.standin, gone); on main's end of M3
+# a calibration run (48636777571) was OK with them. The next calibration happens on the 2027 port.
+# The aim stands down while automation (3.2) is off.
 # Bindings: driver POV left (held) = shoot from anywhere, operator POV up = the sweep (the
 # draft's driver right trigger and operator B are 2.1's shoot and shooter spin-up).
 id: "4.3"
