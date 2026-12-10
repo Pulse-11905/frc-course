@@ -345,20 +345,49 @@ def calibration_reports(course: Course, shards: list[dict], expected: list[dict]
                                            if r.get("graderVersion")), None),
                     "shardSecsMax": max(secs.get(cid) or [0]), "shardSecsSum": round(sum(secs.get(cid) or []), 1),
                     "runSecsMean": round(sum(seeds_runs) / len(seeds_runs), 1) if seeds_runs else None,
-                    "wrongFails": fails})
+                    "wrongFails": fails,
+                    "attempts": attempts(ch, states, fails)})
         out[cid] = rep
     return out
 
 
+def attempts(ch, states: dict[str, list], fails: dict[str, list[str]]) -> dict:
+    """Every measured value per check, including the grader's rerun of a real-time ✗ (``runs``):
+    the reported value is only the first attempt, and a rerun can land on the other side."""
+    def vals(runs: list, cid: str) -> list[float]:
+        out = []
+        for r in runs:
+            for c in r.get("checks") or []:
+                if c.get("id") == cid:
+                    out += [v for v in (c.get("runs") or [c.get("value")]) if _num(v)]
+        return out
+    res = {}
+    for c in ch.checks:
+        cid = c["id"]
+        res[cid] = {"reference": vals(states.get("reference", []), cid),
+                    "wrong": {w: vals(states.get(f"wrong:{w}", []), cid) for w, f in fails.items() if cid in f}}
+    return res
+
+
+def _st(vals: list[float]) -> dict:
+    return {"n": len(vals), "min": min(vals), "max": max(vals)} if vals else {"n": 0}
+
+
 def separation(course: Course, cid: str, rep: dict) -> list[dict]:
-    """Per numeric check: the plan-14 gate (a limit fits between every reference and every wrong run)."""
+    """Per numeric check: the plan-14 gate (a limit fits between every reference and every wrong run),
+    over every attempt (reruns included)."""
     ch = course.chapter(cid)
     rows = []
     for c in ch.checks:
         cr = rep["checks"].get(c["id"]) or {}
         comp, limit = c.get("comparator"), c.get("limit")
-        ref = cr.get("reference") or {}
-        wrongs = {w: s for w, s in (cr.get("wrong") or {}).items() if s.get("n")}
+        att = (rep.get("attempts") or {}).get(c["id"])
+        if att is not None:
+            ref = _st(att["reference"])
+            wrongs = {w: _st(v) for w, v in att["wrong"].items() if v}
+        else:
+            ref = cr.get("reference") or {}
+            wrongs = {w: s for w, s in (cr.get("wrong") or {}).items() if s.get("n")}
         upper = comp in ("<=", "<")
         row = {"id": c["id"], "kind": c.get("kind"), "comparator": comp, "limit": limit, "reference": ref,
                "wrong": wrongs, "proposedLimit": cr.get("proposedLimit"), "separable": None,
@@ -456,7 +485,8 @@ def render(meta: dict, plan: dict, proves: dict[str, dict], calib: dict[str, dic
                 ok = ok and gate
                 md += [f"### {cid}: real-time variation gate (plan 14) " + ("PASSED" if gate else "**FAILED**"), "",
                        f"{c['runs']} reference runs, {c['wrongRuns']} runs per wrong solution, hidden seeds "
-                       f"{c['seeds']}.", "",
+                       f"{c['seeds']}. Values are every attempt (n counts the grader's reruns of a real-time ✗ too).",
+                       "",
                        "| Check | kind | limit | reference min … max (n) | wrong min … max (n) | separable | gap "
                        "| current limit separates | proposed |",
                        "|---|---|---|---|---|---|---|---|---|"]
