@@ -28,6 +28,7 @@
         "worstGapMs": 4.1,
         "gapsOver": 0,
         "loopWorstGapMs": 0.0,
+        "phoenixWorstGapMs": 0.0,
         "thresholdMs": 60.0
       },
       "reason": null,
@@ -62,6 +63,7 @@
         "worstGapMs": 4.1,
         "gapsOver": 0,
         "loopWorstGapMs": 0.0,
+        "phoenixWorstGapMs": 0.0,
         "thresholdMs": 60.0
       },
       "reason": null,
@@ -93,6 +95,7 @@
         "worstGapMs": 251.9,
         "gapsOver": 3,
         "loopWorstGapMs": 271.0,
+        "phoenixWorstGapMs": 0.0,
         "thresholdMs": 60.0
       },
       "reason": "host stalled",
@@ -125,6 +128,7 @@
         "worstGapMs": 251.9,
         "gapsOver": 3,
         "loopWorstGapMs": 271.0,
+        "phoenixWorstGapMs": 0.0,
         "thresholdMs": 60.0
       },
       "reason": "host stalled",
@@ -157,6 +161,7 @@
         "worstGapMs": 251.9,
         "gapsOver": 3,
         "loopWorstGapMs": 271.0,
+        "phoenixWorstGapMs": 0.0,
         "thresholdMs": 60.0
       },
       "reason": "host stalled",
@@ -189,6 +194,7 @@
         "worstGapMs": 301.9,
         "gapsOver": 1,
         "loopWorstGapMs": 320.0,
+        "phoenixWorstGapMs": 0.0,
         "thresholdMs": 60.0
       },
       "reason": null,
@@ -214,7 +220,11 @@
     "thresholdMs": 60.0,
     "realtimeRuns": 6,
     "discardedRuns": 4,
-    "worstGapMs": 301.9
+    "worstGapMs": 301.9,
+    "cpus": 4,
+    "cpuMax": 1.0,
+    "cpuMean": 0.62,
+    "loadMax": 5.1
   },
   "durationSec": 212.6
 }

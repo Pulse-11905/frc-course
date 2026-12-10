@@ -18,6 +18,12 @@ import java.util.Map;
  *       comes more than {@link #THRESHOLD_MS} after it was due means the process didn't run: a
  *       host stall. Nothing the robot code does on its own thread stops this one, so a slow or
  *       blocking robot loop is never mistaken for a host stall (it stays the student's ✗);
+ *   <li><b>Phoenix's own simulator</b> (its device firmware and CAN frame threads, {@link
+ *       PhoenixWatch}): a stretch in which a Talon doesn't do what the robot last commanded it
+ *       (the device disabled, neutral, or its open-loop output frozen away from the command) for
+ *       more than {@link #THRESHOLD_MS} over a robot loop, while the robot is enabled and no fault
+ *       was injected on that motor, means the simulator's threads didn't run: a host stall too
+ *       (seen on GitHub with no robot-loop overrun and no lost physics time);
  *   <li><b>the robot loop</b> (20 ms, timed at the top of every {@code robotPeriodic} by the
  *       grader's {@code CourseHooks.loopHook}): recorded alongside, as the detail of what the
  *       pause did to the robot. A loop gap alone never discards a run.
@@ -25,8 +31,8 @@ import java.util.Map;
  *
  * A gap is <b>explained</b> (never a host stall) when it overlaps a stall the scenario injected
  * on purpose ({@code DsScript.stallOnce/stallEvery}, marked by the grader's loop hook around its
- * sleep), or, for the robot loop only, when it starts within {@link #LOOP_WARMUP_S} after an
- * enable (the first enabled loop is slow by nature, spike pitfall 6).
+ * sleep), or, for the robot loop and Phoenix, when it starts within {@link #LOOP_WARMUP_S} after an
+ * enable (the first enabled loop is slow by nature, spike pitfall 6; devices see the enable late).
  *
  * <p>Times are seconds since the first enable; a check's graded window is its {@code
  * Measurement.graded(from, to)} if the metric set one, else the whole enabled run.
@@ -46,15 +52,21 @@ public final class HostStalls {
 
   public enum Source {
     PHYSICS,
-    LOOP;
+    LOOP,
+    /** A Talon not doing what the robot commanded (PhoenixWatch); a command arrives within a loop. */
+    PHOENIX;
 
     double periodMs() {
       return this == PHYSICS ? PHYSICS_PERIOD_MS : LOOP_PERIOD_MS;
     }
   }
 
-  /** A wall-clock gap between two ticks (or loops) of one thread. */
-  public record Gap(Source source, double fromS, double toS) {
+  /** A wall-clock gap between two ticks (or loops) of one thread; {@code detail} says what (Phoenix). */
+  public record Gap(Source source, double fromS, double toS, String detail) {
+    public Gap(Source source, double fromS, double toS) {
+      this(source, fromS, toS, null);
+    }
+
     public double ms() {
       return (toS - fromS) * 1000;
     }
@@ -73,12 +85,17 @@ public final class HostStalls {
 
   /**
    * What one window of a run saw, over the unexplained gaps that overlap it: the worst physics gap
-   * and how many were over the threshold (any = a host stall), the same for the robot loop, and the
-   * physics stalls themselves (at most {@link #MAX_LISTED}).
+   * and how many were over the threshold, the same for Phoenix (any of either = a host stall) and
+   * for the robot loop (detail only), and the stalls themselves (at most {@link #MAX_LISTED}).
    */
-  public record Stats(double worstGapMs, int gapsOver, double loopWorstGapMs, int loopGapsOver, List<Gap> stalls) {
+  public record Stats(double worstGapMs, int gapsOver, double loopWorstGapMs, int loopGapsOver,
+      double phoenixWorstGapMs, int phoenixGapsOver, List<Gap> stalls) {
+    public Stats(double worstGapMs, int gapsOver, double loopWorstGapMs, int loopGapsOver, List<Gap> stalls) {
+      this(worstGapMs, gapsOver, loopWorstGapMs, loopGapsOver, 0, 0, stalls);
+    }
+
     public boolean hostStall() {
-      return gapsOver > 0;
+      return gapsOver > 0 || phoenixGapsOver > 0;
     }
 
     /** For run.json (rounded to 0.1 ms). */
@@ -89,7 +106,13 @@ public final class HostStalls {
       m.put("gapsOver", gapsOver);
       m.put("loopWorstGapMs", r1(loopWorstGapMs));
       m.put("loopGapsOver", loopGapsOver);
-      m.put("stalls", stalls.stream().map(g -> List.of(r3(g.fromS()), r1(g.ms()))).toList());
+      m.put("phoenixWorstGapMs", r1(phoenixWorstGapMs));
+      m.put("phoenixGapsOver", phoenixGapsOver);
+      m.put("stalls", stalls.stream().map(g -> {
+        List<Object> one = new ArrayList<>(List.of(r3(g.fromS()), r1(g.ms()), g.source().name().toLowerCase()));
+        if (g.detail() != null) one.add(g.detail());
+        return one;
+      }).toList());
       return m;
     }
   }
@@ -98,12 +121,18 @@ public final class HostStalls {
   public static final class Run {
     private final List<Gap> physics;
     private final List<Gap> loop;
+    private final List<Gap> phoenix;
     private final List<Window> injected;
     private final List<Double> enablesS;
 
     public Run(List<Gap> physics, List<Gap> loop, List<Window> injected, List<Double> enablesS) {
+      this(physics, loop, List.of(), injected, enablesS);
+    }
+
+    public Run(List<Gap> physics, List<Gap> loop, List<Gap> phoenix, List<Window> injected, List<Double> enablesS) {
       this.physics = List.copyOf(physics);
       this.loop = List.copyOf(loop);
+      this.phoenix = List.copyOf(phoenix);
       this.injected = List.copyOf(injected);
       this.enablesS = List.copyOf(enablesS);
     }
@@ -111,7 +140,7 @@ public final class HostStalls {
     /** Explained: overlaps an injected stall, or (robot loop) is the warm-up right after an enable. */
     public boolean explained(Gap g) {
       for (Window w : injected) if (g.overlaps(w.fromS(), w.toS())) return true;
-      if (g.source() == Source.LOOP) {
+      if (g.source() != Source.PHYSICS) {
         for (double e : enablesS) if (g.fromS() >= e - 1e-9 && g.fromS() < e + LOOP_WARMUP_S) return true;
       }
       return false;
@@ -135,7 +164,17 @@ public final class HostStalls {
         loopWorst = Math.max(loopWorst, g.ms());
         if (g.overThreshold()) loopOver++;
       }
-      return new Stats(worst, over, loopWorst, loopOver, stalls);
+      double phWorst = 0;
+      int phOver = 0;
+      for (Gap g : phoenix) {
+        if (!g.overlaps(fromS, toS) || explained(g)) continue;
+        phWorst = Math.max(phWorst, g.ms());
+        if (g.overThreshold()) {
+          phOver++;
+          if (stalls.size() < MAX_LISTED) stalls.add(g);
+        }
+      }
+      return new Stats(worst, over, loopWorst, loopOver, phWorst, phOver, stalls);
     }
 
     public List<Window> injected() {

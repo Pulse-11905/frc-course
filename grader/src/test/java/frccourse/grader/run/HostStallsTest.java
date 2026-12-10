@@ -108,6 +108,25 @@ class HostStallsTest {
     assertEquals(true, j.get("hostStall"));
     assertEquals(98.8, j.get("worstGapMs"));
     assertEquals(1, j.get("gapsOver"));
-    assertEquals(List.of(List.of(1.235, 98.8)), j.get("stalls"));
+    assertEquals(List.of(List.of(1.235, 98.8, "physics")), j.get("stalls"));
+  }
+
+  @Test
+  void aPhoenixStretchIsAHostStallUnlessExplained() {
+    var g = new Gap(Source.PHOENIX, 3.0, 3.25, "Talon 11 mode DisabledOutput");
+    var run = new HostStalls.Run(List.of(), List.of(), List.of(g), List.of(), List.of(0.0));
+    var st = run.stats(0, 10);
+    assertTrue(st.hostStall());
+    assertEquals(0, st.gapsOver());
+    assertEquals(1, st.phoenixGapsOver());
+    assertEquals(250, st.phoenixWorstGapMs(), 1e-6);
+    assertEquals(List.of(List.of(3.0, 250.0, "phoenix", "Talon 11 mode DisabledOutput")), st.json().get("stalls"));
+    assertFalse(new Gap(Source.PHOENIX, 3.0, 3.075).overThreshold(), "75 ms: within a loop plus the threshold");
+    // right after an enable, or overlapping an injected stall: explained
+    var warm = new HostStalls.Run(List.of(), List.of(), List.of(new Gap(Source.PHOENIX, 0.1, 0.4)), List.of(),
+        List.of(0.0));
+    assertFalse(warm.stats(0, 10).hostStall());
+    var inj = new HostStalls.Run(List.of(), List.of(), List.of(g), List.of(new Window(3.1, 3.2)), List.of(0.0));
+    assertFalse(inj.stats(0, 10).hostStall());
   }
 }

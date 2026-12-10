@@ -20,8 +20,10 @@ REASON_DISAGREE = "runs disagree"         # a real-time ✗ whose rerun passed (
 REASONS = (REASON_HOST_STALLED, REASON_DISAGREE)
 # a check's ``stall`` and the result's ``hostStalls`` (DESIGN §4): exactly these keys
 STALL_KEYS = {"discardedRuns": int, "worstGapMs": float, "gapsOver": int, "loopWorstGapMs": float,
-              "thresholdMs": float}
-HOST_STALLS_KEYS = {"thresholdMs": float, "realtimeRuns": int, "discardedRuns": int, "worstGapMs": float}
+              "phoenixWorstGapMs": float, "thresholdMs": float}
+# the machine (cpus; system CPU load 0..1, max and mean; 1-minute load average, null on Windows)
+HOST_STALLS_KEYS = {"thresholdMs": float, "realtimeRuns": int, "discardedRuns": int, "worstGapMs": float,
+                    "cpus": int, "cpuMax": "float?", "cpuMean": "float?", "loadMax": "float?"}
 MAX_STALL_MS = 3_600_000.0
 MAX_STALL_COUNT = 100_000
 
@@ -51,6 +53,8 @@ def _typed(value, want) -> bool:
     """A JSON number of the wanted kind: an int for counts (not a bool), any finite number for ms."""
     if isinstance(value, bool):
         return False
+    if want == "float?":
+        return value is None or _typed(value, float)
     if want is int:
         return isinstance(value, int) and 0 <= value <= MAX_STALL_COUNT
     return isinstance(value, (int, float)) and math.isfinite(value) and 0 <= value <= MAX_STALL_MS
@@ -61,7 +65,7 @@ def _shape(obj, keys: dict, where: str) -> list[str]:
         return [f"{where} is not an object"]
     if set(obj) != set(keys):
         return [f"{where} must have exactly {sorted(keys)}"]
-    return [f"{where}.{k} is not a valid {'count' if t is int else 'duration'}"
+    return [f"{where}.{k} is not a valid {'count' if t is int else 'number'}"
             for k, t in keys.items() if not _typed(obj[k], t)]
 
 
@@ -106,6 +110,10 @@ def stall_problems(res: dict) -> list[str]:
         p = _shape(top, HOST_STALLS_KEYS, "hostStalls")
         probs += p
         if not p:
+            if top["cpus"] < 1:
+                probs.append("hostStalls: cpus must be at least 1")
+            if any(top[k] is not None and top[k] > 1 for k in ("cpuMax", "cpuMean")):
+                probs.append("hostStalls: CPU load is a fraction (0..1)")
             if top["discardedRuns"] > top["realtimeRuns"]:
                 probs.append("hostStalls: more runs discarded than run")
             if any_stalled and top["discardedRuns"] < 1:
@@ -113,6 +121,13 @@ def stall_problems(res: dict) -> list[str]:
     elif any_stalled:
         probs.append("a check was re-run for a host stall but hostStalls is missing")
     return probs
+
+
+def stall_pause_ms(st: dict | None) -> float | None:
+    """The longest pause a check's ``stall`` saw: the physics thread's or a Talon's."""
+    if not st:
+        return None
+    return max(st.get("worstGapMs") or 0, st.get("phoenixWorstGapMs") or 0)
 
 
 def host_stall_note(c: dict) -> str | None:
@@ -127,10 +142,16 @@ def merge_host_stalls(*parts: dict | None) -> dict | None:
     have = [p for p in parts if isinstance(p, dict)]
     if not have:
         return None
-    return {"thresholdMs": have[0].get("thresholdMs"),
-            "realtimeRuns": sum(p.get("realtimeRuns") or 0 for p in have),
-            "discardedRuns": sum(p.get("discardedRuns") or 0 for p in have),
-            "worstGapMs": max(p.get("worstGapMs") or 0 for p in have)}
+    def mx(k):
+        vals = [p.get(k) for p in have if p.get(k) is not None]
+        return max(vals) if vals else None
+    out = {"thresholdMs": have[0].get("thresholdMs"),
+           "realtimeRuns": sum(p.get("realtimeRuns") or 0 for p in have),
+           "discardedRuns": sum(p.get("discardedRuns") or 0 for p in have),
+           "worstGapMs": max(p.get("worstGapMs") or 0 for p in have)}
+    if all("cpus" in p for p in have):
+        out.update(cpus=mx("cpus"), cpuMax=mx("cpuMax"), cpuMean=mx("cpuMean"), loadMax=mx("loadMax"))
+    return out
 
 
 def load(path: str | os.PathLike) -> dict:

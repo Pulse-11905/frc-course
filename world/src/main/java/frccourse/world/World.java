@@ -488,6 +488,16 @@ public final class World implements AutoCloseable {
     return p != null && p.disconnected();
   }
 
+  /** The CAN IDs of every motor the world has a port for. */
+  public java.util.Set<Integer> motorIds() {
+    return java.util.Set.copyOf(motorsById.keySet());
+  }
+
+  /** Real time: the world's own Phoenix port for a motor's CAN ID (null: none, or stepped). */
+  public frccourse.world.io.PhoenixTalonPort phoenixTalon(int canId) {
+    return motorsById.get(canId) instanceof frccourse.world.io.PhoenixTalonPort p ? p : null;
+  }
+
   private MotorPort motor(int canId) {
     MotorPort p = motorsById.get(canId);
     if (p == null) throw new IllegalArgumentException("no motor with CAN ID " + canId + " in the world");

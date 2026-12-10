@@ -58,6 +58,8 @@ public final class ScenarioMain {
 
   private volatile World world;
   private volatile RobotProgram program;
+  /** Real time: robot commands vs the simulated Talons, and the machine's load (host stalls). */
+  private volatile PhoenixWatch phoenixWatch;
   private volatile long enableUs = -1;
   private volatile double stallOnceMs;
   private volatile double stallPeriodS;
@@ -145,6 +147,7 @@ public final class ScenarioMain {
       if (sr != null && t != null) {
         out.put("hostStall", sr.stats(0, t).json());
         out.put("injectedStalls", injectedS());
+        if (phoenixWatch != null) out.put("host", phoenixWatch.json());
       }
     } catch (Throwable ignored) {
       // the error itself matters more
@@ -217,6 +220,8 @@ public final class ScenarioMain {
       world = wb.mode(World.Mode.REALTIME).build().makeCurrent();
       world.start();
       waitForPhoenix();
+      phoenixWatch = new PhoenixWatch(world, () -> enableUs);
+      phoenixWatch.start();
       program.start();
       CallCounter.watch(program.thread(), spec.instrumentPackage());
       runRealtime(script);
@@ -248,6 +253,7 @@ public final class ScenarioMain {
     else stepLoops(3);
     StudentHooks.setLoopHook(() -> {});
     if (spec.mode() == World.Mode.STEPPED) SimHooks.resumeTiming();
+    if (phoenixWatch != null) phoenixWatch.stop();
     program.stop();
     world.stop();
     world.truth().writeCsv(runDir.resolve("truth.csv"), 10);
@@ -292,6 +298,7 @@ public final class ScenarioMain {
       out.put("hostStall", stalls.stats(0, ctx.endS()).json());
       out.put("injectedStalls", injectedS());
       out.put("worldLostMs", HostStalls.r1(world.tickGaps().lostMs()));
+      if (phoenixWatch != null) out.put("host", phoenixWatch.json());
     }
     out.put("marks", marksS());
     out.put("events", world.truth().events().stream().map(e -> Map.of(
@@ -395,7 +402,8 @@ public final class ScenarioMain {
     synchronized (enables) {
       for (long e : enables) en.add(s(e));
     }
-    return new HostStalls.Run(physics, loop, inj, en);
+    PhoenixWatch pw = phoenixWatch;
+    return new HostStalls.Run(physics, loop, pw == null ? List.of() : pw.gaps(), inj, en);
   }
 
   private double s(long fpgaUs) {

@@ -15,8 +15,9 @@ import org.objectweb.asm.Opcodes;
  * {@code BaseStatusSignal.waitForAll} and {@code StatusSignal.refresh}, so the grader can count
  * how the student's code reads its signals ("one refreshAll per loop", plan 08 §4) without timing
  * anything. And in AdvantageKit's {@code Logger.periodicBeforeUser()} it routes the end-of-replay
- * {@code System.exit} to {@link ReplayEnd#exit(int)} (replay mode, grader/README.md). Nothing else
- * is changed.
+ * {@code System.exit} to {@link ReplayEnd#exit(int)} (replay mode, grader/README.md). And at the end
+ * of Phoenix's {@code ParentDevice} constructors it registers the new device with {@link
+ * PhoenixDevices} (host-stall detection, {@code PhoenixWatch}). Nothing else is changed.
  */
 public final class Agent {
   private Agent() {}
@@ -34,6 +35,9 @@ public final class Agent {
         ProtectionDomain pd, byte[] bytes) {
       if ("org/littletonrobotics/junction/Logger".equals(name)) {
         return replayExit(name, bytes);
+      }
+      if ("com/ctre/phoenix6/hardware/ParentDevice".equals(name)) {
+        return registerDevices(name, bytes);
       }
       if (!"com/ctre/phoenix6/BaseStatusSignal".equals(name) && !"com/ctre/phoenix6/StatusSignal".equals(name)) {
         return null;
@@ -57,6 +61,36 @@ public final class Agent {
               public void visitCode() {
                 super.visitCode();
                 super.visitMethodInsn(Opcodes.INVOKESTATIC, COUNTER, h, "()V", false);
+              }
+            };
+          }
+        }, 0);
+        return w.toByteArray();
+      } catch (Throwable t) {
+        System.err.println("[course] instrumentation of " + name + " failed: " + t);
+        return null;
+      }
+    }
+
+    /** ParentDevice.<init>: before each return, PhoenixDevices.created(this). */
+    static byte[] registerDevices(String name, byte[] bytes) {
+      try {
+        ClassReader r = new ClassReader(bytes);
+        ClassWriter w = new ClassWriter(r, ClassWriter.COMPUTE_MAXS);
+        r.accept(new ClassVisitor(Opcodes.ASM9, w) {
+          @Override
+          public MethodVisitor visitMethod(int access, String m, String desc, String sig, String[] ex) {
+            MethodVisitor mv = super.visitMethod(access, m, desc, sig, ex);
+            if (!m.equals("<init>")) return mv;
+            return new MethodVisitor(Opcodes.ASM9, mv) {
+              @Override
+              public void visitInsn(int op) {
+                if (op == Opcodes.RETURN) {
+                  super.visitVarInsn(Opcodes.ALOAD, 0);
+                  super.visitMethodInsn(Opcodes.INVOKESTATIC, "frccourse/grader/instrument/PhoenixDevices", "created",
+                      "(Ljava/lang/Object;)V", false);
+                }
+                super.visitInsn(op);
               }
             };
           }

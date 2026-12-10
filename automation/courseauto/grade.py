@@ -128,7 +128,7 @@ def notify_unsure(bot: GitHub, course_repo: str, mentor: str | None, repo: str, 
             if c.get("reason") == results.REASON_HOST_STALLED:
                 st = c.get("stall") or {}
                 why = (f" — host stalled: the runner paused in every run ({st.get('discardedRuns')} discarded, "
-                       f"longest {st.get('worstGapMs')} ms); re-run the grade, nothing to recalibrate")
+                       f"longest {results.stall_pause_ms(st)} ms); re-run the grade, nothing to recalibrate")
             lines.append(f"- `{c['id']}` runs {runs} (limit {c.get('comparator')} {c.get('limit')}), "
                          f"seed {c.get('seed')}, commit `{(view.get('commit') or '')[:7]}`{why}")
     body = (f"{'@' + mentor + ' ' if mentor else ''}The grader was unsure on "

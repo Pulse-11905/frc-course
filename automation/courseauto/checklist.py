@@ -15,7 +15,7 @@ from typing import Any
 from . import state as st
 from .chapters import Chapter, docs_url
 from .common import COMPARATOR_SYMBOL, code, fmt_num, tr
-from .results import BAD, host_stall_note, regression_failed
+from .results import BAD, host_stall_note, regression_failed, stall_pause_ms
 
 SYMBOL = {"pass": "✓", "fail": "✗", "error": "✗", "unsure": "?", "skip": "–", "waiting": "–"}
 
@@ -212,7 +212,7 @@ def render_check(c: dict, chapter: Chapter | None, state: dict, lang: str, docs_
     if stall == "unsure":
         st = c.get("stall") or {}
         parts.append(s(lang, "unsure_stall", n=code(fmt_num(st.get("discardedRuns"))),
-                       ms=code(f"{fmt_num(st.get('worstGapMs'))} ms")))
+                       ms=code(f"{fmt_num(stall_pause_ms(st))} ms")))
     elif status == "unsure":
         runs = ", ".join(code(fmt_num(r)) for r in c.get("runs") or [c.get("value")])
         sym_ = COMPARATOR_SYMBOL.get(c.get("comparator") or "", "")

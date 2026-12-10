@@ -88,6 +88,10 @@ class HostStallResultsTest(unittest.TestCase):
             "more discarded than run": lambda r, c: r["hostStalls"].update(discardedRuns=7),
             "hostStalls extra key": lambda r, c: r["hostStalls"].update(who="me"),
             "hostStalls not an object": lambda r, c: r.update(hostStalls=[1]),
+            "cpus zero": lambda r, c: r["hostStalls"].update(cpus=0),
+            "cpu load over 1": lambda r, c: r["hostStalls"].update(cpuMean=1.5),
+            "cpu load as text": lambda r, c: r["hostStalls"].update(cpuMax="high"),
+            "phoenix pause missing": lambda r, c: c["1.2.4-stall"]["stall"].pop("phoenixWorstGapMs"),
         }
         for name, change in cases.items():
             with self.subTest(name):
@@ -103,13 +107,19 @@ class HostStallResultsTest(unittest.TestCase):
         res = {"schema": 1, "chapter": "1.3", "set": "public", "build": {"ok": True, "message": None},
                "checks": [{"id": stepped["id"], "kind": "realtime", "status": "pass", "value": 0, "hostStall": True,
                            "stall": {"discardedRuns": 1, "worstGapMs": 300.0, "gapsOver": 1, "loopWorstGapMs": 0.0,
-                                     "thresholdMs": 60.0}, "reason": None}],
-               "hostStalls": {"thresholdMs": 60.0, "realtimeRuns": 2, "discardedRuns": 1, "worstGapMs": 300.0}}
+                                     "phoenixWorstGapMs": 0.0, "thresholdMs": 60.0}, "reason": None}],
+               "hostStalls": {"thresholdMs": 60.0, "realtimeRuns": 2, "discardedRuns": 1, "worstGapMs": 300.0,
+                              "cpus": 4, "cpuMax": None, "cpuMean": None, "loadMax": None}}
         self.assertEqual(results.validate(res), [])
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "results.json").write_text(json.dumps(res), encoding="utf-8")
             with self.assertRaises(ops.Rejected):
                 ops.validate_results_dir(Path(d), ch13, "public", require_all=False)
+
+    def test_load_average_may_be_unknown(self):
+        res = fixture()
+        res["hostStalls"].update(loadMax=None, cpuMax=None, cpuMean=None)
+        self.assertEqual(results.validate(res), [])
 
     def test_merge_adds_up_both_sets(self):
         pub, hid = fixture(), fixture()
@@ -117,13 +127,21 @@ class HostStallResultsTest(unittest.TestCase):
         hid["hostStalls"] = {"thresholdMs": 60.0, "realtimeRuns": 10, "discardedRuns": 1, "worstGapMs": 120.0}
         v = results.merge(pub, hid)
         self.assertEqual(v["hostStalls"], {"thresholdMs": 60.0, "realtimeRuns": 16, "discardedRuns": 5,
-                                           "worstGapMs": 301.9})
+                                           "worstGapMs": 301.9})   # the hidden one has no machine data
+        hid["hostStalls"].update(cpus=4, cpuMax=0.9, cpuMean=0.7, loadMax=None)
+        v = results.merge(fixture(), hid)
+        self.assertEqual((v["hostStalls"]["cpus"], v["hostStalls"]["cpuMax"], v["hostStalls"]["cpuMean"],
+                          v["hostStalls"]["loadMax"]), (4, 1.0, 0.7, 5.1))
         self.assertIsNone(results.merge_host_stalls(None, None))
 
     def test_unsure_for_a_host_stall_never_fails_the_job(self):
         v = results.merge(fixture(), None)
         self.assertFalse(results.job_failed(v))
         self.assertEqual(results.unsure_ids(v), ["1.2.3-overshoot", "1.2.3-settle", "1.2.3-tracking"])
+
+
+def st_new():
+    return st.new_state("1.2")
 
 
 class HostStallChecklistTest(unittest.TestCase):
@@ -153,6 +171,15 @@ class HostStallChecklistTest(unittest.TestCase):
         self.assertIn("doesn't count against you", settle)
         self.assertNotIn("the two runs disagree", settle)
         self.assertIn("**All checks pass.**", body)
+
+    def test_a_talon_pause_shows_its_length(self):
+        res = fixture()
+        st = by_id(res)["1.2.3-settle"]["stall"]
+        st.update(worstGapMs=0.0, phoenixWorstGapMs=304.6)
+        v = results.merge(res, None)
+        v["prChecks"] = []
+        body = checklist.render(v, st_new(), self.ch, "en")
+        self.assertIn("longest pause `305 ms`", self.line(body, "1.2.3-settle"))
 
     def test_hebrew(self):
         body = self.render("he")
@@ -218,7 +245,8 @@ class HostStallSummaryTest(unittest.TestCase):
         plan = {"mode": "prove", "chapters": ["1.2"], "shards": [], "sha": "abc", "templateSha": "def"}
         md, txt, _ = ciprove.render({"ref": "main"}, plan, {"1.2": prove}, {}, self.c)
         self.assertIn("prove: 4 of 6 real-time runs discarded for host stalls", txt)
-        self.assertIn("3 checks unsure because every attempt paused", txt)
+        self.assertIn("3 checks unsure because every attempt paused; runner: 4 CPUs, CPU load mean 0.62 / max 1.00, "
+                      "load average max 5.1", txt)
 
 
 if __name__ == "__main__":

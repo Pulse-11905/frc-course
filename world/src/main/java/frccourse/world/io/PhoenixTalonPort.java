@@ -60,6 +60,11 @@ public final class PhoenixTalonPort implements MotorPort {
     busVolts = volts;
   }
 
+  /** The supply voltage the world gives the device. */
+  public double busVolts() {
+    return busVolts;
+  }
+
   @Override
   public double terminalVolts() {
     sim.setSupplyVoltage(busVolts);

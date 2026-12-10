@@ -55,6 +55,18 @@ class HostStallPolicyTest {
   }
 
   @Test
+  void aTalonThatDidntFollowItsCommandCountsAsAStallToo() throws Exception {
+    var r = run("{\"mode\": \"realtime\", \"error\": null, \"checks\": {\"a\": {\"value\": 1.0, \"hostStall\":"
+        + " {\"hostStall\": true, \"worstGapMs\": 3.0, \"gapsOver\": 0, \"loopWorstGapMs\": 0.0, \"loopGapsOver\": 0,"
+        + " \"phoenixWorstGapMs\": 240.0, \"phoenixGapsOver\": 1, \"stalls\": []}}}}");
+    assertTrue(r.stalled("a"));
+    GradeMain.Stall s = GradeMain.Stall.of(check("a"), List.of(r));
+    assertEquals(1, s.discardedRuns());
+    assertEquals(1, s.gapsOver());
+    assertEquals(240.0, s.phoenixWorstGapMs(), 1e-9);
+  }
+
+  @Test
   void aCrashWhileTheMachinePausedIsDiscardedToo() throws Exception {
     var crashed = run("{\"mode\": \"realtime\", \"error\": \"timed out after 90 s\", \"checks\": null,"
         + " \"hostStall\": " + stall(true, 2400) + "}");
@@ -76,9 +88,10 @@ class HostStallPolicyTest {
 
   @Test
   void stallJsonCarriesTheThreshold() {
-    var j = new GradeMain.Stall(2, 312.04, 3, 340.0).json();
+    var j = new GradeMain.Stall(2, 312.04, 3, 340.0, 0).json();
     assertEquals(2, j.get("discardedRuns"));
     assertEquals(312.0, j.get("worstGapMs"));
     assertEquals(60.0, j.get("thresholdMs"));
+    assertEquals(0.0, j.get("phoenixWorstGapMs"));
   }
 }

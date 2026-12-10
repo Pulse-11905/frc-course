@@ -530,7 +530,7 @@ def prove_stalls(p: dict | None) -> dict:
 def stall_text(label: str, hs: dict) -> str:
     return (f"{label}: {hs.get('discardedRuns', 0)} of {hs.get('realtimeRuns', 0)} real-time runs discarded for host "
             f"stalls (longest pause {fmt_num(hs.get('worstGapMs'))} ms), {hs.get('unsureHostStalled', 0)} checks "
-            f"unsure because every attempt paused")
+            f"unsure because every attempt paused" + calibrate.machine_text([hs]))
 
 
 def _values(p: dict | None, state: str, set_: str) -> dict[str, str]:

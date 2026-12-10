@@ -1,0 +1,205 @@
+package frccourse.grader.run;
+
+import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.StatusSignal;
+import com.ctre.phoenix6.controls.ControlRequest;
+import com.ctre.phoenix6.hardware.TalonFX;
+import com.ctre.phoenix6.signals.ControlModeValue;
+import com.ctre.phoenix6.signals.DeviceEnableValue;
+import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.RobotController;
+import frccourse.grader.instrument.PhoenixDevices;
+import frccourse.world.World;
+import frccourse.world.io.PhoenixTalonPort;
+import java.lang.management.ManagementFactory;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.LongSupplier;
+
+/**
+ * Real time: a daemon thread that, every {@value #PERIOD_MS} ms, compares each robot Talon's last
+ * applied control request (the robot's own handle, found through {@link PhoenixDevices}) with what
+ * the simulated device reports through the world's handle, and feeds {@link CommandWatch} (host
+ * stalls in Phoenix's simulator threads). It also samples the machine: CPUs, system CPU load and
+ * load average (is the runner starved?). Reads only; changes nothing the robot sees except that the
+ * world's handle asks for its few status signals at 100 Hz.
+ */
+public final class PhoenixWatch {
+  static final int PERIOD_MS = 10;
+
+  private final World world;
+  private final LongSupplier enableUs;
+  private final CommandWatch watch = new CommandWatch(500);
+  private final Map<Integer, Device> devices = new LinkedHashMap<>();
+  private volatile boolean running;
+  private Thread thread;
+  private volatile String off;
+  private long lastEnableUs = -1;
+  private boolean wasEnabled;
+  private int samples;
+  private double ageMax;
+  // the machine
+  private final int cpus = Runtime.getRuntime().availableProcessors();
+  private double cpuMax = -1, cpuSum;
+  private double loadMax = -1;
+  private int cpuSamples;
+  private long nextCpuNanos;
+
+  private record Device(int id, PhoenixTalonPort port, StatusSignal<DeviceEnableValue> enable,
+      StatusSignal<ControlModeValue> mode, List<StatusSignal<Boolean>> limits, BaseStatusSignal[] all) {}
+
+  public PhoenixWatch(World world, LongSupplier enableUs) {
+    this.world = world;
+    this.enableUs = enableUs;
+  }
+
+  public synchronized void start() {
+    try {
+      for (int id : world.motorIds()) {
+        PhoenixTalonPort p = world.phoenixTalon(id);
+        if (p == null) continue;
+        TalonFX t = p.talon();
+        List<StatusSignal<Boolean>> limits = List.of(t.getFault_StatorCurrLimit(false), t.getFault_SupplyCurrLimit(false),
+            t.getFault_ForwardSoftLimit(false), t.getFault_ReverseSoftLimit(false), t.getFault_ForwardHardLimit(false),
+            t.getFault_ReverseHardLimit(false));
+        List<BaseStatusSignal> all = new ArrayList<>(limits);
+        var en = t.getDeviceEnable(false);
+        var mode = t.getControlMode(false);
+        all.add(en);
+        all.add(mode);
+        BaseStatusSignal[] arr = all.toArray(BaseStatusSignal[]::new);
+        BaseStatusSignal.setUpdateFrequencyForAll(100, arr);
+        devices.put(id, new Device(id, p, en, mode, limits, arr));
+      }
+    } catch (Throwable t) {
+      off = "couldn't read the devices: " + t;
+      return;
+    }
+    running = true;
+    thread = new Thread(this::loop, "course-phoenix-watch");
+    thread.setDaemon(true);
+    thread.start();
+  }
+
+  public void stop() {
+    running = false;
+    Thread t = thread;
+    if (t != null) {
+      try {
+        t.join(500);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }
+  }
+
+  private void loop() {
+    while (running) {
+      try {
+        poll();
+      } catch (Throwable t) {
+        off = "stopped: " + t;
+        return;
+      }
+      try {
+        Thread.sleep(PERIOD_MS);
+      } catch (InterruptedException e) {
+        return;
+      }
+    }
+  }
+
+  /** The robot's own handle per CAN ID: the one that last applied a request (the world's excluded). */
+  private Map<Integer, TalonFX> robotTalons() {
+    Map<Object, Boolean> mine = new IdentityHashMap<>();
+    for (Device d : devices.values()) mine.put(d.port().talon(), true);
+    Map<Integer, TalonFX> out = new LinkedHashMap<>();
+    for (Object o : PhoenixDevices.all()) {
+      if (!(o instanceof TalonFX t) || mine.containsKey(t) || !devices.containsKey(t.getDeviceID())) continue;
+      ControlRequest c = t.getAppliedControl();
+      TalonFX prev = out.get(t.getDeviceID());
+      boolean active = c != null && !CommandWatch.NEUTRAL_REQUESTS.contains(c.getName());
+      if (prev == null || active) out.put(t.getDeviceID(), t);
+    }
+    return out;
+  }
+
+  private synchronized void poll() {
+    long now = RobotController.getFPGATime();
+    machine();
+    long en0 = enableUs.getAsLong();
+    if (en0 < 0) return;
+    boolean enabled = DriverStation.isEnabled();
+    if (enabled && !wasEnabled) lastEnableUs = now;
+    wasEnabled = enabled;
+    Map<Integer, TalonFX> robot = robotTalons();
+    for (Device d : devices.values()) {
+      TalonFX r = robot.get(d.id());
+      if (r == null) continue;
+      BaseStatusSignal.refreshAll(d.all());
+      ControlRequest c = r.getAppliedControl();
+      String name = c == null ? null : c.getName();
+      double out = Double.NaN;
+      if (c != null) {
+        String o = c.getControlInfo().get("Output");
+        if (o != null) {
+          try {
+            out = Double.parseDouble(o);
+          } catch (NumberFormatException e) {
+            // not a number: no open-loop check
+          }
+        }
+      }
+      boolean limit = false;
+      for (var l : d.limits()) limit |= Boolean.TRUE.equals(l.getValue());
+      double age = d.mode().getStatus().isOK()
+          ? Math.max(0, com.ctre.phoenix6.Utils.getCurrentTimeSeconds() - d.mode().getTimestamp().getTime()) : 0;
+      ageMax = Math.max(ageMax, enabled ? age : 0);
+      var s = new CommandWatch.Sample((now - en0) / 1e6, enabled, lastEnableUs < 0 ? 0 : (now - lastEnableUs) / 1e6,
+          name, out, d.enable().getValue() == DeviceEnableValue.Enabled, d.mode().getValue().name(),
+          d.port().talon().getSimState().getMotorVoltage(), d.port().busVolts(), limit, world.motorDisconnected(d.id()),
+          age);
+      watch.sample(d.id(), s);
+    }
+    samples++;
+  }
+
+  private void machine() {
+    long t = System.nanoTime();
+    if (t < nextCpuNanos) return;
+    nextCpuNanos = t + 500_000_000L;
+    var os = ManagementFactory.getOperatingSystemMXBean();
+    double load = os.getSystemLoadAverage();
+    if (load >= 0) loadMax = Math.max(loadMax, load);
+    if (os instanceof com.sun.management.OperatingSystemMXBean sun) {
+      double cpu = sun.getCpuLoad();
+      if (cpu >= 0) {
+        cpuMax = Math.max(cpuMax, cpu);
+        cpuSum += cpu;
+        cpuSamples++;
+      }
+    }
+  }
+
+  /** Every Phoenix stretch so far, seconds since enable. */
+  public synchronized List<HostStalls.Gap> gaps() {
+    return watch.gaps();
+  }
+
+  /** For run.json: the machine, and whether the watch ran. */
+  public synchronized Map<String, Object> json() {
+    Map<String, Object> m = new LinkedHashMap<>();
+    m.put("cpus", cpus);
+    m.put("cpuMax", cpuMax < 0 ? null : HostStalls.r3(cpuMax));
+    m.put("cpuMean", cpuSamples == 0 ? null : HostStalls.r3(cpuSum / cpuSamples));
+    m.put("loadMax", loadMax < 0 ? null : HostStalls.r3(loadMax));
+    m.put("phoenixDevices", devices.size());
+    m.put("phoenixSamples", samples);
+    m.put("phoenixStatusAgeMaxMs", HostStalls.r1(ageMax * 1000));
+    m.put("phoenixWatch", off == null ? "on" : off);
+    return m;
+  }
+}

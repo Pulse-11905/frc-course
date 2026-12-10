@@ -84,6 +84,9 @@ public final class GradeMain {
   private final java.util.concurrent.atomic.AtomicInteger realtimeRuns = new java.util.concurrent.atomic.AtomicInteger();
   private final java.util.concurrent.atomic.AtomicInteger discardedRuns = new java.util.concurrent.atomic.AtomicInteger();
   private double worstStallMs;
+  /** The machine, over this grade's real-time runs (PhoenixWatch): max system CPU load, load average. */
+  private double cpuMax = -1, loadMax = -1, cpuMeanSum;
+  private int cpuMeanRuns;
 
   /** One scenario JVM run: its directory, parsed run.json, and the classpath it ran on. */
   record Run(String scenario, long seed, Path dir, JsonNode json, String launchError) {
@@ -126,7 +129,7 @@ public final class GradeMain {
   }
 
   /** A check's host-stall summary over the runs behind it (results.json {@code stall}). */
-  record Stall(int discardedRuns, double worstGapMs, int gapsOver, double loopWorstGapMs) {
+  record Stall(int discardedRuns, double worstGapMs, int gapsOver, double loopWorstGapMs, double phoenixWorstGapMs) {
     /** Over {@code runs} (null when none was a real-time run with stall data). */
     static Stall of(Check c, List<Run> runs) {
       Stall s = null;
@@ -134,7 +137,8 @@ public final class GradeMain {
         JsonNode st = r == null ? null : r.stall(c.id());
         if (st == null) continue;
         Stall one = new Stall(r.stalled(c.id()) ? 1 : 0, st.path("worstGapMs").asDouble(0),
-            st.path("gapsOver").asInt(0), st.path("loopWorstGapMs").asDouble(0));
+            st.path("gapsOver").asInt(0) + st.path("phoenixGapsOver").asInt(0), st.path("loopWorstGapMs").asDouble(0),
+            st.path("phoenixWorstGapMs").asDouble(0));
         s = plus(s, one);
       }
       return s;
@@ -144,7 +148,8 @@ public final class GradeMain {
       if (a == null) return b;
       if (b == null) return a;
       return new Stall(a.discardedRuns + b.discardedRuns, Math.max(a.worstGapMs, b.worstGapMs),
-          a.gapsOver + b.gapsOver, Math.max(a.loopWorstGapMs, b.loopWorstGapMs));
+          a.gapsOver + b.gapsOver, Math.max(a.loopWorstGapMs, b.loopWorstGapMs),
+          Math.max(a.phoenixWorstGapMs, b.phoenixWorstGapMs));
     }
 
     Map<String, Object> json() {
@@ -153,6 +158,7 @@ public final class GradeMain {
       m.put("worstGapMs", Math.round(worstGapMs * 10) / 10.0);
       m.put("gapsOver", gapsOver);
       m.put("loopWorstGapMs", Math.round(loopWorstGapMs * 10) / 10.0);
+      m.put("phoenixWorstGapMs", Math.round(phoenixWorstGapMs * 10) / 10.0);
       m.put("thresholdMs", frccourse.grader.run.HostStalls.THRESHOLD_MS);
       return m;
     }
@@ -242,6 +248,10 @@ public final class GradeMain {
       hs.put("realtimeRuns", realtimeRuns.get());
       hs.put("discardedRuns", discardedRuns.get());
       hs.put("worstGapMs", Math.round(worstStallMs * 10) / 10.0);
+      hs.put("cpus", Runtime.getRuntime().availableProcessors());
+      hs.put("cpuMax", cpuMax < 0 ? null : Math.round(cpuMax * 1000) / 1000.0);
+      hs.put("cpuMean", cpuMeanRuns == 0 ? null : Math.round(cpuMeanSum / cpuMeanRuns * 1000) / 1000.0);
+      hs.put("loadMax", loadMax < 0 ? null : Math.round(loadMax * 1000) / 1000.0);
       res.put("hostStalls", hs);
     }
     res.put("durationSec", Math.round((System.nanoTime() - start) / 1e8) / 10.0);
@@ -410,21 +420,40 @@ public final class GradeMain {
   synchronized void count(Task t, Task attempt, Run r) {
     if (r == null || !r.realtime()) return;
     realtimeRuns.incrementAndGet();
+    JsonNode host = r.json.get("host");
+    if (host != null && host.isObject()) {
+      if (host.path("cpuMax").isNumber()) cpuMax = Math.max(cpuMax, host.get("cpuMax").asDouble());
+      if (host.path("loadMax").isNumber()) loadMax = Math.max(loadMax, host.get("loadMax").asDouble());
+      if (host.path("cpuMean").isNumber()) {
+        cpuMeanSum += host.get("cpuMean").asDouble();
+        cpuMeanRuns++;
+      }
+    }
     boolean any = false;
     double worst = 0;
     for (Check c : t.checks) {
       if (r.stalled(c.id())) any = true;
       JsonNode st = r.stall(c.id());
-      if (st != null) worst = Math.max(worst, st.path("worstGapMs").asDouble(0));
+      if (st != null) worst = Math.max(worst, Math.max(st.path("worstGapMs").asDouble(0),
+          st.path("phoenixGapsOver").asInt(0) > 0 ? st.path("phoenixWorstGapMs").asDouble(0) : 0));
     }
     JsonNode whole = r.json.get("hostStall");
     if (whole != null && !whole.isNull()) worst = Math.max(worst, whole.path("worstGapMs").asDouble(0));
+    String what = "";
+    if (whole != null && whole.path("stalls").isArray()) {
+      for (JsonNode g : whole.get("stalls")) {
+        if (g.size() >= 4) {
+          what = " (" + g.get(3).asText() + ")";
+          break;
+        }
+      }
+    }
     if (any) {
       discardedRuns.incrementAndGet();
       worstStallMs = Math.max(worstStallMs, worst);
-      System.out.printf(Locale.ROOT, "[course] %s seed %d (attempt %d): the machine paused %.0f ms while it was graded"
-          + " (a host stall, not the robot code); its measurements are discarded%n", t.scenario, t.seed,
-          attempt.attempt, worst);
+      System.out.printf(Locale.ROOT, "[course] %s seed %d (attempt %d): the machine paused %.0f ms%s while it was"
+          + " graded (a host stall, not the robot code); its measurements are discarded%n", t.scenario, t.seed,
+          attempt.attempt, worst, what);
     }
   }
 
@@ -893,7 +922,9 @@ public final class GradeMain {
       if (Boolean.TRUE.equals(c.get("hostStall")) && c.get("stall") instanceof Map<?, ?> st) {
         o.println(console(String.format(Locale.ROOT, "          %s: the machine paused (%s run(s) discarded, worst"
             + " pause %s ms); not the robot code", REASON_HOST_STALLED.equals(c.get("reason"))
-                ? "unsure, every attempt paused" : "re-run", st.get("discardedRuns"), st.get("worstGapMs")), cs));
+                ? "unsure, every attempt paused" : "re-run", st.get("discardedRuns"),
+            Math.max(((Number) st.get("worstGapMs")).doubleValue(), ((Number) st.get("phoenixWorstGapMs")).doubleValue())),
+            cs));
       }
       if (!status.equals("fail") && !status.equals("error")) continue;
       Map<?, ?> m = meta.getOrDefault(id, Map.of());

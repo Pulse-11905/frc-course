@@ -249,6 +249,22 @@ runs the scenario again (`run/HostStalls`, `GradeMain.runClean`):
   check's graded window (`Measurement.graded`, else enable → end). The physics thread runs apart
   from the robot, so a slow or blocking robot loop is never a host stall: it stays the student's ✗.
   Robot-loop gaps over 80 ms are reported (`loopWorstGapMs`) as the detail of what a pause did.
+* **Phoenix's own simulator threads** can starve while the robot loop and the physics run on time
+  (seen in 3.3: a drive Talon's applied volts stuck or at 0 mid-launch). `run/PhoenixWatch`, a
+  100 Hz thread, compares each robot Talon's last applied request (the robot's own handle, found by
+  the agent at `ParentDevice`'s constructor, `instrument/PhoenixDevices`) with what the device
+  reports through the world's handle (`run/CommandWatch`, pure): the device sends no status for
+  more than 40 ms (its firmware sim isn't running; any request), or it reports itself disabled or
+  neutral, or (open-loop `VoltageOut`/`DutyCycleOut`) its applied voltage sits frozen far from the
+  command with no current/soft/hard limit active. Only while the robot is enabled (past 0.5 s),
+  with an active request, and no fault injected on that motor. A stretch longer than 80 ms (a loop
+  plus 60 ms) is a host stall too (`phoenixWorstGapMs`; `stalls` names the Talon and why).
+  Checked locally by suspending the JVM's native threads for 300 ms: physics and the robot loop
+  ran on, the arm overshot 0.21° instead of 0.004°, and the run was discarded ("Talon 21 status
+  stale", 305 ms); normal runs show status ages up to ~11 ms.
+* **The machine**: each run records `host` (CPUs, system CPU load max/mean, 1-minute load average
+  where the OS has one); results.json `hostStalls` carries the maxima, and the CI summaries print
+  them, to tell whether the runner is CPU-starved.
 * **Explained gaps**: stalls the scenario injects on purpose (`DsScript.stallOnce/stallEvery`; the
   loop hook marks the window around its own sleep, `run.json` `injectedStalls`) never count, and
   neither do robot-loop gaps in the first 0.5 s after an enable (the first loop is slow, spike
@@ -258,8 +274,8 @@ runs the scenario again (`run/HostStalls`, `GradeMain.runClean`):
   run paused: `unsure`, `reason: "host stalled"`, no value. A crash or timeout in a run that paused
   is discarded the same way. Stepped and replay runs are never affected.
 * **Reported**: per check `hostStall` (a run of it was discarded), `stall` (`discardedRuns`,
-  `worstGapMs`, `gapsOver`, `loopWorstGapMs`, `thresholdMs`), `reason`; `hostStalls` for the whole
-  grade (DESIGN §4). The PR checklist says "re-run: the machine paused"; calibration and the CI
+  `worstGapMs`, `gapsOver`, `loopWorstGapMs`, `phoenixWorstGapMs`, `thresholdMs`), `reason`;
+  `hostStalls` for the whole grade (DESIGN §4). The PR checklist says "re-run: the machine paused"; calibration and the CI
   prove/variance summaries count the discarded runs.
 
 ## Replay mode (chapter 1.3)

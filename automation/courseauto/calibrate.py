@@ -103,14 +103,22 @@ def _stats(vals: list[float]) -> dict:
 def stall_summary(runs: list[dict]) -> dict:
     """Host stalls over grader results (or ciprove's run summaries): real-time runs, runs discarded
     because the machine paused, the longest pause, and checks left ``unsure`` by it."""
-    out = {"results": len(runs), "realtimeRuns": 0, "discardedRuns": 0, "worstGapMs": 0.0, "unsureHostStalled": 0}
+    out = {"results": len(runs), "realtimeRuns": 0, "discardedRuns": 0, "worstGapMs": 0.0, "unsureHostStalled": 0,
+           "cpus": None, "cpuMax": None, "cpuMean": None, "loadMax": None}
+    means = []
     for r in runs:
         hs = r.get("hostStalls") or {}
         out["realtimeRuns"] += hs.get("realtimeRuns") or 0
         out["discardedRuns"] += hs.get("discardedRuns") or 0
         out["worstGapMs"] = max(out["worstGapMs"], hs.get("worstGapMs") or 0.0)
+        for k in ("cpus", "cpuMax", "loadMax"):
+            if hs.get(k) is not None:
+                out[k] = hs[k] if out[k] is None else max(out[k], hs[k])
+        if hs.get("cpuMean") is not None:
+            means.append(hs["cpuMean"])
         out["unsureHostStalled"] += sum(1 for c in r.get("checks") or []
                                         if c.get("status") == "unsure" and c.get("reason") == results.REASON_HOST_STALLED)
+    out["cpuMean"] = round(statistics.fmean(means), 3) if means else None
     return out
 
 
@@ -207,7 +215,24 @@ def stall_line(report: dict) -> str:
     unsure = (ref.get("unsureHostStalled") or 0) + sum(w.get("unsureHostStalled") or 0 for w in wrong)
     return (f"host stalls: {ref.get('discardedRuns', 0)} of {ref.get('realtimeRuns', 0)} reference and {w_d} of "
             f"{w_n} wrong real-time runs discarded (longest pause {worst:.0f} ms); "
-            f"{unsure} check results unsure because every attempt paused")
+            f"{unsure} check results unsure because every attempt paused" + machine_text([ref] + wrong))
+
+
+def machine_text(summaries: list[dict]) -> str:
+    """'; runner: 4 CPUs, CPU load mean 0.62 / max 1.0, load average max 5.1' (what was recorded)."""
+    have = [s for s in summaries if s.get("cpus")]
+    if not have:
+        return ""
+    def mx(k):
+        vals = [s[k] for s in have if s.get(k) is not None]
+        return max(vals) if vals else None
+    means = [s["cpuMean"] for s in have if s.get("cpuMean") is not None]
+    parts = [f"{mx('cpus')} CPUs"]
+    if means:
+        parts.append(f"CPU load mean {statistics.fmean(means):.2f} / max {mx('cpuMax'):.2f}")
+    if mx("loadMax") is not None:
+        parts.append(f"load average max {mx('loadMax'):.1f}")
+    return "; runner: " + ", ".join(parts)
 
 
 def seeds_for(chapter) -> list[int]:
