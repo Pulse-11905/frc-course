@@ -41,8 +41,9 @@ all follow.
 * **Stepped** (`World.Mode.STEPPED`): no Phoenix. Every motor is a `SteppedTalon`, a
   deterministic model of the Talon's onboard control (voltage, duty cycle, position, velocity,
   Motion Magic trapezoid, 3 slots of kP kI kD kS kV kA kG with arm-cosine / elevator-static
-  gravity, sensor-to-mechanism ratio, inversion, brake/coast, stator current limit, soft limits,
-  followers). The caller alternates `world.step(0.02)` and one robot loop; identical inputs give
+  gravity, sensor-to-mechanism ratio, inversion, brake/coast, stator and supply current limits on
+  the firmware's own (non-FOC) motor model, soft limits, continuous wrap, followers, the request
+  and follower latencies; checked against Phoenix's sim with the grader's Talon bench). The caller alternates `world.step(0.02)` and one robot loop; identical inputs give
   bit-identical truth (`SteppedWorldTest`). The grader serves these to the student's generic
   `MotorIO` (given from 1.3) through `CourseHooks.motorIOFactory` (see grader/README.md).
 
