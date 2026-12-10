@@ -157,7 +157,8 @@ def first_pr_template(course, language: str) -> bytes | None:
         return None
     from . import materials, prchecks
     first = course.first()
-    own = materials.materials_files(course, first).get(materials.PR_TEMPLATE)
+    mats = materials.materials_files(course, first)
+    own = (mats.get(materials.PR_TEMPLATE_HE) if language == "he" else None) or mats.get(materials.PR_TEMPLATE)
     return own or prchecks.render_pr_template(course.chapter(first), language).encode("utf-8")
 
 

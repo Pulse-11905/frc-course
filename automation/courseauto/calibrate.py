@@ -47,7 +47,8 @@ def gradle_runner(course_root: Path) -> Runner:
     init = (course_root / "gradle" / "course-init.gradle").resolve()
 
     def run(repo: Path, chapter: str, set_: str, seed: int | None, out: Path) -> dict:
-        exe = "gradlew.bat" if os.name == "nt" else "./gradlew"
+        # absolute: on Windows a bare "gradlew.bat" is looked up next to python, not in cwd
+        exe = str(Path(repo).resolve() / ("gradlew.bat" if os.name == "nt" else "gradlew"))
         cmd = [exe, "-I", str(init), "courseGrade", f"-Pchapter={chapter}", f"-Pset={set_}", f"-Pout={out}"]
         if seed is not None:
             cmd.append(f"-Pseed={seed}")

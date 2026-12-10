@@ -97,6 +97,8 @@ def assemble(course: Course, template: Path, upto: str, stage: str, out: Path, w
     applied = ["template"]
     for label, d in plan:
         overlay(d, out, WRONG_META if "wrong/" in label else frozenset())
+        # materials may ship a Hebrew PR template; `materials` delivers one of the two, never both
+        (out / ".github" / "pull_request_template.he.md").unlink(missing_ok=True)
         applied.append(label)
     return applied
 

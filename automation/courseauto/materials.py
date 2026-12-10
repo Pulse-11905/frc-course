@@ -31,6 +31,7 @@ from .common import (CourseError, code, dump_yaml, load_course_yml, load_event, 
 from .gh import GitHub
 
 PR_TEMPLATE = ".github/pull_request_template.md"
+PR_TEMPLATE_HE = ".github/pull_request_template.he.md"   # optional Hebrew copy shipped by materials
 PROGRESS = grade.PROGRESS_FILE
 SKIP_NAMES = {".DS_Store", "Thumbs.db"}
 
@@ -94,6 +95,9 @@ def plan_unlock(course: Course, merged_id: str | None, pro: bool, lang: str, pro
             continue
         mats = materials_files(course, cid)
         own_tpl = mats.pop(PR_TEMPLATE, None)
+        own_he = mats.pop(PR_TEMPLATE_HE, None)
+        if lang == "he" and own_he:
+            own_tpl = own_he
         tpl = own_tpl or prchecks.render_pr_template(ch, lang).encode("utf-8")
         if blocking:
             files[PR_TEMPLATE] = tpl

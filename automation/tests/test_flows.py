@@ -129,6 +129,24 @@ class MaterialsTest(unittest.TestCase):
         self.assertIn("<!-- courseauto:chapter=1.1 -->", tpl)
         self.assertIn('dir="rtl"', tpl)
 
+    def test_hebrew_template_from_materials(self):
+        import shutil, tempfile
+        from pathlib import Path
+        from courseauto.chapters import Course
+        src = Path(__file__).parent / "fixtures" / "course"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "course"
+            shutil.copytree(src, root)
+            he = root / "chapters" / "ch1_2" / "materials" / ".github" / "pull_request_template.he.md"
+            he.write_text("<!-- courseauto:chapter=1.2 -->\nתבנית\n", encoding="utf-8")
+            c = Course(root)
+            files, _, _ = materials.plan_unlock(c, "1.1", False, "he", {})
+            self.assertIn("תבנית", files[".github/pull_request_template.md"].decode())
+            self.assertNotIn(materials.PR_TEMPLATE_HE, files)
+            files, _, _ = materials.plan_unlock(c, "1.1", False, "en", {})
+            self.assertIn("Own template for 1.2", files[".github/pull_request_template.md"].decode())
+            self.assertNotIn(materials.PR_TEMPLATE_HE, files)
+
     def test_pro_and_unbuilt(self):
         c = course()
         files, prog, notes = materials.plan_unlock(c, "1.4", True, "en", {})
