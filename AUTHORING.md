@@ -212,6 +212,28 @@ reference and wrong). Then:
 A few runs per seed is enough while building; the nightly `calibrate.yml` repeats it with 100
 reference runs and 50 per wrong, and limits get revisited from that.
 
+## Prove on GitHub
+
+Steps 7 and 8 run on GitHub's free runners (4 cores, 16 GB, one job per chapter and per
+calibration batch, in parallel) instead of your machine. From any checkout or worktree of the
+course repo, on any branch, with `gh` logged in:
+
+```
+python tools/ci_prove.py --chapters 2.1,2.2               # prove_chapter.py --hidden per chapter
+python tools/ci_prove.py --chapters 2.1 --calibrate       # + calibration (6 reference / 3 per wrong runs)
+python tools/ci_prove.py --chapters all-changed           # what your branch changed since main
+python tools/ci_prove.py --chapters 2.1 --template-dir ../template   # with your template commit
+python tools/ci_prove.py --variance 50 --chapters 1.2     # plan 14's real-time variation gate
+```
+
+It pushes your **committed** HEAD to `ci/<branch>-<sha>` (scratch branches, force-pushed), runs
+`.github/workflows/prove.yml` (or `variance.yml`) from main against that ref, waits, and prints the
+same lines `prove_chapter.py` prints, then the calibration lines (measured min … max per state,
+proposed limit). Exit code 0 only if every chapter is PROVED (and calibrated). The run's summary
+page has the tables; its `prove-result` artifact has `result.json`, and `work-prove-<chapter>` has
+each state's results, graphs and logs. `--no-wait` just dispatches. If your branch doesn't have
+`tools/ci_prove.py` yet, run it from a main checkout's path: it works on the current directory.
+
 ## 9. The docs pages
 
 `docs/CHAPTER-PAGE-GUIDE.md`, literally. English first, then Hebrew (same section ids, same check
