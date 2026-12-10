@@ -53,11 +53,45 @@
     }
   },
   "ok": true,
-  "date": "2026-12-10T09:51:10Z",
   "seeds": [
     1001
   ],
   "runs": 6,
   "wrongRuns": 3,
-  "graderVersion": "1.0.0"
+  "graderVersion": "1.0.0",
+  "shardSecsMax": 34.5,
+  "shardSecsSum": 121.7,
+  "runSecsMean": 10.0,
+  "wrongFails": {
+    "one-wrong": [
+      "robot-prep.2-quiz"
+    ],
+    "two-ticked": [
+      "robot-prep.2-quiz"
+    ]
+  },
+  "attempts": {
+    "robot-prep.2-quiz": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "one-wrong": [
+          1,
+          1,
+          1
+        ],
+        "two-ticked": [
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  }
 }

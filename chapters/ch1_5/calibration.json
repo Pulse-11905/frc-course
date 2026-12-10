@@ -7,7 +7,7 @@
       "currentLimit": 4,
       "proposedLimit": 3.6,
       "reference": {
-        "n": 3,
+        "n": 6,
         "min": 4,
         "max": 4,
         "mean": 4.0,
@@ -15,10 +15,8 @@
       },
       "wrong": {},
       "notes": [],
-      "problems": [
-        "reference not all-pass: 2/5 runs were ['error']"
-      ],
-      "ok": false
+      "problems": [],
+      "ok": true
     },
     "1.5.2-gains": {
       "kind": "realtime",
@@ -26,7 +24,7 @@
       "currentLimit": 0.05,
       "proposedLimit": 0.00965,
       "reference": {
-        "n": 4,
+        "n": 6,
         "min": 0.008777,
         "max": 0.008777,
         "mean": 0.008777,
@@ -34,7 +32,7 @@
       },
       "wrong": {
         "guessed-gains": {
-          "n": 1,
+          "n": 3,
           "min": 0.175312,
           "max": 0.175312,
           "mean": 0.175312,
@@ -51,38 +49,34 @@
         }
       },
       "notes": [],
-      "problems": [
-        "reference not all-pass: 2/6 runs were ['error']"
-      ],
-      "ok": false
+      "problems": [],
+      "ok": true
     },
     "1.5.3-tracking": {
       "kind": "realtime",
       "comparator": "<=",
-      "currentLimit": 0.5,
-      "proposedLimit": 0.151,
+      "currentLimit": 0.6,
+      "proposedLimit": 0.278,
       "reference": {
-        "n": 4,
-        "min": 0.104183,
-        "max": 0.135382,
-        "mean": 0.115425,
-        "std": 0.011876683522768468
+        "n": 6,
+        "min": 0.229194,
+        "max": 0.252421,
+        "mean": 0.23866816666666668,
+        "std": 0.008794452179578265
       },
       "wrong": {
         "guessed-gains": {
-          "n": 1,
-          "min": 0.902707,
-          "max": 0.902707,
-          "mean": 0.902707,
-          "std": 0.0,
+          "n": 3,
+          "min": 0.982626,
+          "max": 1.0387,
+          "mean": 1.0170086666666667,
+          "std": 0.024588287527917748,
           "failedAll": true
         }
       },
       "notes": [],
-      "problems": [
-        "reference not all-pass: 2/6 runs were ['error']"
-      ],
-      "ok": false
+      "problems": [],
+      "ok": true
     },
     "1.5.3-tuning-off": {
       "kind": "contract",
@@ -98,6 +92,32 @@
       },
       "wrong": {
         "tuning-on": {
+          "n": 3,
+          "min": 1,
+          "max": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "1.5.3-io-names": {
+      "kind": "contract",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "io-renamed": {
           "n": 3,
           "min": 1,
           "max": 1,
@@ -127,6 +147,13 @@
       "ok": true,
       "unknownChecks": []
     },
+    "io-renamed": {
+      "fails": [
+        "1.5.3-io-names"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
     "tuning-on": {
       "fails": [
         "1.5.3-tuning-off"
@@ -135,8 +162,7 @@
       "unknownChecks": []
     }
   },
-  "ok": false,
-  "date": "2026-12-10T10:26:49Z",
+  "ok": true,
   "seeds": [
     1001,
     1002,
@@ -144,5 +170,118 @@
   ],
   "runs": 6,
   "wrongRuns": 3,
-  "graderVersion": "1.0.0"
+  "graderVersion": "1.0.0",
+  "shardSecsMax": 238.5,
+  "shardSecsSum": 1206.0,
+  "runSecsMean": 66.9,
+  "wrongFails": {
+    "guessed-gains": [
+      "1.5.2-gains",
+      "1.5.3-tracking"
+    ],
+    "high-kp": [
+      "1.5.2-gains"
+    ],
+    "io-renamed": [
+      "1.5.3-io-names"
+    ],
+    "tuning-on": [
+      "1.5.3-tuning-off"
+    ]
+  },
+  "attempts": {
+    "1.5.2-sysid": {
+      "reference": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "wrong": {}
+    },
+    "1.5.2-gains": {
+      "reference": [
+        0.008777,
+        0.008777,
+        0.008777,
+        0.008777,
+        0.008777,
+        0.008777
+      ],
+      "wrong": {
+        "guessed-gains": [
+          0.175312,
+          0.175312,
+          0.175312,
+          0.175312,
+          0.175312,
+          0.175312
+        ],
+        "high-kp": [
+          0.175312,
+          0.175312,
+          0.175312,
+          0.175312,
+          0.175312,
+          0.175312
+        ]
+      }
+    },
+    "1.5.3-tracking": {
+      "reference": [
+        0.230844,
+        0.243521,
+        0.245069,
+        0.23096,
+        0.229194,
+        0.252421
+      ],
+      "wrong": {
+        "guessed-gains": [
+          0.982626,
+          1.0384,
+          1.0387,
+          1.0565,
+          1.0297,
+          1.0243
+        ]
+      }
+    },
+    "1.5.3-tuning-off": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "tuning-on": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "1.5.3-io-names": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "io-renamed": [
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  }
 }

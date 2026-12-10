@@ -7,9 +7,14 @@
 # find each part of the run. From chapter 1.7 on, every PR runs this milestone's public scenario as
 # its regression line.
 # Limits (courseauto.calibrate, 6 reference runs + 3 per wrong over seeds 1001-1003, random boots):
-# complete 30 s (reference 21.3-21.9 s), elevator 0.02 m (reference <= 0.009 m; mis-homed = no
-# move at all), arm 0.6° (reference <= 0.29°), sysid 4 tests. robotLimits are looser guesses until
+# complete 30 s (reference 20.8-22.6 s with the safe order, GitHub run 48636335409), elevator
+# 0.02 m (reference <= 0.009 m; mis-homed = no move at all), arm 0.6° (reference <= 0.24°), sysid 4
+# tests. robotLimits are looser guesses until
 # a real robot run exists (no truth on a robot: the robot's own readings stand in).
+# M1.1-safe (playtest: the first order homed with the arm up and stowed it with the carriage at
+# 0.20 m): seconds of the carriage below robot-spec's line (0.25 m) with the arm above 30°, after
+# the press, on the truth (robot: the robot's own readings once homed, and homing with the arm up).
+# Limit 0 s: never (reference 0; no-homing 18-28 s, unsafe-order 24-28 s).
 id: M1
 folder: m1
 title: {en: "Milestone 1: arm and elevator self-test", he: "אבן דרך 1: בדיקה עצמית של הזרוע והמעלית"}
@@ -37,8 +42,8 @@ checks:
     hidden: true
     graph: {keys: [World/Elevator/HeightMeters, World/Arm/AngleDegrees, SelfTest/Step]}
     whereToLook:
-      en: "`SelfTest/Step` from the moment Back is pressed: it should go through `home`, `elevator`, `arm`, `moves`, `sysid` and end at `done`."
-      he: "`SelfTest/Step` מהרגע שלוחצים על Back: הוא צריך לעבור דרך `home`, ‏`elevator`, ‏`arm`, ‏`moves`, ‏`sysid` ולהסתיים ב־`done`."
+      en: "`SelfTest/Step` from the moment Back is pressed: it should go through `home`, `elevator`, `arm`, `moves`, `sysid` and end at `done`. Only names logged after the press count."
+      he: "`SelfTest/Step` מהרגע שלוחצים על Back: הוא צריך לעבור דרך `home`, ‏`elevator`, ‏`arm`, ‏`moves`, ‏`sysid` ולהסתיים ב־`done`. רק שמות שנרשמו אחרי הלחיצה נחשבים."
     hints:
       - en: "Which part of the self-test is the last one that started? What is it waiting for?"
         he: "איזה חלק של הבדיקה העצמית הוא האחרון שהתחיל? למה הוא מחכה?"
@@ -50,6 +55,7 @@ checks:
     patterns:
       never-started: {en: "SelfTest/Step never appeared: is the self-test bound to the driver's Back button?", he: "‏`SelfTest/Step` אף פעם לא הופיע: האם הבדיקה העצמית מחוברת לכפתור Back של הנהג?"}
       stuck: {en: "The self-test started but never reached done: one of its steps never ends, or another command that needs the arm or the elevator (a button, the arm's auto-stow) cancelled it.", he: "הבדיקה העצמית התחילה אבל אף פעם לא הגיעה ל־done: אחד השלבים שלה לא מסתיים, או שפקודה אחרת שצריכה את הזרוע או את המעלית (כפתור, ה־auto-stow של הזרוע) ביטלה אותה."}
+      logged-early: {en: "SelfTest/Step said done before Back was pressed, or just after it: the step names were logged while the self-test was being built (at boot), not as each step ran. Log each name from a command in the sequence.", he: "‏`SelfTest/Step` אמר done לפני שלחצו על Back, או מיד אחרי: שמות השלבים נרשמו בזמן שהבדיקה העצמית נבנתה (באתחול), ולא כשכל שלב רץ. רשמו כל שם מתוך פקודה ברצף."}
   - id: "M1.1-elevator"
     task: 1
     kind: realtime
@@ -122,6 +128,33 @@ checks:
         link: "chapters/m1.md#steps"
     patterns:
       no-sysid: {en: "No SysId test ran during the self-test.", he: "אף בדיקת SysId לא רצה בזמן הבדיקה העצמית."}
+  # The superstructure rule (robot-spec superstructure, chapter 2.4's world collisions), measured on
+  # the truth instead of enforced: enforced, one unsafe step stalls the homing or the next stow and
+  # every later check would depend on where the random boot left the carriage.
+  - id: "M1.1-safe"
+    task: 1
+    kind: realtime
+    scenario: selftest
+    title: {en: "The arm and the carriage never meet", he: "הזרוע והקרון אף פעם לא נפגשים"}
+    unit: s
+    comparator: "<="
+    limit: 0
+    robotLimit: 0
+    hidden: true
+    graph: {keys: [World/Elevator/HeightMeters, World/Arm/AngleDegrees, SelfTest/Step]}
+    whereToLook:
+      en: "`World/Elevator/HeightMeters` against 0.25 m and `World/Arm/AngleDegrees` against 30° from the moment Back is pressed: the shaded part is the first moment the carriage was below the line with the arm above it, and the console says in which step."
+      he: "`World/Elevator/HeightMeters` מול `0.25 m` ו־`World/Arm/AngleDegrees` מול `30°` מהרגע שלוחצים על Back: החלק הצבוע הוא הרגע הראשון שבו הקרון היה מתחת לקו כשהזרוע מעליו, והקונסול אומר באיזה שלב."
+    hints:
+      - en: "Where is the arm while the carriage goes down to home, and while it sits at the low height? What is in the carriage's way?"
+        he: "איפה הזרוע בזמן שהקרון יורד ל־homing, ובזמן שהוא נמצא בגובה הנמוך? מה עומד בדרכו של הקרון?"
+      - en: "On the real robot the carriage may not be below 0.25 m while the arm is above 30°. Put the arm below 30° before the carriage goes below the line or homes, and move it above 30° only once the carriage is high."
+        he: "ברובוט האמיתי הקרון לא יכול להיות מתחת ל־`0.25 m` כשהזרוע מעל `30°`. הורידו את הזרוע מתחת ל־`30°` לפני שהקרון יורד מתחת לקו או עושה homing, והרימו אותה מעל `30°` רק כשהקרון גבוה."
+      - en: "Read the milestone page's section on the self-test's steps."
+        he: "קראו בעמוד אבן הדרך את החלק על השלבים של הבדיקה העצמית."
+        link: "chapters/m1.md#steps"
+    patterns:
+      unsafe-order: {en: "The carriage was below 0.25 m while the arm was above 30°: on the robot they collide there (homing with the arm up stalls the carriage on the arm). Lower the arm first, raise the carriage before the arm goes up.", he: "הקרון היה מתחת ל־`0.25 m` כשהזרוע הייתה מעל `30°`: ברובוט הם מתנגשים שם (homing כשהזרוע למעלה עוצר את הקרון על הזרוע). הורידו קודם את הזרוע, והרימו את הקרון לפני שהזרוע עולה."}
 proof:
   task: 1
   needsGraph: true
@@ -135,4 +168,5 @@ reviewChecklist:
   - {en: "Does each step say what it's doing (SelfTest/Step) before it does it?", he: "האם כל שלב אומר מה הוא עושה (`SelfTest/Step`) לפני שהוא עושה את זה?"}
   - {en: "Does the self-test use the mechanisms' own commands, not new copies of them?", he: "האם הבדיקה העצמית משתמשת בפקודות של המנגנונים עצמם, ולא בעותקים חדשים שלהן?"}
   - {en: "Can a disable stop it at any point, and is it safe to run again?", he: "האם disable יכול לעצור אותה בכל שלב, והאם בטוח להריץ אותה שוב?"}
+  - {en: "Is the arm below 30° whenever the carriage is below 0.25 m (homing, the low height)?", he: "האם הזרוע מתחת ל־`30°` בכל פעם שהקרון מתחת ל־`0.25 m` (‏homing, הגובה הנמוך)?"}
 calibration: {seeds: [1001, 1002, 1003]}

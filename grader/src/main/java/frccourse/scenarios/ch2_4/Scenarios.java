@@ -30,7 +30,9 @@ import java.util.Random;
  *   <li>{@code routes}: all 12 state-to-state moves (hidden: random gaps, so moves are interrupted).
  *       Check 2.4.3-routes (collisions, and STOW reached at the end).
  *   <li>{@code direct}: three direct commands that would collide. Check 2.4.4-interlock.
- *   <li>{@code random}: random state requests and direct commands. Check 2.4.5-random.
+ *   <li>{@code random}: random state requests, direct commands and shots (the student's shoot
+ *       command, which must move through the superstructure too), then a low and a high shot from
+ *       STOW. Check 2.4.5-random.
  * </ul>
  */
 public final class Scenarios implements ChapterScenarios {
@@ -117,9 +119,13 @@ public final class Scenarios implements ChapterScenarios {
         "random",
         (s, v) -> {
           Random r = v.random();
-          if (v.hidden()) v.note("SHOOT_LOW, then 9 random requests and direct commands, 0.3–2.0 s apart");
+          if (v.hidden()) {
+            v.note("SHOOT_LOW, then 9 random requests, direct commands and shots, 0.3–2.0 s apart;"
+                + " then a low and a high shot from STOW");
+          }
+          // game pieces on: a shot needs a ball (loaded by hand; nothing is in reach to pick up)
           s.stepped()
-              .world(w -> w.collisions(true).gamePieces(false))
+              .world(w -> w.collisions(true).piecesAvailable(0))
               .script(ds -> randomScript(ds, v, r));
         });
 
@@ -131,15 +137,23 @@ public final class Scenarios implements ChapterScenarios {
 
   /**
    * Public: a fixed mix; hidden: SHOOT_LOW first (from the safe start's STOW: a move that would
-   * cross, so every sequence tests a route), then 9 random actions.
+   * cross, so every sequence tests a route), then 9 random actions, with a shot (low or high, a
+   * ball loaded by hand) after some of them, from their own random stream (so the requests and
+   * buttons are the ones they were before shots joined). Both end with the shots from STOW: back
+   * to a known start ({@link #restart}), then the low shot (its route crosses: the arm must go
+   * down before the carriage) and the high one, each through the student's own bindings (the
+   * operator selects, the driver's right trigger shoots). A shot that moves the elevator itself
+   * instead of asking the superstructure lowers the carriage onto the stowed arm.
    */
   static void randomScript(DsScript ds, Variation v, Random r) {
     startSafe(ds);
     String[] fixed = {"LOW", "dY", "HIGH", "oA", "INTAKE", "oX", "STOW", "dA", "oA", "STOW"};
     String[] kinds = {"STOW", "INTAKE", "LOW", "HIGH", "dA", "dY", "oA", "oY", "oX"};
+    Random shots = new Random(v.seed() * 0x2545F4914F6CDD1DL + 0x5DEECE66DL);
+    int n = 0;
     for (int i = 0; i < 10; i++) {
       String k = !v.hidden() ? fixed[i] : i == 0 ? "LOW" : kinds[r.nextInt(kinds.length)];
-      ds.mark("action:" + i + ":" + k);
+      ds.mark("action:" + n++ + ":" + k);
       switch (k) {
         case "STOW" -> ds.press(STOW.button());
         case "INTAKE" -> ds.press(INTAKE.button());
@@ -152,8 +166,49 @@ public final class Scenarios implements ChapterScenarios {
         default -> op(ds, Xbox.X);
       }
       ds.waitS(v.hidden() ? 0.3 + 1.7 * r.nextDouble() : 2.0);
+      if (v.hidden() && i > 0 && shots.nextDouble() < SHOT_CHANCE) {
+        boolean high = shots.nextBoolean();
+        shot(ds, "action:" + n++, high);
+        ds.waitS(0.3 + 1.7 * shots.nextDouble());
+      }
     }
-    ds.waitS(3.0).mark("end");
+    ds.waitS(3.0);
+    restart(ds);
+    shot(ds, "action:" + n++, false);
+    ds.waitS(SHOT_S);
+    shot(ds, "action:" + n++, true);
+    ds.waitS(SHOT_S).mark("end");
+  }
+
+  /** In the hidden random sequence, the chance of a shot after each action (but the first). */
+  static final double SHOT_CHANCE = 0.3;
+
+  /** Long enough for a whole shot: the route, the spin-up, the feed and the route back (s). */
+  static final double SHOT_S = 6.0;
+
+  /**
+   * A shot through the student's bindings: a ball loaded by hand (the tracker sees it after its
+   * debounce), the operator selects low or high, the driver's right trigger shoots.
+   */
+  static void shot(DsScript ds, String mark, boolean high) {
+    ds.mark(mark + ":" + (high ? "SHOT_HIGH" : "SHOT_LOW"))
+        .world("a ball loaded by hand", w -> w.pieces().preload())
+        .waitS(0.3);
+    select(ds, high).waitS(0.1);
+    shoot(ds);
+  }
+
+  /**
+   * Back to the start's known state after the random part (it may have left the elevator un-homed:
+   * a home cut short): arm down, home, STOW, all waited on the world, as {@code startSafe} does.
+   */
+  static void restart(DsScript ds) {
+    ds.press(Xbox.A);
+    ds.waitUntil("arm down again", w -> w.arm().angleDeg() < 0, 4.0).waitS(0.2);
+    home(ds);
+    ds.press(STOW.button());
+    ds.waitUntil("stowed again", w -> w.arm().angleDeg() > 100 && w.elevator().heightM() > 0.28, 6.0)
+        .waitS(0.5);
   }
 
   // ---------------------------------------------------------------- metrics
@@ -284,7 +339,8 @@ public final class Scenarios implements ChapterScenarios {
     String last = "";
     for (var e : run.marks().entrySet()) if (e.getKey().startsWith("action:") && e.getValue() <= t) last = e.getKey();
     m.window(t - 1.5, t + 0.5).note(hits.get(0).detail() + " (after " + last + ")");
-    return m.pattern(autoStowedBefore(run, t) ? "auto-stow" : "collides");
+    if (autoStowedBefore(run, t)) return m.pattern("auto-stow");
+    return m.pattern(last.contains(":SHOT_") ? "shot" : "collides");
   }
 
   /**

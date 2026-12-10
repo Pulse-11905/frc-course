@@ -1,0 +1,4 @@
+# The reference with ArmIO's setPid named setGains: everything works in 1.5, but chapter 2.1's given
+# ArmIOMotorIO (which implements setVoltage, setPid and setMotionMagic) would not compile against it.
+fails: ["1.5.3-io-names"]
+pattern: io-names

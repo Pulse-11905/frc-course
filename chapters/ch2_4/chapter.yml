@@ -109,15 +109,15 @@ checks:
     task: 5
     kind: stepped
     scenario: random
-    title: {en: "No collision across random requests", he: "אין התנגשות בבקשות אקראיות"}
+    title: {en: "No collision across random requests and shots", he: "אין התנגשות בבקשות אקראיות ובירי"}
     unit: collisions
     comparator: "<="
     limit: 0
     hidden: true
     graph: {keys: [World/Arm/AngleDegrees, World/Elevator/HeightMeters, World/Superstructure/Colliding]}
     whereToLook:
-      en: "The shaded collision and the action just before it (the console says which: a state request or a direct button), and where both mechanisms were going at that moment."
-      he: "ההתנגשות הצבועה והפעולה שלפניה (הקונסול אומר איזו: בקשת מצב או כפתור ישיר), ולאן שני המנגנונים נסעו באותו רגע."
+      en: "The shaded collision and the action just before it (the console says which: a state request, a direct button or a shot), and where both mechanisms were going at that moment."
+      he: "ההתנגשות הצבועה והפעולה שלפניה (הקונסול אומר איזו: בקשת מצב, כפתור ישיר או ירי), ולאן שני המנגנונים נסעו באותו רגע."
     hints:
       - en: "Which two commands were running, or had just run, when it happened, and what did each one think the other was doing?"
         he: "אילו שתי פקודות רצו, או בדיוק רצו, כשזה קרה, ומה כל אחת חשבה שהשנייה עושה?"
@@ -128,6 +128,7 @@ checks:
         link: "chapters/ch2_4.md#interlock"
     patterns:
       collides: {en: "A collision happened in the random sequence: the console says after which action.", he: "התנגשות קרתה ברצף האקראי: הקונסול אומר אחרי איזו פעולה."}
+      shot: {en: "A collision came during a shot: does your shoot command move the arm and the elevator only through the superstructure (SHOOT_LOW or SHOOT_HIGH, then STOW), or does it still move the elevator itself?", he: "התנגשות קרתה בזמן ירי: האם פקודת הירי שלכם מזיזה את הזרוע ואת המעלית רק דרך הסופרסטרקצ'ר (SHOOT_LOW או SHOOT_HIGH, ואחר כך STOW), או שהיא עדיין מזיזה את המעלית בעצמה?"}
       auto-stow: {en: "The arm's auto-stow raised the arm into the carriage, with no request in between: it's a direct command, so your interlock decides whether it may run.", he: "ה־auto-stow של הזרוע הרים אותה לתוך הקרון, בלי בקשה באמצע: זו פקודה ישירה, אז ה־interlock שלכם מחליט אם מותר לה לרוץ."}
 proof:
   task: 5
