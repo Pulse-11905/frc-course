@@ -17,6 +17,8 @@
 // is built with INTERCEPT_SYSCALL) its syscall() wrapper can fake it. The rate is libfaketime's:
 // the number after "x" in FAKETIME (the grader sets FAKETIME="+0 x<N>").
 //
+// Matched to libfaketime 0.9.10 (tools/timewarp/setup.sh pins that build): a libfaketime that wraps
+// one of these calls itself (later snapshots wrap sem_clockwait) would get the deadline converted twice.
 // Build: gcc -O2 -shared -fPIC -o cwshim.so cwshim.c -ldl   (tools/timewarp/setup.sh)
 // The grader's self-check (ScenarioMain, TimeWarp) fails the job if dilation is broken anyway.
 #define _GNU_SOURCE

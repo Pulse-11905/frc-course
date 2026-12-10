@@ -91,7 +91,8 @@ public final class TimeWarp {
   /**
    * Choose: {@code requested} 1 = real time. Linux only (students' Windows and macOS runs stay in
    * real time); the preload is {@link #PRELOAD_ENV} or {@code <course>/tools/timewarp/build/cwshim.so}
-   * (tools/timewarp/setup.sh builds it) plus the system's libfaketime. Missing pieces = real time,
+   * plus {@code build/libfaketime.so.1} (tools/timewarp/setup.sh puts both there; else a system
+   * libfaketime). Missing pieces = real time,
    * with the reason (correct, only slower); the workflows' setup step fails before that can happen.
    */
   public static Setup setup(double requested, Path course, Map<String, String> env, String osName) {
@@ -105,8 +106,11 @@ public final class TimeWarp {
       preload = override.trim();
     } else {
       Path shim = course.resolve("tools/timewarp/build/cwshim.so");
-      String ft = null;
+      // setup.sh's pinned build first, then a system one
+      Path pinned = course.resolve("tools/timewarp/build/libfaketime.so.1");
+      String ft = Files.isRegularFile(pinned) ? pinned.toString() : null;
       for (String c : LIBFAKETIME) {
+        if (ft != null) break;
         if (Files.isRegularFile(Path.of(c))) {
           ft = c;
           break;
