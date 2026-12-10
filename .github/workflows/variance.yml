@@ -100,7 +100,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 8    # the org has ~20 concurrent jobs, shared by every author's runs
+      max-parallel: ${{ fromJSON(vars.AUTHOR_MAX_PARALLEL || '8') }}    # org variable; MENTOR-SETUP "Author jobs and class hours"
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:

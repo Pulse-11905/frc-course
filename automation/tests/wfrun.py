@@ -363,6 +363,7 @@ class JobResult:
     uploads: list = field(default_factory=list)
     outputs: dict = field(default_factory=dict)
     summary: str = ""
+    max_parallel: Any = None         # strategy.max-parallel, evaluated
 
     def step(self, key: str) -> StepResult:
         return self.steps[key]
@@ -612,9 +613,14 @@ class Runner:
             for k in keys:
                 combos = [dict(c, **{k: v}) for c in combos for v in mat[k]]
             matrix_list = combos
+        # GitHub evaluates strategy.max-parallel with github/needs/vars/inputs (wfrun runs the
+        # matrix one after another; the value is recorded for tests)
+        max_parallel = deep_interpolate(strat.get("max-parallel"), base_ev)
         results = []
         for matrix in matrix_list:
             results.append(self._run_one(jid, job, event_name, event, inputs, needs, permissions, wf_env, matrix))
+        for r in results + [res]:
+            r.max_parallel = max_parallel
         if len(results) == 1:
             return results[0]
         res.result = "failure" if any(r.result == "failure" for r in results) else "success"

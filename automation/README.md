@@ -57,6 +57,7 @@ the real CLI).
 | `COURSE_DOCS_URL` | set from the `docs-url` input | | base URL of the docs site; checklist and hint links go to `<base>/[he/]chapters/<folder>/#task-N`. Empty: `https://<owner>.github.io/<course-repo>` from `COURSE_REPO` |
 | `MENTOR_PAGE_URL` | set by mentor-page.yml | | link in the weekly summary issue |
 | `MENTOR_PRIVATE_REPO` | repo **variable** (optional) | course repo | `owner/name` of a **private** repo: the weekly similarity issue with names goes there. The mentor page and the course repo's issues are public, so without it they show only counts |
+| `AUTHOR_MAX_PARALLEL`, `CALIBRATE_MAX_PARALLEL` | org or repo **variables** (optional) | course repo | the cap of each author matrix (`prove`, `variance`: default 6 / 8) and of the nightly `calibrate` (default 6): lower `AUTHOR_MAX_PARALLEL` during class so students' grade jobs and `course-ops` find free runners (MENTOR-SETUP "Author jobs and class hours") |
 | `TEMPLATE_REPO` | repo **variable** (optional) | course repo | calibrate.yml: `owner/name` of the template repo (default `<owner>/robot-template`) |
 | `PYTHONPATH` | | | `.course/automation` or `automation` |
 

@@ -238,7 +238,7 @@ python -m courseauto.materials deliver --course-root . --repo COURSE_ORG/noa-k-r
 ## What a student waits for after a push
 
 1. **The `grade` run in their repo** (a GitHub runner; it queues only when the org's 20
-   concurrent jobs are all busy): about a minute of
+   concurrent jobs are all busy, see "Author jobs and class hours" below): about a minute of
    setup, the public scenarios, then the hidden ones when the PR is ready for review.
 2. **The checklist preview**, the moment that run ends: the PR's checks list shows
    `grade / run the grader`; its **Details** link opens the run, whose **Summary** has the same
@@ -253,6 +253,24 @@ python -m courseauto.materials deliver --course-root . --repo COURSE_ORG/noa-k-r
 The preview is deliberately not a check run: that would need `checks: write` for the job that
 runs the student's code (so the student's code could write check runs too), and it could still
 never be the required check (the ruleset accepts `course / grade` from the course App only).
+
+### Author jobs and class hours
+
+Every job in the org shares one pool of runners: on GitHub Free, **20 jobs at once** across all
+the org's repos, with no priorities. A `prove` run with `--calibrate` can take 12 of them
+(6 prove + 6 calibration shards), two authors' runs more, and then a student's `grade` job and
+the next `course-ops` run wait in the same queue (a measured `prove` run spent about half of its
+1780 s queueing). Concurrency groups don't help: they only serialize runs, and a group keeps one waiting
+run, so they can't hold a queue of author runs. What there is:
+
+| Option | Cost | What it does |
+|---|---|---|
+| **Run author proving in another account** (the course in `COURSE_ORG`, `prove`/`variance` in the authors' own org or a fork there) | free | each org has its own 20-job pool: students and `course-ops` never wait for an author. The best fix when the course goes live. |
+| **`AUTHOR_MAX_PARALLEL`** (org or course-repo variable; default 6, variance 8) | free | the cap of each author matrix (`prove`'s prove and calibrate jobs, `variance`'s runs). Before class: `gh variable set AUTHOR_MAX_PARALLEL --body 2 --org COURSE_ORG` (6 students + `course-ops` + 2 + 2 leaves room); after: `gh variable delete …`. A variable can't follow the clock by itself (no workflow token may change variables), so setting it is part of the class routine. |
+| **`CALIBRATE_MAX_PARALLEL`** (default 6) | free | the nightly `calibrate` matrix; it runs at 01:23 UTC, off class hours, and ends by mid-morning. |
+| **`COURSE_OPS_CLASS_HOURS`** (§5.5) | free | inside those UTC hours a `course-ops` run keeps its runner for 30 minutes instead of queueing again every 5. |
+| Runner groups / larger runners | paid (Team or Enterprise; larger runners are billed per minute even for public repos) | a pool reserved for student repos. |
+| A self-hosted runner for author jobs only (a runner group limited to the course repo's `prove`/`variance`/`calibrate`) | free, a machine to keep running | moves author load off the shared pool. Never let student repos (or fork PRs of the public course repo) use it: student code would run on that machine. |
 
 ## Security: what a student can reach
 

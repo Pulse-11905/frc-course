@@ -6,7 +6,9 @@ name: calibrate
 
 on:
   schedule:
-    - cron: "0 2 * * *"
+    # off class hours (01:23 UTC = 03:23 in Israel in winter): a night's 6-hour jobs end by
+    # mid-morning, before the afternoon classes; not on the hour, when GitHub's cron is busiest
+    - cron: "23 1 * * *"
   workflow_dispatch:
     inputs:
       chapter:
@@ -61,7 +63,7 @@ jobs:
     timeout-minutes: 360
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: ${{ fromJSON(vars.CALIBRATE_MAX_PARALLEL || '6') }}    # nightly, off class hours; MENTOR-SETUP "Author jobs and class hours"
       matrix:
         chapter: ${{ fromJSON(needs.chapters.outputs.list) }}
     env:

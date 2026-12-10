@@ -201,6 +201,35 @@ class WorkflowTest(unittest.TestCase):
         # course-ops runs courseauto from the pinned course version, like the student side
         self.assertEqual(self.course["course-ops"]["jobs"]["ops"]["env"]["PYTHONPATH"], ".course/automation")
 
+    def test_author_jobs_cap_themselves(self):
+        """Author matrices (prove, variance, calibrate) take their parallelism from an org/repo
+        variable, so during class hours the author can leave runners for the students' grade jobs
+        and course-ops (the org's 20 concurrent jobs are shared; GitHub Free has no priorities)."""
+        import wfrun
+        want = {"prove": ("AUTHOR_MAX_PARALLEL", 6), "variance": ("AUTHOR_MAX_PARALLEL", 8),
+                "calibrate": ("CALIBRATE_MAX_PARALLEL", 6)}
+        seen = set()
+        for name, wf in self.course.items():
+            for jid, job in wf["jobs"].items():
+                strat = job.get("strategy") or {}
+                if not strat.get("matrix"):
+                    continue
+                self.assertIn(name, want, f"{name}:{jid}: a matrix outside the author workflows")
+                var, default = want[name]
+                expr = str(strat.get("max-parallel"))
+                self.assertIn(f"vars.{var}", expr, f"{name}:{jid}")
+                for vars_, n in (({}, default), ({var: "2"}, 2)):
+                    ev = wfrun.Evaluator({"vars": vars_}, wfrun.base_functions(REAL_COURSE))
+                    self.assertEqual(wfrun.deep_interpolate(expr, ev), n, f"{name}:{jid} {vars_}")
+                seen.add(name)
+        self.assertEqual(seen, set(want))
+        # the nightly calibration runs off class hours (UTC; class is in the afternoon in Israel)
+        cron = on(self.course["calibrate"])["schedule"][0]["cron"]
+        self.assertLess(int(cron.split()[1]), 4, cron)
+        # course-ops and the student-side runs never wait for each other or for author runs in a
+        # concurrency group: course-ops has its own, a student's grade run is per PR
+        self.assertEqual(self.course["course-ops"]["concurrency"]["group"], "course-ops")
+
     def test_grade_concurrency_and_failure_rules(self):
         job = self.course["grade"]["jobs"]["grade"]
         self.assertTrue(job["concurrency"]["cancel-in-progress"])
