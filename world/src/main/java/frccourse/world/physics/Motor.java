@@ -31,6 +31,18 @@ public final class Motor {
     return new Motor(m.rOhms, m.KvRadPerSecPerVolt, m.KtNMPerAmp, m.freeCurrentAmps);
   }
 
+  /**
+   * The motor as a Talon's firmware sees it with FOC off (trapezoidal commutation): WPILib's
+   * non-FOC Kraken X60 constants. The world's physics uses {@link #krakenX60()}; the stepped Talon
+   * model computes its current limits with this one, as the Phoenix simulator does (Talon bench:
+   * a stalled motor under a 40 A stator limit gets 1.29 V from Phoenix, 40 A x 0.032 ohm, where
+   * the FOC resistance would give 0.99 V).
+   */
+  public static Motor krakenX60Trapezoidal() {
+    DCMotor m = DCMotor.getKrakenX60(1);
+    return new Motor(m.rOhms, m.KvRadPerSecPerVolt, m.KtNMPerAmp, m.freeCurrentAmps);
+  }
+
   /** Stator current (A) at {@code volts} (NaN = open/coast) and rotor speed (rad/s). */
   public double current(double volts, double rotorRadPerSec) {
     if (Double.isNaN(volts)) {

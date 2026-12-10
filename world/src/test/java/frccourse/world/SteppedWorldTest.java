@@ -91,7 +91,11 @@ class SteppedWorldTest {
     t.setVoltage(6); // up, into the stowed stop it already rests on
     for (int k = 0; k < 50; k++) w.step(0.02);
     double amps = w.truth().at("Arm/StatorCurrentAmps", w.timeUs());
-    assertEquals(40.0, Math.abs(amps), 0.5);
+    // the Talon limits its own estimate (trapezoidal Kraken, like Phoenix's sim: Talon bench), the
+    // world's physics uses the FOC motor: at a stall the world sees 40 A x R_trapezoidal / R_foc
+    double expected = 40.0 * frccourse.world.physics.Motor.krakenX60Trapezoidal().resistanceOhms
+        / frccourse.world.physics.Motor.krakenX60().resistanceOhms;
+    assertEquals(expected, Math.abs(amps), 0.5);
   }
 
   @Test

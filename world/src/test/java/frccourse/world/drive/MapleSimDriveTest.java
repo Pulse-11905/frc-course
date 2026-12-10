@@ -123,7 +123,7 @@ class MapleSimDriveTest {
     TruthLog t = w.truth();
     int c = t.col("Drive/SpeedMps");
     double vInf = (v - TRUE.driveKs()) / TRUE.driveKv() * 2 * Math.PI * TRUE.wheelRadiusM();
-    int start = 300; // the voltage step (1 ms rows)
+    int start = 300 + SteppedTalon.requestLatencyTicks; // the voltage step reaches the Talons (1 ms rows)
     int tau = -1;
     for (int i = start; i < t.size(); i++) {
       if (t.get(i, c) >= 0.632 * vInf) {

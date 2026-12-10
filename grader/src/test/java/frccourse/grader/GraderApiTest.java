@@ -174,9 +174,13 @@ class GraderApiTest {
     SteppedTalon t = new SteppedTalon(21, false, Motor.krakenX60(), () -> true);
     FakeMotorIO io = (FakeMotorIO) MotorIOBridge.create(FakeMotorIO.class.getName(), t);
     io.setVoltage(3.0);
+    // a request reaches the model's control loop requestLatencyTicks (1 ms) later, as on a Talon
+    double v = 0;
+    for (int i = 0; i < Math.max(1, SteppedTalon.requestLatencyTicks); i++) v = t.terminalVolts();
     assertEquals(SteppedTalon.Mode.VOLTAGE, t.mode());
-    assertEquals(3.0, t.terminalVolts(), 1e-9);
+    assertEquals(3.0, v, 1e-9);
     io.setMotionMagic(0.25, 1, 0.5);
+    for (int i = 0; i < Math.max(1, SteppedTalon.requestLatencyTicks); i++) t.terminalVolts();
     assertEquals(SteppedTalon.Mode.MOTION_MAGIC, t.mode());
     t.writeRotor(2.0, 0, 0);
     FakeMotorIO.Inputs in = new FakeMotorIO.Inputs();
