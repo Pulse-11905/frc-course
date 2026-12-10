@@ -208,6 +208,10 @@ public final class GradeMain {
     this.out = Path.of(req("out")).toAbsolutePath();
     this.runsRoot = Path.of(args.getOrDefault("runsDir", project.resolve("build/course/runs").toString()));
     this.yaml = new ChapterYaml(course);
+    // for checks that need more than the source tree (chapter 5.2's StudentTests)
+    System.setProperty("course.home", course.toString());
+    System.setProperty("course.project", project.toString());
+    if (args.containsKey("agentJar")) System.setProperty("course.graderJar", args.get("agentJar"));
     int cores = Runtime.getRuntime().availableProcessors();
     this.parallel = Integer.parseInt(args.getOrDefault("parallel", String.valueOf(Math.max(1, Math.min(4, cores / 4)))));
   }

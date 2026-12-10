@@ -1,0 +1,2 @@
+fails: ["5.1.3-config"]
+pattern: once-per-shot

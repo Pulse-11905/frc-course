@@ -1,0 +1,150 @@
+# Chapter 5.2: Find the bug. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+#
+# BASE: proved on the end of M2 + 5.1, with 3.1-M4 left out by assemble's TEMPORARY
+# TEMP_SKIP_UNWRITTEN (INTEGRATION-NOTES.md, "5.1 and 5.2 on main"). Nothing here depends on
+# Phases 2-4 (the excerpts are self-contained): re-prove once Phases 3-4 land.
+#
+# The excerpts (materials/src/main/java/frc/robot/bugs/, the buggy commits) and their fixes
+# (reference/..., the team's own fix commits) are real code from FRC 6328 Mechanical Advantage
+# (MIT License; attribution and the license text in package-info.java), each pinned to a commit:
+#   HopperDepth  RobotCode2026Public 9e5ad6757d9b0a29c8ba768a2db8ef224f88c179 -> fix f4c6c702173740a5c4d828bdbf496635bf55590f
+#   TurnLimit    RobotCode2023       99e302d849ee7e9c9e75041a7bc8e7c31af57be2 -> fix 8603ca811a68c4e66912717fa75ee8c652834d41
+#   RobotState   RobotCode2025Public 974e7033ef66ef02a598d95526b07849e19c8f8f -> fix ad39642407fa38e5ca2ebd2993bca59999dc9f7d
+# Rotation pool for next year (checked the same way, MIT): RobotCode2023 c46284fb89c99a7441255fb76a989ffa3899a6be
+# ArmKinematics.java L82 (elbow wrapped with the shoulder's angle; fix d24647de857e5a660a2939f3c28f35ab4bb5bf20).
+#
+# How it's graded (no simulation, all contract checks): `studentTests:` makes the init script
+# compile the student's tests and write their classpath (build/course/test.classpath); the grader
+# (frccourse.grader.tests.StudentTests) runs each test class against the course's buggy copy and its
+# fixed copy, compiled in front of the student's own classes. Deterministic: limits are exact.
+# Calibrated on GitHub (calibration.json): every value identical across runs; 5.2.2-generic stays
+# at >= 2 of the 3 test classes (the reference uses it in all 3; the proposal 2.7 is the same rule).
+id: "5.2"
+folder: ch5_2
+title: {en: Find the bug, he: "למצוא את הבאג"}
+hours: 1
+phase: 5
+milestone: false
+studentTests: {package: frc.robot.bugs}
+allowedFiles:
+  - src/main/java/frc/robot/bugs/HopperDepth.java
+  - src/main/java/frc/robot/bugs/TurnLimit.java
+  - src/main/java/frc/robot/bugs/RobotState.java
+  - src/test/java/frc/robot/bugs/**
+proofKeys: []
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "Read three real excerpts and find each bug", he: "לקרוא שלושה קטעי קוד אמיתיים ולמצוא את הבאג בכל אחד"}
+    pain: true
+    painCheckboxes:
+      - {id: hopper, en: "HopperDepth: in my notes, the line with the bug, an input where it gives the wrong depth, and what it should give", he: "‏`HopperDepth`: בהערות שלי, השורה עם הבאג, קלט שבו היא נותנת עומק שגוי, ומה היא צריכה לתת", required: true}
+      - {id: turn, en: "TurnLimit: in my notes, the line with the bug, an arm extension where the turning limit is wrong, and what it should be", he: "‏`TurnLimit`: בהערות שלי, השורה עם הבאג, פתיחה של הזרוע שבה מגבלת הסיבוב שגויה, ומה היא צריכה להיות", required: true}
+      - {id: state, en: "RobotState: in my notes, the line with the bug, a sequence of calls that ends with the wrong heading, and the right heading", he: "‏`RobotState`: בהערות שלי, השורה עם הבאג, רצף קריאות שנגמר בכיוון שגוי, והכיוון הנכון", required: true}
+      - {id: stuck, en: "I couldn't find one of them alone (say which, and what helped)", he: "לא הצלחתי למצוא אחד מהם לבד (כתבו איזה, ומה עזר)"}
+  - n: 2
+    title: {en: "Java generics: a reusable test helper", he: "‏Generics ב־Java: עזר בדיקות לשימוש חוזר"}
+  - n: 3
+    title: {en: "A test that fails on each bug and passes on the fix", he: "בדיקה שנכשלת על כל באג ועוברת על התיקון"}
+checks:
+  - id: "5.2.2-generic"
+    task: 2
+    kind: contract
+    title: {en: "A generic test helper, used by your tests", he: "עזר בדיקות גנרי, שהבדיקות שלכם משתמשות בו"}
+    unit: test classes
+    comparator: ">="
+    limit: 2
+    hidden: true
+    whereToLook:
+      en: "`src/test/java/frc/robot/bugs/`: a generic method (`static <I, O> ...`) or class (`class Cases<I, O>`), called from at least two of the three test classes."
+      he: "‏`src/test/java/frc/robot/bugs/`: מתודה גנרית (`static <I, O> ...`) או מחלקה גנרית (`class Cases<I, O>`), שנקראת מלפחות שתיים משלוש מחלקות הבדיקה."
+    hints:
+      - en: "Your three test classes check different code with different types. What do they all do the same way?"
+        he: "שלוש מחלקות הבדיקה שלכם בודקות קוד שונה עם טיפוסים שונים. מה כולן עושות באותה צורה?"
+      - en: "Write that shared part once, with type parameters for the input and the output, and call it from each test."
+        he: "כתבו את החלק המשותף פעם אחת, עם פרמטרי טיפוס לקלט ולפלט, וקראו לו מכל בדיקה."
+      - en: "Read the chapter page's primer on generics."
+        he: "קראו בעמוד הפרק את המבוא ל־generics."
+        link: "chapters/ch5_2.md#task-2"
+    patterns:
+      no-generic: {en: "There's no generic method or class in your tests' folder.", he: "אין מתודה או מחלקה גנרית בתיקיית הבדיקות שלכם."}
+      not-used: {en: "Your generic helper exists, but fewer than two of the test classes call it.", he: "העזר הגנרי שלכם קיים, אבל פחות משתיים ממחלקות הבדיקה קוראות לו."}
+  - id: "5.2.3-hopper"
+    task: 3
+    kind: contract
+    title: {en: "HopperDepthTest catches the bug", he: "‏HopperDepthTest תופס את הבאג"}
+    unit: ""
+    comparator: "<="
+    limit: 0
+    hidden: true
+    whereToLook:
+      en: "The check's message: how many of your HopperDepthTest tests failed against the course's buggy copy and against its fixed copy."
+      he: "ההודעה של הבדיקה: כמה מהבדיקות ב־HopperDepthTest נכשלו מול העותק הבאגי של הקורס ומול העותק המתוקן."
+    hints:
+      - en: "Which combinations of valid and invalid readings can the two sensors give? Does your test try every one?"
+        he: "אילו צירופים של קריאות תקינות ולא תקינות שני החיישנים יכולים לתת? האם הבדיקה שלכם מנסה כל אחד?"
+      - en: "A test catches a bug only with an input where the buggy and the fixed code disagree. Work out what the fixed code should return before you write the assertion."
+        he: "בדיקה תופסת באג רק עם קלט שבו הקוד הבאגי והקוד המתוקן לא מסכימים. חשבו מה הקוד המתוקן צריך להחזיר לפני שאתם כותבים את ה־assertion."
+      - en: "Read the chapter page's section on tests that catch bugs."
+        he: "קראו בעמוד הפרק את החלק על בדיקות שתופסות באגים."
+        link: "chapters/ch5_2.md#task-3"
+    patterns: &testpatterns
+      misses-bug: {en: "Every test passes on the buggy code too: none of the inputs reaches the bug.", he: "כל הבדיקות עוברות גם על הקוד הבאגי: אף קלט לא מגיע לבאג."}
+      fails-on-fix: {en: "A test fails on the fixed code: it expects something the fixed code doesn't do (or it breaks by itself).", he: "בדיקה נכשלת על הקוד המתוקן: היא מצפה למשהו שהקוד המתוקן לא עושה (או שהיא נשברת בעצמה)."}
+      asserts-bug: {en: "The tests pass on the bug and fail on the fix: they expect the buggy behavior.", he: "הבדיקות עוברות על הבאג ונכשלות על התיקון: הן מצפות להתנהגות הבאגית."}
+      no-tests: {en: "The grader found no tests to run in this class (or the class is missing).", he: "הבודק לא מצא בדיקות להריץ במחלקה הזו (או שהמחלקה חסרה)."}
+  - id: "5.2.3-turn"
+    task: 3
+    kind: contract
+    title: {en: "TurnLimitTest catches the bug", he: "‏TurnLimitTest תופס את הבאג"}
+    unit: ""
+    comparator: "<="
+    limit: 0
+    hidden: true
+    whereToLook:
+      en: "The check's message: how many of your TurnLimitTest tests failed against the course's buggy copy and against its fixed copy."
+      he: "ההודעה של הבדיקה: כמה מהבדיקות ב־TurnLimitTest נכשלו מול העותק הבאגי של הקורס ומול העותק המתוקן."
+    hints:
+      - en: "With the arm all the way in, how fast should the robot be allowed to turn? And all the way out?"
+        he: "כשהזרוע בפנים לגמרי, כמה מהר מותר לרובוט להסתובב? וכשהיא בחוץ לגמרי?"
+      - en: "Test the two ends of the range, where the answer is obvious, before the middle. Ask for more than the robot can do, so the limit is what you measure."
+        he: "בדקו קודם את שני קצוות הטווח, שם התשובה ברורה, ורק אחר כך את האמצע. בקשו יותר ממה שהרובוט יכול, כדי שמה שתמדדו יהיה המגבלה."
+      - en: "Read the chapter page's section on tests that catch bugs, and WPILib's MathUtil.interpolate documentation."
+        he: "קראו בעמוד הפרק את החלק על בדיקות שתופסות באגים, ואת התיעוד של `MathUtil.interpolate` ב־WPILib."
+        link: "chapters/ch5_2.md#task-3"
+    patterns: *testpatterns
+  - id: "5.2.3-state"
+    task: 3
+    kind: contract
+    title: {en: "RobotStateTest catches the bug", he: "‏RobotStateTest תופס את הבאג"}
+    unit: ""
+    comparator: "<="
+    limit: 0
+    hidden: true
+    whereToLook:
+      en: "The check's message: how many of your RobotStateTest tests failed against the course's buggy copy and against its fixed copy."
+      he: "ההודעה של הבדיקה: כמה מהבדיקות ב־RobotStateTest נכשלו מול העותק הבאגי של הקורס ומול העותק המתוקן."
+    hints:
+      - en: "After a reset to 90°, with the robot not turning, what heading should odometry report? Does the answer depend on anything that happened before the reset?"
+        he: "אחרי איפוס ל־`90°`, כשהרובוט לא מסתובב, איזה כיוון האודומטריה צריכה לדווח? האם התשובה תלויה במשהו שקרה לפני האיפוס?"
+      - en: "The two poses only differ after a vision correction. A test without one can't see the bug."
+        he: "שתי התנוחות שונות רק אחרי תיקון של הראייה. בדיקה בלי תיקון כזה לא יכולה לראות את הבאג."
+      - en: "Read the chapter page's section on tests that catch bugs."
+        he: "קראו בעמוד הפרק את החלק על בדיקות שתופסות באגים."
+        link: "chapters/ch5_2.md#task-3"
+    patterns: *testpatterns
+proof:
+  task: 3
+  needsGraph: false
+  rubric:
+    en: "1. For each excerpt, does the text name the buggy line and give one input where the buggy and fixed code disagree, with both outputs? 2. Does each test check the behavior that matters (what the robot should do), not a copy of the code's arithmetic? 3. Is anything left unexplained, such as a test that would still pass if the bug came back in a slightly different form?"
+    he: "1. לכל קטע קוד, האם הטקסט מציין את השורה הבאגית ונותן קלט אחד שבו הקוד הבאגי והמתוקן לא מסכימים, עם שתי התוצאות? 2. האם כל בדיקה בודקת את ההתנהגות שחשובה (מה הרובוט צריך לעשות), ולא עותק של החשבון שבקוד? 3. האם נשאר משהו לא מוסבר, כמו בדיקה שעדיין הייתה עוברת אם הבאג היה חוזר בצורה קצת אחרת?"
+summary:
+  en: "You proved you can read strangers' code closely enough to find real bugs that a top team shipped, and pin each one with a test that fails on the bug and passes on the fix, written once with a generic helper."
+  he: "הוכחתם שאתם יכולים לקרוא קוד של אחרים מספיק לעומק כדי למצוא באגים אמיתיים שקבוצה מובילה שלחה, ולתפוס כל אחד עם בדיקה שנכשלת על הבאג ועוברת על התיקון, שנכתבה פעם אחת עם עזר גנרי."
+reviewChecklist:
+  - {en: "Does each test name say what the robot should do, not how the code does it?", he: "האם השם של כל בדיקה אומר מה הרובוט צריך לעשות, ולא איך הקוד עושה את זה?"}
+  - {en: "Are the expected values worked out by hand (or from the physics), not copied from running the code?", he: "האם הערכים הצפויים חושבו ביד (או מהפיזיקה), ולא הועתקו מהרצת הקוד?"}
+  - {en: "Is the generic helper simpler to use than the assertions it replaces?", he: "האם העזר הגנרי פשוט יותר לשימוש מה־assertions שהוא מחליף?"}
+  - {en: "Do the fixes in the excerpts change only the buggy lines?", he: "האם התיקונים בקטעי הקוד משנים רק את השורות הבאגיות?"}
+calibration: {seeds: [1001]}

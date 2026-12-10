@@ -1,0 +1,4 @@
+{
+  "high": {"rpm": 4200, "elevatorMeters": 0.60},
+  "low": {"rpm": 3200, "elevatorMeters": 0.20}
+}
