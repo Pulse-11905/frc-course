@@ -1,0 +1,5 @@
+# The superstructure's routes are safe, but it's never handed to MechanismBindings.setInterlock:
+# the direct buttons run unchecked, and so does the arm's auto-stow, which fires in INTAKE and
+# SHOOT_LOW during the routes scenario too (pattern auto-stow there).
+fails: ["2.4.3-routes", "2.4.4-interlock", "2.4.5-random"]
+pattern: collides
