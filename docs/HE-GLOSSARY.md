@@ -160,6 +160,7 @@ person who checks a Hebrew page checks it against this list too; if a word here 
 |---|---|---|
 | configuration (config) | הגדרות | "config as data" = הגדרות כנתונים |
 | gear ratio | יחס תמסורת | |
+| gearbox | תמסורת | decided by the author; not תיבת הילוכים |
 | sensor-to-mechanism ratio | יחס חיישן־למנגנון | |
 | inversion | היפוך כיוון | |
 | neutral mode, brake, coast | neutral mode, brake, coast | |
@@ -227,4 +228,3 @@ person who checks a Hebrew page checks it against this list too; if a word here 
   0.1 hint and `courseauto`'s strings): check them against this list.
 - **Chapter materials** in Hebrew, such as `chapters/robot_prep/materials/robot-prep/quiz.he.md`
   ("מדריך לצד הרובוט", "עשו commit").
-- **gearbox:** pages say both תיבת ההילוכים and תמסורת; not decided yet.
