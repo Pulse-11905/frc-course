@@ -160,7 +160,13 @@ Calibration rewrites limits in chapter.yml without recompiling.
 timeoutS)` (on timeout the mark `"<what>:timeout"` is set and the script goes on), `press(button)`
 (held 0.1 s), `hold(button)`, `release(button)`, `hold(port, button)`, `axis(port, axis, value)`,
 `pov(port, degrees)` (the d-pad: `Xbox.POV_UP`, ..., `Xbox.POV_CENTER` to let go; from 3.1), `mark(name)`, `stallOnce(ms)`, `stallEvery(periodS, ms)` (main-loop stalls, real time),
-`fault(Fault)`, `clearFault(Fault)`, `world(what, world -> ...)`. Buttons and axes: `Xbox.*`
+`fault(Fault)`, `clearFault(Fault)`, `world(what, world -> ...)`,
+`waitUntilLogged(what, key, value -> bool, notBeforeS, timeoutS)` (real time only: until the
+robot's AdvantageKit output `key` changes to an accepted value at least `notBeforeS` after the step
+starts; the harness adds its own `LogDataReceiver` before the robot is constructed,
+`run/LoggedOutputs`; M1 ends its self-test run on `SelfTest/Step` = `done`), `deadline(s)` (no later
+wait goes past `s` from now: a run that ends early on a condition still ends no later than the old
+fixed wait). Buttons and axes: `Xbox.*`
 (driver = port 0, operator = port 1). The controller layout is fixed by the course (template
 `RobotContainer` javadoc, `MechanismBindings`).
 
