@@ -42,10 +42,10 @@
       "wrong": {
         "no-cancel": {
           "n": 3,
-          "min": 1.36,
-          "max": 1.66,
-          "mean": 1.5,
-          "std": 0.12328828005937946,
+          "min": 1.39,
+          "max": 1.69,
+          "mean": 1.5366666666666664,
+          "std": 0.12256517540566825,
           "failedAll": true
         }
       },
@@ -69,9 +69,9 @@
         "shoot-no-check": {
           "n": 3,
           "min": 0.36,
-          "max": 0.39,
-          "mean": 0.38000000000000006,
-          "std": 0.014142135623730963,
+          "max": 0.41,
+          "mean": 0.3933333333333333,
+          "std": 0.02357022603955158,
           "failedAll": true
         }
       },
@@ -95,9 +95,9 @@
         "no-feed-timeout": {
           "n": 3,
           "min": 4.8,
-          "max": 4.82,
-          "mean": 4.8133333333333335,
-          "std": 0.009428090415820852,
+          "max": 4.86,
+          "mean": 4.833333333333333,
+          "std": 0.024944382578493123,
           "failedAll": true
         }
       },
@@ -106,6 +106,16 @@
       "ok": true
     }
   },
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48647880311",
+  "date": "2026-12-10T21:47:37Z",
+  "graderVersion": "1.0.0",
+  "ok": true,
+  "runs": 6,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
   "wrong": {
     "fixed-shot": {
       "fails": [
@@ -136,100 +146,5 @@
       "unknownChecks": []
     }
   },
-  "ok": true,
-  "seeds": [
-    1001,
-    1002,
-    1003
-  ],
-  "runs": 6,
-  "wrongRuns": 3,
-  "graderVersion": "1.0.0",
-  "shardSecsMax": 181.1,
-  "shardSecsSum": 1038.9,
-  "runSecsMean": 57.6,
-  "wrongFails": {
-    "fixed-shot": [
-      "M2.1-cycle"
-    ],
-    "no-cancel": [
-      "M2.1-cancel"
-    ],
-    "no-feed-timeout": [
-      "M2.1-jam"
-    ],
-    "shoot-no-check": [
-      "M2.1-drop"
-    ]
-  },
-  "attempts": {
-    "M2.1-cycle": {
-      "reference": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1
-      ],
-      "wrong": {
-        "fixed-shot": [
-          0,
-          0,
-          0
-        ]
-      }
-    },
-    "M2.1-cancel": {
-      "reference": [
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-      ],
-      "wrong": {
-        "no-cancel": [
-          1.36,
-          1.66,
-          1.48
-        ]
-      }
-    },
-    "M2.1-drop": {
-      "reference": [
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-      ],
-      "wrong": {
-        "shoot-no-check": [
-          0.39,
-          0.36,
-          0.39
-        ]
-      }
-    },
-    "M2.1-jam": {
-      "reference": [
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-      ],
-      "wrong": {
-        "no-feed-timeout": [
-          4.8,
-          4.82,
-          4.82
-        ]
-      }
-    }
-  }
+  "wrongRuns": 3
 }

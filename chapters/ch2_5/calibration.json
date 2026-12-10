@@ -5,20 +5,20 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.1,
-      "proposedLimit": 0.0385,
+      "proposedLimit": 0.05,
       "reference": {
         "n": 6,
         "min": 0.035,
-        "max": 0.035,
-        "mean": 0.035,
-        "std": 0.0
+        "max": 0.045,
+        "mean": 0.04,
+        "std": 0.0049999999999999975
       },
       "wrong": {
         "burst-as-given": {
           "n": 3,
-          "min": 0.185,
-          "max": 0.185,
-          "mean": 0.18499999999999997,
+          "min": 0.145,
+          "max": 0.145,
+          "mean": 0.145,
           "std": 0.0,
           "failedAll": true
         },
@@ -28,9 +28,9 @@
         },
         "open-loop": {
           "n": 3,
-          "min": 0.185,
-          "max": 0.185,
-          "mean": 0.18499999999999997,
+          "min": 0.145,
+          "max": 0.145,
+          "mean": 0.145,
           "std": 0.0,
           "failedAll": true
         }
@@ -43,21 +43,21 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 1.5,
-      "proposedLimit": 1e-06,
+      "proposedLimit": 0.279,
       "reference": {
         "n": 6,
         "min": 0,
-        "max": 0,
-        "mean": 0.0,
-        "std": 0.0
+        "max": 0.185942,
+        "mean": 0.03099033333333333,
+        "std": 0.06929649197871098
       },
       "wrong": {
         "burst-as-given": {
           "n": 3,
-          "min": 5.931,
-          "max": 5.9967,
-          "mean": 5.969833333333334,
-          "std": 0.02812499876543192,
+          "min": 6.5409,
+          "max": 6.7492,
+          "mean": 6.6794,
+          "std": 0.09793531879085653,
           "failedAll": true
         },
         "no-kv": {
@@ -66,10 +66,10 @@
         },
         "no-spinup-wait": {
           "n": 3,
-          "min": 74.0706,
-          "max": 75.8597,
-          "mean": 75.08713333333334,
-          "std": 0.7504929505924041,
+          "min": 74.4515,
+          "max": 78.7933,
+          "mean": 76.28876666666666,
+          "std": 1.834255600751678,
           "failedAll": true
         }
       },
@@ -120,6 +120,16 @@
       "ok": true
     }
   },
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48647880311",
+  "date": "2026-12-10T21:47:37Z",
+  "graderVersion": "1.0.0",
+  "ok": true,
+  "runs": 6,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
   "wrong": {
     "burst-as-given": {
       "fails": [
@@ -155,131 +165,5 @@
       "unknownChecks": []
     }
   },
-  "ok": true,
-  "seeds": [
-    1001,
-    1002,
-    1003
-  ],
-  "runs": 6,
-  "wrongRuns": 3,
-  "graderVersion": "1.0.0",
-  "shardSecsMax": 407.0,
-  "shardSecsSum": 1871.5,
-  "runSecsMean": 103.8,
-  "wrongFails": {
-    "burst-as-given": [
-      "2.5.2-recovery",
-      "2.5.3-gate",
-      "2.5.4-burst"
-    ],
-    "no-kv": [
-      "2.5.2-recovery",
-      "2.5.3-gate",
-      "2.5.4-burst"
-    ],
-    "no-spinup-wait": [
-      "2.5.3-gate",
-      "2.5.4-burst"
-    ],
-    "open-loop": [
-      "2.5.2-recovery"
-    ]
-  },
-  "attempts": {
-    "2.5.2-recovery": {
-      "reference": [
-        0.035,
-        0.035,
-        0.035,
-        0.035,
-        0.035,
-        0.035
-      ],
-      "wrong": {
-        "burst-as-given": [
-          0.185,
-          0.185,
-          0.185,
-          0.185,
-          0.185,
-          0.185
-        ],
-        "no-kv": [],
-        "open-loop": [
-          0.185,
-          0.185,
-          0.185,
-          0.185,
-          0.185,
-          0.185
-        ]
-      }
-    },
-    "2.5.3-gate": {
-      "reference": [
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-      ],
-      "wrong": {
-        "burst-as-given": [
-          5.9818,
-          5.927,
-          5.931,
-          6.0547,
-          5.9967,
-          5.9922
-        ],
-        "no-kv": [],
-        "no-spinup-wait": [
-          75.3311,
-          74.1445,
-          74.0706,
-          75.6935,
-          75.8597,
-          74.1155
-        ]
-      }
-    },
-    "2.5.4-burst": {
-      "reference": [
-        3,
-        3,
-        3,
-        3,
-        3,
-        3
-      ],
-      "wrong": {
-        "burst-as-given": [
-          1,
-          1,
-          1,
-          1,
-          1,
-          1
-        ],
-        "no-kv": [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "no-spinup-wait": [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ]
-      }
-    }
-  }
+  "wrongRuns": 3
 }
