@@ -49,7 +49,7 @@ checks:
         he: "קראו בעמוד הפרק את החלק על ה־CANcoder המשולב, ובדקו שה־RobotContainer שלכם בוחר את ה־IO של Pro כש־ProMode פועל."
         link: "chapters/pro.md#fused-cancoder"
     patterns:
-      remote: {en: "The Talon still reads the CANcoder as a plain remote sensor.", he: "ה־Talon עדיין קורא את ה־CANcoder כחיישן מרוחק רגיל."}
+      remote: {en: "The Talon still reads the CANcoder as a plain remote sensor. If your Pro IO does fuse it, check that RobotContainer builds the Pro IO when ProMode.enabled() is true.", he: "ה־Talon עדיין קורא את ה־CANcoder כחיישן מרוחק רגיל. אם ה־IO של Pro שלכם כן ממזג אותו, בדקו ש־RobotContainer בונה את ה־IO של Pro כש־ProMode.enabled() הוא true."}
   - id: "pro.2-foc"
     task: 2
     kind: realtime
@@ -72,7 +72,7 @@ checks:
         he: "קראו בעמוד הפרק את החלק על FOC."
         link: "chapters/pro.md#foc"
     patterns:
-      no-foc: {en: "The Talon runs the moves without FOC.", he: "ה־Talon מריץ את התנועות בלי FOC."}
+      no-foc: {en: "The Talon runs the moves without FOC. If your Pro IO does ask for FOC, check that RobotContainer builds the Pro IO when ProMode.enabled() is true.", he: "ה־Talon מריץ את התנועות בלי FOC. אם ה־IO של Pro שלכם כן מבקש FOC, בדקו ש־RobotContainer בונה את ה־IO של Pro כש־ProMode.enabled() הוא true."}
   - id: "pro.3-tracking"
     task: 3
     kind: realtime

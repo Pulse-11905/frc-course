@@ -2,6 +2,7 @@ package frccourse.world.mech;
 
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation3d;
+import frccourse.world.ArmTruth;
 import frccourse.world.RobotSpec;
 import frccourse.world.TruthLog;
 import frccourse.world.TruthSink;
@@ -25,6 +26,7 @@ public final class ArmMechanism implements Mechanism {
   public static final boolean MOTOR_MOUNTED_CLOCKWISE_POSITIVE = true;
 
   private final RobotSpec.Arm spec;
+  private final ArmTruth truth;
   private final ArmPhysics physics;
   private final MotorPort motor;
   private final SensorPorts.Cancoder cancoder;
@@ -39,22 +41,30 @@ public final class ArmMechanism implements Mechanism {
   private final Motor motorModel = Motor.krakenX60();
 
   public ArmMechanism(RobotSpec spec, Ports ports, double bootDeg, int delayTicks, double busVolts) {
+    this(spec, ArmTruth.nominal(spec), ports, bootDeg, delayTicks, busVolts);
+  }
+
+  /** The arm with its physical truth ({@link ArmTruth}: the spec's, as built, or another). */
+  public ArmMechanism(
+      RobotSpec spec, ArmTruth truth, Ports ports, double bootDeg, int delayTicks, double busVolts) {
     this.spec = spec.arm();
+    this.truth = truth;
     var a = this.spec;
-    double moi = a.massKg() * a.lengthM() * a.lengthM() / 3.0;
+    double moi = truth.massKg() * a.lengthM() * a.lengthM() / 3.0;
     physics =
         new ArmPhysics(
             new ArmPhysics.Params(
                 motorModel,
                 1,
                 a.gearRatio(),
-                a.massKg(),
-                a.centerOfMassM(),
+                truth.massKg(),
+                truth.centerOfMassM(),
                 moi,
-                a.frictionNm(),
-                a.viscousNmPerRadPerSec(),
+                truth.frictionNm(),
+                truth.viscousNmPerRadPerSec(),
                 Math.toRadians(a.hardStopMinDeg()),
-                Math.toRadians(a.hardStopMaxDeg())),
+                Math.toRadians(a.hardStopMaxDeg()),
+                truth.gearboxEfficiency()),
             Math.toRadians(bootDeg));
     bootRad = physics.angleRad();
     motor = ports.motor(a.motorId(), MOTOR_MOUNTED_CLOCKWISE_POSITIVE);
@@ -118,6 +128,11 @@ public final class ArmMechanism implements Mechanism {
 
   public double angleDeg() {
     return Math.toDegrees(physics.angleRad());
+  }
+
+  /** The arm's physical truth (mass, friction, ...) this world simulates. */
+  public ArmTruth truth() {
+    return truth;
   }
 
   public ArmPhysics physics() {

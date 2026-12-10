@@ -1,0 +1,2 @@
+fails: ["1.6.3-no-jump"]
+pattern: resumes-move

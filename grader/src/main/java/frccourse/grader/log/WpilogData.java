@@ -36,7 +36,15 @@ public final class WpilogData {
     }
   }
 
+  /** A string value logged at {@code t} (FPGA µs). */
+  public record Text(long t, String value) {}
+
+  /** A string-array value logged at {@code t} (FPGA µs), e.g. AdvantageKit's alert lists. */
+  public record TextArray(long t, String[] value) {}
+
   private final Map<String, Series> series = new HashMap<>();
+  private final Map<String, List<Text>> texts = new HashMap<>();
+  private final Map<String, List<TextArray>> textArrays = new HashMap<>();
   private final Map<String, String> types = new TreeMap<>();
   private final Map<String, String> strings = new HashMap<>();
 
@@ -62,7 +70,15 @@ public final class WpilogData {
         case "int64" -> value = r.getInteger();
         case "boolean" -> value = r.getBoolean() ? 1.0 : 0.0;
         case "string" -> {
-          d.strings.put(e[0], r.getString());
+          String text = r.getString();
+          d.strings.put(e[0], text);
+          d.texts.computeIfAbsent(e[0], k -> new ArrayList<>()).add(new Text(r.getTimestamp(), text));
+          continue;
+        }
+        case "string[]" -> {
+          d.textArrays
+              .computeIfAbsent(e[0], k -> new ArrayList<>())
+              .add(new TextArray(r.getTimestamp(), r.getStringArray()));
           continue;
         }
         case "struct:Pose2d" -> {
@@ -106,6 +122,34 @@ public final class WpilogData {
     String k = key.startsWith("/") ? key.substring(1) : key;
     for (String c : new String[] {"/RealOutputs/" + k, "/" + k, k, "/ReplayOutputs/" + k}) {
       if (series.containsKey(c)) return c;
+    }
+    return null;
+  }
+
+  /**
+   * Every value of a string entry, in log order (AdvantageKit writes only changes), or an empty
+   * list. {@code key} is resolved like {@link #resolve}.
+   */
+  public List<Text> texts(String key) {
+    String k = resolveIn(texts.keySet(), key);
+    return k == null ? List.of() : texts.get(k);
+  }
+
+  /** Every value of a string-array entry, in log order, or an empty list. */
+  public List<TextArray> textArrays(String key) {
+    String k = resolveIn(textArrays.keySet(), key);
+    return k == null ? List.of() : textArrays.get(k);
+  }
+
+  /** Names of every string-array entry (to find alert groups: {@code /RealOutputs/<group>/errors}). */
+  public java.util.Set<String> textArrayNames() {
+    return textArrays.keySet();
+  }
+
+  private static String resolveIn(java.util.Set<String> names, String key) {
+    String k = key.startsWith("/") ? key.substring(1) : key;
+    for (String c : new String[] {"/RealOutputs/" + k, "/" + k, k, "/ReplayOutputs/" + k}) {
+      if (names.contains(c)) return c;
     }
     return null;
   }

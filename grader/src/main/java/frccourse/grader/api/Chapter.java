@@ -17,6 +17,16 @@ public final class Chapter {
     Measurement measure(SourceTree src);
   }
 
+  /**
+   * Source-only contract check that also reads the chapter's own files (chapter 1.7's robot log):
+   * {@code chapterDir} is {@code chapters/<folder>} in the grader's course checkout, never the
+   * student's copy.
+   */
+  @FunctionalInterface
+  public interface CourseContractCheck {
+    Measurement measure(SourceTree src, java.nio.file.Path chapterDir);
+  }
+
   /** Robot mode ({@code -Pset=robot}): a metric over a robot's own WPILOG, no truth. */
   @FunctionalInterface
   public interface RobotLogMetric {
@@ -26,6 +36,7 @@ public final class Chapter {
   private final Map<String, ScenarioFactory> scenarios = new LinkedHashMap<>();
   private final Map<String, Metric> metrics = new LinkedHashMap<>();
   private final Map<String, ContractCheck> contracts = new LinkedHashMap<>();
+  private final Map<String, CourseContractCheck> courseContracts = new LinkedHashMap<>();
   private final Map<String, RobotLogMetric> robotLog = new LinkedHashMap<>();
 
   /** A scenario, referenced from chapter.yml as {@code scenario: <name>}. */
@@ -47,6 +58,16 @@ public final class Chapter {
   public Chapter contract(String checkId, ContractCheck check) {
     contracts.put(checkId, check);
     return this;
+  }
+
+  /** A source-only contract check that also reads the chapter's own files. */
+  public Chapter contract(String checkId, CourseContractCheck check) {
+    courseContracts.put(checkId, check);
+    return this;
+  }
+
+  public Map<String, CourseContractCheck> courseContracts() {
+    return courseContracts;
   }
 
   /** The same check measured on a real robot's log (milestones, robot mode). */

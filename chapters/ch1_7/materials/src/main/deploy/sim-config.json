@@ -1,0 +1,17 @@
+{
+  "about": "Chapter 1.7: the arm's physical numbers for the course's sim. They start as the robot spec's CAD numbers; fit them to the robot log (robot-logs/). Read only by chapter 1.7's check: the course world itself never uses this file.",
+  "arm": {
+    "massKg": 4.0,
+    "centerOfMassM": 0.22,
+    "frictionNm": 0.6,
+    "viscousNmPerRadPerSec": 0.15,
+    "gearboxEfficiency": 1.0
+  },
+  "notes": {
+    "massKg": "robot spec (CAD)",
+    "centerOfMassM": "robot spec (CAD)",
+    "frictionNm": "robot spec (catalog estimate)",
+    "viscousNmPerRadPerSec": "robot spec (catalog estimate)",
+    "gearboxEfficiency": "assumed lossless"
+  }
+}

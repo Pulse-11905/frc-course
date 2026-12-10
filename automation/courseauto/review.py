@@ -10,7 +10,7 @@ student, plus the ``revise-suggested`` label when any rubric answer is "no" (the
 it to ``revise`` or clears it). Peer reviews with fewer than 2 line-tied comments are flagged.
 No ``ANTHROPIC_API_KEY`` -> the AI part is skipped with a note in the job log/summary.
 
-CLI (review.yml)::
+CLI (local runs; in the course, ``courseauto.ops`` calls ``proof_flow`` / ``peer_flow``)::
 
     python -m courseauto.review proof --course-root .course --student-root .   # merged / edited PR
     python -m courseauto.review peer  --course-root .course --student-root .   # pull_request_review
@@ -28,8 +28,8 @@ from typing import Any, Callable
 
 from . import grade, prchecks
 from .chapters import Chapter, Course
-from .common import CourseError, append_step_summary, load_course_yml, load_event, run_cli, tr
-from .gh import GitHub, download, urllib_transport
+from .common import CourseError, append_step_summary, load_course_yml, load_event, neutralize, run_cli, tr
+from .gh import GitHub, download, is_attachment_url, urllib_transport
 
 API_URL = "https://api.anthropic.com/v1/messages"
 MODEL = "claude-opus-5-5"
@@ -101,6 +101,8 @@ S = {  # Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK
         "skipped": "AI review skipped: no `ANTHROPIC_API_KEY` is set for this repo. The mentor "
                    "reads the proof in the weekly batch.",
         "no_proof": "The proof section is empty, so there was nothing for the AI to read.",
+        "failed": "AI review didn't run this time ({why}). Nothing is blocked; the mentor reads the "
+                  "proof in the weekly batch.",
     },
     "he": {
         "head": "**עצות AI על ההוכחה שלכם** (עצה בלבד; המנטור מחליט)",
@@ -116,6 +118,8 @@ S = {  # Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK
         "skipped": "ה־AI לא קרא את ההוכחה: לא הוגדר `ANTHROPIC_API_KEY` ל־repo. המנטור יקרא את "
                    "ההוכחה באצווה השבועית.",
         "no_proof": "חלק ההוכחה ריק, אז לא היה ל־AI מה לקרוא.",
+        "failed": "ה־AI לא קרא את ההוכחה הפעם ({why}). שום דבר לא חסום; המנטור יקרא את ההוכחה "
+                  "באצווה השבועית.",
     },
 }
 
@@ -216,13 +220,16 @@ def call_claude(body: dict, api_key: str, transport: Callable | None = None) -> 
     except ValueError:
         raise CourseError(f"Claude API returned {status}, not JSON")
     if status >= 400:
-        raise CourseError(f"Claude API error {status}: {(data.get('error') or {}).get('message')}")
+        err = data.get("error") if isinstance(data, dict) else None
+        raise CourseError(f"Claude API error {status}: {(err or {}).get('message') if isinstance(err, dict) else err}")
     return data
 
 
 def parse_answer(resp: dict) -> dict:
     if resp.get("stop_reason") == "refusal":
         raise CourseError("the model declined to review this proof")
+    if resp.get("stop_reason") == "max_tokens":
+        raise CourseError("the model's answer was cut off (max_tokens)")
     texts = [b.get("text", "") for b in resp.get("content", []) if b.get("type") == "text"]
     text = "".join(texts).strip()
     try:
@@ -241,7 +248,9 @@ def render_proof_advice(ans: dict, lang: str) -> tuple[str, bool]:
     a = ANSWER.get(lang, ANSWER["en"])
     revise = bool(ans.get("revise")) or "no" in (ans.get("right_signals"), ans.get("explains_cause"),
                                                  ans.get("nothing_unexplained"))
-    lines = [MARKER_PROOF, t["head"], "", (ans.get("comment") or "").strip(), "",
+    # the model read student-written text: its words are posted as data, never as markup that
+    # could forge a course marker or ping someone
+    lines = [MARKER_PROOF, t["head"], "", neutralize((ans.get("comment") or "").strip()), "",
              f"- {t['q1']} {a.get(ans.get('right_signals'), '?')}",
              f"- {t['q2']} {a.get(ans.get('explains_cause'), '?')}",
              f"- {t['q3']} {a.get(ans.get('nothing_unexplained'), '?')}", "",
@@ -257,15 +266,16 @@ def line_comment_count(comments: list[dict]) -> int:
                and (c.get("body") or "").strip())
 
 
-def render_peer_advice(n_line: int, ans: dict | None, lang: str, reviewer: str) -> str:
+def render_peer_advice(n_line: int, ans: dict | None, lang: str, reviewer: str, review_id: int | None = None) -> str:
     t = S.get(lang, S["en"])
     ok = n_line >= MIN_LINE_COMMENTS
-    lines = [f"{MARKER_PEER} reviewer={reviewer} lineComments={n_line} ok={'true' if ok else 'false'} -->",
+    rid = f" review={int(review_id)}" if review_id is not None else ""
+    lines = [f"{MARKER_PEER} reviewer={reviewer} lineComments={n_line} ok={'true' if ok else 'false'}{rid} -->",
              t["peer_head"], ""]
     if not ok:
         lines += [t["peer_thin"].format(n=n_line, m=MIN_LINE_COMMENTS), ""]
     if ans and ans.get("comment"):
-        lines.append(ans["comment"].strip())
+        lines.append(neutralize(ans["comment"].strip()))
     body = "\n".join(lines)
     if lang == "he":
         body = body.replace(t["peer_head"], '<div dir="rtl">\n\n' + t["peer_head"], 1) + "\n\n</div>"
@@ -275,8 +285,10 @@ def render_peer_advice(n_line: int, ans: dict | None, lang: str, reviewer: str) 
 # ------------------------------------------------------------------ flows
 
 def proof_flow(gh: GitHub, repo: str, pr: dict, chapter: Chapter, lang: str, api_key: str | None,
-               names: list[str], transport: Callable | None = None, fetch: Callable | None = None) -> str:
-    """Returns a status string; posts the advice comment and label."""
+               names: list[str], transport: Callable | None = None, fetch: Callable | None = None,
+               tag: str = "") -> str:
+    """Returns a status string; posts the advice comment and label. ``tag`` (hidden markup) goes
+    right after the marker: the course side records which proof text it reviewed."""
     t = S.get(lang, S["en"])
     proof = prchecks.section(pr.get("body") or "", "proof")
     if not api_key:
@@ -284,11 +296,11 @@ def proof_flow(gh: GitHub, repo: str, pr: dict, chapter: Chapter, lang: str, api
         print(t["skipped"])
         return "skipped"
     if not proof or not prchecks.proof_status(proof)[0]:
-        gh.upsert_comment(repo, pr["number"], MARKER_PROOF, MARKER_PROOF + "\n" + t["no_proof"])
+        gh.upsert_comment(repo, pr["number"], MARKER_PROOF, MARKER_PROOF + tag + "\n" + t["no_proof"])
         return "empty"
     fetch = fetch or (lambda u: download(u, os.environ.get("GITHUB_TOKEN")))
     images = []
-    for u in image_urls(proof)[:MAX_IMAGES]:
+    for u in [u for u in image_urls(proof) if is_attachment_url(u)][:MAX_IMAGES]:
         try:
             data = fetch(u)
         except CourseError as e:
@@ -298,8 +310,15 @@ def proof_flow(gh: GitHub, repo: str, pr: dict, chapter: Chapter, lang: str, api
         if media and len(data) <= MAX_IMAGE_BYTES:
             images.append((media, data))
     body = build_proof_request(chapter, scrub(proof, names), images, lang)
-    ans = parse_answer(call_claude(body, api_key, transport))
+    try:
+        ans = parse_answer(call_claude(body, api_key, transport))
+    except CourseError as e:   # advice only: an API problem must not fail the job or hide anything
+        note = t["failed"].format(why=str(e)[:200])
+        append_step_summary(note)
+        print(f"warning: {note}")
+        return "error"
     comment, revise = render_proof_advice(ans, lang)
+    comment = comment.replace(MARKER_PROOF, MARKER_PROOF + tag, 1)
     gh.upsert_comment(repo, pr["number"], MARKER_PROOF, comment)
     if revise:
         gh.ensure_label(repo, LABEL_SUGGEST, "d93f0b", "AI suggests revising the proof (mentor decides)")
@@ -339,9 +358,12 @@ def peer_flow(gh: GitHub, repo: str, pr: dict, review: dict, chapter: Chapter, l
     if api_key:
         clean = [dict(path=c.get("path"), line=c.get("line") or c.get("original_line"),
                       body=scrub(c.get("body") or "", names)) for c in comments]
-        ans = parse_answer(call_claude(build_peer_request(chapter, scrub(review.get("body") or "", names),
-                                                          clean, lang), api_key, transport))
-    gh.comment(repo, pr["number"], render_peer_advice(n, ans, lang, reviewer))
+        try:
+            ans = parse_answer(call_claude(build_peer_request(chapter, scrub(review.get("body") or "", names),
+                                                              clean, lang), api_key, transport))
+        except CourseError as e:   # the line-comment count still gets posted
+            print(f"warning: AI advice on the review skipped: {e}")
+    gh.comment(repo, pr["number"], render_peer_advice(n, ans, lang, reviewer, review.get("id")))
     return "ok" if n >= MIN_LINE_COMMENTS else "thin"
 
 
@@ -386,6 +408,14 @@ def main(argv: list[str] | None = None) -> int:
     else:
         if event.get("action") != "submitted" or not event.get("review"):
             print("not a submitted review")
+            return 0
+        reviewer = ((event["review"].get("user") or {}).get("login") or "").lower()
+        students = {str(s.get("github")).lower() for s in roster.get("students") or []}
+        known = reviewer in students or reviewer == str(roster.get("mentor") or "").lower() or (
+            not students and (event["review"].get("author_association") or "").upper()
+            in ("OWNER", "MEMBER", "COLLABORATOR"))
+        if not known:   # public repos: a stranger's review gets no AI call (cost) and no comment
+            print(f"review by {reviewer}, not a course student; no advice")
             return 0
         print("peer review:", peer_flow(gh, repo, pr, event["review"], chapter, lang, key, names))
     return 0

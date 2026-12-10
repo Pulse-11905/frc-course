@@ -61,8 +61,9 @@ desktop natives' `java.library.path`), then `GradeMain`:
    disagree = `unsure` (the student isn't blocked; `runs` lists both values). A crash, a timeout or
    a metric exception = `error`, with the stack trace and the sim time;
 5. source-only contract checks, and `contract.proFeatures` (Pro-only classes and flags in
-   `src/main/java` outside the Pro chapter's package `frc/robot/pro/`; the whole scan is skipped
-   for the `pro` chapter);
+   `src/main/java` outside the Pro chapter's package `frc/robot/pro/`, including FOC-capable
+   control requests that leave `EnableFOC` at its default `true`; the whole scan is skipped for
+   the `pro` chapter);
 6. **regression**: the latest milestone before this chapter (order.yml) whose chapter.yml exists
    is graded on its public set; `{milestone, status, failed}`;
 7. graphs (`graphs/<checkId>.png`), logs (`logs/<scenario>-s<seed>.wpilog`, relative paths) and
@@ -145,8 +146,13 @@ their own words ("arm booted at 37°"). Draw in a fixed order. `v.event()` is 5.
 * Truth: `run.truth(channel)` (10 ms), `run.truth(channel, from, to, step)`, `run.truthAt(channel,
   t)`. Channels: world/README.md. **Grade against truth**; the robot's own log is late and
   sampled every 20 ms.
-* The robot's WPILOG: `run.logged("Arm/PositionDegrees")` (a key as the student logs it; null if
-  absent), `run.log()` for anything else.
+* The robot's WPILOG: `run.logged("Arm/PositionDegrees")` (a key as the student logs it, sampled
+  at every loop; null if absent), `run.loggedChanges(key)` (only the values written: a status
+  signal at the loop's rate sometimes arrives a loop late, and resampling would show that loop's
+  stale repeat as 20 ms of error; 1.5 and M1 track `Arm/SetpointDegrees` this way),
+  `run.loggedText(key)` (a string key's values in order, e.g. `Arm/SysIdState`, `SelfTest/Step`),
+  `run.alerts()` (every WPILib `Alert` as AdvantageKit logs it: group, type, text, when it was up),
+  `run.log()` for anything else (`WpilogData.texts`, `textArrays` too).
 * `run.markS(name)`, `run.hasMark(name)`, `run.marks()` (every mark in order, e.g. 1.2's
   `move:<i>:<deg>`), `run.endS()`, `run.events("shot")`, `run.loops()`
   (per-loop `refreshAllCalls`, `refreshCalls`, `enabled`), `run.world()` (the world after the run),
@@ -189,6 +195,9 @@ Kind `contract` in chapter.yml = structure, not behavior (plan 08 §1). Two flav
 * **Source only** (no `scenario:`): `c.contract(id, src -> Measurement.of(...))` with
   `SourceTree`: `src.find(regex, glob)` / `src.count(...)` (comments stripped), `src.files(glob)`,
   `src.code(path)`. Runs in `GradeMain`, no simulation. E.g. "enum `GamePiece` has these states".
+  `c.contract(id, (src, chapterDir) -> ...)` also gets `chapters/<folder>` of the grader's own
+  course checkout (1.7 reads its robot log there, never the student's copy). A source-only check
+  may return a graph; `GradeMain` draws it like any other (1.7's log-vs-sim graph).
 
 The Pro-feature scan (`source/ProFeatures`) is automatic.
 

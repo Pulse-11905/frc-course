@@ -1,8 +1,9 @@
 package frccourse.world.physics;
 
 /**
- * A single-jointed arm on a gearbox: motor torque, gravity, Coulomb and viscous friction, two rigid
- * hard stops, an optional obstacle (a jam), and an external disturbance torque. Angles in radians,
+ * A single-jointed arm on a gearbox: motor torque (times the gearbox's efficiency), gravity,
+ * Coulomb and viscous friction, two rigid hard stops, an optional obstacle (a jam), and an external
+ * disturbance torque. Angles in radians,
  * 0 = horizontal pointing out of the robot, positive = up.
  *
  * <p>Pure and single-threaded: the caller owns timing. Fixed sub-steps, so identical inputs give
@@ -22,7 +23,23 @@ public final class ArmPhysics {
       double coulombNm,
       double viscousNmPerRadPerSec,
       double minRad,
-      double maxRad) {}
+      double maxRad,
+      double efficiency) {
+    /** A lossless gearbox (efficiency 1). */
+    public Params(
+        Motor motor,
+        int motorCount,
+        double gearRatio,
+        double massKg,
+        double comM,
+        double moiKgM2,
+        double coulombNm,
+        double viscousNmPerRadPerSec,
+        double minRad,
+        double maxRad) {
+      this(motor, motorCount, gearRatio, massKg, comM, moiKgM2, coulombNm, viscousNmPerRadPerSec, minRad, maxRad, 1.0);
+    }
+  }
 
   private final Params p;
   private double angleRad;
@@ -60,7 +77,7 @@ public final class ArmPhysics {
       double motorNm = 0;
       for (int i = 0; i < p.motorCount; i++) {
         double amps = p.motor.current(volts[i], rotorSpeed);
-        motorNm += p.gearRatio * p.motor.torque(amps);
+        motorNm += p.efficiency * p.gearRatio * p.motor.torque(amps);
       }
       if (pinned) {
         velocity = 0;

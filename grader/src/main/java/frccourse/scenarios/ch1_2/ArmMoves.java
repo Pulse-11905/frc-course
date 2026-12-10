@@ -228,14 +228,33 @@ public final class ArmMoves {
    * Returns {value, time} or null when the setpoint isn't logged.
    */
   public static double[] tracking(RunContext run, List<Segment> segs, double tolDeg) {
-    TimeSeries sp = run.logged("Arm/SetpointDegrees");
+    return tracking(run, segs, tolDeg, run.logged("Arm/SetpointDegrees"));
+  }
+
+  /**
+   * {@link #tracking(RunContext, List, double)} against a given setpoint series. From chapter 1.5
+   * on the course passes {@code run.loggedChanges("Arm/SetpointDegrees")}: only the values the
+   * robot really received, so a loop that re-read a stale setpoint isn't counted as tracking error.
+   */
+  public static double[] tracking(RunContext run, List<Segment> segs, double tolDeg, TimeSeries sp) {
+    return tracking(run, segs, tolDeg, sp, 0.02);
+  }
+
+  /**
+   * As above, allowing the setpoint sample to be up to {@code maxLagS} late. A setpoint signal
+   * updated at the loop's own rate (50 Hz) drifts in phase against the loop, so a sample can be
+   * two frames old: chapter 1.5 and M1 allow 0.04 s. An offset (the arm below its profile) still
+   * shows, near the end of every move where the setpoint slows down.
+   */
+  public static double[] tracking(
+      RunContext run, List<Segment> segs, double tolDeg, TimeSeries sp, double maxLagS) {
     if (sp == null) return null;
     double worst = 0, at = 0;
     for (Segment s : segs) {
       List<Segment> one = List.of(s);
       double[] st = settle(run, one, tolDeg);
       double to = s.startS() + Math.max(0.3, st[0]);
-      double[] e = Metrics.maxLaggedError(run, sp, ANGLE, 0.02, s.startS() + 0.1, to);
+      double[] e = Metrics.maxLaggedError(run, sp, ANGLE, maxLagS, s.startS() + 0.1, to);
       if (e[0] > worst) {
         worst = e[0];
         at = e[1];

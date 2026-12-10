@@ -24,6 +24,7 @@ import org.wpilib.units.measure.Voltage;
  */
 public class Arm extends SubsystemBase {
   private final TalonFX motor = new TalonFX(ArmConstants.MOTOR_ID, new CANBus());
+  // EnableFOC defaults to true, a Phoenix Pro feature: the core course drives without it
   private final VoltageOut voltageRequest = new VoltageOut(0).withEnableFOC(false);
   private double positionDegrees = ArmConstants.BOOT_ANGLE_DEG;
 

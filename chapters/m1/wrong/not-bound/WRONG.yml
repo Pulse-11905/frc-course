@@ -1,0 +1,2 @@
+fails: ["M1.1-complete", "M1.1-elevator", "M1.1-arm", "M1.1-sysid"]
+pattern: never-started

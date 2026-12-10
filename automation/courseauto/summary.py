@@ -1,7 +1,7 @@
 """The closing comment on a merged chapter PR (plan 09 §7): what they proved, the graphs,
 hints used, and the "on robot" mark status (milestones). It's also the mentor page's entry.
 
-CLI (materials.yml, after the unlock)::
+CLI (local runs; in the course, ``courseauto.ops`` does this after the unlock)::
 
     python -m courseauto.summary post --course-root .course --student-root .
 """
@@ -105,17 +105,23 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     repo = os.environ.get("GITHUB_REPOSITORY")
     gh = GitHub.from_env("GITHUB_TOKEN")
+    lang = load_course_yml(Path(args.student_root) / "course.yml")["language"]
+    post(gh, repo, pr, Course(args.course_root), lang)
+    return 0
+
+
+def post(gh: GitHub, repo: str, pr: dict, course: Course, lang: str) -> str | None:
+    """Upsert the summary comment on a merged PR from its checklist state."""
     c = gh.find_comment(repo, pr["number"], st.CHECKLIST_MARKER)
     state = st.load(c.get("body") if c else None)
-    course = Course(args.course_root)
     if not state.get("chapter"):
         print("no checklist state on this PR; no summary")
-        return 0
+        return None
     chapter = course.chapter(state["chapter"])
-    lang = load_course_yml(Path(args.student_root) / "course.yml")["language"]
     on_robot = has_on_robot(gh, repo, chapter.id) if chapter.milestone else None
-    gh.upsert_comment(repo, pr["number"], MARKER, render(chapter, state, lang, on_robot))
-    return 0
+    body = render(chapter, state, lang, on_robot)
+    gh.upsert_comment(repo, pr["number"], MARKER, body)
+    return body
 
 
 if __name__ == "__main__":

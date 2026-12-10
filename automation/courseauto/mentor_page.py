@@ -14,7 +14,11 @@ CLI (mentor-page.yml)::
 
     python -m courseauto.mentor_page --course-root . --out site/mentor/index.html [--weekly]
 
-The page is published under ``/mentor/`` on the Pages site (see README: Publishing).
+The page is published under ``/mentor/`` on the Pages site (see README: Publishing). That site
+and the course repo's issues are PUBLIC (the org's repos are public), so similarity flags (plan 10
+§2: "no message to the students") never name students there: the page and the weekly issue show
+only how many pairs were flagged per chapter. The names go to a weekly issue in a private repo,
+``MENTOR_PRIVATE_REPO`` (``--private-repo``), when one is configured.
 """
 
 from __future__ import annotations
@@ -29,7 +33,7 @@ from typing import Any
 
 from . import grade, prchecks, similarity, state as st
 from .chapters import Course
-from .common import iso, load_yaml, load_yaml_text, parse_time, run_cli, utcnow, write_text
+from .common import app_login, iso, load_yaml, load_yaml_text, parse_time, run_cli, utcnow, write_text
 from .gh import GitHub
 
 HOURS_PER_WEEK = 4.0     # plan 13: about 4 h of work per student per week
@@ -245,7 +249,20 @@ def _cell(text: str, warn: bool) -> str:
     return f'<td class="warn">{text} ⚠</td>' if warn else f"<td>{text}</td>"
 
 
-def render_html(rows: list[Row], queue: dict, build: dict, now: dt.datetime) -> str:
+def similarity_summary(similar: list[dict]) -> list[str]:
+    """Flag counts per chapter, without names (safe for public pages)."""
+    by: dict[str, int] = {}
+    for f in similar:
+        by[str(f["chapter"])] = by.get(str(f["chapter"]), 0) + 1
+    return [f"{cid}: {n} pair(s) flagged" for cid, n in by.items()]
+
+
+PRIVATE_NOTE = {True: "Who: see this week's private similarity issue.",
+                False: "This page is public, so names aren't shown. Set the MENTOR_PRIVATE_REPO repository variable "
+                       "(a private repo) to get them in a weekly private issue."}
+
+
+def render_html(rows: list[Row], queue: dict, build: dict, now: dt.datetime, private: bool = False) -> str:
     out = ["<!DOCTYPE html>", '<html lang="en"><head><meta charset="utf-8">',
            '<meta name="viewport" content="width=device-width, initial-scale=1">',
            "<title>Course: mentor page</title>",
@@ -288,7 +305,8 @@ def render_html(rows: list[Row], queue: dict, build: dict, now: dt.datetime) -> 
     section("Need help", [f'{_e(p["student"])}: <a href="{_e(p["url"])}">{_e(p["chapter"])}</a>'
                           for p in queue["needHelp"]])
     section("Similarity flags (worth a look, never shown to students)",
-            [f'{_e(f["chapter"])}: {_e(f["a"])} ↔ {_e(f["b"])} ({f["score"]:.2f})' for f in queue["similar"]])
+            [_e(x) for x in similarity_summary(queue["similar"])]
+            + ([_e(PRIVATE_NOTE[private])] if queue["similar"] else []))
     section("Grader unsure alerts", [f'<a href="{_e(i["url"])}">{_e(i["title"])}</a>' for i in queue["unsure"]])
     section("Check-ins due", [f'{_e(c["student"])}: {_e(c["milestone"])}' for c in queue["checkins"]])
     out.append("<h2>How far ahead the build is</h2>")
@@ -303,7 +321,8 @@ def render_html(rows: list[Row], queue: dict, build: dict, now: dt.datetime) -> 
     return "\n".join(out) + "\n"
 
 
-def render_weekly(rows: list[Row], queue: dict, build: dict, now: dt.datetime, page_url: str | None) -> str:
+def render_weekly(rows: list[Row], queue: dict, build: dict, now: dt.datetime, page_url: str | None,
+                  private: bool = False) -> str:
     lines = [f"Course summary for the week ending {now.date().isoformat()}.", ""]
     if page_url:
         lines += [f"Mentor page: {page_url}", ""]
@@ -320,7 +339,9 @@ def render_weekly(rows: list[Row], queue: dict, build: dict, now: dt.datetime, p
     lines += [f"- [ ] proof {p['chapter']} ({p['student']}): {p['url']}" for p in queue["proofs"]]
     lines += [f"- [ ] revise? {p['chapter']} ({p['student']}): {p['url']}" for p in queue["revise"]]
     lines += [f"- [ ] need help {p['chapter']} ({p['student']}): {p['url']}" for p in queue["needHelp"]]
-    lines += [f"- [ ] similar {f['chapter']}: {f['a']} / {f['b']} ({f['score']:.2f})" for f in queue["similar"]]
+    lines += [f"- [ ] similar {x}" for x in similarity_summary(queue["similar"])]
+    if queue["similar"]:
+        lines.append(f"  ({PRIVATE_NOTE[private]})")
     lines += [f"- [ ] grader unsure: {i['url']}" for i in queue["unsure"]]
     lines += [f"- [ ] check-in {c['milestone']}: {c['student']}" for c in queue["checkins"]]
     if build.get("ahead") is not None:
@@ -334,22 +355,32 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", default="site/mentor/index.html")
     ap.add_argument("--weekly", action="store_true", help="also open the weekly summary issue")
     ap.add_argument("--page-url", default=os.environ.get("MENTOR_PAGE_URL"))
+    ap.add_argument("--private-repo", default=os.environ.get("MENTOR_PRIVATE_REPO") or None,
+                    help="owner/name of a PRIVATE repo for the weekly similarity issue (names)")
     args = ap.parse_args(argv)
     course = Course(args.course_root)
     roster = load_yaml(Path(args.course_root) / "roster.yml") or {}
-    gh = GitHub.from_env("COURSE_BOT_TOKEN", "GITHUB_TOKEN")
+    gh = GitHub.from_env("COURSE_APP_TOKEN", "GITHUB_TOKEN")
+    gh.comment_author = gh.comment_author or app_login(roster)   # only the course's own checklist counts
     now = utcnow()
     rows, queue = collect(RepoReader(gh), roster, course, now)
     build = build_status(course, rows)
-    write_text(args.out, render_html(rows, queue, build, now))
+    private = bool(args.private_repo)
+    write_text(args.out, render_html(rows, queue, build, now, private))
     print(f"wrote {args.out} ({len(rows)} students)")
     if args.weekly:
         repo = os.environ.get("GITHUB_REPOSITORY") or f"{roster.get('org')}/{roster.get('courseRepo')}"
         mentor = roster.get("mentor")
-        body = (f"@{mentor}\n\n" if mentor else "") + render_weekly(rows, queue, build, now, args.page_url)
+        body = (f"@{mentor}\n\n" if mentor else "") + render_weekly(rows, queue, build, now, args.page_url, private)
         gh.ensure_label(repo, "weekly-summary", "1d76db", "weekly course summary")
         gh.post(f"/repos/{repo}/issues", {"title": f"Week of {now.date().isoformat()}: course summary",
                                           "body": body, "labels": ["weekly-summary"]})
+        if private and queue["similar"]:
+            pairs = "\n".join(f"- [ ] {f['chapter']}: {f['a']} / {f['b']} ({f['score']:.2f})" for f in queue["similar"])
+            gh.post(f"/repos/{args.private_repo}/issues", {
+                "title": f"Week of {now.date().isoformat()}: similarity flags",
+                "body": (f"@{mentor}\n\n" if mentor else "") + "Worth a look, never an accusation (plan 10 §2). "
+                        "Students never see this.\n\n" + pairs + "\n"})
     return 0
 
 

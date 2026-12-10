@@ -1,0 +1,121 @@
+# Chapter 1.6: Faults. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# World features: the as-built arm (1.5), Fault.MotorDisconnect (this chapter). Phoenix's simulator
+# can't take a device off its CAN bus (its signals stay OK), so the world cuts the motor's power and
+# reports the fault, and the given util/CanBus.status(canId, refreshStatus) returns RxTimeout for it
+# in sim, as a real refresh would on a robot (world/README.md "Faults"). Students build the
+# connected flag from that status. Alerts are read from AdvantageKit's automatic alert logging
+# (/RealOutputs/<group>/errors, warnings): an alert counts when its text names the arm ("arm", any
+# case).
+# Limits (courseauto.calibrate, 6 reference runs + 3 per wrong over seeds 1001-1003): alert 0.4 s,
+# inside the plan's 0.5 s (reference 0.19-0.21 s; slow-debounce, the 0.5 s debounce, 0.48-0.51 s, so
+# 0.5 s itself couldn't tell them apart); no-false-alarm 0 (no-debounce 1); no-jump 2° (reference
+# <= 0.52°, resumes-move >= 10.7°).
+id: "1.6"
+folder: ch1_6
+title: {en: "Faults", he: "תקלות"}
+hours: 1
+phase: 1
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/subsystems/arm/**
+proofKeys: [Arm/Connected, World/Arm/AngleDegrees, Arm/PositionDegrees]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "Feel it: the arm unplugged", he: "להרגיש: הזרוע מנותקת"}
+    pain: true
+    painCheckboxes:
+      - {id: stops, en: "the arm stops following its commands and falls to its stop", he: "הזרוע מפסיקה לבצע פקודות ונופלת עד העצירה", required: true}
+      - {id: pushing, en: "`Arm/AppliedVolts` says the motor is still pushing while the arm falls, and `Arm/Connected` stays true: the code thinks all is well", he: "`Arm/AppliedVolts` אומר שהמנוע עדיין דוחף בזמן שהזרוע נופלת, ו־`Arm/Connected` נשאר true: הקוד חושב שהכול בסדר", required: true}
+      - {id: silent, en: "nothing on the dashboard says anything is wrong", he: "שום דבר בלוח הבקרה לא אומר שמשהו לא בסדר", required: true}
+      - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
+  - n: 2
+    title: {en: "Detect it: connected flag and alert", he: "לזהות: דגל מחובר ו־alert"}
+  - n: 3
+    title: {en: "Disable mid-move", he: "disable באמצע תנועה"}
+checks:
+  - id: "1.6.2-alert"
+    task: 2
+    kind: realtime
+    scenario: disconnect
+    title: {en: "An unplugged arm raises an alert", he: "זרוע מנותקת מעלה alert"}
+    unit: s
+    comparator: "<="
+    limit: 0.4
+    hidden: true
+    graph: {keys: [Arm/Connected, Arm/PositionDegrees, World/Arm/AngleDegrees]}
+    whereToLook:
+      en: "`Arm/Connected` and the logged alerts (`Alerts/errors`, `Alerts/warnings`) after the world unplugs the arm motor (the shaded part)."
+      he: "`Arm/Connected` וה־alerts שנרשמו ב־log (`Alerts/errors`, ‏`Alerts/warnings`) אחרי שהעולם מנתק את המנוע של הזרוע (החלק הצבוע)."
+    hints:
+      - en: "When a device drops off the CAN bus, what happens to the status of the signals you refresh every loop?"
+        he: "כשהתקן נופל מבאס ה־CAN, מה קורה לסטטוס של ה־signals שאתם מרעננים בכל לולאה?"
+      - en: "The refresh already tells you whether every signal arrived (in the sim, pass its status through the given CanBus, as on a real bus). Turn that into a connected flag that ignores one bad loop but not a few hundred milliseconds of them, and let an Alert say so, naming the arm."
+        he: "הריענון כבר אומר לכם אם כל ה־signals הגיעו (בסימולציה, העבירו את הסטטוס שלו דרך ה־CanBus הנתון, כמו בבאס אמיתי). הפכו את זה לדגל מחובר שמתעלם מלולאה גרועה אחת אבל לא מכמה מאות מילישניות שלהן, ותנו ל־Alert להגיד את זה, עם השם של הזרוע."
+      - en: "Read the chapter page's section on detecting a disconnect."
+        he: "קראו בעמוד הפרק את החלק על זיהוי ניתוק."
+        link: "chapters/ch1_6.md#detect"
+    patterns:
+      no-alert: {en: "No alert naming the arm ever appeared after the motor was unplugged.", he: "אף alert עם השם של הזרוע לא הופיע אחרי שהמנוע נותק."}
+      slow-debounce: {en: "The alert came, but late: is the debounce time longer than it needs to be?", he: "ה־alert הגיע, אבל מאוחר: האם זמן ה־debounce ארוך יותר ממה שצריך?"}
+  - id: "1.6.2-no-false-alarm"
+    task: 2
+    kind: realtime
+    scenario: glitch
+    title: {en: "No alert for a CAN hiccup", he: "אין alert על שיהוק של CAN"}
+    unit: alerts
+    comparator: "<="
+    limit: 0
+    hidden: true
+    graph: {keys: [Arm/Connected, World/Arm/AngleDegrees]}
+    whereToLook:
+      en: "`Arm/Connected` and the logged alerts around the shaded moment: the bus drops the arm motor's frames for a few loops, then everything works again."
+      he: "`Arm/Connected` וה־alerts שנרשמו סביב הרגע הצבוע: הבאס מאבד את ה־frames של מנוע הזרוע לכמה לולאות, ואז הכול עובד שוב."
+    hints:
+      - en: "A real bus loses a frame now and then. Should one late frame wake up the drive team?"
+        he: "באס אמיתי מאבד frame פה ושם. האם frame אחד מאוחר צריך להעיר את צוות הנהיגה?"
+      - en: "A debouncer only lets a change through after it has lasted a while. Which direction of change needs that wait here?"
+        he: "‏debouncer מעביר שינוי רק אחרי שהוא נמשך זמן מה. לאיזה כיוון של שינוי צריך את ההמתנה הזו כאן?"
+      - en: "Read the chapter page's section on debouncing."
+        he: "קראו בעמוד הפרק את החלק על debounce."
+        link: "chapters/ch1_6.md#debounce"
+    patterns:
+      no-debounce: {en: "An arm alert went up during a hiccup of a few loops: the connected flag isn't debounced.", he: "‏alert של הזרוע עלה בזמן שיהוק של כמה לולאות: דגל המחובר לא עובר debounce."}
+  - id: "1.6.3-no-jump"
+    task: 3
+    kind: realtime
+    scenario: disable
+    title: {en: "Re-enabling doesn't move the arm", he: "enable מחדש לא מזיז את הזרוע"}
+    unit: deg
+    comparator: "<="
+    limit: 2.0
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, Arm/SetpointDegrees]}
+    whereToLook:
+      en: "`World/Arm/AngleDegrees` in the second after the robot is enabled again (the shaded part): the arm was disabled in the middle of a move."
+      he: "`World/Arm/AngleDegrees` בשנייה שאחרי ה־enable מחדש (החלק הצבוע): הזרוע עברה disable באמצע תנועה."
+    hints:
+      - en: "While the robot was disabled, the arm sagged. When it's enabled again, where does the Talon think it should go?"
+        he: "בזמן שהרובוט היה ב־disable, הזרוע שקעה. כשעושים לו enable מחדש, לאן ה־Talon חושב שהיא צריכה ללכת?"
+      - en: "A request you sent before the disable is still the Talon's request after it. On disable, make the arm forget its old goal, so that when it's enabled it holds where it is until someone asks for a move."
+        he: "בקשה ששלחתם לפני ה־disable היא עדיין הבקשה של ה־Talon אחריו. ב־disable, גרמו לזרוע לשכוח את היעד הישן, כך שכשיעשו לה enable היא תחזיק איפה שהיא עד שמישהו יבקש תנועה."
+      - en: "Read the chapter page's section on disabling safely."
+        he: "קראו בעמוד הפרק את החלק על disable בטוח."
+        link: "chapters/ch1_6.md#disable"
+    patterns:
+      resumes-move: {en: "On enable the arm went on to the goal it had before the disable: the old request was still there.", he: "ב־enable הזרוע המשיכה ליעד שהיה לה לפני ה־disable: הבקשה הישנה עדיין הייתה שם."}
+proof:
+  task: 2
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show the moment the motor is unplugged, `Arm/Connected` going false and when the alert appears? 2. Does the text say how the code knows the motor is gone (which signal status, which debounce and why that length), and what the arm does on disable and enable? 3. Is any difference left unexplained, for example the time between the fault and the alert?"
+    he: "1. האם הגרף מראה את הרגע שבו המנוע מנותק, את `Arm/Connected` הופך ל־false ומתי ה־alert מופיע? 2. האם הטקסט אומר איך הקוד יודע שהמנוע נעלם (איזה סטטוס של signal, איזה debounce ולמה באורך הזה), ומה הזרוע עושה ב־disable וב־enable? 3. האם נשאר הבדל לא מוסבר, למשל הזמן בין התקלה ל־alert?"
+summary:
+  en: "You proved an unplugged arm motor raises an alert fast, a CAN hiccup doesn't, and a disable in the middle of a move is safe: the arm stays where it is when it's enabled again."
+  he: "הוכחתם שמנוע זרוע מנותק מעלה alert מהר, ששיהוק של CAN לא מעלה, ושה־disable באמצע תנועה בטוח: הזרוע נשארת איפה שהיא כשעושים לה enable מחדש."
+reviewChecklist:
+  - {en: "Does the connected flag come from the signals' status, not from guessing at the values?", he: "האם דגל המחובר בא מהסטטוס של ה־signals, ולא מניחוש לפי הערכים?"}
+  - {en: "Do the debounce time and its direction have a name and a reason?", he: "האם לזמן ה־debounce ולכיוון שלו יש שם וסיבה?"}
+  - {en: "Does the alert's text say which device, in words a driver understands?", he: "האם הטקסט של ה־alert אומר איזה התקן, במילים שנהג מבין?"}
+  - {en: "After a disable, does anything move on enable without a new command?", he: "אחרי disable, האם משהו זז ב־enable בלי פקודה חדשה?"}
+calibration: {seeds: [1001, 1002, 1003]}

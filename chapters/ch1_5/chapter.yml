@@ -1,0 +1,140 @@
+# Chapter 1.5: Characterize and tune. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# The world's "as-built arm" starts here (World.Builder.asBuiltArm, robot-spec arm.asBuilt): the
+# arm got its roller and cable chain after the spec's CAD numbers were written, so the gains worked
+# out from the spec in 1.2 are guesses now, and only a measurement (SysId) finds the true ones.
+# 1.5.3-tracking measures where the arm ends each move (true angle vs goal over the last 0.5 s), on
+# truth only. Before, it compared truth with the logged 50 Hz profile setpoint during the move: a
+# setpoint sample can arrive a loop late, and allowing for that (40 ms) also hid most of the guessed
+# gains' error, so on GitHub's runners guessed-gains read 0.08-0.86° against the reference's
+# 0.07-0.54°. Landing error from the earlier local runs: reference <= 0.27° (the 20° moves), high-kp
+# 0.45°, guessed-gains 1.0-1.07°, start 1.2°; the hidden sets always include a 20° move. Limit 0.6°.
+id: "1.5"
+folder: ch1_5
+title: {en: "Characterize and tune", he: "אפיון וכיול"}
+hours: 1.5
+phase: 1
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/subsystems/arm/**
+  - src/main/java/frc/robot/Constants.java
+proofKeys: [Arm/SysIdState, Arm/AppliedVolts, Arm/PositionDegrees, Arm/SetpointDegrees, World/Arm/AngleDegrees]
+baselineGraphs: true
+tasks:
+  - n: 1
+    title: {en: "Feel it: guessed gains", he: "להרגיש: gains מנוחשים"}
+    pain: true
+    painCheckboxes:
+      - {id: lags, en: "on the way up the arm falls behind its profile setpoint (`Arm/SetpointDegrees`)", he: "בדרך למעלה הזרוע מפגרת אחרי ה־setpoint של הפרופיל (`Arm/SetpointDegrees`)", required: true}
+      - {id: overshoots, en: "on the way down it runs ahead of the setpoint and past its goal", he: "בדרך למטה היא מקדימה את ה־setpoint ועוברת את היעד", required: true}
+      - {id: gravity, en: "the gap is biggest where gravity pulls hardest, near level", he: "הפער הכי גדול איפה שהכבידה מושכת הכי חזק, ליד האופקי", required: true}
+      - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
+  - n: 2
+    title: {en: "SysId: measure the arm", he: "SysId: למדוד את הזרוע"}
+  - n: 3
+    title: {en: "Live tunables", he: "ערכים שמכווננים בזמן ריצה"}
+checks:
+  - id: "1.5.2-sysid"
+    task: 2
+    kind: realtime
+    scenario: sysid
+    title: {en: "The SysId routine drives the arm", he: "שגרת ה־SysId מניעה את הזרוע"}
+    unit: tests
+    comparator: ">="
+    limit: 4
+    hidden: true
+    graph: {keys: [World/Arm/MotorVolts, World/Arm/AngleDegrees, Arm/SysIdState]}
+    whereToLook:
+      en: "`World/Arm/MotorVolts` and `World/Arm/AngleDegrees` while `Arm/SysIdState` is not `none`: each of the four tests should ramp or step the voltage and move the arm through its range."
+      he: "`World/Arm/MotorVolts` ו־`World/Arm/AngleDegrees` בזמן ש־`Arm/SysIdState` הוא לא `none`: כל אחת מארבע הבדיקות צריכה להעלות את המתח בהדרגה או בקפיצה ולהזיז את הזרוע לאורך הטווח שלה."
+    hints:
+      - en: "During a SysId test, who decides the arm's voltage: the routine, or a closed loop on the Talon?"
+        he: "בזמן בדיקת SysId, מי קובע את המתח של הזרוע: השגרה, או לולאה סגורה על ה־Talon?"
+      - en: "The routine hands you a number of volts. The arm should get exactly that, positive up, through a plain voltage request, with no feedforward added."
+        he: "השגרה נותנת לכם מספר וולטים. הזרוע צריכה לקבל בדיוק אותו, חיובי למעלה, דרך בקשת מתח פשוטה, בלי feedforward נוסף."
+      - en: "Read the chapter page's section on the SysId hookup."
+        he: "קראו בעמוד הפרק את החלק על חיבור ה־SysId."
+        link: "chapters/ch1_5.md#sysid-hookup"
+    patterns:
+      not-hooked-up: {en: "The SysId tests never moved the arm: does your Arm have runCharacterization(double), and does it reach the motor?", he: "בדיקות ה־SysId אף פעם לא הזיזו את הזרוע: האם ל־Arm שלכם יש `runCharacterization(double)`, והאם הוא מגיע למנוע?"}
+  - id: "1.5.2-gains"
+    task: 2
+    kind: realtime
+    scenario: moves
+    title: {en: "Feedforward gains match the arm", he: "ה־feedforward מתאים לזרוע"}
+    unit: V
+    comparator: "<="
+    limit: 0.05
+    hidden: true
+    graph: {keys: [Arm/SetpointDegrees, World/Arm/AngleDegrees]}
+    whereToLook:
+      en: "The Talon's Slot 0 kS, kV, kG (read from the device): the worst difference, in volts, between the push your gains ask for and the push the arm really needs, over the arm's range at up to half a turn per second. The graph shows where the difference hurts: true angle against the profile setpoint."
+      he: "ה־kS, ‏kV, ‏kG של Slot 0 ב־Talon (נקראים מההתקן): ההפרש הגרוע ביותר, בוולטים, בין הדחיפה שה־gains שלכם מבקשים לדחיפה שהזרוע באמת צריכה, לאורך הטווח של הזרוע במהירות של עד חצי סיבוב לשנייה. הגרף מראה איפה ההפרש כואב: הזווית האמיתית מול ה־setpoint של הפרופיל."
+    hints:
+      - en: "Your gains came from the robot spec's CAD numbers. What on the real arm could weigh more, or rub harder, than CAD says?"
+        he: "ה־gains שלכם באו מהמספרים של ה־CAD ב־robot spec. מה בזרוע האמיתית יכול לשקול יותר, או להתחכך יותר, ממה שה־CAD אומר?"
+      - en: "Measure instead of computing: run the four SysId tests, load the log in the SysId tool as an arm, and take kS, kV and kG from the fit, in the Talon's units."
+        he: "למדוד במקום לחשב: הריצו את ארבע בדיקות ה־SysId, טענו את ה־log בכלי ה־SysId כזרוע (arm), וקחו את kS, ‏kV ו־kG מההתאמה, ביחידות של ה־Talon."
+      - en: "Read the chapter page's section on fitting and converting units."
+        he: "קראו בעמוד הפרק את החלק על ההתאמה והמרת היחידות."
+        link: "chapters/ch1_5.md#fit"
+    patterns:
+      spec-kg: {en: "kG is what the robot spec's CAD numbers give, not what the arm needs: it was computed, not measured.", he: "ה־kG הוא מה שהמספרים של ה־CAD ב־robot spec נותנים, לא מה שהזרוע צריכה: הוא חושב, לא נמדד."}
+      wrong-units: {en: "A gain is off by about 360 (or 2π): was the SysId fit in degrees or radians, and the Talon in rotations?", he: "אחד ה־gains סוטה בערך פי 360 (או 2π): האם ההתאמה של SysId הייתה במעלות או ברדיאנים, וה־Talon ברוטציות?"}
+  - id: "1.5.3-tracking"
+    task: 3
+    kind: realtime
+    scenario: moves
+    title: {en: "The arm lands on its goals", he: "הזרוע נוחתת על היעדים שלה"}
+    unit: deg
+    comparator: "<="
+    limit: 0.6
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, Arm/SetpointDegrees]}
+    whereToLook:
+      en: "`World/Arm/AngleDegrees` against the goal at the end of each move (the shaded part: the last half second before the next button). Where is the arm furthest from its goal, and is it above or below?"
+      he: "`World/Arm/AngleDegrees` מול היעד בסוף כל תנועה (החלק הצבוע: חצי השנייה האחרונה לפני הכפתור הבא). איפה הזרוע הכי רחוקה מהיעד שלה, והאם היא מעליו או מתחתיו?"
+    hints:
+      - en: "After the profile has finished, what is still pushing the arm away from its goal, and at which angle does that push matter most?"
+        he: "אחרי שהפרופיל הסתיים, מה עדיין דוחף את הזרוע הרחק מהיעד שלה, ובאיזו זווית הדחיפה הזו הכי משמעותית?"
+      - en: "If the feedforward holds up the real arm's weight, the closed loop has nothing left to fight at rest. Measure it rather than make kP bigger to hide it; then tune kP and the Motion Magic limits live and copy the values you settle on into the code."
+        he: "אם ה־feedforward מחזיק את המשקל של הזרוע האמיתית, ללולאה הסגורה לא נשאר נגד מה להילחם במנוחה. מדדו אותו במקום להגדיל את kP כדי להסתיר אותו; אחר כך כווננו בזמן ריצה את kP ואת המגבלות של Motion Magic, והעתיקו לקוד את הערכים שבחרתם."
+      - en: "Read the chapter page's section on live tuning."
+        he: "קראו בעמוד הפרק את החלק על כיוונון בזמן ריצה."
+        link: "chapters/ch1_5.md#tuning"
+    patterns:
+      lags-up: {en: "The arm settles below its goals, most near level: its feedforward is short of what gravity needs.", he: "הזרוע מתייצבת מתחת ליעדים שלה, הכי הרבה ליד האופקי: ה־feedforward שלה חסר ממה שהכבידה צריכה."}
+  - id: "1.5.3-tuning-off"
+    task: 3
+    kind: contract
+    title: {en: "Tuning mode is off", he: "מצב הכיוונון כבוי"}
+    unit: flag
+    comparator: "<="
+    limit: 0
+    hidden: true
+    whereToLook:
+      en: "`tuningMode` in `src/main/java/frc/robot/Constants.java`."
+      he: "`tuningMode` ב־`src/main/java/frc/robot/Constants.java`."
+    hints:
+      - en: "Which values would a robot at an event run with, if anyone on the network could change them?"
+        he: "עם אילו ערכים היה רץ רובוט בתחרות, אם כל אחד ברשת היה יכול לשנות אותם?"
+      - en: "Tuning mode is for finding the values. Once you've found them, they belong in the code as the defaults, and the switch goes back."
+        he: "מצב כיוונון נועד למציאת הערכים. אחרי שמצאתם אותם, מקומם בקוד כברירות המחדל, והמתג חוזר למקום."
+      - en: "Read the chapter page's section on live tuning."
+        he: "קראו בעמוד הפרק את החלק על כיוונון בזמן ריצה."
+        link: "chapters/ch1_5.md#tuning"
+    patterns: {}
+proof:
+  task: 2
+  needsGraph: true
+  rubric:
+    en: "1. Does the proof show the SysId fit (the tool's window or its numbers, with the fit quality) and the moves graph, true angle against the profile setpoint, before and after? 2. Does the text say why the spec-based gains were off, which term was off most, and how the fitted numbers were turned into the Talon's units? 3. Is any difference left unexplained, for example a gain SysId fitted that you didn't use, or a move that still lags?"
+    he: "1. האם ההוכחה מראה את ההתאמה של SysId (החלון של הכלי או המספרים שלו, עם איכות ההתאמה) ואת הגרף של התנועות, הזווית האמיתית מול ה־setpoint של הפרופיל, לפני ואחרי? 2. האם הטקסט אומר למה ה־gains שחושבו מה־spec סטו, איזה רכיב סטה הכי הרבה, ואיך המספרים מההתאמה הומרו ליחידות של ה־Talon? 3. האם נשאר הבדל לא מוסבר, למשל gain ש־SysId התאים ולא השתמשתם בו, או תנועה שעדיין מפגרת?"
+summary:
+  en: "You proved the arm's feedforward is measured, not guessed: SysId found what the arm really weighs and rubs, the arm rides its profile on every move, and its tuning knobs are live in the sim and off in the code."
+  he: "הוכחתם שה־feedforward של הזרוע נמדד ולא נוחש: SysId מצא כמה הזרוע באמת שוקלת וכמה היא מתחככת, הזרוע נוסעת על הפרופיל שלה בכל תנועה, וכפתורי הכיוונון שלה פעילים בסימולציה וכבויים בקוד."
+reviewChecklist:
+  - {en: "Does each gain say where it came from (the SysId fit, with its units converted)?", he: "האם כל gain אומר מאיפה הוא בא (ההתאמה של SysId, עם היחידות מומרות)?"}
+  - {en: "Are the gains pushed to the Talon only when a tunable changed, not every loop?", he: "האם ה־gains נשלחים ל־Talon רק כשערך ניתן לכיוונון השתנה, ולא בכל לולאה?"}
+  - {en: "Does the SysId voltage reach the motor with nothing added on top?", he: "האם המתח של SysId מגיע למנוע בלי שום תוספת?"}
+  - {en: "Is tuningMode false?", he: "האם `tuningMode` הוא false?"}
+calibration: {seeds: [1001, 1002, 1003]}

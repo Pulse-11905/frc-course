@@ -1,0 +1,212 @@
+# Plan 14's "real-time variation" gate on GitHub's standard public runners: for one chapter, run the
+# reference and each planted wrong solution `runs` times (default 50) on the hidden seeds, sharded
+# across jobs, and report per check the reference min/max vs the wrong solutions' min/max and
+# whether a limit fits between them with no overlap (every real-time check a wrong solution
+# targets must separate). Same tooling and layout as prove.yml; dispatched by
+# `tools/ci_prove.py --variance N --chapters <id>` or by hand.
+name: variance
+run-name: >-
+  variance ${{ inputs.chapter }} x${{ inputs.runs }} @ ${{ inputs.ref }}${{ inputs.template_ref != 'main' && format(' (template {0})', inputs.template_ref) || '' }} ${{ inputs.request_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: branch, tag or sha of this repo
+        type: string
+        required: true
+        default: main
+      chapter:
+        description: one chapter id
+        type: string
+        required: true
+      template_ref:
+        description: robot-template ref (branch or sha)
+        type: string
+        default: main
+      runs:
+        description: runs of the reference and of each wrong solution
+        type: number
+        default: 50
+      shard_size:
+        description: runs per job
+        type: number
+        default: 5
+      java:
+        description: JDK major version for the builds; auto = what the ref's and the template's build.gradle declare (17 on the 2026 stack, 25 on the 2027 port)
+        type: string
+        default: auto
+      request_id:
+        description: free text shown in the run name (tools/ci_prove.py finds its run by it)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      sha: ${{ steps.plan.outputs.sha }}
+      template_sha: ${{ steps.plan.outputs.template_sha }}
+      java: ${{ steps.plan.outputs.java }}
+      plan: ${{ steps.plan.outputs.plan }}
+    env:
+      PYTHONPATH: .ci/automation
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: .ci
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          path: course
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/robot-template
+          ref: ${{ inputs.template_ref }}
+          path: template
+          persist-credentials: false
+      - name: Toolchain versions (Python of the tooling)
+        run: cp .ci/.python-version .python-version
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
+      - name: Plan
+        id: plan
+        env:
+          CHAPTER: ${{ inputs.chapter }}
+          RUNS: ${{ inputs.runs }}
+          SHARD_SIZE: ${{ inputs.shard_size }}
+          JAVA: ${{ inputs.java }}
+        run: >-
+          python -m courseauto.ciprove plan --mode variance --course-root course --template template
+          --chapters "$CHAPTER" --runs "$RUNS" --shard-size "$SHARD_SIZE" --java "$JAVA"
+
+  runs:
+    name: runs ${{ matrix.key }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 8    # the org has ~20 concurrent jobs, shared by every author's runs
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.shards) }}
+    env:
+      PYTHONPATH: .ci/automation
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: .ci
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          path: course
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/robot-template
+          ref: ${{ needs.plan.outputs.template_sha }}
+          path: template
+          persist-credentials: false
+      - name: Toolchain versions (Python of the tooling; the JDK the ref under test builds with)
+        env:
+          JAVA: ${{ needs.plan.outputs.java }}
+        run: cp .ci/.python-version .python-version && echo "$JAVA" > .java-version
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+      - name: Set up Gradle (caches ~/.gradle, wrapper, WPILib and vendor deps)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true    # the prove jobs save the cache; dozens of shards needn't
+      - name: Hidden-seed runs
+        env:
+          CHAPTER: ${{ matrix.chapter }}
+          STATE: ${{ matrix.state }}
+          TOTAL: ${{ matrix.total }}
+          INDICES: ${{ matrix.indices }}
+          KEY: ${{ matrix.key }}
+        run: >-
+          python -m courseauto.ciprove shard --course-root course --template template
+          --chapter "$CHAPTER" --state "$STATE" --total "$TOTAL" --indices "$INDICES"
+          --work "$RUNNER_TEMP/shard" --out "out/shard-$KEY.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: res-shard-${{ matrix.key }}
+          path: out
+          retention-days: 3
+      - name: Upload each run's results, graphs and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: work-shard-${{ matrix.key }}
+          path: ${{ runner.temp }}/shard/run*
+          if-no-files-found: ignore
+          retention-days: 3
+
+  report:
+    name: report
+    needs: [plan, runs]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: .ci/automation
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: .ci
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          path: course
+          persist-credentials: false
+      - name: Toolchain versions (Python of the tooling)
+        run: cp .ci/.python-version .python-version
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
+      - name: Download every job's result
+        uses: actions/download-artifact@v4
+        with:
+          pattern: res-*
+          merge-multiple: true
+          path: in
+      - name: Summarize
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          REF: ${{ inputs.ref }}
+          TEMPLATE_REF: ${{ inputs.template_ref }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          mkdir -p in && printf '%s' "$PLAN" > plan.json &&
+          python -m courseauto.ciprove aggregate --course-root course --plan plan.json --inputs in
+          --out result --ref "$REF" --template-ref "$TEMPLATE_REF" --run-url "$RUN_URL"
+      - name: Upload the result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: variance-result
+          path: result
+          if-no-files-found: ignore
+          retention-days: 30

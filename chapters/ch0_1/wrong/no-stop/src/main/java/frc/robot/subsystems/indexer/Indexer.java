@@ -9,6 +9,7 @@ import org.wpilib.command2.SubsystemBase;
 /** Planted mistake: run() sets the voltage once and nothing ever sets it back to zero. */
 public class Indexer extends SubsystemBase {
   private final TalonFX motor = new TalonFX(IndexerConstants.MOTOR_ID, new CANBus());
+  // EnableFOC defaults to true, a Phoenix Pro feature: the core course drives without it
   private final VoltageOut request = new VoltageOut(0).withEnableFOC(false);
 
   public Command run() {

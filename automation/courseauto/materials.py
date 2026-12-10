@@ -15,6 +15,7 @@ and the mentor delivers the materials later with ``materials deliver``.
 CLI::
 
     python -m courseauto.materials unlock  --course-root .course --student-root .   # from the PR event
+    (in the course, ``courseauto.ops`` calls ``unlock_merged`` with the App's token)
     python -m courseauto.materials deliver --course-root . --repo ORG/student-robot --chapter 1.3
 """
 
@@ -76,8 +77,10 @@ def plan_unlock(course: Course, merged_id: str | None, pro: bool, lang: str, pro
 
     ``merged_id`` None + ``only`` = deliver those chapters (mentor catch-up)."""
     t = S.get(lang, S["en"])
-    progress = {"unlocked": list(progress.get("unlocked") or [course.first()]),
-                "merged": list(progress.get("merged") or [])}
+    # keep every other key (``reviews:`` is the reviewer rotation's history; dropping it here
+    # wiped that history on every merge)
+    progress = dict(progress or {}, unlocked=list((progress or {}).get("unlocked") or [course.first()]),
+                    merged=list((progress or {}).get("merged") or []))
     if merged_id and merged_id not in progress["merged"]:
         progress["merged"].append(merged_id)
     nxt = only if only is not None else course.next_chapters(merged_id, pro)
@@ -121,6 +124,24 @@ def unlock(bot: GitHub, repo: str, course: Course, merged_id: str | None, pro: b
     return sha, notes
 
 
+NOTE_MARKER = "<!-- courseauto:unlock -->"
+
+
+def unlock_merged(gh: GitHub, bot: GitHub, repo: str, course: Course, pr: dict, cfg: dict,
+                  progress: dict) -> tuple[str | None, list[str]]:
+    """Everything a merged chapter PR unlocks: the commit to main, then the note on the PR (once:
+    a re-run finds its earlier note)."""
+    merged = grade.detect_chapter(course, pr.get("body"), (pr.get("head") or {}).get("ref"), progress)
+    sha, notes = unlock(bot, repo, course, merged, cfg["pro"], cfg["language"])
+    print(f"merged {merged}; commit {sha or '(nothing to change)'}")
+    if notes and not gh.find_comment(repo, pr["number"], NOTE_MARKER):
+        body = "\n\n".join(notes)
+        if cfg["language"] == "he":
+            body = '<div dir="rtl">\n\n' + body + "\n\n</div>"
+        gh.comment(repo, pr["number"], NOTE_MARKER + "\n" + body)
+    return sha, notes
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="courseauto.materials")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -146,31 +167,24 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         cfg = load_course_yml(Path(args.student_root) / "course.yml")
         repo = os.environ.get("GITHUB_REPOSITORY") or (event.get("repository") or {}).get("full_name")
-        merged = grade.detect_chapter(course, pr.get("body"), (pr.get("head") or {}).get("ref"),
-                                      grade.read_progress(args.student_root))
+        progress = grade.read_progress(args.student_root)
         if args.dry_run:
-            files, progress, notes = plan_unlock(course, merged, cfg["pro"], cfg["language"],
-                                                 grade.read_progress(args.student_root))
+            merged = grade.detect_chapter(course, pr.get("body"), (pr.get("head") or {}).get("ref"), progress)
+            files, progress, notes = plan_unlock(course, merged, cfg["pro"], cfg["language"], progress)
             print("\n".join(sorted(files)))
             print("\n".join(notes))
             return 0
-        bot = GitHub.from_env("COURSE_BOT_TOKEN")
+        bot = GitHub.from_env("COURSE_APP_TOKEN")
         if not bot.token:
-            raise CourseError("COURSE_BOT_TOKEN is needed to commit to main")
-        sha, notes = unlock(bot, repo, course, merged, cfg["pro"], cfg["language"])
-        print(f"merged {merged}; commit {sha or '(nothing to change)'}")
-        if notes:
-            body = "\n\n".join(notes)
-            if cfg["language"] == "he":
-                body = '<div dir="rtl">\n\n' + body + "\n\n</div>"
-            GitHub.from_env("GITHUB_TOKEN").comment(repo, pr["number"], "<!-- courseauto:unlock -->\n" + body)
+            raise CourseError("COURSE_APP_TOKEN (the course App's token) is needed to commit to main")
+        unlock_merged(bot, bot, repo, course, pr, cfg, progress)
         return 0
     lang = norm_lang(args.language)
     if args.dry_run:
         files, _, notes = plan_unlock(course, None, args.pro, lang, {}, args.chapter)
         print("\n".join(sorted(files)))
         return 0
-    bot = GitHub.from_env("COURSE_BOT_TOKEN")
+    bot = GitHub.from_env("COURSE_APP_TOKEN", "COURSE_ADMIN_TOKEN")
     sha, _ = unlock(bot, args.repo, course, None, args.pro, lang, args.chapter)
     print(f"commit {sha or '(nothing to change)'}")
     return 0

@@ -1,0 +1,2 @@
+fails: ["1.5.2-gains", "1.5.3-tracking"]
+pattern: spec-kg

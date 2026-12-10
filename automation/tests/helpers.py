@@ -12,7 +12,24 @@ COURSE = FIXTURES / "course"
 TEMPLATE = FIXTURES / "template"
 RESULTS = FIXTURES / "results"
 REAL_COURSE = HERE.parent.parent          # course/
-REAL_TEMPLATE = Path(os.environ.get("COURSE_TEMPLATE") or REAL_COURSE.parent / "template")  # a worktree elsewhere: set COURSE_TEMPLATE
+
+
+def _find_template() -> Path:
+    """The template checkout: $COURSE_TEMPLATE_DIR (or $COURSE_TEMPLATE), else a sibling of the
+    course repo. A git worktree of the course at pulse-course/wt/<name> first looks for a
+    template worktree beside it, wt/<name>-template (a port branch must test against its own
+    template, not main's), then pulse-course/template."""
+    env = os.environ.get("COURSE_TEMPLATE_DIR") or os.environ.get("COURSE_TEMPLATE")
+    if env:
+        return Path(env)
+    for p in (REAL_COURSE.parent / f"{REAL_COURSE.name}-template",
+              REAL_COURSE.parent / "template", REAL_COURSE.parent.parent / "template"):
+        if (p / ".github").is_dir():
+            return p
+    return REAL_COURSE.parent / "template"
+
+
+REAL_TEMPLATE = _find_template()
 
 from courseauto.chapters import Course  # noqa: E402
 

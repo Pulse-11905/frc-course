@@ -20,6 +20,7 @@ site_dir: site
 
 exclude_docs: |
   CHAPTER-PAGE-GUIDE.md
+  HE-GLOSSARY.md
   requirements.txt
 
 theme:
@@ -48,6 +49,20 @@ theme:
 extra_css:
   - stylesheets/extra.css
 
+# The FRC software the course is built and tested on (DESIGN.md §0). Pages write
+# {{ stack.wpilib }} and so on (tools/docs_hooks.py fills them in), so the yearly upgrade changes
+# these lines and nothing else in the page text. Vendor-doc links pinned to a version are separate.
+extra:
+  stack:
+    year: "2026"          # the season whose software the course uses
+    wpilib: "2026"        # WPILib (and its VS Code, AdvantageScope)
+    phoenix: "26.x"       # Phoenix 6 library
+    advantagekit: "26"    # AdvantageKit
+    next_year: "2027"     # the next season's software, the upgrade chapter 5.4 is about
+
+hooks:
+  - tools/docs_hooks.py
+
 markdown_extensions:
   - admonition
   - attr_list
@@ -73,13 +88,20 @@ validation:
   anchors: warn
 
 nav:
-  - index.md
-  - course-map.md
-  - ai-use.md
-  - robot.md
-  - git-guide.md
-  - peer-review.md
-  - robot-side.md
+  - Start here:
+      - index.md
+      - setup.md
+      - how-it-works.md
+      - course-map.md
+  - Guides:
+      - ai-use.md
+      - git-guide.md
+      - peer-review.md
+      - robot-side.md
+  - Reference:
+      - robot.md
+      - glossary.md
+      - faq.md
   - Phase 0:
       - chapters/ch0_1.md
   - Phase 1:
@@ -121,7 +143,10 @@ nav:
       - mentor-guide/index.md
 
 plugins:
-  - search
+  - search:
+      # Material's recommended separator (splits paths and CamelCase log keys), plus the Hebrew
+      # maqaf and the bidi marks, so "indexer" also finds "ה־indexer" on a Hebrew page.
+      separator: '[\s\u200b\u200e\u200f\u05be\-_,:!=\[\]()"`/]+|\.(?!\d)|&[lg]t;|(?!\b)(?=[A-Z][a-z])'
   - i18n:
       docs_structure: folder
       fallback_to_default: true
@@ -133,8 +158,11 @@ plugins:
         - locale: he
           name: עברית
           build: true
-          site_name: קורס קוד ייצור ל-FRC
+          site_name: קורס קוד ייצור ל־FRC
           nav_translations:
+            Start here: מתחילים כאן
+            Guides: מדריכים
+            Reference: חומר עזר
             Phase 0: שלב 0
             Phase 1: שלב 1
             Phase 2: שלב 2

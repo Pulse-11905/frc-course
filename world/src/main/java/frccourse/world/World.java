@@ -140,7 +140,8 @@ public final class World implements AutoCloseable {
     if (b.collisions && armBoot >= ss.armDeployedBelowDeg()) {
       elevBoot = Math.max(elevBoot, ss.elevatorMinHeightWithArmStowedM());
     }
-    arm = new ArmMechanism(spec, ports, armBoot, delayTicks, b.busVolts);
+    ArmTruth armTruth = b.armTruth != null ? b.armTruth : ArmTruth.nominal(spec);
+    arm = new ArmMechanism(spec, armTruth, ports, armBoot, delayTicks, b.busVolts);
     arm.registerChannels(truth);
     intakeRoller =
         new WheelMechanism(
@@ -477,6 +478,16 @@ public final class World implements AutoCloseable {
     truth.event(new WorldEvent(clock.getAsLong(), "fault-cleared", f.toString(), Double.NaN));
   }
 
+  /**
+   * Chapter 1.6: is the motor controller with this CAN ID unplugged ({@link Fault.MotorDisconnect})?
+   * On a real robot a refresh of its status signals would fail; Phoenix's simulator can't show
+   * that, so the given {@code CanBus} helper asks here. False for an ID the world doesn't have.
+   */
+  public boolean motorDisconnected(int canId) {
+    MotorPort p = motorsById.get(canId);
+    return p != null && p.disconnected();
+  }
+
   private MotorPort motor(int canId) {
     MotorPort p = motorsById.get(canId);
     if (p == null) throw new IllegalArgumentException("no motor with CAN ID " + canId + " in the world");
@@ -665,6 +676,7 @@ public final class World implements AutoCloseable {
     private long startUs = 1_000_000;
     private double busVolts = 12.0;
     private final Map<Integer, Integer> canIdRemap = new TreeMap<>();
+    private ArmTruth armTruth;
 
     private Builder(RobotSpec spec) {
       this.spec = spec;
@@ -694,6 +706,22 @@ public final class World implements AutoCloseable {
 
     public Builder elevatorBootM(double m) {
       elevatorBootM = m;
+      return this;
+    }
+
+    /**
+     * 1.5+: the as-built arm (robot-spec {@code arm.asBuilt}: the roller, its motor and the cable
+     * chain added after the CAD numbers): heavier and stiffer than the spec says, so only a
+     * measurement finds its gains. Default off (the spec's numbers).
+     */
+    public Builder asBuiltArm(boolean on) {
+      armTruth = on ? ArmTruth.asBuilt(spec) : null;
+      return this;
+    }
+
+    /** The arm's physical truth, explicitly (1.7's stand-in reference robot). Null = the spec's. */
+    public Builder armTruth(ArmTruth t) {
+      armTruth = t;
       return this;
     }
 

@@ -14,40 +14,84 @@ Placeholders used below and in the files:
 2. Settings → Actions → General:
    - "Allow all actions and reusable workflows" (or at least: GitHub's own actions,
      `gradle/actions/*`, and reusable workflows from `COURSE_ORG/COURSE_REPO`);
-   - Workflow permissions: leave the default; every workflow asks for exactly what it needs.
+   - Workflow permissions: **Read repository contents and packages permissions** (the default
+     for new orgs); every workflow asks for exactly what it needs, and the student-side ones ask
+     only to read.
 
 ## 2. Teams
-Create two teams in the org:
+Create one team in the org:
 - `course-students`: every student joins it (setup does it). It gets **read** on every student
   repo, so teammates can review each other.
-- `course-bot`: only the bot account. It gets **write** on student repos and is the ruleset's
-  **bypass** actor, so the bot can commit chapter materials straight to `main`.
 
-## 3. The bot account and `COURSE_BOT_TOKEN`
-1. Create a separate GitHub account for the bot (e.g. `pulse-course-bot`), make it an org member
-   and put it in `course-bot`. Make it an **org owner** (simplest), or give it admin on the course
-   and template repos and permission to create repos.
-2. As the bot, create a token. Either:
-   - **classic PAT** with scopes `repo`, `workflow`, `admin:org`; or
-   - **fine-grained PAT**, resource owner = the org, all repositories, with repository
-     permissions Administration (RW), Contents (RW), Issues (RW), Pull requests (RW), Workflows (RW),
-     Metadata (R), and organization permission Members (RW).
-   The `workflow` scope is needed because setup edits the workflow files in each new repo.
-3. Org → Settings → Secrets and variables → Actions → **New organization secret**:
-   `COURSE_BOT_TOKEN`, repository access: all repositories.
-4. Put the bot's login in `roster.yml` as `bot:` (its commits are skipped by the commit-message check).
+(There is no bot account and no bot team any more: the course GitHub App, §3, does that work.)
+
+## 3. The course GitHub App (instead of a bot token)
+Everything privileged runs in **one workflow in the course repo** (`course-ops.yml`) with a
+short-lived installation token of a GitHub App that belongs to the org. Student repos hold **no
+secret at all** (see "Security" below for why).
+
+1. Org → Settings → Developer settings → GitHub Apps → **New GitHub App**:
+   - name: e.g. `pulse-course` (its comments appear as `pulse-course[bot]`); homepage: the
+     course's docs site;
+   - **Webhook: untick "Active"** (the course polls; no server is needed);
+   - **Repository permissions**, exactly these:
+     | permission | access | used for |
+     |---|---|---|
+     | Actions | Read and write | list/download/delete the student repos' `course-*` artifacts; re-run a grade run (5.3 `/event-start`) |
+     | Checks | Read and write | the required check `course / grade` |
+     | Contents | Read and write | materials and progress commits to `main`, the `grader-assets` branch |
+     | Issues | Read and write | comments, labels, robot runs, "grader unsure" and weekly issues |
+     | Pull requests | Read and write | PR comments and labels, reviewer requests |
+     | Metadata | Read-only | (always) |
+     Leave everything else at *No access*: in particular **Workflows** and **Administration**
+     (the App can't change workflow files or settings) and every organization permission;
+   - "Where can this GitHub App be installed?": **Only on this account**.
+2. Create it, note the **App ID** (a number, not a secret), then **Generate a private key**
+   (a `.pem` file downloads). Keep the file only until step 5, then delete it.
+3. Install the App on the org: **All repositories** (new student repos are covered automatically)
+   or, if you prefer, *Only select repositories*: the course repo, every `*-robot` repo and the
+   private mentor repo (then add each new student repo after setup).
+4. Put the App in `roster.yml`: `appSlug:` (the App's URL name, e.g. `pulse-course`) and `appId:`
+   (the number). Setup makes it the only source of the required check and the ruleset's bypass
+   actor (materials commits), so the old `bot`/`botTeam` keys are gone.
+5. Course repo → Settings → **Environments** → New environment `course-ops`:
+   - **Deployment branches and tags: Selected branches → `main` only** (so only workflows on
+     `main`, which only you can change, ever get the secrets);
+   - environment secret `COURSE_APP_PRIVATE_KEY` = the whole `.pem` file's text;
+   - (§4) environment secret `ANTHROPIC_API_KEY`.
+   Course repo → Settings → Secrets and variables → Actions → **Variables**: `COURSE_APP_ID` = the
+   App ID. Optional variables: `COURSE_REF` (default `v1`, the tag students are pinned to; keep it
+   equal to `courseRef` in `roster.yml`),
+   `COURSE_DOCS_URL`.
+6. **Organization secrets: none.** If an older setup created `COURSE_BOT_TOKEN` or
+   `ANTHROPIC_API_KEY` as organization secrets, **delete them**, and revoke the old bot token
+   (it was readable by every student). If you ever must add an org secret, set its repository
+   access to *Selected repositories* (the course repo only), never *All repositories*.
+7. Course repo → Settings → Rules: a **branch** ruleset on `main` (PR required, no force push) and
+   a **tag** ruleset on `v*` (restrict creations, updates and deletions), each with **only you**
+   as bypass actor. The App has `contents: write` everywhere it's installed; these keep it (or
+   anyone holding its token) from changing the course code and the tag that `course-ops` and
+   every student run use.
+8. Course repo → Settings → Actions → General → "Fork pull request workflows from outside
+   collaborators": **Require approval for all outside collaborators** (the course repo is public).
+
+Setup (§8) runs on your machine with **your own** token, never in a workflow:
+`export COURSE_ADMIN_TOKEN=$(gh auth token)` (it needs admin on the org's repos and the `workflow`
+scope: `gh auth refresh -s workflow,admin:org`).
 
 ## 4. The Claude API key (`ANTHROPIC_API_KEY`)
 1. In the Claude Console, create an API key for the course and set a **monthly spend cap**
    (plan 13: about $2 per student per month; e.g. $20 for 6 students).
-2. Org secret `ANTHROPIC_API_KEY`, all repositories.
+2. Store it as an **environment secret of `course-ops`** in the course repo (§3.5), nowhere else.
+   Only the `course-ops` job sees it; it never runs student code. Each PR gets at most 5 AI proof
+   reviews (one per proof text) and each submitted review one peer advice.
 Without it, everything still works; the AI advice on proofs and peer reviews is skipped with a
 note, and you read proofs yourself in the weekly batch.
 
 ## 5. The course repo
 1. Create `COURSE_ORG/COURSE_REPO` (public) and push `pulse-course/course/` to it.
-2. Edit `roster.yml`: `org: COURSE_ORG`, `courseRepo: COURSE_REPO`, `mentor:` your login, `bot:`,
-   the two team slugs; **delete the two example students**.
+2. Edit `roster.yml`: `org: COURSE_ORG`, `courseRepo: COURSE_REPO`, `mentor:` your login, `appSlug:` + `appId:` (§3),
+   the student team slug; **delete the two example students**.
 3. Tag the version the student repos pin: `git tag v1 && git push origin v1`. To ship a fix to all
    students later, move the tag: `git tag -f v1 && git push -f origin v1` (breaking changes get `v2`
    and a template update).
@@ -57,14 +101,26 @@ note, and you read proofs yourself in the weekly batch.
    - `/` the course website (English and Hebrew),
    - `/maven/` the world library,
    - `/mentor/` your page (updated hourly by `mentor-page`).
-5. Optional repo variable `TEMPLATE_REPO` = `COURSE_ORG/robot-template` (calibration's default is
+5. Actions → `course-ops` → Run workflow once by hand (minutes `0`) and check it ends green:
+   that proves the App ID, the key and the installation. From then on it runs every 5 minutes
+   (each run polls for about 4 minutes, so the student repos get an answer within a minute or so
+   of their run finishing). GitHub may delay scheduled runs at busy times; `course-ops` can
+   also be run by hand, or rung through `repository_dispatch` (type `course-event`) by a
+   webhook relay if you ever want instant answers.
+6. Optional repo variable `TEMPLATE_REPO` = `COURSE_ORG/robot-template` (calibration's default is
    exactly that).
+7. Optional but recommended: create a **private** repo (e.g. `COURSE_ORG/mentor-notes`; free
+   orgs can have private repos) and set the course repo variable `MENTOR_PRIVATE_REPO` to it. The
+   mentor page and the course repo's issues are public, so similarity flags there show only counts
+   per chapter; the weekly issue naming the pairs goes to this private repo.
 
 ## 6. The template repo
 1. Create `COURSE_ORG/robot-template` (public), push `pulse-course/template/` to it, and tick
    Settings → **Template repository**.
 2. Leave `COURSE_ORG/COURSE_REPO` in its four workflow files as it is: setup replaces it in each
    student's copy. (If you'd rather fill them in once here, do; setup then has nothing to replace.)
+   Don't add anything to those files: the course grades only runs of the caller exactly as
+   setup wrote it (one job calling the course workflow at the pinned tag, no secrets).
 
 ## 7. Labels on the course repo
 The workflows create what they need (`grader-unsure`, `weekly-summary`) on first use. Watch the
@@ -72,10 +128,10 @@ course repo (Watch → All activity) so "grader unsure" alerts and the weekly is
 email.
 
 ## 8. Adding a student
-From a clone of the course repo, with the bot token in your shell:
+From a clone of the course repo, with your own admin token in your shell:
 
 ```bash
-export COURSE_BOT_TOKEN=...            # the bot's token (never commit it)
+export COURSE_ADMIN_TOKEN=$(gh auth token)   # your own token; never stored anywhere else
 export PYTHONPATH=automation
 python -m courseauto.setup_student --course-root . --github noa-k --name "Noa K" --language he --dry-run
 python -m courseauto.setup_student --course-root . --github noa-k --name "Noa K" --language he
@@ -84,9 +140,10 @@ git commit -am "Add Noa to the roster" && git push
 
 `--dry-run` prints every API call first. Add `--pro` for a team with Phoenix Pro licenses. The
 script creates `COURSE_ORG/noa-k-robot` from the template, gives Noa write and the team read,
-sets the rules (changes reach `main` only through a PR with `grade / grade` green; merge commits
-only), writes `course.yml` and her first PR template in her language, fills in the workflow
-placeholders and creates the labels.
+sets the rules (changes reach `main` only through a PR with `course / grade` green, and only the
+course App may report that check; merge commits only; the App may bypass for materials), writes
+`course.yml` and her first PR template in her language, fills in the workflow placeholders and
+creates the labels.
 
 The student accepts the org invitation from their email, clones their repo, and starts chapter 0.1.
 
@@ -97,6 +154,7 @@ materials:
 
 ```bash
 python -m courseauto.materials deliver --course-root . --repo COURSE_ORG/noa-k-robot --chapter 2.1 --language he
+# with COURSE_ADMIN_TOKEN set (you're an admin, so main's ruleset lets you through)
 ```
 
 ## The weekly routine (about 2.6 h/week for 6 students, plan 11)
@@ -112,12 +170,94 @@ python -m courseauto.materials deliver --course-root . --repo COURSE_ORG/noa-k-r
   the milestone to that student's `checkins:` in `roster.yml`, and it leaves the "due" list.
 - **Similarity flags:** worth a look, never an accusation (plan 10). Students never see them.
 
+## Security: what a student can reach
+
+**The threat.** Student repos are public, each student has write access to their own repo, and a
+PR runs the workflow files of its own branch. So a student controls everything that runs in their
+repo, `.github/` included: any secret a student repo can see, a student can print. Until December
+2026 the student repos received `COURSE_BOT_TOKEN` (an org-owner PAT) and `ANTHROPIC_API_KEY`
+through `secrets: inherit`; that is what this design removes.
+
+**The design** (DESIGN §6):
+- **Student repos have no secrets.** Their four workflows (`grade`, `robot-run`, `hint`,
+  `next-chapter`) ask only to read (`hint`/`next-chapter`: no token permission at all) and pass no
+  secrets. `grade` and `robot-run` run the course's grader on the student's code (that's untrusted
+  code, but it now sits next to nothing worth stealing) and upload the results as an artifact;
+  `hint` and `next-chapter` upload only the event (`notify.yml`).
+- **All privileged work is one job in the course repo** (`course-ops.yml`, `courseauto.ops`), in
+  the `course-ops` environment (secrets for `main` only), with the course App's installation token
+  (one hour, the five permissions in §3, nothing that can touch workflows or settings) and the
+  Claude key. It never checks out or runs student code. For each artifact it:
+  - checks **where it came from**: a `course-grade` artifact counts only from a `pull_request` run
+    of `.github/workflows/grade.yml` in that same repo (not a fork) that called the course's
+    `grade.yml` at the pinned tag's commit, with the caller file exactly as setup wrote it (one
+    job, the course workflow, the course's inputs, no secrets) both at the run's commit and on
+    `main`; and only for the PR whose head is that commit (same for `course-robot-run`);
+  - **validates the content as untrusted data**: zip entries (no symlinks, `..`, absolute paths;
+    size and count limits), `results.json` (schema, the PR's chapter, the set, only the chapter's
+    declared checks and all of them, safe graph/log paths), and every string is neutralized
+    before it reaches a comment (no `<!--`/`-->`, no @mentions), so it can't forge the hidden state
+    marker or ping anyone;
+  - re-reads everything else from the API: the PR (head, base, body, files), the comment behind a
+    `/hint`, the review, the robot-run issue (and repeats the robot log checks itself). A
+    `course-event` payload is only a pointer; a forged one can only make the course look at
+    something real again (each `/hint` is answered once, each review advised once, each proof
+    text reviewed by the AI once, at most 5 times per PR);
+  - posts the result and the **required check `course / grade`** as a check run. The ruleset
+    accepts that check **only from the App** (`integration_id`), so a check a student's own
+    workflow posts with the same name doesn't count.
+- A refused artifact turns the check red with the reason ("the course couldn't use this grade
+  run: …"); it never passes.
+- The AI review sends the proof as data in the user message (the rubric and instructions are in
+  the system prompt); the model's answer is posted as text, neutralized like the grader's.
+- **Student-editable things are advice, not authority.** A student can edit any comment and label
+  in their own repo (write access), including the course's checklist comment and its hidden state.
+  That state only drives hints and the mentor page (trust by default, plan 10). The merge gate
+  reads the App's own check run, which students can't edit.
+
+**What is left** (accepted, plan 10 "Locking the grader" is deliberately not part of the course):
+- The grader runs the student's code in the same JVM and Gradle build that writes
+  `results.json`. A student who writes code to fake a result (e.g. a shutdown hook that rewrites
+  the file) gets a "pass" for that chapter. It's visible in their PR diff, `build.gradle` and
+  workflow changes fail the allowed-files check, and the check-ins are there for exactly this.
+- A student can always mislead the course about their own repo (edit labels, comments, robot-run
+  logs). None of it reaches another student, the course repo or a secret.
+- If the App's private key ever leaks (a mentor's laptop, a compromised course repo `main`),
+  rotate it in the App settings; it can do what the five permissions allow on the repos it's
+  installed on, but not change workflows, settings or members.
+
+Before real students: confirm §3.6 (no org secrets; the old bot token revoked) and §3.7 (the
+course repo's `main` protected).
+
+## First live run: check these once
+
+The local tests (TESTING.md) can't check GitHub itself. On the first student PR, confirm:
+- `course-ops` answers: the checklist comment (by `<appSlug>[bot]`) and the check
+  `course / grade` appear within a couple of minutes of the student's `grade` run finishing;
+- the run object of a student `grade` run lists the course's `grade.yml` under
+  `referenced_workflows` (`gh api repos/ORG/x-robot/actions/runs/ID --jq .referenced_workflows`)
+  with the commit of the `v1` tag: `courseauto.ops` relies on it;
+- `/event-start` re-runs the grade run (the App's `actions: write`);
+- a robot-run zip and a proof image attached by drag and drop can be downloaded by the App's token
+  (private-repo attachments may need a browser session);
+- the ruleset shows the required check `course / grade` with the App as its source, and a PR
+  can't be merged before it's green;
+- a test PR that edits `.github/workflows/grade.yml` gets a red "Not graded" check.
+
 ## Troubleshooting
-- **No checklist on a PR:** Actions tab of the student repo → `grade`. A red "Set up" step usually
-  means the `@v1` tag is missing on the course repo, or the placeholders weren't replaced.
-- **Materials didn't arrive:** `next-chapter` → `materials` job. "Resource not accessible" means
-  `COURSE_BOT_TOKEN` is missing or the bot isn't in `course-bot` (ruleset bypass).
-- **Required check never reports:** the ruleset's required check must be exactly `grade / grade`
-  (the template's job id `grade` / the course workflow's job name `grade`).
+- **No checklist on a PR:** first the student repo's Actions tab → `grade` (it must end green: a
+  red "Set up" step usually means the `@v1` tag is missing on the course repo, or the placeholders
+  weren't replaced). Then the course repo's Actions tab → `course-ops`: its summary lists each
+  artifact it handled and what happened ("rejected: …" says why). A red "Get the course App's
+  installation token" step means `COURSE_APP_ID`, the `course-ops` environment's
+  `COURSE_APP_PRIVATE_KEY`, or the App's installation on the org is missing.
+- **"Not graded … was changed":** the student's PR edits a course workflow file. Ask them to
+  restore it from `main`.
+- **"another version of the course's grade.yml":** the `v1` tag moved while the run was going;
+  the student pushes again (or re-runs the `grade` run).
+- **Materials didn't arrive:** `course-ops` summary for that repo. "Repository rule violations"
+  means the ruleset's bypass list lacks the App (`appId` in `roster.yml` when setup ran).
+- **Required check never reports:** the ruleset's required check must be exactly
+  `course / grade` with the course App as its source.
 - **Hebrew looks wrong:** every Hebrew string is a machine draft; fix it in the module's `S["he"]`
   table (comments) or in chapter.yml (hints, rubrics) and move the tag.

@@ -5,7 +5,7 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.5,
-      "proposedLimit": 0.27,
+      "proposedLimit": 0.127,
       "reference": {
         "n": 6,
         "min": 0.115234,
@@ -204,5 +204,6 @@
   ],
   "runs": 6,
   "wrongRuns": 3,
-  "graderVersion": "1.0.0"
+  "graderVersion": "1.0.0",
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48548823248"
 }

@@ -27,6 +27,32 @@
       "problems": [],
       "ok": true
     },
+    "1.2.2-no-foc": {
+      "kind": "contract",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "foc-default": {
+          "n": 3,
+          "min": 3,
+          "max": 3,
+          "mean": 3.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
     "1.2.3-overshoot": {
       "kind": "realtime",
       "comparator": "<=",
@@ -182,6 +208,13 @@
       "ok": true,
       "unknownChecks": []
     },
+    "foc-default": {
+      "fails": [
+        "1.2.2-no-foc"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
     "missing-kg": {
       "fails": [
         "1.2.2-hold",
@@ -206,6 +239,13 @@
       ],
       "ok": true,
       "unknownChecks": []
+    },
+    "setpoint-rotations": {
+      "fails": [
+        "1.2.3-tracking"
+      ],
+      "ok": true,
+      "unknownChecks": []
     }
   },
   "ok": true,
@@ -217,5 +257,6 @@
   ],
   "runs": 6,
   "wrongRuns": 3,
-  "graderVersion": "1.0.0"
+  "graderVersion": "1.0.0",
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48548823248"
 }

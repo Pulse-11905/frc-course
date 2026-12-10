@@ -234,6 +234,24 @@ public final class RunContext {
     return logged(log, key);
   }
 
+  /**
+   * A numeric key as the robot wrote it: one point per value written, nothing in between (no
+   * resampling at every loop). AdvantageKit writes only changes, so a loop that read a stale value
+   * (a status signal at the same rate as the loop sometimes arrives a loop late) leaves no point,
+   * instead of a repeated one that looks 20 ms late. Use it to compare a fast-changing signal
+   * with truth; null if the key isn't logged.
+   */
+  public TimeSeries loggedChanges(String key) {
+    String name = log.resolve(key);
+    if (name == null) return null;
+    WpilogData.Series s = log.get(name);
+    List<double[]> pts = new ArrayList<>();
+    for (int i = 0; i < s.t.size(); i++) {
+      if (!Double.isNaN(s.v.get(i))) pts.add(new double[] {toS(s.t.get(i)), s.v.get(i)});
+    }
+    return series(key, pts);
+  }
+
   /** Replay: a key from the original (replayed) log, sampled at its loops; null if absent. */
   public TimeSeries sourceLogged(String key) {
     return sourceLog == null ? null : logged(sourceLog, key);
@@ -250,6 +268,55 @@ public final class RunContext {
       if (!Double.isNaN(v)) pts.add(new double[] {toS(tUs), v});
     }
     return series(key, pts);
+  }
+
+  /** A string value the robot logged, at {@code t} seconds since the first enable. */
+  public record Text(double t, String value) {}
+
+  /**
+   * Every value of a string key the robot logged (e.g. {@code Arm/SysIdState}), in order; empty if
+   * the key isn't logged. AdvantageKit writes only changes, so each value lasts until the next.
+   */
+  public List<Text> loggedText(String key) {
+    List<Text> out = new ArrayList<>();
+    for (WpilogData.Text t : log.texts(key)) out.add(new Text(toS(t.t()), t.value()));
+    return out;
+  }
+
+  /** An alert as AdvantageKit logs it: when it was up, its group, type and text. */
+  public record AlertSeen(double fromS, double toS, String group, String type, String text) {}
+
+  /**
+   * Every alert the robot raised (WPILib {@code Alert}s, which AdvantageKit logs as {@code
+   * <group>/errors}, {@code /warnings} and {@code /infos}), each with the time it appeared and the
+   * time it went away (the run's end if it never did).
+   */
+  public List<AlertSeen> alerts() {
+    List<AlertSeen> out = new ArrayList<>();
+    for (String name : log.textArrayNames()) {
+      if (!name.startsWith("/RealOutputs/") && !name.startsWith("/ReplayOutputs/")) continue;
+      String rest = name.substring(name.indexOf('/', 1) + 1);
+      int slash = rest.lastIndexOf('/');
+      if (slash < 0) continue;
+      String group = rest.substring(0, slash), type = rest.substring(slash + 1);
+      if (!type.equals("errors") && !type.equals("warnings") && !type.equals("infos")) continue;
+      java.util.Map<String, Double> up = new java.util.LinkedHashMap<>();
+      for (WpilogData.TextArray v : log.textArrays(name)) {
+        double t = toS(v.t());
+        java.util.Set<String> now = new java.util.LinkedHashSet<>(List.of(v.value()));
+        for (var it = up.entrySet().iterator(); it.hasNext(); ) {
+          var e = it.next();
+          if (!now.contains(e.getKey())) {
+            out.add(new AlertSeen(e.getValue(), t, group, type, e.getKey()));
+            it.remove();
+          }
+        }
+        for (String text : now) up.putIfAbsent(text, t);
+      }
+      for (var e : up.entrySet()) out.add(new AlertSeen(e.getValue(), endS(), group, type, e.getKey()));
+    }
+    out.sort(java.util.Comparator.comparingDouble(AlertSeen::fromS));
+    return out;
   }
 
   private static TimeSeries series(String label, List<double[]> pts) {

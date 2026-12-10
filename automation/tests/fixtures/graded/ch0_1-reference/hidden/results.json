@@ -1,0 +1,69 @@
+{
+ "schema": 1,
+ "chapter": "0.1",
+ "set": "hidden",
+ "graderVersion": "1.0.0",
+ "commit": null,
+ "build": {
+  "ok": true,
+  "message": null
+ },
+ "contract": {
+  "allowedFilesViolations": [],
+  "proFeatures": []
+ },
+ "checks": [
+  {
+   "id": "0.1.2-spins",
+   "task": 2,
+   "kind": "realtime",
+   "status": "pass",
+   "value": 11.8414,
+   "limit": 10.0,
+   "comparator": ">=",
+   "unit": "rot/s",
+   "scenario": "indexer",
+   "seed": 1001,
+   "variation": "pressed after 1.5 s, held 2.2 s",
+   "runs": [
+    11.8414
+   ],
+   "graph": "graphs/0.1.2-spins.png",
+   "log": "logs/indexer-s1001.wpilog",
+   "pattern": null,
+   "window": [
+    1.824,
+    3.697
+   ],
+   "simTime": null,
+   "stackTrace": null
+  },
+  {
+   "id": "0.1.2-stops",
+   "task": 2,
+   "kind": "realtime",
+   "status": "pass",
+   "value": 0,
+   "limit": 0.5,
+   "comparator": "<=",
+   "unit": "rot/s",
+   "scenario": "indexer",
+   "seed": 1001,
+   "variation": "pressed after 1.5 s, held 2.2 s",
+   "runs": [
+    0
+   ],
+   "graph": "graphs/0.1.2-stops.png",
+   "log": "logs/indexer-s1001.wpilog",
+   "pattern": null,
+   "window": [
+    0.3,
+    1.524
+   ],
+   "simTime": null,
+   "stackTrace": null
+  }
+ ],
+ "regression": null,
+ "durationSec": 34.4
+}

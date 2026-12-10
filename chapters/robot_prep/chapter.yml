@@ -1,0 +1,60 @@
+# Robot prep. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# A reading chapter: the robot-side guide (docs/<lang>/robot-side.md), then a multiple-choice quiz
+# (plan 08 §13: "a short markdown form in the repo ... graded as a contract check"). The materials
+# deliver robot-prep/quiz.md and robot-prep/quiz.he.md; the student ticks one box per question in
+# either. The answer key is in frccourse.scenarios.robot_prep.Scenarios (the course repo is public;
+# plan 08 keeps the grader's secrecy out of scope). Limit: every question right (0 misses).
+id: robot-prep
+folder: robot_prep
+title: {en: "Robot prep", he: "הכנה לרובוט"}
+hours: 0.5
+phase: 1
+milestone: false
+allowedFiles:
+  - robot-prep/quiz.md
+  - robot-prep/quiz.he.md
+proofKeys: []
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "Read the robot-side guide", he: "לקרוא את המדריך לצד הרובוט"}
+  - n: 2
+    title: {en: "The quiz", he: "הבוחן"}
+checks:
+  - id: "robot-prep.2-quiz"
+    task: 2
+    kind: contract
+    title: {en: "Every quiz question answered right", he: "כל שאלות הבוחן נענו נכון"}
+    unit: questions
+    comparator: "<="
+    limit: 0
+    hidden: true
+    whereToLook:
+      en: "`robot-prep/quiz.md` (or `quiz.he.md`): the questions the checklist lists as missed. Exactly one `[x]` per question."
+      he: "`robot-prep/quiz.he.md` (או `quiz.md`): השאלות שרשימת הבדיקה מציינת שהוחמצו. בדיוק `[x]` אחד בכל שאלה."
+    hints:
+      - en: "For each missed question, picture yourself next to the real robot: which answer keeps a person's hands safe, or tells you the real cause?"
+        he: "בכל שאלה שהוחמצה, דמיינו שאתם ליד הרובוט האמיתי: איזו תשובה שומרת על הידיים של אנשים, או מגלה לכם את הסיבה האמיתית?"
+      - en: "The guide's order is the order of the quiz: safety, CAN, Tuner, power, then robot runs. Each question has one answer the guide states almost word for word."
+        he: "הסדר של המדריך הוא הסדר של הבוחן: בטיחות, CAN, ‏Tuner, חשמל, ואז הרצות על הרובוט. לכל שאלה יש תשובה אחת שהמדריך אומר כמעט מילה במילה."
+      - en: "Read the robot-side guide again, the section the question is about."
+        he: "קראו שוב את המדריך לצד הרובוט, בחלק שהשאלה עוסקת בו."
+        link: "chapters/robot_prep.md#task-1"
+    patterns:
+      unanswered: {en: "Some questions have no box ticked: tick exactly one per question.", he: "בחלק מהשאלות אף תיבה לא מסומנת: סמנו בדיוק אחת בכל שאלה."}
+      two-ticked: {en: "Some questions have more than one box ticked: a question counts only with exactly one.", he: "בחלק מהשאלות מסומנת יותר מתיבה אחת: שאלה נספרת רק עם תיבה אחת בדיוק."}
+      wrong-answer: {en: "Every question is answered, but not every answer is right.", he: "כל השאלות נענו, אבל לא כל התשובות נכונות."}
+proof:
+  task: 2
+  needsGraph: false
+  rubric:
+    en: "1. Does the text name what you will check before you enable the course robot for the first time? 2. Does it say who does what (driver, spotter) and what each of you does if something goes wrong? 3. Is anything still unclear about the robot, for your mentor to answer before your first robot run?"
+    he: "1. האם הטקסט מפרט מה תבדקו לפני שתעשו enable לרובוט של הקורס בפעם הראשונה? 2. האם הוא אומר מי עושה מה (נהג, spotter) ומה כל אחד מכם עושה אם משהו משתבש? 3. האם משהו עדיין לא ברור לגבי הרובוט, כדי שהמנטור יענה עליו לפני ההרצה הראשונה שלכם על הרובוט?"
+summary:
+  en: "You know how to work safely next to the course robot: power off before hands in, a spotter and the two Driver Station keys, CAN IDs and Tuner, and what a tripping breaker is telling you."
+  he: "אתם יודעים לעבוד בבטחה ליד הרובוט של הקורס: מכבים חשמל לפני שמכניסים ידיים, spotter ושני המקשים של ה־Driver Station, מזהי CAN ו־Tuner, ומה מפסק שנופל מנסה להגיד לכם."
+reviewChecklist:
+  - {en: "Is exactly one box ticked in every question, in one of the two files?", he: "האם מסומנת בדיוק תיבה אחת בכל שאלה, באחד משני הקבצים?"}
+  - {en: "Does the PR change only the quiz file?", he: "האם ה־PR משנה רק את קובץ הבוחן?"}
+  - {en: "Does the proof name a spotter and the two Driver Station keys?", he: "האם ההוכחה מזכירה spotter ואת שני המקשים של ה־Driver Station?"}
+calibration: {seeds: [1001]}

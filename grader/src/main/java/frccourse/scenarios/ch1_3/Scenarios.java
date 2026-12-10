@@ -223,18 +223,48 @@ public final class Scenarios implements ChapterScenarios {
     List<Long> outLoops = out.loopTimes();
     long lastReplayed = outLoops.isEmpty() ? Long.MIN_VALUE : outLoops.get(outLoops.size() - 1);
     long enabledFrom = run.toUs(0.0);
-    int bad = 0;
-    double first = Double.NaN;
+    int bad = 0, late = 0;
+    double first = Double.NaN, prevX = Double.NaN, steepest = 0, steepAt = Double.NaN;
     boolean allZero = true;
     for (long us : src.loopTimes()) {
-      if (us < enabledFrom || us > lastReplayed) continue;
       double x = a.at(us), y = b.at(us);
-      if (Double.isNaN(x)) continue;
-      if (!Double.isNaN(y) && Math.abs(y) > 1e-9) allZero = false;
-      if (Double.isNaN(y) || Math.abs(x - y) > 1e-6) {
-        bad++;
-        if (Double.isNaN(first)) first = run.toS(us);
+      if (us >= enabledFrom && us <= lastReplayed && !Double.isNaN(x)) {
+        if (!Double.isNaN(y) && Math.abs(y) > 1e-9) allZero = false;
+        if (Double.isNaN(y) || Math.abs(x - y) > 1e-6) {
+          bad++;
+          if (Double.isNaN(first)) first = run.toS(us);
+          // the recorded value one loop earlier: code that reads the inputs before processInputs
+          if (!Double.isNaN(y) && !Double.isNaN(prevX) && Math.abs(y - prevX) <= 1e-6) late++;
+        }
+        if (!Double.isNaN(prevX) && Math.abs(x - prevX) > steepest) {
+          steepest = Math.abs(x - prevX);
+          steepAt = run.toS(us);
+        }
       }
+      if (!Double.isNaN(x)) prevX = x;
+    }
+    if (bad > 0 && !allZero && late >= 0.8 * bad && !Double.isNaN(steepAt)) {
+      // One loop late: the two lines overlap at full scale, so zoom in on the fastest motion
+      double a0 = steepAt - ZOOM_S / 2, a1 = steepAt + ZOOM_S / 2;
+      Graph z =
+          new Graph(
+                  String.format(
+                      Locale.ROOT,
+                      "Zoomed to %.1f s: your code sees each recorded angle one loop (20 ms) late"
+                          + " (%d of %d loops)",
+                      ZOOM_S,
+                      late,
+                      bad),
+                  "angle (deg)")
+              .add(recorded.window(a0, a1).map("recorded input Arm/PositionDegrees", x -> x), Graph.Style.TRUTH)
+              .add(
+                  seen.window(a0, a1).map("replayed: arm.positionDegrees(), one loop (20 ms) behind", x -> x),
+                  Graph.Style.MEASURED);
+      return Measurement.of(bad)
+          .graph(z)
+          .window(steepAt - 0.03, steepAt + 0.03)
+          .pattern("one-loop-late")
+          .note(late + " of " + bad + " differing loops equal the previous loop's recorded value");
     }
     Measurement m = Measurement.of(bad).graph(g);
     if (bad > 0) {
@@ -243,6 +273,9 @@ public final class Scenarios implements ChapterScenarios {
     }
     return m;
   }
+
+  /** The width of 1.3.3's zoomed graph when the replayed angle is one loop late (s). */
+  static final double ZOOM_S = 0.4;
 
   // ---------------------------------------------------------------- 1.3.4: the fix
 

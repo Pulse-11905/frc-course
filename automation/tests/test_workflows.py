@@ -18,8 +18,10 @@ from courseauto import setup_student
 
 COURSE_WF = REAL_COURSE / ".github" / "workflows"
 TEMPLATE_WF = REAL_TEMPLATE / ".github" / "workflows"
-REUSABLE = {"grade", "materials", "review", "hint", "robot-run"}
-SCHEDULED = {"mentor-page", "calibrate", "docs"}
+REUSABLE = {"grade", "robot-run", "notify"}          # run in the student repos: no secrets
+RUNNERS = {"grade", "robot-run"}                     # ... and check out the course at .course
+SCHEDULED = {"mentor-page", "calibrate", "docs", "course-ops"}
+DISPATCH = {"prove", "variance"}       # tools/ci_prove.py
 LEVEL = {"none": 0, "read": 1, "write": 2}
 
 
@@ -58,7 +60,7 @@ class WorkflowTest(unittest.TestCase):
         self.template = {p.stem: load(p) for p in TEMPLATE_WF.glob("*.yml")}
 
     def test_all_files_parse(self):
-        self.assertEqual(set(self.course), REUSABLE | SCHEDULED)
+        self.assertEqual(set(self.course), REUSABLE | SCHEDULED | DISPATCH)
         self.assertEqual(set(self.template), {"grade", "next-chapter", "robot-run", "hint"})
         for p in [REAL_TEMPLATE / ".github" / "ISSUE_TEMPLATE" / "robot-run.yml", REAL_TEMPLATE / "course.yml",
                   REAL_COURSE / "roster.yml", REAL_COURSE / "chapters" / "order.yml"]:
@@ -84,7 +86,8 @@ class WorkflowTest(unittest.TestCase):
                 for k, spec in inputs.items():
                     if spec.get("required"):
                         self.assertIn(k, given, f"{tname}.{job_id} misses required input {k}")
-                self.assertEqual(job.get("secrets"), "inherit")
+                self.assertNotIn("secrets", job, f"{tname}.{job_id}: a student repo has no secrets to pass")
+                self.assertNotIn("secrets", call, f"{m.group(1)}: a student-side workflow takes no secrets")
                 self.assertEqual(given.get("course-repo"), "COURSE_ORG/COURSE_REPO")
                 # caller permissions must cover every permission the reusable jobs ask for
                 for rjob in target["jobs"].values():
@@ -93,9 +96,14 @@ class WorkflowTest(unittest.TestCase):
                                                 f"{tname} lacks {scope}: {level} for {m.group(1)}")
 
     def test_required_check_name(self):
+        """The required check is the course App's check run (courseauto.ops), not a job in the
+        student repo: the student-side grade job is named so it can't be mistaken for it (the
+        ruleset pins the App anyway, see SetupStudentTest)."""
+        from courseauto import ops
+        self.assertEqual(setup_student.REQUIRED_CHECK, ops.CHECK_NAME)
         caller_job = next(iter(self.template["grade"]["jobs"]))
         reusable_job = self.course["grade"]["jobs"]["grade"]["name"]
-        self.assertEqual(setup_student.REQUIRED_CHECK, f"{caller_job} / {reusable_job}")
+        self.assertNotEqual(setup_student.REQUIRED_CHECK, f"{caller_job} / {reusable_job}")
 
     def test_placeholders_are_filled(self):
         for p in TEMPLATE_WF.glob("*.yml"):
@@ -150,7 +158,7 @@ class WorkflowTest(unittest.TestCase):
             for job in wf["jobs"].values():
                 for step in job.get("steps", []):
                     run = step.get("run") or ""
-                    for m in re.finditer(r"python -m courseauto\.(\w+)((?:[^\n|&;]|\n(?!\s*\n))*)", run):
+                    for m in re.finditer(r"python (?:-P )?-m courseauto\.(\w+)((?:[^\n|&;]|\n(?!\s*\n))*)", run):
                         module, rest = m.group(1), m.group(2)
                         rest = re.sub(r"\$\{\{[^}]*\}\}", "X", rest)
                         rest = re.sub(r"\"\$\{?[\w@\[\]]+\}?[^\"]*\"|\$\{?[\w@\[\]]+\}?", "1", rest)
@@ -161,14 +169,37 @@ class WorkflowTest(unittest.TestCase):
                         seen += 1
         self.assertGreaterEqual(seen, 10)
 
+    def test_toolchain_versions_in_one_place(self):
+        """Every workflow takes the JDK/Python version from the course's .java-version /
+        .python-version (the 2027 port changes one file), and the JDK matches the build."""
+        jdk = (REAL_COURSE / ".java-version").read_text().strip()
+        gradle = (REAL_COURSE / "build.gradle").read_text(encoding="utf-8")
+        self.assertRegex(gradle, rf"JavaVersion\.VERSION_{jdk}\b")
+        self.assertRegex(gradle, rf"options\.release = {jdk}\b")
+        self.assertRegex((REAL_COURSE / ".python-version").read_text().strip(), r"^3\.\d+$")
+        for name, wf in self.course.items():
+            for job in wf["jobs"].values():
+                for s in job.get("steps", []):
+                    w = s.get("with") or {}
+                    uses = str(s.get("uses"))
+                    if "setup-java" in uses or "setup-python" in uses:
+                        self.assertNotIn("java-version", w, name)
+                        self.assertNotIn("python-version", w, name)
+                        key = "java-version-file" if "setup-java" in uses else "python-version-file"
+                        prefix = ".course/" if name in REUSABLE else ""
+                        self.assertEqual(w.get(key), prefix + key.replace("-version-file", "").join([".", "-version"]),
+                                         name)
+
     def test_pythonpath_points_at_automation(self):
-        for name in REUSABLE:
+        for name in RUNNERS:
             job = next(iter(self.course[name]["jobs"].values()))
             self.assertEqual(job["env"]["PYTHONPATH"], ".course/automation", name)
             paths = [s.get("with", {}).get("path") for s in job["steps"] if "checkout" in str(s.get("uses", ""))]
             self.assertIn(".course", paths, name)
         for name in ("mentor-page",):
             self.assertEqual(self.course[name]["jobs"]["mentor-page"]["env"]["PYTHONPATH"], "automation")
+        # course-ops runs courseauto from the pinned course version, like the student side
+        self.assertEqual(self.course["course-ops"]["jobs"]["ops"]["env"]["PYTHONPATH"], ".course/automation")
 
     def test_grade_concurrency_and_failure_rules(self):
         job = self.course["grade"]["jobs"]["grade"]
@@ -179,7 +210,7 @@ class WorkflowTest(unittest.TestCase):
         upload = next(s for s in job["steps"] if "upload-artifact" in str(s.get("uses")))
         self.assertIn("always()", upload["if"])
         java = next(s for s in job["steps"] if "setup-java" in str(s.get("uses")))
-        self.assertEqual(java["with"]["java-version"], "25")  # WPILib 2027
+        self.assertEqual(java["with"]["java-version-file"], ".course/.java-version")
         self.assertTrue(any("setup-gradle" in str(s.get("uses")) for s in job["steps"]))
         run = "\n".join(s.get("run", "") for s in job["steps"])
         self.assertIn("-I .course/gradle/course-init.gradle courseGrade", run)

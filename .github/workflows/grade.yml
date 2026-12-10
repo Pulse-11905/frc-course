@@ -1,14 +1,17 @@
 # Reusable: grade a student's chapter PR (plan 07 "The loop", plan 08, plan 09 §1).
-# Called from each student repo's .github/workflows/grade.yml (template). Runs in the student repo.
+# Called from each student repo's .github/workflows/grade.yml (template). Runs in the student repo
+# with NO secrets and a read-only token: it runs the student's own build, and the student controls
+# that repo's workflow files anyway (DESIGN §6, MENTOR-SETUP.md "Security").
 #
 # - every push: the chapter's public scenarios; when the PR isn't a draft: the hidden set too;
 # - a newer push cancels a run still in progress (concurrency group per PR);
-# - PR-description edits (ticking boxes, writing the proof) re-check only the PR side, reusing
-#   the last grader results (no Gradle run), in their own concurrency group;
-# - posts/updates the one checklist comment, commits graphs/logs to the orphan `grader-assets`
-#   branch, uploads everything as a run artifact;
-# - fails the job on any ✗ except "grader unsure", which pings the mentor on the course repo.
-# The job is named `grade`, so the caller's required status check is "grade / grade".
+# - PR-description edits (ticking boxes, writing the proof) run no Gradle at all, in their own
+#   concurrency group: the course side re-checks the PR from its last graded result;
+# - hands everything to the course as the artifact `course-grade`. The course side
+#   (course-ops.yml, `courseauto.ops`) checks where it came from, validates it as untrusted data,
+#   posts the checklist, commits graphs to `grader-assets`, alerts on "grader unsure" and sets
+#   the required check `course / grade` (a check run only the course App can write).
+# This job's own result is not the verdict: it fails only if the runner itself breaks.
 name: grade
 
 on:
@@ -24,41 +27,35 @@ on:
         required: false
         default: v1
       docs-url:
-        description: base URL of the docs site (for links in comments); default https://<owner>.github.io/<repo>
+        description: unused here since the course side writes the comments (kept for old callers)
         type: string
         required: false
         default: ""
-    secrets:
-      COURSE_BOT_TOKEN:
-        description: org bot token; only used to open "grader unsure" alerts on the course repo
-        required: false
 
 jobs:
   grade:
-    name: grade
+    name: run the grader
     if: github.event.pull_request.state == 'open'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     concurrency:
       group: grade-${{ github.repository }}-${{ github.event.pull_request.number }}-${{ github.event.action == 'edited' && 'edit' || 'run' }}
       cancel-in-progress: true
+    # Read-only: nothing here writes to GitHub. The token is given only to `prepare` (it reads
+    # the PR's comments for 5.3's event mode), never to the Gradle steps.
     permissions:
-      contents: write        # grader-assets branch
-      pull-requests: write   # checklist comment
-      issues: write
-      actions: read
+      contents: read
+      pull-requests: read
     env:
       COURSE_REPO: ${{ inputs.course-repo }}
-      COURSE_DOCS_URL: ${{ inputs.docs-url }}
       PYTHONPATH: .course/automation
-      GITHUB_TOKEN: ${{ github.token }}
-      COURSE_BOT_TOKEN: ${{ secrets.COURSE_BOT_TOKEN }}
     steps:
       - name: Check out the student's code
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Check out the course repo at the pinned ref
         uses: actions/checkout@v4
@@ -66,25 +63,32 @@ jobs:
           repository: ${{ inputs.course-repo }}
           ref: ${{ inputs.course-ref }}
           path: .course
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version-file: .course/.python-version
 
       - name: Install PyYAML
         run: python -m pip install --quiet "PyYAML>=6,<7"
 
       - name: Work out the chapter and what to run
         id: prep
-        run: python -m courseauto.grade prepare --course-root .course --student-root .
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        # build/course starts empty: results committed to the repo must never pass as this run's
+        run: |
+          rm -rf build/course
+          mkdir -p build/course
+          python -m courseauto.grade prepare --course-root .course --student-root . --handoff build/course/handoff.json
 
       - name: Set up Java 25 (WPILib 2027)
         if: steps.prep.outputs.pr_only != 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "25"
+          java-version-file: .course/.java-version   # the course pins the JDK in one place
 
       - name: Set up Gradle (with cache)
         if: steps.prep.outputs.pr_only != 'true'
@@ -100,10 +104,10 @@ jobs:
         env:
           BASELINE: ${{ steps.prep.outputs.baseline }}
         run: |
-          mkdir -p build/course
-          git worktree add --detach build/course/baseline-src "$BASELINE"
-          chmod +x build/course/baseline-src/gradlew
-          echo "dir=$PWD/build/course/baseline-src" >> "$GITHUB_OUTPUT"
+          mkdir -p build
+          git worktree add --detach build/baseline-src "$BASELINE"
+          chmod +x build/baseline-src/gradlew
+          echo "dir=$PWD/build/baseline-src" >> "$GITHUB_OUTPUT"
 
       - name: Run the public scenarios
         if: steps.prep.outputs.pr_only != 'true'
@@ -139,25 +143,19 @@ jobs:
             "-Pchapter=$CHAPTER" -Pset=hidden -Pout=build/course/hidden "${EXTRA[@]}" \
             2>&1 | tee build/course/gradle-hidden.log
 
-      - name: Post the checklist
-        if: steps.prep.outputs.pr_only != 'true'
-        run: >-
-          python -m courseauto.grade report --course-root .course --student-root .
-          --chapter "${{ steps.prep.outputs.chapter }}"
-          --public build/course/public --public-log build/course/gradle-public.log
-          --hidden build/course/hidden --hidden-log build/course/gradle-hidden.log
-
-      - name: Re-check the PR description
-        if: steps.prep.outputs.pr_only == 'true'
-        run: >-
-          python -m courseauto.grade report --course-root .course --student-root .
-          --chapter "${{ steps.prep.outputs.chapter }}" --from-state
-
-      - name: Upload results, graphs and logs
-        if: always() && steps.prep.outputs.pr_only != 'true'
+      # The course side reads this, verifies it came from this workflow at the pinned course tag,
+      # and treats every byte in it as untrusted. It is deleted once handled. Only what the course
+      # reads goes in (not build/course/runs/, the grader's per-run working dirs).
+      - name: Hand the results to the course
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: grader-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: build/course
-          if-no-files-found: ignore
-          retention-days: 30
+          name: course-grade
+          path: |
+            build/course/handoff.json
+            build/course/gradle-*.log
+            build/course/public
+            build/course/hidden
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true

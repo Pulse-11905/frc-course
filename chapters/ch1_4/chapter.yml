@@ -173,7 +173,7 @@ checks:
         he: "קראו בעמוד הפרק את החלק על תקלת ה־homing."
         link: "chapters/ch1_4.md#homing-fault"
     patterns:
-      never-faults: {en: "Elevator/HomingFault never went true: the homing waits forever.", he: "‏`Elevator/HomingFault` אף פעם לא נהיה true: ה־homing מחכה לנצח."}
+      never-faults: {en: "Elevator/HomingFault never went true: either the homing waits forever, or it decided the carriage had stopped while the motors were still turning.", he: "‏`Elevator/HomingFault` אף פעם לא נהיה true: או שה־homing מחכה לנצח, או שהוא החליט שהקרון נעצר בזמן שהמנועים עדיין הסתובבו."}
 proof:
   task: 4
   needsGraph: true

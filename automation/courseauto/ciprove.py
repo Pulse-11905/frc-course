@@ -1,0 +1,613 @@
+"""Prove and calibrate chapters on GitHub's runners (`.github/workflows/prove.yml`, `variance.yml`).
+
+The workflows run from the default branch, but the code under test is any ref of the course repo
+(an author's `ci/*` branch, often based on an older commit). So this module (the workflow's copy,
+checked out in `.ci/`) never imports the ref's Python: it reads the ref's chapter files with its
+own loaders and runs the ref's own tools as subprocesses (`tools/prove_chapter.py`,
+`python -m courseauto.assemble`, `gradlew -I <ref>/gradle/course-init.gradle courseGrade`).
+
+    plan       which chapters to prove, and the calibration shards (job matrix outputs)
+    prove      run the ref's prove_chapter.py --hidden for one chapter; JSON of its verdict
+    shard      grade one state (reference or wrong:<name>) for some of a chapter's calibration runs
+    aggregate  merge every job's JSON: calibration analysis (courseauto.calibrate.analyze),
+               markdown summary, verdict text (what tools/ci_prove.py prints), result.json
+
+Layout in a job: `.ci/` (this repo at the workflow's commit), `course/` (the ref), `template/`
+(robot-template at the requested ref).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from . import calibrate, results
+from .chapters import Course
+from .common import COMPARATOR_SYMBOL, CourseError, append_step_summary, compare, fmt_num, load_yaml, run_cli, \
+    set_output, write_json, write_text
+
+# Changes under these paths affect only the chapter they name.
+CHAPTER_PATH = re.compile(r"^chapters/([^/]+)/(.*)$")
+SCENARIO_PATH = re.compile(r"^grader/src/main/java/frccourse/scenarios/([^/]+)/")
+# Changes here affect no chapter's grading.
+NEUTRAL = re.compile(r"^(docs/|\.github/|automation/(?!courseauto/assemble\.py)|tools/(?!prove_chapter\.py)"
+                     r"|mkdocs\.yml$|roster\.yml$|chapters/order\.yml$|[^/]+\.md$|\.gitignore$|\.gitattributes$)")
+STACKING = ("materials/", "reference/")   # later chapters assemble on top of these
+
+
+def _git(repo: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True,
+                          text=True).stdout.strip()
+
+
+# ---------------------------------------------------------------- plan
+
+def changed_chapters(course: Course, files: list[str], template_changed: bool = False) -> list[str]:
+    """Pure: the existing chapters a diff touches (in course order).
+
+    A chapter's own folder or scenarios package -> that chapter; its materials/ or reference/ ->
+    also every later chapter (they assemble on top of it); shared code (world, grader, gradle,
+    assemble, prove_chapter, ...) or a template change -> every chapter. Docs, workflows and other
+    automation -> none."""
+    existing = course.existing()
+    if template_changed:
+        return existing
+    hit: set[str] = set()
+    stack_from: int | None = None
+    for f in files:
+        m = CHAPTER_PATH.match(f)
+        if m and m.group(1) != "order.yml":
+            cid = course.by_folder(m.group(1))
+            if cid is None:
+                continue
+            hit.add(cid)
+            if m.group(2).startswith(STACKING):
+                i = course.index(cid)
+                stack_from = i if stack_from is None else min(stack_from, i)
+            continue
+        m = SCENARIO_PATH.match(f)
+        if m:
+            cid = course.by_folder(m.group(1))
+            if cid is not None:
+                hit.add(cid)
+            continue
+        if NEUTRAL.match(f):
+            continue
+        return existing
+    if stack_from is not None:
+        hit |= {c for c in existing if course.index(c) > stack_from}
+    return [c for c in existing if c in hit]
+
+
+def resolve_chapters(course: Course, spec: str, files: list[str] | None, template_changed: bool) -> list[str]:
+    spec = (spec or "").strip()
+    if spec in ("all-changed", ""):
+        return changed_chapters(course, files or [], template_changed)
+    if spec == "all":
+        return course.existing()
+    out = []
+    for raw in spec.split(","):
+        raw = raw.strip()
+        if not raw:
+            continue
+        if not course.has(raw):
+            raise CourseError(f"unknown chapter {raw!r}")
+        cid = str(course.entry(raw)["id"])
+        if not course.chapter(cid).exists:
+            raise CourseError(f"chapter {cid} has no chapter.yml at this ref")
+        if cid not in out:
+            out.append(cid)
+    return out
+
+
+def wrong_names(course: Course, chapter_id: str) -> list[str]:
+    d = course.chapter(chapter_id).path / "wrong"
+    return sorted(p.name for p in d.iterdir() if p.is_dir()) if d.is_dir() else []
+
+
+def wrong_fails(course: Course, chapter_id: str, name: str) -> list[str]:
+    p = course.chapter(chapter_id).path / "wrong" / name / "WRONG.yml"
+    meta = (load_yaml(p) or {}) if p.exists() else {}
+    return [str(x) for x in meta.get("fails") or []]
+
+
+def plan_shards(course: Course, chapters: list[str], runs: int, wrong_runs: int, shard_size: int) -> list[dict]:
+    """Pure: one matrix entry per (chapter, state, batch of run indices)."""
+    shard_size = max(1, shard_size)
+    out = []
+    for cid in chapters:
+        states = [("reference", runs)] + [(f"wrong:{w}", wrong_runs) for w in wrong_names(course, cid)]
+        for state, total in states:
+            total = max(total, len(calibrate.seeds_for(course.chapter(cid))))
+            for start in range(0, total, shard_size):
+                idx = list(range(start, min(total, start + shard_size)))
+                key = f"{cid}-{state.replace(':', '-')}-{start // shard_size}"
+                out.append({"chapter": cid, "state": state, "total": total,
+                            "indices": ",".join(map(str, idx)), "key": key})
+    return out
+
+
+JAVA_DECL = re.compile(r"JavaVersion\.VERSION_(\d+)|JavaLanguageVersion\.of\((\d+)\)|options\.release\s*=\s*(\d+)")
+DEFAULT_JAVA = 17
+
+
+def java_version(*build_files: Path) -> int:
+    """The JDK the ref's builds ask for (2026 stack: 17; the 2027 port: 25): the highest version any
+    of these files declares (a ``.java-version`` file or a build script), else 17."""
+    found = []
+    for f in build_files:
+        if f.is_file() and f.name == ".java-version":
+            v = f.read_text(encoding="utf-8").strip()
+            if v.isdigit():
+                found.append(int(v))
+        elif f.is_file():
+            for m in JAVA_DECL.finditer(f.read_text(encoding="utf-8", errors="replace")):
+                found.append(int(next(g for g in m.groups() if g)))
+    return max(found, default=DEFAULT_JAVA)
+
+
+def cmd_plan(args) -> int:
+    course_root = Path(args.course_root)
+    course = Course(course_root)
+    files: list[str] = []
+    template_changed = False
+    base = None
+    if args.chapters.strip() in ("all-changed", ""):
+        base = _git(course_root, "merge-base", "HEAD", args.base)
+        files = [f for f in _git(course_root, "diff", "--name-only", base, "HEAD").splitlines() if f]
+        if args.template:
+            t = Path(args.template)
+            template_changed = _git(t, "rev-parse", "HEAD") != _git(t, "rev-parse", args.template_base)
+    chapters = resolve_chapters(course, args.chapters, files, template_changed)
+    calib = str(args.calibrate).lower() in ("true", "1", "yes")
+    if args.mode == "variance":
+        if len(chapters) != 1:
+            raise CourseError("variance: give exactly one chapter")
+        shards = plan_shards(course, chapters, args.runs, args.runs, args.shard_size)
+        prove = []
+    else:
+        shards = plan_shards(course, chapters, args.runs, args.wrong_runs, args.shard_size) if calib else []
+        prove = chapters
+    sha = _git(course_root, "rev-parse", "HEAD")
+    tsha = _git(Path(args.template), "rev-parse", "HEAD") if args.template else ""
+    if str(args.java or "auto").strip() in ("", "auto"):
+        java = java_version(course_root / ".java-version", course_root / "build.gradle",
+                            *([Path(args.template) / "build.gradle"] if args.template else []))
+    else:
+        java = int(args.java)
+    set_output("java", str(java))
+    set_output("chapters", json.dumps(prove))
+    set_output("shards", json.dumps(shards))
+    set_output("sha", sha)
+    set_output("template_sha", tsha)
+    set_output("plan", json.dumps({"mode": args.mode, "chapters": chapters, "shards": shards, "sha": sha,
+                                   "templateSha": tsha, "calibrate": calib, "runs": args.runs,
+                                   "wrongRuns": args.runs if args.mode == "variance" else args.wrong_runs}))
+    lines = [f"course {sha[:10]}, template {tsha[:10]}, Java {java}"]
+    if base:
+        lines.append(f"all-changed: diff against merge-base {base[:10]} ({len(files)} files"
+                     + (", template differs from its main" if template_changed else "") + ")")
+    lines.append("chapters: " + (", ".join(chapters) or "(none)"))
+    lines.append(f"calibration shards: {len(shards)}")
+    print("\n".join(lines))
+    append_step_summary("### Plan\n\n" + "\n".join("- " + ln for ln in lines))
+    return 0
+
+
+# ---------------------------------------------------------------- prove
+
+def collect_prove(work: Path) -> list[dict]:
+    """The results.json of every state/set prove_chapter.py graded (``<work>/<state>-<set>/``)."""
+    out = []
+    for d in sorted(work.glob("*-*")):
+        if not d.is_dir() or d.name.startswith("repo-"):
+            continue
+        state, _, set_ = d.name.rpartition("-")
+        if set_ not in ("public", "hidden"):
+            continue
+        state = "wrong:" + state[len("wrong-"):] if state.startswith("wrong-") else state
+        res = results.load_or_build_failure(d, "?", set_, str(d.parent / (d.name + ".gradle.log")))
+        out.append({"state": state, "set": set_, "build": _build(res), "durationSec": res.get("durationSec"),
+                    "checks": [_check(c) for c in res.get("checks") or []]})
+    return out
+
+
+def _build(res: dict) -> dict:
+    b = res.get("build") or {}
+    return {"ok": b.get("ok", True), "message": (str(b.get("message"))[:3000] if b.get("message") else None)}
+
+
+def _check(c: dict) -> dict:
+    return {k: c.get(k) for k in ("id", "kind", "status", "value", "limit", "comparator", "unit", "seed", "runs",
+                                  "variation", "pattern")}
+
+
+def cmd_prove(args) -> int:
+    course_root = Path(args.course_root).resolve()
+    work = Path(args.work).resolve()
+    env = dict(os.environ, PYTHONPATH=str(course_root / "automation"), PYTHONUTF8="1")
+    cmd = [sys.executable, "-u", str(course_root / "tools" / "prove_chapter.py"), "--chapter", args.chapter,
+           "--work", str(work), "--template", str(Path(args.template).resolve())]
+    if not args.public_only:
+        cmd.append("--hidden")
+    t0 = time.time()
+    lines: list[str] = []
+    proc = subprocess.Popen(cmd, cwd=course_root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, encoding="utf-8", errors="replace")
+    for line in proc.stdout:
+        sys.stdout.write(line)
+        sys.stdout.flush()
+        lines.append(line.rstrip("\n"))
+    rc = proc.wait()
+    secs = time.time() - t0
+    last = next((ln.strip() for ln in reversed(lines) if ln.strip()), "")
+    report = {"chapter": args.chapter, "rc": rc, "proved": rc == 0 and last == "PROVED", "secs": round(secs, 1),
+              "log": "\n".join(lines), "states": collect_prove(work)}
+    write_json(args.out, report)
+    return 0   # the verdict is the aggregate job's; this job only fails if it couldn't run at all
+
+
+# ---------------------------------------------------------------- shard
+
+def cmd_shard(args) -> int:
+    course_root = Path(args.course_root).resolve()
+    template = Path(args.template).resolve()
+    course = Course(course_root)
+    ch = course.chapter(args.chapter)
+    seeds = calibrate.seeds_for(ch)
+    plan = calibrate.plan_runs(seeds, args.total)
+    kind, _, name = args.state.partition(":")
+    work = Path(args.work).resolve()
+    repo = work / "repo"
+    env = dict(os.environ, PYTHONPATH=str(course_root / "automation"), PYTHONUTF8="1")
+    t0 = time.time()
+    report = {"chapter": args.chapter, "state": args.state, "total": args.total, "seeds": seeds, "runs": [],
+              "error": None}
+    cmd = [sys.executable, "-m", "courseauto.assemble", "--course-root", str(course_root), "--template",
+           str(template), "--upto", args.chapter, "--stage", "reference" if kind == "reference" else "start",
+           "--out", str(repo), "--force"] + (["--wrong", name] if kind == "wrong" else [])
+    p = subprocess.run(cmd, env=env, capture_output=True, text=True)
+    print(p.stdout + p.stderr)
+    if p.returncode != 0:
+        report["error"] = "assemble failed: " + (p.stdout + p.stderr)[-2000:]
+    else:
+        runner = calibrate.gradle_runner(course_root)
+        for i in (int(x) for x in args.indices.split(",") if x.strip()):
+            seed = plan[i]
+            r0 = time.time()
+            res = runner(repo, ch.id, "hidden", seed, work / f"run{i}")
+            run = {"index": i, "seed": seed, "secs": round(time.time() - r0, 1), "build": _build(res),
+                   "durationSec": res.get("durationSec"), "graderVersion": res.get("graderVersion"),
+                   "checks": [_check(c) for c in res.get("checks") or []]}
+            report["runs"].append(run)
+            print(f"{args.state} run {i} seed {seed}: {run['secs']:.0f} s  " + "  ".join(
+                f"{c['id']}={fmt_num(c['value'])}({c['status']})" for c in run["checks"]), flush=True)
+    report["secs"] = round(time.time() - t0, 1)
+    write_json(args.out, report)
+    return 0
+
+
+# ---------------------------------------------------------------- aggregate
+
+def _num(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _mm(vals: list) -> str:
+    vals = [v for v in vals if _num(v)]
+    if not vals:
+        return "—"
+    lo, hi = min(vals), max(vals)
+    return fmt_num(lo) if lo == hi else f"{fmt_num(lo)} … {fmt_num(hi)}"
+
+
+def calibration_reports(course: Course, shards: list[dict], expected: list[dict]) -> dict[str, dict]:
+    """Group shard JSONs per chapter and run calibrate.analyze on them."""
+    by_ch: dict[str, dict[str, list]] = {}
+    problems: dict[str, list[str]] = {}
+    secs: dict[str, list[float]] = {}
+    for s in shards:
+        by_ch.setdefault(s["chapter"], {}).setdefault(s["state"], []).extend(
+            dict(r, chapter=s["chapter"], set="hidden") for r in s.get("runs") or [])
+        secs.setdefault(s["chapter"], []).append(float(s.get("secs") or 0))
+        if s.get("error"):
+            problems.setdefault(s["chapter"], []).append(f"{s['state']}: {s['error'][:300]}")
+    want: dict[tuple, int] = {}
+    for e in expected:
+        want[(e["chapter"], e["state"])] = want.get((e["chapter"], e["state"]), 0) + len(e["indices"].split(","))
+    out = {}
+    for cid in sorted({e["chapter"] for e in expected}, key=course.index):
+        ch = course.chapter(cid)
+        states = by_ch.get(cid, {})
+        probs = list(problems.get(cid, []))
+        for (c, st), n in want.items():
+            if c == cid and len(states.get(st, [])) < n:
+                probs.append(f"{st}: {len(states.get(st, []))}/{n} runs reported (a job failed or was cancelled)")
+        names = wrong_names(course, cid)
+        fails = {w: wrong_fails(course, cid, w) for w in names}
+        rep = calibrate.analyze(ch, states.get("reference", []), {w: states.get(f"wrong:{w}", []) for w in names},
+                                fails)
+        if probs:
+            rep.setdefault("problems", []).extend(probs)
+            rep["ok"] = False
+        seeds_runs = [r.get("secs") or 0 for st in states.values() for r in st]
+        rep.update({"seeds": calibrate.seeds_for(ch),
+                    "runs": max(len(states.get("reference", [])), want.get((cid, "reference"), 0)),
+                    "wrongRuns": max([want.get((cid, f"wrong:{w}"), 0) for w in names] or [0]),
+                    "graderVersion": next((r.get("graderVersion") for st in states.values() for r in st
+                                           if r.get("graderVersion")), None),
+                    "shardSecsMax": max(secs.get(cid) or [0]), "shardSecsSum": round(sum(secs.get(cid) or []), 1),
+                    "runSecsMean": round(sum(seeds_runs) / len(seeds_runs), 1) if seeds_runs else None,
+                    "wrongFails": fails,
+                    "attempts": attempts(ch, states, fails)})
+        out[cid] = rep
+    return out
+
+
+def attempts(ch, states: dict[str, list], fails: dict[str, list[str]]) -> dict:
+    """Every measured value per check, including the grader's rerun of a real-time ✗ (``runs``):
+    the reported value is only the first attempt, and a rerun can land on the other side."""
+    def vals(runs: list, cid: str) -> list[float]:
+        out = []
+        for r in runs:
+            for c in r.get("checks") or []:
+                if c.get("id") == cid:
+                    out += [v for v in (c.get("runs") or [c.get("value")]) if _num(v)]
+        return out
+    res = {}
+    for c in ch.checks:
+        cid = c["id"]
+        res[cid] = {"reference": vals(states.get("reference", []), cid),
+                    "wrong": {w: vals(states.get(f"wrong:{w}", []), cid) for w, f in fails.items() if cid in f}}
+    return res
+
+
+def _st(vals: list[float]) -> dict:
+    return {"n": len(vals), "min": min(vals), "max": max(vals)} if vals else {"n": 0}
+
+
+def separation(course: Course, cid: str, rep: dict) -> list[dict]:
+    """Per numeric check: the plan-14 gate (a limit fits between every reference and every wrong run),
+    over every attempt (reruns included)."""
+    ch = course.chapter(cid)
+    rows = []
+    for c in ch.checks:
+        cr = rep["checks"].get(c["id"]) or {}
+        comp, limit = c.get("comparator"), c.get("limit")
+        att = (rep.get("attempts") or {}).get(c["id"])
+        if att is not None:
+            ref = _st(att["reference"])
+            wrongs = {w: _st(v) for w, v in att["wrong"].items() if v}
+        else:
+            ref = cr.get("reference") or {}
+            wrongs = {w: s for w, s in (cr.get("wrong") or {}).items() if s.get("n")}
+        upper = comp in ("<=", "<")
+        row = {"id": c["id"], "kind": c.get("kind"), "comparator": comp, "limit": limit, "reference": ref,
+               "wrong": wrongs, "proposedLimit": cr.get("proposedLimit"), "separable": None,
+               "currentLimitSeparates": None}
+        if comp in ("<=", "<", ">=", ">") and ref.get("n") and wrongs:
+            r_edge = ref["max"] if upper else ref["min"]
+            w_edge = min(s["min"] for s in wrongs.values()) if upper else max(s["max"] for s in wrongs.values())
+            row["separable"] = (w_edge > r_edge) if upper else (w_edge < r_edge)
+            row["gap"] = (w_edge - r_edge) if upper else (r_edge - w_edge)
+            if _num(limit):
+                row["currentLimitSeparates"] = compare(r_edge, comp, limit) and not compare(w_edge, comp, limit)
+        rows.append(row)
+    return rows
+
+
+def render(meta: dict, plan: dict, proves: dict[str, dict], calib: dict[str, dict], course: Course) -> tuple[str, str, bool]:
+    """Markdown summary, verdict text, overall ok."""
+    mode = plan.get("mode", "prove")
+    md: list[str] = []
+    txt: list[str] = []
+    ok = True
+    head = (f"{mode} of `{meta.get('ref')}` ({(plan.get('sha') or '')[:10]}), template `{meta.get('templateRef')}` "
+            f"({(plan.get('templateSha') or '')[:10]})")
+    md += [f"## {head}", "", f"Run: {meta.get('runUrl', '')}", ""]
+    txt += [head, f"run: {meta.get('runUrl', '')}", ""]
+    chapters = plan.get("chapters") or []
+    if not chapters:
+        md.append("No chapter to run (all-changed found nothing).")
+        txt.append("no chapter to run")
+    if mode == "prove" and chapters:
+        md += ["| Chapter | Prove | prove time | Calibration | calibration time (longest shard / total) |",
+               "|---|---|---|---|---|"]
+        for cid in chapters:
+            p = proves.get(cid)
+            c = calib.get(cid)
+            pv = "—" if p is None else ("PROVED" if p["proved"] else "**NOT PROVED**")
+            if p is None:
+                pv = "**MISSING** (job failed)"
+            cv = "—" if not plan.get("calibrate") else ("OK" if c and c["ok"] else "**FAILED**")
+            md.append(f"| {cid} | {pv} | {_dur(p and p.get('secs'))} | {cv} | "
+                      + (f"{_dur(c['shardSecsMax'])} / {_dur(c['shardSecsSum'])}" if c else "—") + " |")
+            if p is None or not p["proved"]:
+                ok = False
+            if plan.get("calibrate") and not (c and c["ok"]):
+                ok = False
+        md.append("")
+    for cid in chapters:
+        ch = course.chapter(cid)
+        p = proves.get(cid)
+        c = calib.get(cid)
+        if mode == "prove":
+            txt.append(f"===== {cid} prove ({_dur(p and p.get('secs'))})")
+            txt.append(p["log"] if p else "MISSING: the prove job produced no result (see the run's logs)")
+            md += [f"### {cid}: " + ("PROVED" if p and p["proved"] else "NOT PROVED"), ""]
+            ref_h = _values(p, "reference", "hidden")
+            ref_p = _values(p, "reference", "public")
+            md += ["| Check | kind | limit | reference public | reference hidden (prove) |"
+                   + (" calibration reference | wrong (should fail) | proposed | |" if c else ""),
+                   "|---|---|---|---|---|" + ("---|---|---|---|" if c else "")]
+            for chk in ch.checks:
+                cid_ = chk["id"]
+                row = (f"| `{cid_}` | {chk.get('kind')} | {COMPARATOR_SYMBOL.get(chk.get('comparator'), '')} "
+                       f"{fmt_num(chk.get('limit'))} | {ref_p.get(cid_, '—')} | {ref_h.get(cid_, '—')} |")
+                if c:
+                    cr = c["checks"].get(cid_) or {}
+                    ref = cr.get("reference") or {}
+                    w = "; ".join(f"{n}: {fmt_num(s.get('min'))} … {fmt_num(s.get('max'))}"
+                                  for n, s in (cr.get("wrong") or {}).items() if s.get("n"))
+                    row += (f" {fmt_num(ref.get('min'))} … {fmt_num(ref.get('max'))} (n={ref.get('n', 0)}) | {w or '—'} "
+                            f"| {fmt_num(cr.get('proposedLimit'))} | {'ok' if cr.get('ok') else '**' + '; '.join(cr.get('problems') or []) + '**'} |")
+                md.append(row)
+            md.append("")
+            if p and not p["proved"]:
+                bad = [ln for ln in p["log"].splitlines() if "MISMATCH" in ln or "BUILD FAILED" in ln or "Traceback" in ln]
+                if bad:
+                    md += ["```", *bad[:20], "```", ""]
+        if c:
+            txt.append(f"===== {cid} calibration: {'OK' if c['ok'] else 'CALIBRATION FAILED'} "
+                       f"(reference {c['runs']} runs, each wrong {c['wrongRuns']} runs, seeds {c['seeds']}; "
+                       f"longest shard {_dur(c['shardSecsMax'])}, mean run {_dur(c.get('runSecsMean'))})")
+            for k, cr in c["checks"].items():
+                ref = cr.get("reference") or {}
+                txt.append(f"  {k}: limit {cr['currentLimit']} -> proposed {cr['proposedLimit']}  "
+                           f"[ref {_mm([ref.get('min'), ref.get('max')])}"
+                           + "".join(f"; {n} {_mm([s.get('min'), s.get('max')])}" for n, s in (cr.get('wrong') or {}).items()
+                                     if s.get('n')) + "]  "
+                           + ("; ".join(cr["problems"]) if cr["problems"] else "ok"))
+            for pr in c.get("problems") or []:
+                txt.append("  PROBLEM: " + pr)
+            if mode == "variance":
+                rows = separation(course, cid, c)
+                gate_rows = [r for r in rows if r["kind"] == "realtime"]
+                # the gate: every real-time check that some wrong solution targets is separable
+                gate = all(r["separable"] is not False for r in gate_rows)
+                ok = ok and gate
+                md += [f"### {cid}: real-time variation gate (plan 14) " + ("PASSED" if gate else "**FAILED**"), "",
+                       f"{c['runs']} reference runs, {c['wrongRuns']} runs per wrong solution, hidden seeds "
+                       f"{c['seeds']}. Values are every attempt (n counts the grader's reruns of a real-time ✗ too).",
+                       "",
+                       "| Check | kind | limit | reference min … max (n) | wrong min … max (n) | separable | gap "
+                       "| current limit separates | proposed |",
+                       "|---|---|---|---|---|---|---|---|---|"]
+                for r in rows:
+                    ref = r["reference"]
+                    w = "; ".join(f"{n}: {fmt_num(s['min'])} … {fmt_num(s['max'])} ({s['n']})" for n, s in r["wrong"].items())
+                    md.append(f"| `{r['id']}` | {r['kind']} | {COMPARATOR_SYMBOL.get(r['comparator'], '')} "
+                              f"{fmt_num(r['limit'])} | {fmt_num(ref.get('min'))} … {fmt_num(ref.get('max'))} "
+                              f"({ref.get('n', 0)}) | {w or '—'} | {_yn(r['separable'])} | {fmt_num(r.get('gap'))} "
+                              f"| {_yn(r['currentLimitSeparates'])} | {fmt_num(r['proposedLimit'])} |")
+                    if r["kind"] == "realtime":
+                        txt.append(f"  GATE {r['id']}: ref {fmt_num(ref.get('min'))}..{fmt_num(ref.get('max'))} "
+                                   f"vs wrong {w or '-'} -> separable {_yn(r['separable'])}, current limit "
+                                   f"{fmt_num(r['limit'])} separates {_yn(r['currentLimitSeparates'])}")
+                md.append("")
+                txt.append(f"  real-time gate: {'PASSED' if gate else 'FAILED'}")
+            elif plan.get("calibrate") and c.get("problems"):
+                md += ["Calibration problems:", "", *("- " + x for x in c["problems"]), ""]
+        txt.append("")
+    if mode == "prove":
+        txt.append("ALL PROVED" + (" AND CALIBRATED" if plan.get("calibrate") else "") if ok
+                   else "NOT ALL PROVED" + (" / CALIBRATED" if plan.get("calibrate") else ""))
+    else:
+        txt.append("VARIANCE GATE PASSED" if ok else "VARIANCE GATE FAILED")
+    return "\n".join(md), "\n".join(txt), ok
+
+
+def _values(p: dict | None, state: str, set_: str) -> dict[str, str]:
+    for s in (p or {}).get("states") or []:
+        if s["state"] == state and s["set"] == set_:
+            if not s["build"]["ok"]:
+                return {}
+            return {c["id"]: f"{fmt_num(c['value'])} {'✓' if c['status'] == 'pass' else c['status']}" for c in s["checks"]}
+    return {}
+
+
+def _dur(secs) -> str:
+    if not _num(secs):
+        return "—"
+    m, s = divmod(int(round(secs)), 60)
+    return f"{m}m{s:02d}s" if m else f"{s}s"
+
+
+def _yn(v) -> str:
+    return "—" if v is None else ("yes" if v else "NO")
+
+
+def cmd_aggregate(args) -> int:
+    course = Course(Path(args.course_root))
+    plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
+    proves: dict[str, dict] = {}
+    shards: list[dict] = []
+    for f in sorted(Path(args.inputs).rglob("*.json")):
+        data = json.loads(f.read_text(encoding="utf-8"))
+        if f.name.startswith("prove-"):
+            proves[data["chapter"]] = data
+        elif f.name.startswith("shard-"):
+            shards.append(data)
+    calib = calibration_reports(course, shards, plan.get("shards") or []) if plan.get("shards") else {}
+    meta = {"ref": args.ref, "templateRef": args.template_ref, "runUrl": args.run_url}
+    md, txt, ok = render(meta, plan, proves, calib, course)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    write_json(out / "result.json", {"ok": ok, "mode": plan.get("mode"), **meta, "sha": plan.get("sha"),
+                                     "templateSha": plan.get("templateSha"), "chapters": plan.get("chapters"),
+                                     "prove": proves, "calibration": calib,
+                                     "variance": {cid: separation(course, cid, rep) for cid, rep in calib.items()}
+                                     if plan.get("mode") == "variance" else None})
+    write_text(out / "summary.md", md + "\n")
+    write_text(out / "verdict.txt", txt + "\n")
+    append_step_summary(md)
+    print(txt)
+    return 0 if ok else 1
+
+
+# ---------------------------------------------------------------- CLI
+
+def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser(prog="courseauto.ciprove")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("plan")
+    p.add_argument("--course-root", required=True)
+    p.add_argument("--template", default=None)
+    p.add_argument("--chapters", default="all-changed")
+    p.add_argument("--base", default="origin/main", help="all-changed: diff from the merge-base with this")
+    p.add_argument("--template-base", default="origin/main")
+    p.add_argument("--mode", choices=["prove", "variance"], default="prove")
+    p.add_argument("--calibrate", default="false")
+    p.add_argument("--runs", type=int, default=6)
+    p.add_argument("--wrong-runs", type=int, default=3)
+    p.add_argument("--shard-size", type=int, default=3)
+    p.add_argument("--java", default="auto", help="JDK major version, or auto (from the build scripts)")
+    p = sub.add_parser("prove")
+    p.add_argument("--course-root", required=True)
+    p.add_argument("--template", required=True)
+    p.add_argument("--chapter", required=True)
+    p.add_argument("--work", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--public-only", action="store_true")
+    p = sub.add_parser("shard")
+    p.add_argument("--course-root", required=True)
+    p.add_argument("--template", required=True)
+    p.add_argument("--chapter", required=True)
+    p.add_argument("--state", required=True, help="reference | wrong:<name>")
+    p.add_argument("--total", type=int, required=True, help="runs of this state in the whole calibration")
+    p.add_argument("--indices", required=True, help="comma list of run indices this shard does")
+    p.add_argument("--work", required=True)
+    p.add_argument("--out", required=True)
+    p = sub.add_parser("aggregate")
+    p.add_argument("--course-root", required=True)
+    p.add_argument("--plan", required=True, help="the plan job's plan JSON (a file)")
+    p.add_argument("--inputs", required=True, help="folder with every prove-*.json and shard-*.json")
+    p.add_argument("--out", required=True)
+    p.add_argument("--ref", default="")
+    p.add_argument("--template-ref", default="")
+    p.add_argument("--run-url", default="")
+    args = ap.parse_args(argv)
+    return {"plan": cmd_plan, "prove": cmd_prove, "shard": cmd_shard, "aggregate": cmd_aggregate}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    run_cli(main)

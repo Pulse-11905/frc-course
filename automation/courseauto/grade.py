@@ -1,9 +1,10 @@
 """Grade-job orchestration, used by ``.github/workflows/grade.yml``.
 
-    python -m courseauto.grade prepare --course-root .course --student-root .
+    python -m courseauto.grade prepare --course-root .course --student-root . [--handoff FILE]
         -> step outputs: chapter, folder, run_hidden, event_failure, language, pr, baseline
            (baseline: for a ``baselineGraphs`` chapter, the commit that delivered its materials,
-           which the workflow checks out and passes as ``-Pbaseline``; empty otherwise)
+           which the workflow checks out and passes as ``-Pbaseline``; empty otherwise);
+           ``--handoff`` also writes them as JSON for the course side (``courseauto.ops``)
     python -m courseauto.grade report --course-root .course --student-root . \
         --public build/course/public [--hidden build/course/hidden] \
         [--public-log gradle-public.log] [--hidden-log gradle-hidden.log]
@@ -11,9 +12,13 @@
            ``grader-assets`` branch, upserts the checklist comment, pings the mentor on
            ``unsure``; exit 1 on any blocking ✗ (never on ``unsure``).
 
-Env: GITHUB_TOKEN (student repo: comments, grader-assets), COURSE_BOT_TOKEN (optional: unsure
-alerts on the course repo), GITHUB_REPOSITORY, GITHUB_EVENT_PATH, GITHUB_RUN_ID,
-COURSE_REPO (owner/name of the course repo), COURSE_DOCS_URL (docs site base).
+In the course, ``prepare`` runs in the student repo (read-only token, no secrets) and the work of
+``report`` is done on the course side by ``courseauto.ops`` (``report()`` below) from the run's
+artifact. The ``report`` CLI stays for local runs.
+
+Env: GITHUB_TOKEN, COURSE_APP_TOKEN (optional: unsure alerts on the course repo),
+GITHUB_REPOSITORY, GITHUB_EVENT_PATH, GITHUB_RUN_ID, COURSE_REPO (owner/name of the course
+repo), COURSE_DOCS_URL (docs site base).
 """
 
 from __future__ import annotations
@@ -27,8 +32,8 @@ from typing import Any
 
 from . import checklist, prchecks, results, state as st
 from .chapters import Course, normalize_id
-from .common import (docs_base_from_env, CourseError, append_step_summary, code, iso, load_course_yml, load_event, load_yaml,
-                     norm_lang, parse_time, run_cli, set_output, utcnow)
+from .common import (docs_base_from_env, CourseError, app_login, append_step_summary, code, iso, load_course_yml,
+                     load_event, load_yaml, norm_lang, parse_time, run_cli, set_output, utcnow, write_json)
 from .gh import GitHub
 
 ASSETS_BRANCH = "grader-assets"
@@ -188,7 +193,7 @@ def cmd_prepare(args) -> int:
     number = pr.get("number")
     repo = os.environ.get("GITHUB_REPOSITORY")
     if number and repo and os.environ.get("GITHUB_TOKEN"):
-        gh = GitHub(os.environ["GITHUB_TOKEN"])
+        gh = GitHub.from_env("GITHUB_TOKEN")      # honors GITHUB_API_URL (GHES, tests)
         c = gh.find_comment(repo, number, st.CHECKLIST_MARKER)
         state = st.load(c.get("body") if c else None, cid)
         ev = state.get("event") or {}
@@ -203,7 +208,15 @@ def cmd_prepare(args) -> int:
     set_output("pr", str(number or ""))
     set_output("pr_only", "true" if event.get("action") == "edited" else "false")
     base = args.base if args.base is not None else (pr.get("base") or {}).get("sha")
-    set_output("baseline", find_baseline(course, cid, args.student_root, base) or "")
+    baseline = find_baseline(course, cid, args.student_root, base) or ""
+    set_output("baseline", baseline)
+    if args.handoff:
+        # what this run decided, for the course side: a hint only (ops re-derives the chapter and
+        # the PR from the API and treats every field here as untrusted)
+        write_json(args.handoff, {"v": 1, "chapter": cid, "pr": number, "action": event.get("action"),
+                                  "pr_only": event.get("action") == "edited", "run_hidden": run_hidden,
+                                  "event_failure": event_failure, "head_sha": (pr.get("head") or {}).get("sha"),
+                                  "baseline": baseline})
     return 0
 
 
@@ -324,15 +337,18 @@ def cmd_report(args) -> int:
     files = gh.paginate(f"/repos/{repo}/pulls/{number}/files")
     commits = gh.paginate(f"/repos/{repo}/pulls/{number}/commits")
     roster = _roster(args.course_root)
-    bot = GitHub(os.environ["COURSE_BOT_TOKEN"]) if os.environ.get("COURSE_BOT_TOKEN") else None
-    pushed_at = fresh.get("updated_at") or iso(utcnow())
+    bot = GitHub.from_env("COURSE_APP_TOKEN") if os.environ.get("COURSE_APP_TOKEN") else None
+    # The push time is the PR's updated_at *in the event* (when the push happened), not now: a
+    # re-run (event mode's /event-start re-runs the last grade run) keeps its old push time, and
+    # the grading time itself never counts against 5.3's 10 minutes.
+    pushed_at = pr.get("updated_at") or fresh.get("updated_at") or iso(utcnow())
     body, failed, _ = report(
         gh, repo=repo, pr_number=number, course=course, chapter_id=cid, lang=norm_lang(lang), view=view,
         dirs={"public": args.public, "hidden": args.hidden}, pr=fresh, files=files, commits=commits,
         run_id=os.environ.get("GITHUB_RUN_ID", "local"), at=pushed_at,
         docs_base=docs_base_from_env(), bot=bot,
         course_repo=os.environ.get("COURSE_REPO"), mentor=roster.get("mentor"),
-        bot_logins=tuple(x for x in [roster.get("bot")] if x), commit_assets=not args.from_state)
+        bot_logins=tuple(x for x in [app_login(roster)] if x), commit_assets=not args.from_state)
     append_step_summary(body)
     if failed:
         print("Grade: at least one ✗ (see the checklist comment on the PR).")
@@ -356,6 +372,7 @@ def main(argv: list[str] | None = None) -> int:
         if name == "prepare":
             p.add_argument("--base", default=None,
                            help="the PR's base commit (default: from the event); for the baseline")
+            p.add_argument("--handoff", default=None, help="also write the outputs here as JSON (for ops)")
         if name == "report":
             p.add_argument("--repo", default=None)
             p.add_argument("--public", default=None)

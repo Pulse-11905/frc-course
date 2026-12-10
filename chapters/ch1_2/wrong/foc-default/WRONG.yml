@@ -1,0 +1,3 @@
+# The Motion Magic request leaves EnableFOC at its default (true): the simulator grants Phoenix Pro, so the arm runs FOC in sim and would run differently on an unlicensed robot.
+fails: ["1.2.2-no-foc"]
+pattern: foc-on

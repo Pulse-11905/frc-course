@@ -210,8 +210,11 @@ def set_output(name: str, value: Any) -> None:
     path = os.environ.get("GITHUB_OUTPUT")
     if path:
         with open(path, "a", encoding="utf-8") as f:
-            if "\n" in value:
-                f.write(f"{name}<<__EOF__\n{value}\n__EOF__\n")
+            if "\n" in value or "\r" in value:
+                # a random delimiter, so a value can never end the block early and inject outputs
+                import uuid
+                delim = f"ghadelimiter_{uuid.uuid4()}"
+                f.write(f"{name}<<{delim}\n{value}\n{delim}\n")
             else:
                 f.write(f"{name}={value}\n")
     else:
@@ -259,6 +262,75 @@ def load_course_yml(path: str | os.PathLike) -> dict:
     data["language"] = norm_lang(data.get("language"))
     data["pro"] = bool(data.get("pro", False))
     return data
+
+
+def load_roster(course_root: str | os.PathLike) -> dict:
+    p = Path(course_root) / "roster.yml"
+    return (load_yaml(p) or {}) if p.exists() else {}
+
+
+def student_of_repo(roster: dict, repo: str | None) -> str | None:
+    """The roster student whose repo this is (``<org>/<github>-robot``), or None."""
+    org = roster.get("org") or ""
+    for s in roster.get("students") or []:
+        if f"{org}/{s.get('github')}-robot".lower() == (repo or "").lower():
+            return str(s["github"])
+    return None
+
+
+def app_login(roster: dict) -> str | None:
+    """The course App's bot login (``<appSlug>[bot]``): it authors every course comment and the
+    materials commits. Falls back to the older ``bot:`` key."""
+    slug = (roster or {}).get("appSlug")
+    if slug:
+        return f"{slug}[bot]"
+    return (roster or {}).get("bot") or None
+
+
+# ---------------------------------------------------------------- untrusted text
+
+def neutralize(text: Any) -> Any:
+    """Make student-controlled (or model-written) text safe to put into a course comment: it can't
+    open or close an HTML comment (so it can't forge a hidden ``<!-- courseauto:... -->`` marker
+    such as the checklist state) and it can't @-mention anyone."""
+    if not isinstance(text, str):
+        return text
+    text = text.replace("<!--", "&lt;!--").replace("-->", "--&gt;")
+    return re.sub(r"@(?=[A-Za-z0-9])", "@​", text)    # a zero-width space breaks the mention
+
+
+def neutralize_all(obj: Any, skip: tuple = ()) -> Any:
+    """``neutralize`` every string in a JSON-like value (keys starting with ``_`` and ``skip`` keys
+    are left alone: internal paths)."""
+    if isinstance(obj, str):
+        return neutralize(obj)
+    if isinstance(obj, list):
+        return [neutralize_all(x, skip) for x in obj]
+    if isinstance(obj, dict):
+        return {k: (v if (isinstance(k, str) and (k.startswith("_") or k in skip)) else neutralize_all(v, skip))
+                for k, v in obj.items()}
+    return obj
+
+
+TRUSTED_ASSOCIATIONS = ("OWNER", "MEMBER", "COLLABORATOR")
+
+
+def may_act_for_student(login: str | None, repo: str | None, roster: dict, *, also: tuple = (),
+                        association: str | None = None) -> bool:
+    """Student repos are public: anyone on GitHub can comment on a PR or open an issue there. A
+    course command (``/hint``, ``/event-start``, a robot run) counts only from the repo's student,
+    the mentor, or ``also`` (e.g. the PR's author). Without a roster entry for the repo (local
+    runs, tests), fall back to GitHub's author_association: org members and collaborators."""
+    login = (login or "").lower()
+    if not login:
+        return False
+    student = student_of_repo(roster, repo)
+    people = {x.lower() for x in (student, roster.get("mentor"), *also) if x}
+    if login in people:
+        return True
+    if student is None:
+        return (association or "").upper() in TRUSTED_ASSOCIATIONS
+    return False
 
 
 def run_cli(main) -> None:
