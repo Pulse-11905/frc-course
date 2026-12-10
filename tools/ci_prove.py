@@ -152,8 +152,17 @@ def dispatch(repo: str, workflow: str, fields: dict[str, str]) -> str:
 
 
 def get_run(repo: str, run_id: str) -> dict:
-    return json.loads(gh(["api", f"repos/{repo}/actions/runs/{run_id}", "--jq",
-                          "{status, conclusion, path, html_url, name, display_title}"]))
+    # Right after a dispatch GitHub's run API can answer 404 for a run that exists (it lags a few
+    # seconds behind `gh workflow run`'s printed URL); treat early 404s as "not visible yet".
+    for attempt in range(6):
+        try:
+            return json.loads(gh(["api", f"repos/{repo}/actions/runs/{run_id}", "--jq",
+                                  "{status, conclusion, path, html_url, name, display_title}"]))
+        except ApiError as e:
+            if "404" not in str(e) or attempt == 5:
+                raise
+            time.sleep(20)
+    raise AssertionError("unreachable")
 
 
 def wait_run(repo: str, run_id: str) -> dict:
