@@ -1,0 +1,511 @@
+/* PULSE 11905 team design for the course site: dark brown background, cream and gold cards,
+   Rubik headings over Assistant text (the same colors and fonts as the team's slide template).
+   The dark scheme is the default; the palette toggle switches to a cream "light" variant.
+   Layout fixes for Hebrew and phones live in extra.css; this file is only the look. */
+@import url("https://fonts.googleapis.com/css2?family=Rubik:wght@500;700&display=swap");
+
+:root {
+  --pulse-brown: #503321;      /* page background */
+  --pulse-card: #3b2a14;       /* cards, panels */
+  --pulse-line: #5e4722;       /* card outline */
+  --pulse-dark: #26180a;       /* text on cream */
+  --pulse-cream: #f7e6a9;      /* titles, highlighted cards, pills */
+  --pulse-cream-2: #f7efdf;    /* body text */
+  --pulse-muted: #c9b394;      /* secondary text */
+  --pulse-gold: #ffc400;       /* numbers, bullets, links, active */
+  --pulse-gold-2: #d9a441;     /* lines, borders */
+  --pulse-code-bg: #1e140a;    /* code blocks: darker than the cards */
+  --pulse-head-font: "Rubik", var(--md-text-font-family, "Assistant"), sans-serif;
+}
+
+/* ---------- Dark scheme (default). The [data-md-color-primary] part outranks Material's
+   per-color rules, so a palette remembered from the old indigo look still gets these. ---------- */
+[data-md-color-scheme="slate"][data-md-color-primary] {
+  color-scheme: dark;
+  --md-hue: 25;
+  --md-primary-fg-color: var(--pulse-card);
+  --md-primary-fg-color--light: var(--pulse-line);
+  --md-primary-fg-color--dark: var(--pulse-dark);
+  --md-primary-bg-color: var(--pulse-cream);
+  --md-primary-bg-color--light: rgba(247, 230, 169, 0.72);
+  --md-accent-fg-color: var(--pulse-cream);
+  --md-accent-fg-color--transparent: rgba(247, 230, 169, 0.12);
+  --md-accent-bg-color: var(--pulse-dark);
+  --md-accent-bg-color--light: rgba(38, 24, 10, 0.7);
+
+  --md-default-bg-color: var(--pulse-brown);
+  --md-default-bg-color--light: rgba(80, 51, 33, 0.54);
+  --md-default-bg-color--lighter: rgba(80, 51, 33, 0.26);
+  --md-default-bg-color--lightest: rgba(80, 51, 33, 0.07);
+  --md-default-fg-color: var(--pulse-cream-2);
+  --md-default-fg-color--light: var(--pulse-muted);
+  --md-default-fg-color--lighter: rgba(201, 179, 148, 0.6);
+  --md-default-fg-color--lightest: rgba(201, 179, 148, 0.22);
+
+  --md-typeset-color: var(--pulse-cream-2);
+  --md-typeset-a-color: var(--pulse-gold);
+  --md-typeset-mark-color: rgba(255, 196, 0, 0.32);
+  --md-typeset-table-color: var(--pulse-line);
+  --md-typeset-table-color--light: rgba(255, 196, 0, 0.06);
+  --md-typeset-kbd-color: var(--pulse-card);
+  --md-typeset-kbd-accent-color: var(--pulse-line);
+  --md-typeset-kbd-border-color: var(--pulse-dark);
+  --md-admonition-fg-color: var(--pulse-cream-2);
+  --md-admonition-bg-color: var(--pulse-card);
+
+  --md-footer-fg-color: var(--pulse-cream);
+  --md-footer-fg-color--light: var(--pulse-muted);
+  --md-footer-fg-color--lighter: rgba(201, 179, 148, 0.7);
+  --md-footer-bg-color: var(--pulse-card);
+  --md-footer-bg-color--dark: var(--pulse-dark);
+
+  --md-shadow-z1: 0 0.2rem 0.5rem rgba(0, 0, 0, 0.12), 0 0 0.05rem rgba(0, 0, 0, 0.25);
+  --md-shadow-z2: 0 0.2rem 0.5rem rgba(0, 0, 0, 0.3), 0 0 0.05rem rgba(0, 0, 0, 0.35);
+  --md-shadow-z3: 0 0.2rem 0.5rem rgba(0, 0, 0, 0.45), 0 0 0.05rem rgba(0, 0, 0, 0.5);
+
+  /* the page's own parts */
+  --pulse-heading: var(--pulse-cream);
+  --pulse-text-2: var(--pulse-muted);
+  --pulse-link: var(--pulse-gold);
+  --pulse-link-hover: var(--pulse-cream);
+  --pulse-focus: var(--pulse-gold);
+  --pulse-panel: var(--pulse-card);
+  --pulse-panel-line: var(--pulse-line);
+  --pulse-panel-accent: var(--pulse-gold-2);
+  --pulse-title-bg: var(--pulse-cream);
+  --pulse-title-fg: var(--pulse-dark);
+  --pulse-th-bg: var(--pulse-cream);
+  --pulse-th-fg: var(--pulse-dark);
+  --pulse-inline-code-bg: var(--pulse-code-bg);
+  --pulse-inline-code-fg: var(--pulse-cream);
+}
+
+/* ---------- Light variant: cream page, brown text, darker gold so links pass AA. ---------- */
+[data-md-color-scheme="default"][data-md-color-primary] {
+  --md-primary-fg-color: var(--pulse-brown);
+  --md-primary-fg-color--light: var(--pulse-line);
+  --md-primary-fg-color--dark: var(--pulse-dark);
+  --md-primary-bg-color: var(--pulse-cream);
+  --md-primary-bg-color--light: rgba(247, 230, 169, 0.72);
+  --md-accent-fg-color: #a0521a;
+  --md-accent-fg-color--transparent: rgba(160, 82, 26, 0.1);
+  --md-accent-bg-color: var(--pulse-cream-2);
+
+  --md-default-bg-color: var(--pulse-cream-2);
+  --md-default-fg-color: var(--pulse-brown);
+  --md-default-fg-color--light: #6e5640;
+  --md-default-fg-color--lighter: rgba(110, 86, 64, 0.55);
+  --md-default-fg-color--lightest: rgba(110, 86, 64, 0.16);
+
+  --md-typeset-color: var(--pulse-brown);
+  --md-typeset-a-color: #7a5000;
+  --md-typeset-mark-color: rgba(255, 196, 0, 0.45);
+  --md-typeset-table-color: #e2cf9c;
+  --md-typeset-table-color--light: rgba(217, 164, 65, 0.1);
+  --md-admonition-fg-color: var(--pulse-brown);
+  --md-admonition-bg-color: #fbf3dc;
+
+  --md-footer-fg-color: var(--pulse-cream);
+  --md-footer-fg-color--light: var(--pulse-muted);
+  --md-footer-fg-color--lighter: rgba(201, 179, 148, 0.7);
+  --md-footer-bg-color: var(--pulse-brown);
+  --md-footer-bg-color--dark: var(--pulse-card);
+
+  --pulse-heading: var(--pulse-brown);
+  --pulse-text-2: #6e5640;
+  --pulse-link: #7a5000;
+  --pulse-link-hover: #a0521a;
+  --pulse-focus: #a0521a;
+  --pulse-panel: #fbf3dc;
+  --pulse-panel-line: #e2cf9c;
+  --pulse-panel-accent: var(--pulse-gold-2);
+  --pulse-title-bg: var(--pulse-brown);
+  --pulse-title-fg: var(--pulse-cream);
+  --pulse-th-bg: var(--pulse-brown);
+  --pulse-th-fg: var(--pulse-cream);
+  --pulse-inline-code-bg: #ebddb8;
+  --pulse-inline-code-fg: var(--pulse-card);
+}
+
+/* Code colors are the same in both schemes: a dark code panel with warm syntax colors
+   (every color is at least 7:1 on the panel). */
+[data-md-color-primary] {
+  --md-code-bg-color: var(--pulse-code-bg);
+  --md-code-bg-color--light: rgba(30, 20, 10, 0.9);
+  --md-code-bg-color--lighter: rgba(30, 20, 10, 0.54);
+  --md-code-fg-color: var(--pulse-cream-2);
+  --md-code-hl-color: var(--pulse-gold);
+  --md-code-hl-color--light: rgba(255, 196, 0, 0.14);
+  --md-code-hl-number-color: #ff9d6f;
+  --md-code-hl-special-color: #ff8fb1;
+  --md-code-hl-function-color: #8fd3ff;
+  --md-code-hl-constant-color: #d7a8ff;
+  --md-code-hl-keyword-color: var(--pulse-gold);
+  --md-code-hl-string-color: #c3e88d;
+  --md-code-hl-name-color: var(--pulse-cream-2);
+  --md-code-hl-operator-color: var(--pulse-muted);
+  --md-code-hl-punctuation-color: var(--pulse-muted);
+  --md-code-hl-comment-color: #b8a584;
+  --md-code-hl-generic-color: var(--pulse-muted);
+  --md-code-hl-variable-color: var(--pulse-cream);
+}
+
+/* ---------- Fonts ---------- */
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3,
+.md-typeset h4,
+.md-header__topic,
+.md-nav__item--section > .md-nav__link,
+.md-typeset .admonition-title,
+.md-typeset summary,
+.md-typeset table:not([class]) th {
+  font-family: var(--pulse-head-font);
+}
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3,
+.md-typeset h4 {
+  color: var(--pulse-heading);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.md-typeset h2 {
+  padding-bottom: 0.25em;
+  border-bottom: 0.05rem solid var(--pulse-gold-2);
+}
+.md-typeset h3,
+.md-typeset h4 {
+  font-weight: 500;
+}
+.md-typeset {
+  font-size: 0.82rem;   /* Assistant runs small next to Roboto */
+  line-height: 1.65;
+}
+
+/* Bullets and list numbers in gold. */
+.md-typeset ul > li::marker,
+.md-typeset ol > li::marker {
+  color: var(--pulse-gold-2);
+  font-weight: 700;
+}
+
+/* ---------- Header and logo ---------- */
+.md-header {
+  border-bottom: 0.1rem solid var(--pulse-gold-2);
+}
+.md-header__topic:first-child {
+  font-weight: 700;
+}
+.md-header__button.md-logo {
+  padding-block: 0.15rem;
+}
+.md-header__button.md-logo img {
+  height: 2rem;
+}
+.md-nav__title .md-nav__button.md-logo img {
+  height: 3.2rem;
+}
+/* Wide screens: the full logo (with "PULSE 11905" readable) heads the left navigation. */
+@media screen and (min-width: 76.25em) {
+  .md-nav--primary > .md-nav__title .md-nav__button.md-logo {
+    display: block;
+    flex: none;
+    padding: 0;
+    margin: 0;
+  }
+  .md-nav--primary > .md-nav__title .md-nav__button.md-logo img {
+    height: 3.4rem;
+  }
+  /* Not sticky (Material's default): the logo block scrolls away with the list instead of
+     covering the items under it when the sidebar is scrolled to the current page. */
+  .md-nav--primary > .md-nav__title {
+    position: static;
+    box-shadow: none;
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    height: auto;
+    line-height: 1.3;
+    white-space: normal;
+    padding-bottom: 0.6rem;
+    margin-bottom: 0.4rem;
+    color: var(--pulse-heading);
+    font-family: var(--pulse-head-font);
+    border-bottom: 0.05rem solid var(--pulse-gold-2);
+  }
+}
+/* Light variant: the cream logo needs brown under it, so the nav title becomes a brown card. */
+@media screen and (min-width: 76.25em) {
+  [data-md-color-scheme="default"] .md-nav--primary > .md-nav__title {
+    padding: 0.5rem 0.6rem;
+    color: var(--pulse-cream);
+    background-color: var(--pulse-brown);
+    border-bottom: none;
+    border-radius: 0.5rem;
+    box-shadow: none;
+  }
+}
+/* the phone drawer title: brown like the header, with the cream logo */
+@media screen and (max-width: 76.234375em) {
+  .md-nav--primary .md-nav__title[for="__drawer"] {
+    height: auto;
+    padding-top: 4.4rem;
+    color: var(--pulse-cream);
+    background-color: var(--pulse-card);
+    border-bottom: 0.1rem solid var(--pulse-gold-2);
+  }
+}
+
+/* ---------- Search ---------- */
+@media screen and (min-width: 60em) {
+  .md-search__form {
+    background-color: rgba(0, 0, 0, 0.28);
+    border: 0.05rem solid var(--pulse-line);
+    border-radius: 0.4rem;
+  }
+  .md-search__form:hover {
+    background-color: rgba(0, 0, 0, 0.4);
+    border-color: var(--pulse-gold-2);
+  }
+  [data-md-toggle="search"]:checked ~ .md-header .md-search__form {
+    border-radius: 0.4rem 0.4rem 0 0;
+  }
+}
+.md-search__input::placeholder {
+  color: var(--pulse-muted);
+}
+[data-md-toggle="search"]:checked ~ .md-header .md-search__form {
+  border-color: var(--pulse-gold-2);
+}
+.md-search__output {
+  border-radius: 0 0 0.4rem 0.4rem;
+}
+.md-search__scrollwrap {
+  background-color: var(--md-default-bg-color);
+}
+.md-search-result__meta {
+  color: var(--pulse-dark);
+  background-color: var(--pulse-cream);
+  font-family: var(--pulse-head-font);
+}
+.md-search-result__link:focus,
+.md-search-result__link:hover,
+.md-search-result__more > summary:focus > div,
+.md-search-result__more > summary:hover > div {
+  background-color: rgba(255, 196, 0, 0.1);
+}
+.md-search-result mark {
+  color: var(--pulse-link);
+}
+
+/* ---------- Navigation ---------- */
+.md-nav__item--section > .md-nav__link {
+  color: var(--pulse-heading);
+}
+.md-nav__item .md-nav__link--active {
+  font-weight: 700;
+}
+.md-nav__link:is(:focus, :hover) {
+  color: var(--pulse-link-hover);
+}
+.md-nav--secondary .md-nav__title {
+  color: var(--pulse-heading);
+  font-family: var(--pulse-head-font);
+}
+
+/* ---------- Links and focus ---------- */
+.md-typeset a:not(.headerlink):not(.md-button) {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--pulse-link) 45%, transparent);
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.18em;
+}
+.md-typeset a:hover,
+.md-typeset a:focus {
+  color: var(--pulse-link-hover);
+  text-decoration-color: currentcolor;
+}
+[data-md-color-primary] :focus-visible,
+.md-typeset a:focus-visible {
+  outline: 0.1rem solid var(--pulse-focus);
+  outline-offset: 0.1rem;
+  border-radius: 0.1rem;
+}
+.md-search__input:focus-visible {
+  outline: none;   /* the open search box is its own focus mark */
+}
+
+/* ---------- Code ---------- */
+.md-typeset :not(pre) > code {
+  color: var(--pulse-inline-code-fg);
+  background-color: var(--pulse-inline-code-bg);
+  border-radius: 0.2rem;
+}
+.md-typeset pre > code {
+  border: 0.05rem solid var(--pulse-line);
+  border-radius: 0.4rem;
+}
+/* phones: top-level code blocks run edge to edge (Material), so no side borders or corners */
+@media screen and (max-width: 44.984375em) {
+  .md-content__inner > pre > code,
+  .md-content__inner > .highlight > pre > code {
+    border-inline: none;
+    border-radius: 0;
+  }
+}
+.md-typeset .md-clipboard {
+  color: rgba(201, 179, 148, 0.6);   /* the code panel is dark in both schemes */
+}
+.md-typeset .md-clipboard:is(:focus, :hover) {
+  color: var(--pulse-gold);
+}
+.md-typeset .highlight .hll {
+  background-color: var(--md-code-hl-color--light);
+}
+.md-typeset a code {
+  color: inherit;
+}
+
+/* ---------- Admonitions: PULSE cards with a cream title bar ---------- */
+/* (doubled class: outranks Material's per-type border colors, such as the cyan of "info") */
+.md-typeset .admonition.admonition,
+.md-typeset details[class],
+.md-typeset details {
+  color: var(--md-admonition-fg-color);
+  background-color: var(--pulse-panel);
+  border: 0.05rem solid var(--pulse-panel-line);
+  border-inline-start: 0.25rem solid var(--pulse-panel-accent);
+  border-radius: 0.5rem;
+  box-shadow: none;
+  font-size: 0.72rem;
+}
+.md-typeset .admonition-title,
+.md-typeset summary,
+.md-typeset .admonition > .admonition-title,
+.md-typeset details > summary {
+  color: var(--pulse-title-fg);
+  background-color: var(--pulse-title-bg);
+  border: none;
+  border-start-start-radius: 0.3rem;
+  border-start-end-radius: 0.3rem;
+  font-weight: 700;
+}
+.md-typeset .admonition-title:only-child,
+.md-typeset summary:only-child {
+  border-radius: 0.3rem;
+}
+.md-typeset .admonition > .admonition-title::before,
+.md-typeset details > summary::before {
+  background-color: var(--pulse-title-fg);
+}
+.md-typeset details > summary::after {
+  background-color: var(--pulse-title-fg);
+}
+/* "Being written" and other notes: a gold title bar instead of cream. */
+.md-typeset .admonition.note > .admonition-title,
+.md-typeset details.note > summary {
+  color: var(--pulse-dark);
+  background-color: var(--pulse-gold);
+}
+.md-typeset .admonition.note > .admonition-title::before,
+.md-typeset details.note > summary::before {
+  background-color: var(--pulse-dark);
+}
+.md-typeset .admonition :not(pre) > code {
+  background-color: rgba(0, 0, 0, 0.35);
+}
+[data-md-color-scheme="default"] .md-typeset .admonition :not(pre) > code {
+  background-color: var(--pulse-inline-code-bg);
+}
+
+/* ---------- Tables: card body, cream header row ---------- */
+.md-typeset table:not([class]) {
+  background-color: var(--pulse-panel);
+  border: 0.05rem solid var(--pulse-panel-line);
+  border-radius: 0.4rem;
+}
+.md-typeset table:not([class]) th {
+  color: var(--pulse-th-fg);
+  background-color: var(--pulse-th-bg);
+  font-weight: 700;
+}
+.md-typeset table:not([class]) td {
+  border-top: 0.05rem solid var(--pulse-panel-line);
+}
+.md-typeset table:not([class]) th code {
+  color: var(--pulse-cream);
+  background-color: var(--pulse-dark);
+}
+
+/* ---------- Landing-page grid cards ---------- */
+.md-typeset .grid.cards > ul > li,
+.md-typeset .grid.cards > ol > li,
+.md-typeset .grid > .card {
+  color: var(--pulse-text-2);
+  background-color: var(--pulse-panel);
+  border: 0.05rem solid var(--pulse-panel-line);
+  border-radius: 0.6rem;
+  transition: border-color 125ms, transform 125ms, box-shadow 125ms;
+}
+.md-typeset .grid.cards > ul > li:is(:hover, :focus-within),
+.md-typeset .grid.cards > ol > li:is(:hover, :focus-within),
+.md-typeset .grid > .card:is(:hover, :focus-within) {
+  border-color: var(--pulse-gold-2);
+  box-shadow: var(--md-shadow-z2);
+  transform: translateY(-0.1rem);
+}
+.md-typeset .grid.cards > ul > li > p:first-child > strong:only-child,
+.md-typeset .grid.cards > ol > li > p:first-child > strong:only-child {
+  display: block;
+  padding-bottom: 0.35em;
+  margin-bottom: 0.1em;
+  font-family: var(--pulse-head-font);
+  font-size: 1.05em;
+  border-bottom: 0.05rem solid var(--pulse-gold-2);
+}
+.md-typeset .grid.cards strong a,
+.md-typeset .grid.cards strong a:not(.headerlink) {
+  color: var(--pulse-heading);
+  text-decoration: none;
+}
+.md-typeset .grid.cards strong a:is(:hover, :focus) {
+  color: var(--pulse-link);
+  text-decoration: underline;
+}
+
+/* ---------- The rest ---------- */
+.md-typeset hr {
+  border-bottom-color: var(--pulse-gold-2);
+}
+.md-typeset kbd {
+  color: var(--pulse-cream-2);
+}
+.md-typeset .task-list-indicator::before {
+  background-color: var(--md-default-fg-color--lighter);
+}
+.md-typeset [type="checkbox"]:checked + .task-list-indicator::before {
+  background-color: var(--pulse-gold);
+}
+.md-footer-meta {
+  border-top: 0.05rem solid var(--pulse-line);
+}
+.md-footer__link:is(:focus, :hover) {
+  color: var(--pulse-gold);
+}
+.md-top {
+  color: var(--pulse-dark);
+  background-color: var(--pulse-cream);
+}
+.md-top:is(:focus, :hover) {
+  color: var(--pulse-dark);
+  background-color: var(--pulse-gold);
+}
+.md-select__inner {
+  color: var(--md-default-fg-color);
+  background-color: var(--pulse-panel);
+  border: 0.05rem solid var(--pulse-panel-line);
+}
+.md-select__inner::after {
+  border-bottom-color: var(--pulse-panel);
+}

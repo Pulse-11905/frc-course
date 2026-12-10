@@ -7,6 +7,7 @@ import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.NeutralModeValue;
+import frc.robot.util.PhoenixUtil;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.SubsystemBase;
@@ -45,10 +46,11 @@ public class Arm extends SubsystemBase {
     config.MotorOutput.NeutralMode = NeutralModeValue.Brake;
     config.CurrentLimits.StatorCurrentLimit = STATOR_LIMIT_AMPS;
     config.CurrentLimits.StatorCurrentLimitEnable = true;
-    motor.getConfigurator().apply(config);
+    PhoenixUtil.tryUntilOk(5, () -> motor.getConfigurator().apply(config, 0.25));
 
     // Given: at power-on the arm rests on its stowed hard stop. Tell the Talon that's where it is.
-    motor.setPosition(Units.degreesToRotations(ArmConstants.BOOT_ANGLE_DEG));
+    PhoenixUtil.tryUntilOk(
+        5, () -> motor.setPosition(Units.degreesToRotations(ArmConstants.BOOT_ANGLE_DEG), 0.25));
 
     // Every signal this subsystem reads, at the loop's rate; nothing else on the bus
     BaseStatusSignal.setUpdateFrequencyForAll(

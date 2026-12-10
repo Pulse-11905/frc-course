@@ -28,13 +28,13 @@ import java.util.Locale;
  *       that found an FOC mode, a Phoenix Pro feature the simulator grants for free).
  *   <li>{@code moves}: six moves 2 s apart through all five targets. Checks 1.2.3-overshoot,
  *       1.2.3-settle (within 1°), 1.2.3-tracking (true angle vs the logged profile setpoint).
- *   <li>{@code stall}: six goTo moves while the main loop stalls 100 ms every 2 s, each move
- *       starting just before a stall. Check 1.2.4-stall (worst overshoot). The chapter's
+ *   <li>{@code stall}: six moves 2 s apart; once the arm has moved a few degrees into each, the
+ *       main loop stalls for 100 ms (triggered by the arm's motion, so it always lands mid-move).
+ *       Check 1.2.4-stall (worst wrong-way excursion; a move that never starts fails it). The chapter's
  *       before/after graph: the materials commit (the given PID) against the student's Talon.
  * </ul>
  *
- * Hidden variations: the order of the targets, hold times, how long before a stall each move
- * starts.
+ * Hidden variations: the order of the targets, hold times, how far into each move the stall comes.
  */
 public final class Scenarios implements ChapterScenarios {
   /** Settle tolerance, degrees. */
@@ -88,13 +88,29 @@ public final class Scenarios implements ChapterScenarios {
                   ArmMoves.ALL,
                   6,
                   "moves");
-          double lead = v.uniform(0.1, 0.05, 0.15, "each move starts %.2f s before a stall");
+          // The stall is tied to the arm's own motion, not to the clock: once the arm has moved
+          // this far from where the move started, the main loop stalls for 100 ms. So it always
+          // lands mid-move (spike pitfall 7: a stall while holding shows nothing), on every
+          // runner, whatever the robot's latency.
+          double movedDeg = v.uniform(4.0, 2.0, 10.0, "each stall once the arm has moved %.0f°");
           s.realtime()
               .world(w -> w.gamePieces(false))
               .script(
                   ds -> {
-                    ds.enable().waitS(0.5).mark("stalls").stallEvery(2.0, 100).waitS(2.0 - lead);
-                    ArmMoves.run(ds, "move", seq, 2.0);
+                    ds.enable().waitS(0.5);
+                    double[] start = new double[1];
+                    for (int i = 0; i < seq.size(); i++) {
+                      Target t = seq.get(i);
+                      String started = "started:" + i;
+                      ds.mark("move:" + i + ":" + t.deg())
+                          .world("move start", w -> start[0] = w.arm().angleDeg())
+                          .hold(t.button())
+                          .waitUntil(started, w -> Math.abs(w.arm().angleDeg() - start[0]) >= movedDeg, 1.0)
+                          .stallOnce(100)
+                          .release(t.button())
+                          .waitS(1.8);
+                    }
+                    ds.mark("end");
                   });
         });
 
@@ -295,10 +311,19 @@ public final class Scenarios implements ChapterScenarios {
   /** Worst wrong-way excursion (past the goal, or bouncing back) on moves that start before a stall. */
   static Measurement stall(RunContext run) {
     List<Segment> moves = ArmMoves.segments(run, "move");
+    Graph g = ArmMoves.angleGraph(run, "Arm moves with a 100 ms main-loop stall just after each starts", moves);
+    // a move that never started can't show how the arm rides out a stall: fail loudly, don't pass
+    for (int i = 0; i < moves.size(); i++) {
+      if (run.hasMark("started:" + i + ":timeout")) {
+        Segment s = moves.get(i);
+        return Measurement.of(Double.POSITIVE_INFINITY)
+            .graph(g)
+            .window(s.startS(), Math.min(s.endS(), s.startS() + 1.0))
+            .note("the arm didn't start moving within 1 s of the button press (move " + i + ")");
+      }
+    }
     double[] w = ArmMoves.wrongWay(run, moves);
-    Measurement m =
-        Measurement.of(moves.isEmpty() ? Double.POSITIVE_INFINITY : w[0])
-            .graph(ArmMoves.angleGraph(run, "Arm moves while the main loop stalls 100 ms every 2 s", moves));
+    Measurement m = Measurement.of(moves.isEmpty() ? Double.POSITIVE_INFINITY : w[0]).graph(g);
     if (w[1] >= 0) {
       Segment s = moves.get((int) w[1]);
       m.window(s.startS(), Math.min(s.endS(), s.startS() + 1.0));

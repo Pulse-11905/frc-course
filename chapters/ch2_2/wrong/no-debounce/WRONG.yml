@@ -1,0 +1,4 @@
+# The raw sensor drives the trigger: every false "empty" reading ends the ball and the next reading
+# starts a new arrival.
+fails: ["2.2.3-noisy"]
+pattern: fires-again

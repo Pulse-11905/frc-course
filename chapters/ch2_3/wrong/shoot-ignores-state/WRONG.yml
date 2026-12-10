@@ -1,0 +1,4 @@
+# The shoot command doesn't ask the tracker: it spins up and raises the elevator with no ball, and
+# keeps going after the ball dropped.
+fails: ["2.3.3-safe"]
+pattern: acts-without-ball

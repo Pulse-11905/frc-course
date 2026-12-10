@@ -9,6 +9,7 @@ import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.GravityTypeValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
+import frc.robot.util.PhoenixUtil;
 import org.wpilib.math.util.Units;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
@@ -73,10 +74,12 @@ public class ArmIOTalonFX implements ArmIO {
     config.Slot0.kG = KG;
     // Gravity pulls hardest when the arm is level (position 0) and not at all when it's vertical
     config.Slot0.GravityType = GravityTypeValue.Arm_Cosine;
-    motor.getConfigurator().apply(config);
+    // Checked and retried: a device that doesn't answer at boot would silently keep its defaults
+    PhoenixUtil.tryUntilOk(5, () -> motor.getConfigurator().apply(config, 0.25));
 
     // Given: at power-on the arm rests on its stowed hard stop. Tell the Talon that's where it is.
-    motor.setPosition(Units.degreesToRotations(ArmConstants.BOOT_ANGLE_DEG));
+    PhoenixUtil.tryUntilOk(
+        5, () -> motor.setPosition(Units.degreesToRotations(ArmConstants.BOOT_ANGLE_DEG), 0.25));
 
     // Every signal the arm reads, at the loop's rate; nothing else on the bus
     BaseStatusSignal.setUpdateFrequencyForAll(

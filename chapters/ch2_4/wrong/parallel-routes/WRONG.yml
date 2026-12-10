@@ -1,0 +1,4 @@
+# Every route moves the arm and the elevator at the same time: going low with the arm up (or up
+# with the carriage low) they cross.
+fails: ["2.4.3-routes", "2.4.4-interlock", "2.4.5-random"]
+pattern: collides

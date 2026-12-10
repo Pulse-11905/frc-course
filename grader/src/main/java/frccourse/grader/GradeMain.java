@@ -86,6 +86,17 @@ public final class GradeMain {
       JsonNode v = json == null ? null : json.get("variation");
       return v == null || v.isNull() ? null : v.asText();
     }
+
+    /** Real time: the robot loop ran far too slowly for the run to mean anything. */
+    boolean starved() {
+      return json != null && json.path("starved").asBoolean(false);
+    }
+
+    String loopNote() {
+      JsonNode h = json == null ? null : json.get("loopPeriod");
+      return h == null ? "?" : "median " + h.path("medianMs").asText() + " ms, "
+          + Math.round(h.path("slowShare").asDouble() * 100) + "% over 60 ms";
+    }
   }
 
   /** The outcome of one check on one seed (both runs when rerun). */
@@ -214,10 +225,11 @@ public final class GradeMain {
     for (Task t : tasks) {
       Map<String, Outcome> m = new LinkedHashMap<>();
       boolean rerun = false;
+      boolean starved = first.get(t) != null && first.get(t).starved();
       for (Check c : t.checks) {
         Outcome o = evaluate(c, t.seed, first.get(t));
         m.put(c.id(), o);
-        if (o.status.equals("fail") && c.kind().equals("realtime")) rerun = true;
+        if (c.kind().equals("realtime") && (o.status.equals("fail") || starved)) rerun = true;
       }
       eval.put(t, m);
       if (rerun) reruns.add(t.rerun());
@@ -226,14 +238,39 @@ public final class GradeMain {
     for (Task r : reruns) {
       Task orig = tasks.stream().filter(t -> t.scenario.equals(r.scenario) && t.seed == r.seed).findFirst().orElseThrow();
       Map<String, Outcome> m = eval.get(orig);
+      Run firstRun = first.get(orig), secondRun = second.get(r);
+      boolean starved1 = firstRun != null && firstRun.starved();
+      boolean starved2 = secondRun != null && secondRun.starved();
       for (Check c : r.checks) {
         Outcome o1 = m.get(c.id());
-        if (!o1.status.equals("fail") || !c.kind().equals("realtime")) continue;
-        Outcome o2 = evaluate(c, r.seed, second.get(r));
+        if (!c.kind().equals("realtime")) continue;
+        if (starved1) {
+          // the first run doesn't count: the machine was too slow for real time
+          Outcome o2 = evaluate(c, r.seed, secondRun);
+          if (starved2) {
+            m.put(c.id(), new Outcome(c, o2.seed, o2.status.equals("pass") && o1.status.equals("pass") ? "pass" : "unsure",
+                o2.value, o2.runs, o2.run, "the grading machine was too slow for a real-time run twice (robot loop "
+                + secondRun.loopNote() + "); this result can't be trusted", o2.stackTrace, o2.simTime));
+          } else {
+            m.put(c.id(), o2);
+          }
+          System.out.println("[course] " + c.id() + " seed " + r.seed + ": first run starved (" + firstRun.loopNote()
+              + "), rerun " + (starved2 ? "starved too" : "used"));
+          continue;
+        }
+        if (!o1.status.equals("fail")) continue;
+        Outcome o2 = evaluate(c, r.seed, secondRun);
         List<Double> runs = new ArrayList<>(o1.runs);
         runs.addAll(o2.runs);
         String status = o2.status.equals("pass") ? "unsure" : o2.status.equals("error") ? "unsure" : "fail";
-        m.put(c.id(), new Outcome(c, o1.seed, status, o1.value, runs, o1.run, o1.error, o1.stackTrace, o1.simTime));
+        String why = o1.error;
+        if (o2.status.equals("error")) {
+          // keep the rerun's error: an "unsure" from a crashed rerun must be diagnosable
+          why = "rerun error: " + o2.error;
+          System.out.println("[course] " + c.id() + " seed " + r.seed + " rerun error: " + o2.error
+              + (o2.stackTrace == null ? "" : System.lineSeparator() + o2.stackTrace));
+        }
+        m.put(c.id(), new Outcome(c, o1.seed, status, o1.value, runs, o1.run, why, o1.stackTrace, o1.simTime));
       }
     }
     for (var e : eval.entrySet()) {
@@ -322,6 +359,17 @@ public final class GradeMain {
         String name = c.scenario() + "-s" + o.seed + ".wpilog";
         Files.createDirectories(out.resolve("logs"));
         Files.copy(log, out.resolve("logs").resolve(name), StandardCopyOption.REPLACE_EXISTING);
+        Path console = o.run.dir.resolve("console.log");
+        if (Files.exists(console)) {
+          // the scenario JVM's output (Phoenix and robot messages): diagnostics next to the log
+          Files.copy(console, out.resolve("logs").resolve(c.scenario() + "-s" + o.seed + ".console.log"),
+              StandardCopyOption.REPLACE_EXISTING);
+        }
+        Path runJson = o.run.dir.resolve("run.json");
+        if (Files.exists(runJson)) {
+          Files.copy(runJson, out.resolve("logs").resolve(c.scenario() + "-s" + o.seed + ".run.json"),
+              StandardCopyOption.REPLACE_EXISTING);
+        }
         e.put("log", "logs/" + name);
       }
     }
@@ -497,18 +545,34 @@ public final class GradeMain {
           env.put("DYLD_FALLBACK_LIBRARY_PATH", lib);
         }
       }
-      long t0 = System.nanoTime();
-      Process p = pb.start();
-      boolean done = p.waitFor((long) spec.timeoutS() + 30, TimeUnit.SECONDS);
-      if (!done) {
-        p.destroyForcibly();
-        p.waitFor(10, TimeUnit.SECONDS);
-      }
-      double secs = (System.nanoTime() - t0) / 1e9;
-      System.out.printf(Locale.ROOT, "[course] %s seed %d%s: %.1f s%n", t.scenario, t.seed,
-          t.attempt > 1 ? " (rerun)" : "", secs);
       Path rj = dir.resolve("run.json");
-      JsonNode json = Files.exists(rj) ? JSON.readTree(rj.toFile()) : null;
+      Process p;
+      boolean done;
+      JsonNode json;
+      for (int launch = 1; ; launch++) {
+        long t0 = System.nanoTime();
+        p = pb.start();
+        done = p.waitFor((long) spec.timeoutS() + 30, TimeUnit.SECONDS);
+        if (!done) {
+          p.destroyForcibly();
+          p.waitFor(10, TimeUnit.SECONDS);
+        }
+        double secs = (System.nanoTime() - t0) / 1e9;
+        System.out.printf(Locale.ROOT, "[course] %s seed %d%s: %.1f s%n", t.scenario, t.seed,
+            t.attempt > 1 ? " (rerun)" : "", secs);
+        json = Files.exists(rj) ? JSON.readTree(rj.toFile()) : null;
+        // ScenarioMain only exits with 0, 2 or 3; a signal exit (134 = abort, 139 = segfault; negative
+        // on Windows) without a result is the native sim libraries crashing, seen in CI as
+        // "free(): invalid pointer" right after Phoenix's CAN bus comes up. Launch it again: a crash
+        // the student's code causes every time still ends as an error, just a little later.
+        boolean nativeCrash = done && json == null && (p.exitValue() >= 128 || p.exitValue() < 0);
+        if (!nativeCrash || launch >= 3) break;
+        System.out.println("[course] " + t.scenario + " seed " + t.seed + ": the scenario JVM crashed natively (exit "
+            + p.exitValue() + "), launching it again. Last output:" + System.lineSeparator()
+            + tail(dir.resolve("console.log"), 5));
+        Files.copy(dir.resolve("console.log"), dir.resolve("console-crash" + launch + ".log"),
+            StandardCopyOption.REPLACE_EXISTING);
+      }
       if (json == null) {
         String tail = tail(dir.resolve("console.log"), 40);
         return new Run(t.scenario, t.seed, dir, null,

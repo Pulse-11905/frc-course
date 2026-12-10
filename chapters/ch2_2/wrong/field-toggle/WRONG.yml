@@ -1,0 +1,4 @@
+# Keeps the given boolean-field toggle: after a shot interrupts the spin-up the flag still says
+# "on", so the next press turns it "off" and nothing spins.
+fails: ["2.2.3-toggle"]
+pattern: out-of-step

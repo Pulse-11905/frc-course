@@ -1,0 +1,4 @@
+# The roller's command is handed to the scheduler separately, so cancelling the intake group
+# doesn't end it.
+fails: ["2.1.2-cancel"]
+pattern: roller-keeps-running

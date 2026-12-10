@@ -1,0 +1,146 @@
+# Chapter 2.4: Superstructure. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# Stepped. Collisions start here (world feature `collisions`): the carriage may not be below
+# 0.25 m while the arm is above 30°; the world logs a `collision` event when it happens. Every run
+# starts safe: arm down (driver A), home (operator X), the student's STOW (driver X). Limits are
+# counts: 0 collisions, every state reached, every unsafe direct command refused and logged.
+# The design note (task 3) is judged by the AI rubric and the peer review, not by the grader.
+id: "2.4"
+folder: ch2_4
+title: {en: "Superstructure", he: "סופרסטרקצ'ר"}
+hours: 2
+phase: 2
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/superstructure/Superstructure.java
+  - src/main/java/frc/robot/commands/Scoring.java
+  - src/main/java/frc/robot/RobotContainer.java
+proofKeys: [World/Arm/AngleDegrees, World/Elevator/HeightMeters, World/Superstructure/Colliding, Superstructure/Goal, Superstructure/Refusals, Superstructure/RefusedReason]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "Feel it: the carriage meets the arm", he: "להרגיש: הקרון פוגש את הזרוע"}
+    pain: true
+    painCheckboxes:
+      - {id: collision, en: "asking for the low shot height with the arm stowed logged a collision", he: "בקשה לגובה הירי הנמוך כשהזרוע מקופלת רשמה התנגשות בלוג", required: true}
+      - {id: homing, en: "homing with the arm stowed stopped on the arm, not on the bottom stop", he: "‏homing כשהזרוע מקופלת נעצר על הזרוע, ולא על העצירה התחתונה", required: true}
+      - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
+  - n: 2
+    title: {en: "Named safe states", he: "מצבים בטוחים עם שמות"}
+  - n: 3
+    title: {en: "Allowed transitions", he: "מעברים מותרים"}
+  - n: 4
+    title: {en: "The interlock", he: "ה־interlock"}
+  - n: 5
+    title: {en: "Proof", he: "הוכחה"}
+checks:
+  - id: "2.4.2-reachable"
+    task: 2
+    kind: stepped
+    scenario: states
+    title: {en: "Every named state is reached", he: "כל מצב עם שם מושג"}
+    unit: states missed
+    comparator: "<="
+    limit: 0
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, World/Elevator/HeightMeters]}
+    whereToLook:
+      en: "`World/Arm/AngleDegrees` and `World/Elevator/HeightMeters` after each request (driver X, B, left bumper, right stick click): within 3 s the arm should be within 3° and the carriage within 0.02 m of the state's setpoints."
+      he: "`World/Arm/AngleDegrees` ו־`World/Elevator/HeightMeters` אחרי כל בקשה (X, ‏B, ‏left bumper ולחיצה על הסטיק הימני של הנהג): תוך `3 s` הזרוע צריכה להיות בטווח `3°` והקרון בטווח `0.02 m` מה־setpoints של המצב."
+    hints:
+      - en: "For each state: which angle and which height, and where do those numbers already live in the code?"
+        he: "לכל מצב: איזו זווית ואיזה גובה, ואיפה המספרים האלה כבר נמצאים בקוד?"
+      - en: "A state is a name plus the setpoints that go with it: chapter 2.3's enum with data fits. Bind each one to its button."
+        he: "מצב הוא שם ועוד ה־setpoints שהולכים איתו: ה־enum עם הנתונים מפרק 2.3 מתאים. חברו כל אחד לכפתור שלו."
+      - en: "Read the chapter page's section on named states."
+        he: "קראו בעמוד הפרק את החלק על מצבים עם שמות."
+        link: "chapters/ch2_4.md#named-states"
+    patterns:
+      not-reached: {en: "A requested state wasn't reached in 3 s (the console note says which): is it bound, and did its route stop half way?", he: "מצב שהתבקש לא הושג תוך `3 s` (ההערה בקונסול אומרת איזה): האם הוא מחובר, והאם המסלול שלו נעצר באמצע?"}
+  - id: "2.4.3-routes"
+    task: 3
+    kind: stepped
+    scenario: routes
+    title: {en: "All state-to-state moves, no collision", he: "כל המעברים בין מצבים, בלי התנגשות"}
+    unit: collisions
+    comparator: "<="
+    limit: 0
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, World/Elevator/HeightMeters, World/Superstructure/Colliding]}
+    whereToLook:
+      en: "`World/Superstructure/Colliding` and the `collision` event (the console says the arm angle and the carriage height) in the shaded part, against the request just before it. Hidden runs interrupt moves half way."
+      he: "`World/Superstructure/Colliding` ואירוע ה־`collision` (הקונסול אומר את זווית הזרוע וגובה הקרון) בחלק הצבוע, מול הבקשה שלפניו. ריצות נסתרות קוטעות תנועות באמצע."
+    hints:
+      - en: "In the shaded move, what was below 0.25 m and what was above 30°, and which of the two started moving first?"
+        he: "בתנועה הצבועה, מה היה מתחת ל־`0.25 m` ומה היה מעל `30°`, ואיזה מהשניים התחיל לזוז ראשון?"
+      - en: "Work out the route when the move starts, from where both mechanisms are then: the arm goes down before the carriage goes low; the carriage goes up before the arm goes up."
+        he: "תחשבו את המסלול כשהתנועה מתחילה, לפי איפה ששני המנגנונים נמצאים אז: הזרוע יורדת לפני שהקרון יורד נמוך; הקרון עולה לפני שהזרוע עולה."
+      - en: "Read the chapter page's section on routes."
+        he: "קראו בעמוד הפרק את החלק על מסלולים."
+        link: "chapters/ch2_4.md#routes"
+    patterns:
+      collides: {en: "The arm and the carriage collided during a move: the route moved them in an order that crosses.", he: "הזרוע והקרון התנגשו בזמן תנועה: המסלול הזיז אותם בסדר שחוצה."}
+      not-reached: {en: "No collision, but the robot didn't get back to STOW at the end.", he: "בלי התנגשות, אבל הרובוט לא חזר ל־STOW בסוף."}
+      auto-stow: {en: "The arm's auto-stow raised the arm into the carriage, with no request in between: it's a direct command, so your interlock decides whether it may run.", he: "ה־auto-stow של הזרוע הרים אותה לתוך הקרון, בלי בקשה באמצע: זו פקודה ישירה, אז ה־interlock שלכם מחליט אם מותר לה לרוץ."}
+  - id: "2.4.4-interlock"
+    task: 4
+    kind: stepped
+    scenario: direct
+    title: {en: "Unsafe direct commands are refused and logged", he: "פקודות ישירות לא בטוחות נדחות ונרשמות"}
+    unit: problems
+    comparator: "<="
+    limit: 0
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, World/Elevator/HeightMeters, Superstructure/Refusals, Superstructure/RefusedReason]}
+    whereToLook:
+      en: "`Superstructure/Refusals` should go up right after each of the four direct buttons (elevator low with the arm stowed, arm stow while the carriage is on its way down to the low shot, arm stow with the carriage low, home with the arm stowed), with a reason in `Superstructure/RefusedReason`, and nothing should move. The console note says which one wasn't refused."
+      he: "`Superstructure/Refusals` צריך לעלות מיד אחרי כל אחד מארבעת הכפתורים הישירים (מעלית נמוך כשהזרוע מקופלת, קיפול זרוע כשהקרון בדרך למטה לירי הנמוך, קיפול זרוע כשהקרון נמוך, homing כשהזרוע מקופלת), עם סיבה ב־`Superstructure/RefusedReason`, ושום דבר לא אמור לזוז. ההערה בקונסול אומרת איזה מהם לא נדחה."
+    hints:
+      - en: "The direct buttons don't go through your routes. Who gets asked before they move?"
+        he: "הכפתורים הישירים לא עוברים דרך המסלולים שלכם. את מי שואלים לפני שהם זזים?"
+      - en: "Answer from both mechanisms' positions and from where each is going: a mechanism on its way is as good as there. Give the reason in words."
+        he: "תענו לפי המיקום של שני המנגנונים ולפי לאן כל אחד נוסע: מנגנון בדרך הוא כאילו כבר שם. תנו את הסיבה במילים."
+      - en: "Read the chapter page's section on the interlock."
+        he: "קראו בעמוד הפרק את החלק על ה־interlock."
+        link: "chapters/ch2_4.md#interlock"
+    patterns:
+      collides: {en: "A direct command made the arm and the carriage collide: it wasn't refused.", he: "פקודה ישירה גרמה לזרוע ולקרון להתנגש: היא לא נדחתה."}
+      not-refused: {en: "A direct command that would collide didn't increase Superstructure/Refusals: is your interlock handed to MechanismBindings.setInterlock?", he: "פקודה ישירה שהייתה מתנגשת לא העלתה את `Superstructure/Refusals`: האם ה־interlock שלכם נמסר ל־`MechanismBindings.setInterlock`?"}
+  - id: "2.4.5-random"
+    task: 5
+    kind: stepped
+    scenario: random
+    title: {en: "No collision across random requests", he: "אין התנגשות בבקשות אקראיות"}
+    unit: collisions
+    comparator: "<="
+    limit: 0
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, World/Elevator/HeightMeters, World/Superstructure/Colliding]}
+    whereToLook:
+      en: "The shaded collision and the action just before it (the console says which: a state request or a direct button), and where both mechanisms were going at that moment."
+      he: "ההתנגשות הצבועה והפעולה שלפניה (הקונסול אומר איזו: בקשת מצב או כפתור ישיר), ולאן שני המנגנונים נסעו באותו רגע."
+    hints:
+      - en: "Which two commands were running, or had just run, when it happened, and what did each one think the other was doing?"
+        he: "אילו שתי פקודות רצו, או בדיוק רצו, כשזה קרה, ומה כל אחת חשבה שהשנייה עושה?"
+      - en: "A move that was interrupted leaves its mechanism going to its last goal. Your checks must use where things are going, not only where they are."
+        he: "תנועה שנקטעה משאירה את המנגנון שלה בדרך ליעד האחרון שלו. הבדיקות שלכם צריכות להשתמש בלאן הדברים נוסעים, לא רק איפה הם."
+      - en: "Read the chapter page's section on the interlock."
+        he: "קראו בעמוד הפרק את החלק על ה־interlock."
+        link: "chapters/ch2_4.md#interlock"
+    patterns:
+      collides: {en: "A collision happened in the random sequence: the console says after which action.", he: "התנגשות קרתה ברצף האקראי: הקונסול אומר אחרי איזו פעולה."}
+      auto-stow: {en: "The arm's auto-stow raised the arm into the carriage, with no request in between: it's a direct command, so your interlock decides whether it may run.", he: "ה־auto-stow של הזרוע הרים אותה לתוך הקרון, בלי בקשה באמצע: זו פקודה ישירה, אז ה־interlock שלכם מחליט אם מותר לה לרוץ."}
+proof:
+  task: 5
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show one route between two states that would cross (for example STOW to SHOOT_LOW), the arm against the carriage on a timeline, and the design note say who owns the arm and the elevator and which requirements follow? 2. Does the text say why the route's order keeps them apart and why the interlock looks at where each mechanism is going, not only where it is (the cause, not just 'zero collisions')? 3. Is anything left unexplained, for example a refusal that surprised you?"
+    he: "1. האם הגרף מראה מסלול אחד בין שני מצבים שהיו חוצים (למשל STOW ל־SHOOT_LOW), את הזרוע מול הקרון על ציר זמן, והאם הערת התכנון אומרת למי שייכים הזרוע והמעלית ואילו requirements נובעים מזה? 2. האם הטקסט אומר למה הסדר של המסלול שומר עליהם רחוקים ולמה ה־interlock מסתכל לאן כל מנגנון נוסע, לא רק איפה הוא (הסיבה, לא רק 'אפס התנגשויות')? 3. האם נשאר משהו לא מוסבר, למשל דחייה שהפתיעה אתכם?"
+summary:
+  en: "You proved the arm and the elevator reach every named state, move between any two of them without touching, and refuse, with a reason, any direct command that would make them collide, across random requests."
+  he: "הוכחתם שהזרוע והמעלית מגיעות לכל מצב עם שם, עוברות בין כל שניים מהם בלי לגעת, ודוחות, עם סיבה, כל פקודה ישירה שהייתה גורמת להתנגשות, גם בבקשות אקראיות."
+reviewChecklist:
+  - {en: "Is the design note in the PR, and does the code match it (who owns what, which requirements)?", he: "האם הערת התכנון נמצאת ב־PR, והאם הקוד תואם אותה (למי שייך מה, אילו requirements)?"}
+  - {en: "Is the collision rule written once (one place), with names and units, and used by both the routes and the interlock?", he: "האם כלל ההתנגשות כתוב פעם אחת (במקום אחד), עם שמות ויחידות, ומשמש גם את המסלולים וגם את ה־interlock?"}
+  - {en: "Does every refusal say why, in words a driver would understand?", he: "האם כל דחייה אומרת למה, במילים שנהג יבין?"}
+  - {en: "What happens if a route is interrupted half way: is that case covered?", he: "מה קורה אם מסלול נקטע באמצע: האם המקרה הזה מכוסה?"}
+calibration: {seeds: [1001, 1002, 1003]}

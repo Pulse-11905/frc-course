@@ -1,0 +1,4 @@
+# The arrival action is started by polling "is there a ball?" every loop, not on the change: it
+# fires again every time it finishes while the ball is still there.
+fails: ["2.2.2-once", "2.2.3-noisy"]
+pattern: fires-again

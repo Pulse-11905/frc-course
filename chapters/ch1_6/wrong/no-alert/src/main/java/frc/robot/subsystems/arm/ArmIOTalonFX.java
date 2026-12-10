@@ -16,6 +16,7 @@ import com.ctre.phoenix6.signals.GravityTypeValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import frc.robot.util.CanBus;
+import frc.robot.util.PhoenixUtil;
 import org.wpilib.math.filter.Debouncer;
 import org.wpilib.math.filter.Debouncer.DebounceType;
 import org.wpilib.math.util.Units;
@@ -85,7 +86,7 @@ public class ArmIOTalonFX implements ArmIO {
     // The CANcoder reads the arm's absolute angle: with this robot's magnet offset, 0 = level
     CANcoderConfiguration cancoderConfig = new CANcoderConfiguration();
     cancoderConfig.MagnetSensor.MagnetOffset = ArmConstants.CANCODER_MAGNET_OFFSET_ROT;
-    cancoder.getConfigurator().apply(cancoderConfig);
+    PhoenixUtil.tryUntilOk(5, () -> cancoder.getConfigurator().apply(cancoderConfig, 0.25));
 
     TalonFXConfiguration config = new TalonFXConfiguration();
     // The Talon's position comes from the CANcoder on the axle (1 CANcoder turn = 1 arm turn),
@@ -111,7 +112,7 @@ public class ArmIOTalonFX implements ArmIO {
     slot0.GravityType = GravityTypeValue.Arm_Cosine;
     config.Slot0 = slot0;
     config.MotionMagic = motionMagic;
-    motor.getConfigurator().apply(config);
+    PhoenixUtil.tryUntilOk(5, () -> motor.getConfigurator().apply(config, 0.25));
 
     // Every signal the arm reads, at the loop's rate; nothing else on the bus
     BaseStatusSignal.setUpdateFrequencyForAll(
@@ -165,13 +166,13 @@ public class ArmIOTalonFX implements ArmIO {
   public void setPid(double kP, double kD) {
     slot0.kP = kP;
     slot0.kD = kD;
-    motor.getConfigurator().apply(slot0);
+    PhoenixUtil.tryUntilOk(5, () -> motor.getConfigurator().apply(slot0, 0.25));
   }
 
   @Override
   public void setMotionMagic(double cruiseRotPerSec, double accelRotPerSec2) {
     motionMagic.MotionMagicCruiseVelocity = cruiseRotPerSec;
     motionMagic.MotionMagicAcceleration = accelRotPerSec2;
-    motor.getConfigurator().apply(motionMagic);
+    PhoenixUtil.tryUntilOk(5, () -> motor.getConfigurator().apply(motionMagic, 0.25));
   }
 }

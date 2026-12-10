@@ -12,6 +12,7 @@ import com.ctre.phoenix6.signals.FeedbackSensorSourceValue;
 import com.ctre.phoenix6.signals.GravityTypeValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
+import frc.robot.util.PhoenixUtil;
 import org.wpilib.math.util.Units;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
@@ -71,7 +72,7 @@ public class ArmIOTalonFX implements ArmIO {
     // The CANcoder reads the arm's absolute angle: with this robot's magnet offset, 0 = level
     CANcoderConfiguration cancoderConfig = new CANcoderConfiguration();
     cancoderConfig.MagnetSensor.MagnetOffset = ArmConstants.CANCODER_MAGNET_OFFSET_ROT;
-    cancoder.getConfigurator().apply(cancoderConfig);
+    PhoenixUtil.tryUntilOk(5, () -> cancoder.getConfigurator().apply(cancoderConfig, 0.25));
 
     TalonFXConfiguration config = new TalonFXConfiguration();
     // The Talon's position comes from the CANcoder on the axle (1 CANcoder turn = 1 arm turn),
@@ -98,7 +99,8 @@ public class ArmIOTalonFX implements ArmIO {
     config.Slot0.GravityType = GravityTypeValue.Arm_Cosine;
     config.MotionMagic.MotionMagicCruiseVelocity = CRUISE_RPS;
     config.MotionMagic.MotionMagicAcceleration = ACCEL_RPS2;
-    motor.getConfigurator().apply(config);
+    // Checked and retried: a device that doesn't answer at boot would silently keep its defaults
+    PhoenixUtil.tryUntilOk(5, () -> motor.getConfigurator().apply(config, 0.25));
 
     // Every signal the arm reads, at the loop's rate; nothing else on the bus
     BaseStatusSignal.setUpdateFrequencyForAll(

@@ -1,0 +1,3 @@
+# The shoot command never puts the elevator back down after the shot.
+fails: ["2.1.3-cleanup"]
+pattern: not-lowered

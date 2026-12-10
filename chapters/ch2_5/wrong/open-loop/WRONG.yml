@@ -1,0 +1,4 @@
+# The gate is right, but the flywheel is still driven open loop (a fixed voltage): after a shot it
+# comes back only as fast as the motor's own back-EMF lets it.
+fails: ["2.5.2-recovery"]
+pattern: slow-recovery

@@ -1,0 +1,129 @@
+# Chapter 2.5: Shooter. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# Real time (the check grades the Talon's onboard velocity loop): Phoenix simulation, the world on
+# its 1 ms thread. Collisions and the noisy sensor on (taught before). The shot dip in `recovery`
+# is the world's own shot effect (12 % of the flywheel's energy) applied by the script, so the
+# recovery is measured three times per run without depending on when a ball happens to leave.
+# Limits: see calibration.json (GitHub run 48565044691, 6 reference runs, 3 per wrong, seeds 1001-1003); real-time
+# checks are re-run once on a fail. The reference is flat (recovery 0.035 s, gate 0 %, 3/3), so the
+# proposals are tighter than useful: the limits sit between the reference and the nearest wrong
+# (recovery: open loop 0.185 s; gate: the pain 6 %, an open-loop shooter with the gate 0.04-0.1 %
+# passes on purpose). Integration (variance 50, run 48573867313): the burst runs with no shot
+# spread (shotNoise 0), so the pain's slow balls can't score by luck, and the gate reads the
+# highest speed in the 25 ms before each shot (event time and truth can be a few ms apart in real
+# time; 2/50 reference runs read their own ball's dip).
+id: "2.5"
+folder: ch2_5
+title: {en: "Shooter", he: "המשגר"}
+hours: 1.5
+phase: 2
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/subsystems/shooter/Shooter.java
+  - src/main/java/frc/robot/commands/Burst.java
+  - src/main/java/frc/robot/commands/Scoring.java
+  - src/main/java/frc/robot/RobotContainer.java
+proofKeys: [Shooter/VelocityRpm, World/Shooter/VelocityRps, Shooter/GoalRpm, Shooter/Ready, World/GamePiece/Shots, World/GamePiece/Scored]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "Feel it: a burst of three", he: "להרגיש: צרור של שלושה"}
+    pain: true
+    painCheckboxes:
+      - {id: short, en: "in the burst, the 2nd or 3rd ball fell short", he: "בצרור, הכדור השני או השלישי נפל קצר", required: true}
+      - {id: dip, en: "the RPM graph shows a dip at each shot, and the next ball left before the flywheel was back", he: "גרף ה־RPM מראה ירידה בכל ירי, והכדור הבא יצא לפני שגלגל התנופה חזר", required: true}
+      - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
+  - n: 2
+    title: {en: "Velocity control on the Talon", he: "בקרת מהירות על ה־Talon"}
+  - n: 3
+    title: {en: "A debounced \"ready\" gate", he: "שער \"מוכן\" עם debounce"}
+  - n: 4
+    title: {en: "Proof", he: "הוכחה"}
+checks:
+  - id: "2.5.2-recovery"
+    task: 2
+    kind: realtime
+    scenario: recovery
+    title: {en: "The flywheel recovers fast after a shot", he: "גלגל התנופה מתאושש מהר אחרי ירי"}
+    unit: s
+    comparator: "<="
+    limit: 0.1
+    hidden: true
+    graph: {keys: [World/Shooter/VelocityRps, Shooter/GoalRpm]}
+    whereToLook:
+      en: "`World/Shooter/VelocityRps` (× 60 for rpm) after each shaded dip: how long until it's back within 1 % of 4200 rpm?"
+      he: "`World/Shooter/VelocityRps` (כפול 60 בשביל rpm) אחרי כל ירידה צבועה: כמה זמן עד שהוא חוזר לטווח `1 %` מ־`4200 rpm`?"
+    hints:
+      - en: "After the ball takes its energy, what makes the flywheel speed up again, and how much harder does it push when it's further below the speed it should be at?"
+        he: "אחרי שהכדור לוקח את האנרגיה שלו, מה גורם לגלגל התנופה להאיץ שוב, וכמה יותר חזק הוא דוחף כשהוא רחוק יותר מתחת למהירות שהוא צריך להיות בה?"
+      - en: "Let the Talon hold the speed itself: a feedforward for the voltage the speed needs, plus a term that grows with the error."
+        he: "תנו ל־Talon להחזיק את המהירות בעצמו: feedforward למתח שהמהירות צריכה, ועוד איבר שגדל עם השגיאה."
+      - en: "Read the chapter page's section on velocity control."
+        he: "קראו בעמוד הפרק את החלק על בקרת מהירות."
+        link: "chapters/ch2_5.md#velocity-control"
+    patterns:
+      slow-recovery: {en: "The flywheel comes back, but slowly: nothing pushes harder when it's below speed.", he: "גלגל התנופה חוזר, אבל לאט: שום דבר לא דוחף חזק יותר כשהוא מתחת למהירות."}
+      never-recovers: {en: "The flywheel never got back within 1 % of its goal: its steady speed is off.", he: "גלגל התנופה אף פעם לא חזר לטווח `1 %` מהיעד שלו: המהירות היציבה שלו לא נכונה."}
+      not-at-speed: {en: "The flywheel wasn't at its goal even before the shot: the loop can't reach the speed (is the feedforward there?).", he: "גלגל התנופה לא היה ביעד שלו אפילו לפני הירי: הלולאה לא מגיעה למהירות (האם ה־feedforward קיים?)."}
+  - id: "2.5.3-gate"
+    task: 3
+    kind: realtime
+    scenario: burst
+    title: {en: "No ball fed below speed", he: "אף כדור לא מוזן מתחת למהירות"}
+    unit: "%"
+    comparator: "<="
+    limit: 1.5
+    hidden: true
+    graph: {keys: [World/Shooter/VelocityRps, Shooter/Ready, World/GamePiece/Shots]}
+    whereToLook:
+      en: "The flywheel's true speed at each shot in the burst against the low shot's 3200 rpm: the shaded shot left the furthest below speed."
+      he: "המהירות האמיתית של גלגל התנופה בכל ירי בצרור מול `3200 rpm` של הירי הנמוך: הירי הצבוע יצא הכי רחוק מתחת למהירות."
+    hints:
+      - en: "When does the burst decide a ball may go: once at the start, or before every ball?"
+        he: "מתי הצרור מחליט שכדור יכול לצאת: פעם אחת בהתחלה, או לפני כל כדור?"
+      - en: "Feed only while a 'ready' condition holds, and make 'ready' mean 'at speed for a short while', so a speed passing through the band on its way doesn't count. It must drop the moment a shot takes the speed away."
+        he: "תזינו רק כל עוד תנאי 'מוכן' מתקיים, ותגרמו ל'מוכן' להיות 'במהירות כבר זמן קצר', כדי שמהירות שעוברת בטווח בדרך לא תיחשב. הוא צריך לרדת ברגע שירי לוקח את המהירות."
+      - en: "Read the chapter page's section on the ready gate."
+        he: "קראו בעמוד הפרק את החלק על שער ה'מוכן'."
+        link: "chapters/ch2_5.md#ready-gate"
+    patterns:
+      no-shot: {en: "No ball left in the burst: is Burst bound to the operator's Start, and does the gate ever open?", he: "אף כדור לא יצא בצרור: האם `Burst` מחובר ל־Start של המפעיל, והאם השער נפתח אי פעם?"}
+      fed-below-speed: {en: "A ball was fed while the flywheel was still below speed.", he: "כדור הוזן בזמן שגלגל התנופה עדיין היה מתחת למהירות."}
+  - id: "2.5.4-burst"
+    task: 4
+    kind: realtime
+    scenario: burst
+    title: {en: "Every ball in the burst scores", he: "כל כדור בצרור נכנס"}
+    unit: shots
+    comparator: ">="
+    limit: 3
+    hidden: true
+    graph: {keys: [World/Shooter/VelocityRps, World/GamePiece/Scored]}
+    whereToLook:
+      en: "The shot markers on the flywheel graph (low dot = missed): which ball missed, and what was the speed just before it?"
+      he: "סימוני הירי על גרף גלגל התנופה (נקודה נמוכה = החטאה): איזה כדור החטיא, ומה הייתה המהירות רגע לפניו?"
+    hints:
+      - en: "A missed low shot falls short: what does that say about its speed?"
+        he: "ירי נמוך שמחטיא נופל קצר: מה זה אומר על המהירות שלו?"
+      - en: "Fast recovery and the gate together: each ball leaves at the speed the shot needs."
+        he: "התאוששות מהירה והשער יחד: כל כדור יוצא במהירות שהירי צריך."
+      - en: "Read the chapter page's section on the ready gate."
+        he: "קראו בעמוד הפרק את החלק על שער ה'מוכן'."
+        link: "chapters/ch2_5.md#ready-gate"
+    patterns:
+      no-shot: {en: "No ball left in the burst.", he: "אף כדור לא יצא בצרור."}
+      falls-short: {en: "A ball in the burst missed (the console says how fast the flywheel was).", he: "כדור בצרור החטיא (הקונסול אומר כמה מהר גלגל התנופה הסתובב)."}
+proof:
+  task: 4
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show the flywheel's speed shot by shot through the burst, before (open loop, no gate) and after? 2. Does the text say what kV, kS and kP each do, why the speed now comes back faster, and why the gate waits a moment before it says ready (the cause, not just '3/3')? 3. Is anything left unexplained, for example how far the speed still dips at each shot?"
+    he: "1. האם הגרף מראה את המהירות של גלגל התנופה ירי אחרי ירי לאורך הצרור, לפני (לולאה פתוחה, בלי שער) ואחרי? 2. האם הטקסט אומר מה כל אחד מ־kV, ‏kS ו־kP עושה, למה המהירות חוזרת עכשיו מהר יותר, ולמה השער מחכה רגע לפני שהוא אומר מוכן (הסיבה, לא רק '3/3')? 3. האם נשאר משהו לא מוסבר, למשל כמה המהירות עדיין יורדת בכל ירי?"
+summary:
+  en: "You proved the Talon holds the flywheel's speed and brings it back fast after each shot, no ball leaves before the flywheel is ready, and every ball in a burst scores."
+  he: "הוכחתם שה־Talon מחזיק את המהירות של גלגל התנופה ומחזיר אותה מהר אחרי כל ירי, שאף כדור לא יוצא לפני שגלגל התנופה מוכן, ושכל כדור בצרור נכנס."
+reviewChecklist:
+  - {en: "Is kV worked out from the motor's free speed, with the arithmetic in a comment?", he: "האם kV מחושב מהמהירות החופשית של המנוע, עם החשבון בהערה?"}
+  - {en: "Does every gain have its unit (volts per rotation per second)?", he: "האם לכל gain יש יחידה (וולט לסיבוב לשנייה)?"}
+  - {en: "Is the ready tolerance and its debounce time named, with a reason?", he: "האם לסבולת של 'מוכן' ולזמן ה־debounce שלה יש שם, עם סיבה?"}
+  - {en: "Do the burst and the single shot use the same gate?", he: "האם הצרור והירי הבודד משתמשים באותו שער?"}
+calibration: {seeds: [1001, 1002, 1003]}

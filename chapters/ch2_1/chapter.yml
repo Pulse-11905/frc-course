@@ -1,0 +1,175 @@
+# Chapter 2.1: Composition. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# Every check is stepped (deterministic): WPILib simulated time, the mechanisms on the course's
+# model of the Talon behind MotorIO, the arm on the given ArmIOMotorIO. Game pieces on, no noisy
+# sensor (2.2) and no collisions (2.4). Limits from calibration (calibration.json, GitHub run
+# 48537391733: 6 reference runs + 3 per wrong over 3 seeds): intake 2.5 s (ref 1.76-2.16 s,
+# proposed 2.38); the others keep their physical meaning (cancel 1 rot/s: ref 0, fire-and-forget 16;
+# select 0.05 m: ref 0.001, wrongs >= 0.40; counts exact). The docs' tables repeat them.
+id: "2.1"
+folder: ch2_1
+title: {en: "Composition", he: "הרכבת פקודות"}
+hours: 2
+phase: 2
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/commands/Scoring.java
+  - src/main/java/frc/robot/RobotContainer.java
+proofKeys: [Commands/Shoot, Commands/Intake, World/Elevator/HeightMeters, World/Shooter/VelocityRps, World/Indexer/VelocityRps, World/GamePiece/State]
+baselineGraphs: true
+tasks:
+  - n: 1
+    title: {en: "Feel it: five buttons", he: "להרגיש: חמישה כפתורים"}
+    pain: true
+    painCheckboxes:
+      - {id: time, en: "I wrote down how long 3 balls took with one button per mechanism", he: "רשמתי כמה זמן לקחו 3 כדורים עם כפתור אחד לכל מנגנון", required: true}
+      - {id: order, en: "at least once I pressed in the wrong order or too early, and the ball missed or stayed in", he: "לפחות פעם אחת לחצתי בסדר הלא נכון או מוקדם מדי, והכדור החטיא או נשאר בפנים", required: true}
+      - {id: left-on, en: "at least once a mechanism stayed on (or down, or up) after I was done with it", he: "לפחות פעם אחת מנגנון נשאר פועל (או למטה, או למעלה) אחרי שסיימתי איתו", required: false}
+      - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
+  - n: 2
+    title: {en: "Intake as one command", he: "איסוף כפקודה אחת"}
+  - n: 3
+    title: {en: "Shoot as one command", he: "ירי כפקודה אחת"}
+  - n: 4
+    title: {en: "Low or high, chosen when it starts", he: "נמוך או גבוה, לפי הבחירה ברגע ההתחלה"}
+  - n: 5
+    title: {en: "Proof", he: "הוכחה"}
+checks:
+  - id: "2.1.2-intake"
+    task: 2
+    kind: stepped
+    scenario: intake
+    title: {en: "One trigger: ball in, arm stowed, roller off", he: "הדק אחד: הכדור בפנים, הזרוע מקופלת, הגלגלת כבויה"}
+    unit: s
+    comparator: "<="
+    limit: 2.5
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, World/Intake/VelocityRps, World/GamePiece/State]}
+    whereToLook:
+      en: "`World/Arm/AngleDegrees`, `World/Intake/VelocityRps` and `World/GamePiece/State` after the driver's left trigger (the shaded part): the arm goes down, the roller runs until the ball is held (state 2), then the arm comes back up and the roller stops."
+      he: "`World/Arm/AngleDegrees`, `World/Intake/VelocityRps` ו־`World/GamePiece/State` אחרי ההדק השמאלי של הנהג (החלק הצבוע): הזרוע יורדת, הגלגלת מסתובבת עד שהכדור מוחזק (מצב 2), ואז הזרוע עולה והגלגלת נעצרת."
+    hints:
+      - en: "Say the job out loud as steps, and for each step say what tells you it's finished. Which step has no fixed length?"
+        he: "תגידו את העבודה בקול כשלבים, ולכל שלב תגידו מה אומר לכם שהוא הסתיים. לאיזה שלב אין אורך קבוע?"
+      - en: "The arm's moves already end by themselves when the arm arrives. The roller's command never ends by itself: let something else decide when it's done, the sensor that sees the ball."
+        he: "התנועות של הזרוע כבר מסתיימות לבד כשהזרוע מגיעה. הפקודה של הגלגלת אף פעם לא מסתיימת לבד: תנו למשהו אחר להחליט מתי היא סיימה, לחיישן שרואה את הכדור."
+      - en: "Read the chapter page's section on groups that end on a condition."
+        he: "קראו בעמוד הפרק את החלק על קבוצות שמסתיימות לפי תנאי."
+        link: "chapters/ch2_1.md#ending-on-a-condition"
+    patterns:
+      not-bound: {en: "Nothing moved after the driver's left trigger: is your intake command bound to it in RobotContainer?", he: "שום דבר לא זז אחרי ההדק השמאלי של הנהג: האם פקודת האיסוף שלכם מחוברת אליו ב־`RobotContainer`?"}
+      arm-setup: {en: "Your code asked the arm to move but it never did: in the grader's stepped runs the arm needs the given ArmIOMotorIO (task 2's setup step in RobotContainer).", he: "הקוד שלכם ביקש מהזרוע לזוז אבל היא לא זזה: בריצות ה־stepped של הבודק הזרוע צריכה את `ArmIOMotorIO` הנתון (שלב ההכנה של משימה 2 ב־`RobotContainer`)."}
+      never-held: {en: "The arm went down but no ball was ever held: did the roller run while the arm was down?", he: "הזרוע ירדה אבל אף כדור לא הוחזק: האם הגלגלת הסתובבה כשהזרוע הייתה למטה?"}
+      no-stow: {en: "The ball is held, but the arm stayed down.", he: "הכדור מוחזק, אבל הזרוע נשארה למטה."}
+      roller-left-on: {en: "The ball is held and the arm is up, but the roller is still spinning.", he: "הכדור מוחזק והזרוע למעלה, אבל הגלגלת עדיין מסתובבת."}
+  - id: "2.1.2-cancel"
+    task: 2
+    kind: stepped
+    scenario: intake-cancel
+    title: {en: "Cancelling the intake stops the roller", he: "ביטול האיסוף עוצר את הגלגלת"}
+    unit: rot/s
+    comparator: "<="
+    limit: 1.0
+    hidden: true
+    graph: {keys: [World/Intake/VelocityRps]}
+    whereToLook:
+      en: "`World/Intake/VelocityRps` after the shaded moment: no ball comes, the driver presses Y (stow), which cancels your intake command. The roller should stop."
+      he: "`World/Intake/VelocityRps` אחרי הרגע הצבוע: אף כדור לא מגיע, הנהג לוחץ Y ‏(stow), וזה מבטל את פקודת האיסוף שלכם. הגלגלת אמורה לעצור."
+    hints:
+      - en: "When a group is cancelled, which commands does the scheduler tell to end?"
+        he: "כשקבוצה מבוטלת, לאילו פקודות ה־scheduler אומר להסתיים?"
+      - en: "A command that the group started as one of its members is ended with the group. One that was handed to the scheduler separately lives on by itself."
+        he: "פקודה שהקבוצה הפעילה כאחד החברים שלה מסתיימת יחד עם הקבוצה. פקודה שנמסרה ל־scheduler בנפרד ממשיכה לחיות לבד."
+      - en: "Read the chapter page's section on cancelling a group."
+        he: "קראו בעמוד הפרק את החלק על ביטול קבוצה."
+        link: "chapters/ch2_1.md#cancelling"
+    patterns:
+      never-ran: {en: "The roller never ran before the cancel, so there was nothing to check: does your intake run the roller once the arm is down?", he: "הגלגלת לא הסתובבה לפני הביטול, אז לא היה מה לבדוק: האם האיסוף שלכם מפעיל את הגלגלת כשהזרוע למטה?"}
+      roller-keeps-running: {en: "The roller kept spinning after the intake was cancelled: it isn't part of the group that was cancelled.", he: "הגלגלת המשיכה להסתובב אחרי שהאיסוף בוטל: היא לא חלק מהקבוצה שבוטלה."}
+  - id: "2.1.3-shot"
+    task: 3
+    kind: stepped
+    scenario: shoot
+    title: {en: "The shot scores", he: "הזריקה נכנסת"}
+    unit: shots
+    comparator: ">="
+    limit: 1
+    hidden: true
+    graph: {keys: [World/Elevator/HeightMeters, World/Shooter/VelocityRps, World/Indexer/VelocityRps, World/GamePiece/State]}
+    whereToLook:
+      en: "The moment the indexer starts moving (`World/Indexer/VelocityRps`) against `World/Elevator/HeightMeters` and `World/Shooter/VelocityRps`: were both already at their targets?"
+      he: "הרגע שבו ה־indexer מתחיל לזוז (`World/Indexer/VelocityRps`) מול `World/Elevator/HeightMeters` ו־`World/Shooter/VelocityRps`: האם שניהם כבר היו ביעד שלהם?"
+    hints:
+      - en: "The ball leaves with whatever speed and height the shooter has at the instant it's fed. What has to be true at that instant?"
+        he: "הכדור יוצא עם המהירות והגובה שיש לשוגר ברגע שמזינים אותו. מה צריך להיות נכון ברגע הזה?"
+      - en: "Start the slow things together, then hold the feed back until a condition says both are ready. The flywheel keeps spinning through the feed."
+        he: "תתחילו את הדברים האיטיים יחד, ואז תעצרו את ההזנה עד שתנאי אומר ששניהם מוכנים. הגלגל התנופה ממשיך להסתובב לאורך ההזנה."
+      - en: "Read the chapter page's section on parallel groups and waiting for a condition."
+        he: "קראו בעמוד הפרק את החלק על קבוצות מקבילות והמתנה לתנאי."
+        link: "chapters/ch2_1.md#parallel-and-wait"
+    patterns:
+      no-shot: {en: "No ball left the robot: was the shoot command bound to the right trigger, and did it ever feed?", he: "אף כדור לא יצא מהרובוט: האם פקודת הירי מחוברת להדק הימני, והאם היא הזינה בכלל?"}
+      fed-early: {en: "The ball was fed and missed: the shooter or the elevator wasn't ready yet.", he: "הכדור הוזן והחטיא: השוגר או המעלית עוד לא היו מוכנים."}
+  - id: "2.1.3-cleanup"
+    task: 3
+    kind: stepped
+    scenario: shoot
+    title: {en: "Nothing left running after the shot", he: "שום דבר לא נשאר פועל אחרי הירי"}
+    unit: mechanisms
+    comparator: "<="
+    limit: 0
+    hidden: true
+    graph: {keys: [World/Elevator/HeightMeters, World/Shooter/CurrentAmps, World/Indexer/VelocityRps]}
+    whereToLook:
+      en: "The shaded part, 1.5 s after the shot: the elevator should be back down (`World/Elevator/HeightMeters`), the indexer still and the shooter unpowered (`World/Shooter/CurrentAmps`)."
+      he: "החלק הצבוע, `1.5 s` אחרי הירי: המעלית אמורה להיות שוב למטה (`World/Elevator/HeightMeters`), ה־indexer עומד והשוגר בלי מתח (`World/Shooter/CurrentAmps`)."
+    hints:
+      - en: "After the ball is gone, which mechanisms did your command start, and which of them has something that ends it?"
+        he: "אחרי שהכדור יצא, אילו מנגנונים הפקודה שלכם הפעילה, ולאיזה מהם יש משהו שמסיים אותו?"
+      - en: "A command that runs forever ends only when its group ends it: put it where the group's end is decided by the part that does finish. Then finish the job by putting things back."
+        he: "פקודה שרצה לנצח מסתיימת רק כשהקבוצה שלה מסיימת אותה: שימו אותה במקום שבו הסוף של הקבוצה נקבע לפי החלק שכן מסתיים. ואז תסיימו את העבודה בהחזרת הדברים למקום."
+      - en: "Read the chapter page's section on deadline groups."
+        he: "קראו בעמוד הפרק את החלק על קבוצות deadline."
+        link: "chapters/ch2_1.md#deadline"
+    patterns:
+      no-shot: {en: "No ball left the robot, so there's no 'after the shot' to check.", he: "אף כדור לא יצא מהרובוט, אז אין 'אחרי הירי' לבדוק."}
+      shooter-left-on: {en: "The shooter is still powered after the shot.", he: "השוגר עדיין מקבל מתח אחרי הירי."}
+      not-lowered: {en: "The elevator stayed up after the shot.", he: "המעלית נשארה למעלה אחרי הירי."}
+      indexer-left-on: {en: "The indexer is still turning after the shot.", he: "ה־indexer עדיין מסתובב אחרי הירי."}
+  - id: "2.1.4-select"
+    task: 4
+    kind: stepped
+    scenario: select
+    title: {en: "The shot matches the operator's choice", he: "הירי תואם את הבחירה של המפעיל"}
+    unit: m
+    comparator: "<="
+    limit: 0.05
+    hidden: true
+    graph: {keys: [World/Elevator/HeightMeters, ShotSelector/High]}
+    whereToLook:
+      en: "`World/Elevator/HeightMeters` at each shot against `ShotSelector/High`: the operator picks the shot after the robot has booted, just before pulling the trigger."
+      he: "`World/Elevator/HeightMeters` בכל ירי מול `ShotSelector/High`: המפעיל בוחר את הירי אחרי שהרובוט כבר עלה, רגע לפני שלוחצים על ההדק."
+    hints:
+      - en: "When does your code ask the selector which shot it is: when the robot boots, or when the trigger is pulled?"
+        he: "מתי הקוד שלכם שואל את הבורר איזה ירי זה: כשהרובוט עולה, או כשלוחצים על ההדק?"
+      - en: "A command built at boot freezes every plain value you pass it. Ask the question inside the command, at the moment it starts."
+        he: "פקודה שנבנית באתחול מקפיאה כל ערך רגיל שמעבירים לה. תשאלו את השאלה בתוך הפקודה, ברגע שהיא מתחילה."
+      - en: "Read the chapter page's section on choosing at the start."
+        he: "קראו בעמוד הפרק את החלק על בחירה ברגע ההתחלה."
+        link: "chapters/ch2_1.md#either-and-defer"
+    patterns:
+      boot-choice: {en: "A shot went to the other height than the one selected: the choice looks fixed when the command was built.", he: "ירי הלך לגובה השני מזה שנבחר: נראה שהבחירה נקבעה כשהפקודה נבנתה."}
+proof:
+  task: 5
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show one whole cycle (intake, then shoot) on a timeline, with the command names and the mechanisms' truth, before and after? 2. Does the text say what each group type decides (when a group ends, what runs at the same time) and why the shot now waits for the right moment (the cause, not just 'it works')? 3. Is the time and the mistakes from task 1 compared with the one-trigger cycle, and is anything left unexplained?"
+    he: "1. האם הגרף מראה מחזור שלם (איסוף, ואז ירי) על ציר זמן, עם שמות הפקודות והאמת של המנגנונים, לפני ואחרי? 2. האם הטקסט אומר מה כל סוג קבוצה קובע (מתי קבוצה מסתיימת, מה רץ באותו זמן) ולמה הירי מחכה עכשיו לרגע הנכון (הסיבה, לא רק 'זה עובד')? 3. האם הזמן והטעויות ממשימה 1 מושווים למחזור בהדק אחד, והאם נשאר משהו לא מוסבר?"
+summary:
+  en: "You proved one trigger takes a ball in and stows, cancelling it leaves nothing running, one trigger scores a shot only when the robot is ready and puts everything back, and the shot follows the operator's choice at the moment it starts."
+  he: "הוכחתם שהדק אחד אוסף כדור ומקפל את הזרוע, שביטול שלו לא משאיר שום דבר פועל, שהדק אחד יורה רק כשהרובוט מוכן ומחזיר הכול למקום, ושהירי הולך לפי הבחירה של המפעיל ברגע שהוא מתחיל."
+reviewChecklist:
+  - {en: "Does every group have a name (withName) that says what it does, so the timeline reads?", he: "האם לכל קבוצה יש שם (`withName`) שאומר מה היא עושה, כדי שציר הזמן יהיה קריא?"}
+  - {en: "Does each command that never ends by itself sit where a group ends it?", he: "האם כל פקודה שלא מסתיימת לבד יושבת במקום שבו קבוצה מסיימת אותה?"}
+  - {en: "Is every wait bounded (a timeout) or tied to a sensor that will change?", he: "האם כל המתנה מוגבלת (timeout) או קשורה לחיישן שישתנה?"}
+  - {en: "Is the operator's choice read when the command starts, not when it's built?", he: "האם הבחירה של המפעיל נקראת כשהפקודה מתחילה, ולא כשהיא נבנית?"}
+calibration: {seeds: [1001, 1002, 1003]}
