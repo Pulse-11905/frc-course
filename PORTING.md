@@ -158,9 +158,9 @@ For chapter N (folder `chX_Y`), on top of a 2027 foundation (this commit or late
 3. Given/stub files that construct Phoenix devices: `new TalonFX(id, new CANBus())`; never a
    named bus.
 4. Materials, references and wrongs must be **Spotless-formatted** again (the renames change
-   import order): assemble the reference (`python -m courseauto.assemble --upto <id> --stage
-   reference --out <tmp>`), `./gradlew spotlessApply` there, copy the files back; same for each
-   wrong overlay and the materials.
+   import order, and Spotless 8.6 / google-java-format 1.28 format switch arrows differently from
+   the 2026 template's): `./gradlew spotlessApply` in the course repo formats every
+   `chapters/**/*.java` with the students' exact Spotless setup.
 5. A chapter that ships a WPILOG (replay) regenerates it on 2027 (AdvantageKit 27 rejects µs
    logs).
 6. Prove and calibrate exactly as AUTHORING.md §7–8 say, with `JAVA_HOME` = a JDK 25 (the WPILib
@@ -206,8 +206,8 @@ on the non-FOC model (overshoot and stall deviations of ~0.3° instead of ~0), w
 limit, so no 1.2/1.3 limit changed.
 
 Why 1.1 moved: the arm's `VoltageOut` now runs FOC off (core code doesn't need Pro), and
-Phoenix 26.70 limits stator current differently without FOC (the limit is enforced on the
-duty cycle: wider spread, higher peaks in the jam). The gaps to the wrong solutions stay large
+Phoenix 26.70 models a non-FOC request with the non-FOC motor; the stator limit then holds less
+evenly in the jam (wider spread, a higher sustained peak in some seeds). The gaps to the wrong solutions stay large
 (no-current-limit 121–146 A; coast-mode 100–106°).
 
 ## 6. Doesn't work yet / open
@@ -229,7 +229,7 @@ duty cycle: wider spread, higher peaks in the jam). The gaps to the wrong soluti
   the template's method is `getChassisVelocities()` and PathPlannerLib's API may differ.
 * **Drive constants moved with the non-FOC drive model** (§2): `DriveTruth` (3.3's true kS/kV/kA,
   top speed) and slip numbers differ from 2026. Phase 3–4 chapters built on 2026 must be
-  recalibrated on 2027 (the devtest's numbers below show the size of the change).
+  recalibrated on 2027 (§5's devtest numbers show the size of the change).
 * **Commands v3** ships with 2027 (`CommandsV3.json`, mutually exclusive with v2). The course
   stays on v2 (spike §8); re-check at the 2027 release.
 * **GitHub runners**: not run from here (local commits only). What the runner needs:
