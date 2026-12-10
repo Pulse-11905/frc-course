@@ -34,6 +34,7 @@ public final class PhoenixTalonPort implements MotorPort {
   private volatile boolean neutralRequest;
   private volatile boolean disconnected;
   private volatile double busVolts = 12.0;
+  private volatile double lastMotorVolts = Double.NaN;
   private long lastConfigPollNanos;
   private static final boolean DEBUG = Boolean.getBoolean("course.debugPorts");
   private int debugCount;
@@ -60,6 +61,11 @@ public final class PhoenixTalonPort implements MotorPort {
     busVolts = volts;
   }
 
+  /** The device's motor voltage as the physics last read it (NaN before the first tick); no JNI call. */
+  public double lastMotorVolts() {
+    return lastMotorVolts;
+  }
+
   /** The supply voltage the world gives the device. */
   public double busVolts() {
     return busVolts;
@@ -72,6 +78,7 @@ public final class PhoenixTalonPort implements MotorPort {
       return Double.NaN;
     }
     double v = sim.getMotorVoltage();
+    lastMotorVolts = v;
     boolean neutral = !enabled.getAsBoolean() || neutralRequest;
     if (DEBUG && neutral && canId == 21 && debugCount++ % 200 == 0) {
       System.err.println("[world] port " + canId + " neutral v=" + v + " brake=" + brakeNeutral);

@@ -20,16 +20,23 @@ import java.util.Map;
 import java.util.function.LongSupplier;
 
 /**
- * Real time: a daemon thread that, every {@value #PERIOD_MS} ms, compares each robot Talon's last
+ * Real time: a low-priority daemon thread that, every {@value #PERIOD_MS} ms, compares each robot Talon's last
  * applied control request (the robot's own handle, found through {@link PhoenixDevices}) with what
  * the simulated device reports through the world's handle, and feeds {@link CommandWatch} (host
  * stalls in Phoenix's simulator threads). It also samples the machine: CPUs, system CPU load and
  * load average (is the runner starved?), and records the JVM's garbage-collection pauses (a stall
- * that coincides with one is the JVM's, not the machine's: a heap setting would fix it). Reads only; changes nothing the robot sees except that the
+ * that coincides with one is the JVM's, not the machine's: a heap setting would fix it).
+ *
+ * <p>Kept light on purpose: a first version (100 Hz, every device, eight signals each at 100 Hz)
+ * made Phoenix's sim busier and, on GitHub's 4-vCPU runners, the world's physics thread then
+ * sometimes waited on Phoenix while the robot loop ran on. Now: {@value #PERIOD_MS} ms, only
+ * devices the robot is driving, two signals at their existing rates (ControlMode at the world
+ * port's 50 Hz), the applied voltage the physics thread already read, and the limit faults only
+ * when an open-loop output looks frozen. Reads only; changes nothing the robot sees except that the
  * world's handle asks for its few status signals at 100 Hz.
  */
 public final class PhoenixWatch {
-  static final int PERIOD_MS = 10;
+  static final int PERIOD_MS = 50;
 
   private final World world;
   private final LongSupplier enableUs;
@@ -53,7 +60,7 @@ public final class PhoenixWatch {
   private long uptimeToFpgaUs;
 
   private record Device(int id, PhoenixTalonPort port, StatusSignal<DeviceEnableValue> enable,
-      StatusSignal<ControlModeValue> mode, List<StatusSignal<Boolean>> limits, BaseStatusSignal[] all) {}
+      StatusSignal<ControlModeValue> mode, BaseStatusSignal[] limits, BaseStatusSignal[] both) {}
 
   public PhoenixWatch(World world, LongSupplier enableUs) {
     this.world = world;
@@ -67,17 +74,12 @@ public final class PhoenixWatch {
         PhoenixTalonPort p = world.phoenixTalon(id);
         if (p == null) continue;
         TalonFX t = p.talon();
-        List<StatusSignal<Boolean>> limits = List.of(t.getFault_StatorCurrLimit(false), t.getFault_SupplyCurrLimit(false),
+        BaseStatusSignal[] limits = {t.getFault_StatorCurrLimit(false), t.getFault_SupplyCurrLimit(false),
             t.getFault_ForwardSoftLimit(false), t.getFault_ReverseSoftLimit(false), t.getFault_ForwardHardLimit(false),
-            t.getFault_ReverseHardLimit(false));
-        List<BaseStatusSignal> all = new ArrayList<>(limits);
+            t.getFault_ReverseHardLimit(false)};
         var en = t.getDeviceEnable(false);
-        var mode = t.getControlMode(false);
-        all.add(en);
-        all.add(mode);
-        BaseStatusSignal[] arr = all.toArray(BaseStatusSignal[]::new);
-        BaseStatusSignal.setUpdateFrequencyForAll(100, arr);
-        devices.put(id, new Device(id, p, en, mode, limits, arr));
+        var mode = t.getControlMode(false); // the world port keeps it at 50 Hz
+        devices.put(id, new Device(id, p, en, mode, limits, new BaseStatusSignal[] {en, mode}));
       }
     } catch (Throwable t) {
       off = "couldn't read the devices: " + t;
@@ -86,6 +88,7 @@ public final class PhoenixWatch {
     running = true;
     thread = new Thread(this::loop, "course-phoenix-watch");
     thread.setDaemon(true);
+    thread.setPriority(Thread.MIN_PRIORITY);
     thread.start();
   }
 
@@ -179,9 +182,14 @@ public final class PhoenixWatch {
     for (Device d : devices.values()) {
       TalonFX r = robot.get(d.id());
       if (r == null) continue;
-      BaseStatusSignal.refreshAll(d.all());
       ControlRequest c = r.getAppliedControl();
       String name = c == null ? null : c.getName();
+      if (name == null || CommandWatch.NEUTRAL_REQUESTS.contains(name)) {
+        watch.sample(d.id(), new CommandWatch.Sample((now - en0) / 1e6, enabled, 0, name, Double.NaN, true, null, 0,
+            12, false, false)); // nothing asked of it: closes any open stretch
+        continue;
+      }
+      BaseStatusSignal.refreshAll(d.both());
       double out = Double.NaN;
       if (c != null) {
         String o = c.getControlInfo().get("Output");
@@ -193,14 +201,21 @@ public final class PhoenixWatch {
           }
         }
       }
+      double applied = d.port().lastMotorVolts();
       boolean limit = false;
-      for (var l : d.limits()) limit |= Boolean.TRUE.equals(l.getValue());
+      if ((name.equals("VoltageOut") || name.equals("DutyCycleOut")) && Double.isFinite(out)) {
+        double want = name.equals("VoltageOut") ? out : out * d.port().busVolts();
+        if (Math.abs(applied - want) > CommandWatch.OPEN_LOOP_TOLERANCE_V) {
+          BaseStatusSignal.refreshAll(d.limits()); // only when the output looks off
+          for (var l : d.limits()) limit |= Boolean.TRUE.equals(((StatusSignal<?>) l).getValue());
+        }
+      }
       double age = d.mode().getStatus().isOK()
           ? Math.max(0, com.ctre.phoenix6.Utils.getCurrentTimeSeconds() - d.mode().getTimestamp().getTime()) : 0;
       ageMax = Math.max(ageMax, enabled ? age : 0);
       var s = new CommandWatch.Sample((now - en0) / 1e6, enabled, lastEnableUs < 0 ? 0 : (now - lastEnableUs) / 1e6,
           name, out, d.enable().getValue() == DeviceEnableValue.Enabled, d.mode().getValue().name(),
-          d.port().talon().getSimState().getMotorVoltage(), d.port().busVolts(), limit, world.motorDisconnected(d.id()),
+          applied, d.port().busVolts(), limit, world.motorDisconnected(d.id()),
           age);
       watch.sample(d.id(), s);
     }

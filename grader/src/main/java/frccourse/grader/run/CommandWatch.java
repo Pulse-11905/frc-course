@@ -36,8 +36,8 @@ public final class CommandWatch {
   public static final double OPEN_LOOP_TOLERANCE_V = 1.5;
   /** The applied voltage counts as frozen while it stays within this of where the mismatch began. */
   public static final double FROZEN_V = 0.05;
-  /** The device's status (asked for at 100 Hz) is this old: its firmware sim isn't running. */
-  public static final double STALE_S = 0.04;
+  /** The device's ControlMode status (50 Hz) is this old: its firmware sim isn't running. */
+  public static final double STALE_S = 0.06;
   static final Set<String> NEUTRAL_REQUESTS = Set.of("EmptyControl", "NeutralOut", "CoastOut", "StaticBrake");
   static final Set<String> NEUTRAL_MODES = Set.of("DisabledOutput", "NeutralOut", "CoastOut", "StaticBrake");
 

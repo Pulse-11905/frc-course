@@ -251,10 +251,11 @@ runs the scenario again (`run/HostStalls`, `GradeMain.runClean`):
   Robot-loop gaps over 80 ms are reported (`loopWorstGapMs`) as the detail of what a pause did.
 * **Phoenix's own simulator threads** can starve while the robot loop and the physics run on time
   (seen in 3.3: a drive Talon's applied volts stuck or at 0 mid-launch). `run/PhoenixWatch`, a
-  100 Hz thread, compares each robot Talon's last applied request (the robot's own handle, found by
+  light 20 Hz thread (a 100 Hz version that raised signal rates made Phoenix busier and itself
+  caused physics-only pauses on GitHub), compares each robot Talon's last applied request (the robot's own handle, found by
   the agent at `ParentDevice`'s constructor, `instrument/PhoenixDevices`) with what the device
   reports through the world's handle (`run/CommandWatch`, pure): the device sends no status for
-  more than 40 ms (its firmware sim isn't running; any request), or it reports itself disabled or
+  more than 60 ms (ControlMode is sent at 50 Hz; its firmware sim isn't running; any request), or it reports itself disabled or
   neutral, or (open-loop `VoltageOut`/`DutyCycleOut`) its applied voltage sits frozen far from the
   command with no current/soft/hard limit active. Only while the robot is enabled (past 0.5 s),
   with an active request, and no fault injected on that motor. A stretch longer than 80 ms (a loop

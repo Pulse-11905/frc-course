@@ -122,6 +122,11 @@ def stall_summary(runs: list[dict]) -> dict:
     return out
 
 
+def _host_stalled(x: tuple) -> bool:
+    """(status, value, seed, build_ok, reason): unsure because every attempt paused (no measurement)."""
+    return x[0] == "unsure" and x[-1] == results.REASON_HOST_STALLED
+
+
 def analyze(chapter, ref_runs: list[dict], wrong_runs: dict[str, list[dict]], wrong_fails: dict[str, list[str]]) -> dict:
     """Pure: turn grader results into the calibration report."""
     meta = {c["id"]: c for c in chapter.checks}
@@ -151,11 +156,16 @@ def analyze(chapter, ref_runs: list[dict], wrong_runs: dict[str, list[dict]], wr
         rv = ref.get(cid, [])
         if not rv:
             probs.append("no reference runs reported this check")
-        bad = [s for s, *_ in rv if s != "pass"]
+        # a check left unsure because the machine paused in every attempt measured nothing: it is no
+        # verdict on the code, so it doesn't count against the reference (or a wrong), unless so many
+        # runs were lost that the calibration can't conclude
+        stalled = [x for x in rv if _host_stalled(x)]
+        bad = [x[0] for x in rv if x[0] != "pass" and not _host_stalled(x)]
         if bad:
-            stalled = sum(1 for s, *rest in rv if s == "unsure" and rest[-1] == results.REASON_HOST_STALLED)
-            probs.append(f"reference not all-pass: {len(bad)}/{len(rv)} runs were {sorted(set(bad))}"
-                         + (f" ({stalled} unsure because the machine paused in every attempt)" if stalled else ""))
+            probs.append(f"reference not all-pass: {len(bad)}/{len(rv)} runs were {sorted(set(bad))}")
+        if rv and len(stalled) * 2 > len(rv):
+            probs.append(f"reference: {len(stalled)}/{len(rv)} runs measured nothing (the machine paused in every "
+                         f"attempt): too few to calibrate")
         ref_vals = [v for _, v, *_ in rv if isinstance(v, (int, float))]
         if kind == "stepped":
             per_seed: dict = {}
@@ -170,7 +180,11 @@ def analyze(chapter, ref_runs: list[dict], wrong_runs: dict[str, list[dict]], wr
             if cid not in fails:
                 continue
             wv = wro.get(name, {}).get(cid, [])
-            not_failed = [s for s, *_ in wv if s not in ("fail", "error")]
+            not_failed = [x[0] for x in wv if x[0] not in ("fail", "error") and not _host_stalled(x)]
+            w_stalled = sum(1 for x in wv if _host_stalled(x))
+            if wv and w_stalled * 2 > len(wv):
+                probs.append(f"wrong/{name}: {w_stalled}/{len(wv)} runs measured nothing (the machine paused in "
+                             f"every attempt): too few to calibrate")
             vals = [v for _, v, *_ in wv if isinstance(v, (int, float))]
             w_vals += vals
             w_stats[name] = dict(_stats(vals), failedAll=bool(wv) and not not_failed)

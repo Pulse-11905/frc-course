@@ -84,11 +84,11 @@ class CommandWatchTest {
     assertEquals("status stale", CommandWatch.mismatch(stale, null));
     // the stretch starts at the last frame, not at the first sample that noticed
     CommandWatch w = new CommandWatch(10);
-    w.sample(3, new Sample(2.00, true, 2, "MotionMagicVoltage", 0, true, "MotionMagicVoltage", 1.2, 12, false, false, 0.05));
+    w.sample(3, new Sample(2.00, true, 2, "MotionMagicVoltage", 0, true, "MotionMagicVoltage", 1.2, 12, false, false, 0.07));
     w.sample(3, new Sample(2.25, true, 2, "MotionMagicVoltage", 0, true, "MotionMagicVoltage", 1.2, 12, false, false, 0.30));
     w.sample(3, new Sample(2.26, true, 2, "MotionMagicVoltage", 0, true, "MotionMagicVoltage", 1.2, 12, false, false, 0.01));
     var g = w.gaps().get(0);
-    assertEquals(1.95, g.fromS(), 1e-9);
+    assertEquals(1.93, g.fromS(), 1e-9);
     assertEquals(2.26, g.toS(), 1e-9);
     assertTrue(g.overThreshold());
     // a neutral request isn't watched

@@ -216,12 +216,18 @@ class HostStallSummaryTest(unittest.TestCase):
         self.assertEqual(hs["reference"]["unsureHostStalled"], 0)
         self.assertEqual(hs["discardedRuns"], 1)
         self.assertIn("host stalls: 1 of 7 reference", calibrate.stall_line(report))
-        # every attempt paused: still not a clean reference, and the problem says why
+        # every attempt paused in one run of two: that run measured nothing (no verdict on the code)
         report = calibrate.analyze(ch, [clean, fixture()], {}, {})
-        self.assertFalse(report["ok"])
+        self.assertTrue(report["ok"], report)
         self.assertIn("3 check results unsure", calibrate.stall_line(report))
-        self.assertIn("(1 unsure because the machine paused in every attempt)",
-                      " ".join(report["checks"]["1.2.3-settle"]["problems"]))
+        # ... but when most runs measured nothing, calibration can't conclude
+        report = calibrate.analyze(ch, [clean, fixture(), fixture()], {}, {})
+        self.assertFalse(report["ok"])
+        self.assertIn("2/3 runs measured nothing", " ".join(report["checks"]["1.2.3-settle"]["problems"]))
+        # a real unsure (the runs disagree) still counts against the reference
+        flaky = copy.deepcopy(clean)
+        flaky["checks"][0].update(status="unsure", reason=results.REASON_DISAGREE)
+        self.assertFalse(calibrate.analyze(ch, [clean, flaky], {}, {})["ok"])
 
     def test_ci_summary_reports_discarded_runs(self):
         res = fixture()
