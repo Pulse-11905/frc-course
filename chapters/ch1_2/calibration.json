@@ -5,13 +5,13 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 1.0,
-      "proposedLimit": 0.334,
+      "proposedLimit": 0.382,
       "reference": {
         "n": 6,
-        "min": 0.143108,
-        "max": 0.270622,
-        "mean": 0.184331,
-        "std": 0.05829931271178645
+        "min": 0.143085,
+        "max": 0.30219,
+        "mean": 0.19396733333333335,
+        "std": 0.07203473227933561
       },
       "wrong": {
         "missing-kg": {
@@ -27,33 +27,59 @@
       "problems": [],
       "ok": true
     },
+    "1.2.2-no-foc": {
+      "kind": "contract",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "foc-default": {
+          "n": 3,
+          "min": 3,
+          "max": 3,
+          "mean": 3.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
     "1.2.3-overshoot": {
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 1.0,
-      "proposedLimit": 0.00624,
+      "proposedLimit": 0.00637,
       "reference": {
         "n": 6,
         "min": 0,
-        "max": 0.004163,
-        "mean": 0.0027408333333333334,
-        "std": 0.0019384914595862652
+        "max": 0.004249,
+        "mean": 0.002784,
+        "std": 0.0019691820637005608
       },
       "wrong": {
         "aggressive-mm": {
           "n": 3,
-          "min": 5.0509,
-          "max": 6.0344,
-          "mean": 5.585233333333334,
-          "std": 0.4060033524765799,
+          "min": 4.1874,
+          "max": 4.8136,
+          "mean": 4.595066666666667,
+          "std": 0.2885136314900139,
           "failedAll": true
         },
         "rio-pid-kg": {
           "n": 3,
-          "min": 12.0015,
-          "max": 18.9379,
-          "mean": 16.21923333333333,
-          "std": 3.0236635497723983,
+          "min": 13.8415,
+          "max": 20.652,
+          "mean": 17.870366666666666,
+          "std": 2.916895701864494,
           "failedAll": true
         }
       },
@@ -68,26 +94,26 @@
       "proposedLimit": 1.05,
       "reference": {
         "n": 6,
-        "min": 0.804027,
-        "max": 0.951054,
-        "mean": 0.8546816666666667,
-        "std": 0.0681552422138035
+        "min": 0.806855,
+        "max": 0.952619,
+        "mean": 0.8556048333333334,
+        "std": 0.06845959143274877
       },
       "wrong": {
         "missing-kg": {
           "n": 3,
-          "min": 2.0025,
-          "max": 2.0036,
-          "mean": 2.0029,
-          "std": 0.0004966554808583829,
+          "min": 2.0013,
+          "max": 2.0016,
+          "mean": 2.001466666666667,
+          "std": 0.00012472191289237186,
           "failedAll": true
         },
         "no-kv": {
           "n": 3,
-          "min": 1.3932,
-          "max": 1.5817,
-          "mean": 1.4616,
-          "std": 0.08519675267676978,
+          "min": 1.3955,
+          "max": 1.584,
+          "mean": 1.463733333333333,
+          "std": 0.08529815681218185,
           "failedAll": true
         }
       },
@@ -99,37 +125,45 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 3.0,
-      "proposedLimit": 0.63,
+      "proposedLimit": 1.39,
       "reference": {
         "n": 6,
-        "min": 0.120659,
-        "max": 0.46041,
-        "mean": 0.196837,
-        "std": 0.11869697981835932
+        "min": 0.085787,
+        "max": 0.95576,
+        "mean": 0.23197016666666667,
+        "std": 0.3236913128189761
       },
       "wrong": {
         "aggressive-mm": {
           "n": 3,
-          "min": 5.2101,
-          "max": 7.4503,
-          "mean": 6.4745333333333335,
-          "std": 0.9370593518496517,
+          "min": 3.8372,
+          "max": 4.7781,
+          "mean": 4.292866666666667,
+          "std": 0.38468934941788496,
           "failedAll": true
         },
         "no-kv": {
           "n": 3,
-          "min": 19.3546,
-          "max": 22.8625,
-          "mean": 20.5909,
-          "std": 1.608358411548869,
+          "min": 20.8753,
+          "max": 21.2664,
+          "mean": 21.055666666666667,
+          "std": 0.1611032864000268,
           "failedAll": true
         },
         "rio-pid-kg": {
           "n": 3,
-          "min": 73.5553,
-          "max": 97.5713,
-          "mean": 81.63346666666666,
-          "std": 11.2701030484296,
+          "min": 69.6151,
+          "max": 95.1007,
+          "mean": 78.28263333333332,
+          "std": 11.894041843246095,
+          "failedAll": true
+        },
+        "setpoint-rotations": {
+          "n": 3,
+          "min": 108.05,
+          "max": 108.18,
+          "mean": 108.11333333333334,
+          "std": 0.05312459150170142,
           "failedAll": true
         }
       },
@@ -141,29 +175,29 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 1.5,
-      "proposedLimit": 0.00592,
+      "proposedLimit": 0.00578,
       "reference": {
         "n": 6,
-        "min": 0.000817,
-        "max": 0.00422,
-        "mean": 0.003110166666666667,
-        "std": 0.001510124875263264
+        "min": 0.001169,
+        "max": 0.00424,
+        "mean": 0.0031731666666666666,
+        "std": 0.0014177422681463966
       },
       "wrong": {
         "aggressive-mm": {
           "n": 3,
-          "min": 4.1186,
-          "max": 5.1558,
-          "mean": 4.8099,
-          "std": 0.48882296045364615,
+          "min": 4.6563,
+          "max": 4.9214,
+          "mean": 4.785566666666667,
+          "std": 0.1083261843795038,
           "failedAll": true
         },
         "rio-pid-kg": {
           "n": 3,
-          "min": 46.8827,
-          "max": 86.5839,
-          "mean": 65.0007,
-          "std": 16.392112506527848,
+          "min": 45.6868,
+          "max": 85.6971,
+          "mean": 61.39756666666667,
+          "std": 17.42663117498299,
           "failedAll": true
         }
       },
@@ -178,6 +212,13 @@
         "1.2.3-overshoot",
         "1.2.3-tracking",
         "1.2.4-stall"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "foc-default": {
+      "fails": [
+        "1.2.2-no-foc"
       ],
       "ok": true,
       "unknownChecks": []
@@ -206,10 +247,17 @@
       ],
       "ok": true,
       "unknownChecks": []
+    },
+    "setpoint-rotations": {
+      "fails": [
+        "1.2.3-tracking"
+      ],
+      "ok": true,
+      "unknownChecks": []
     }
   },
   "ok": true,
-  "date": "2026-12-10T08:29:15Z",
+  "date": "2026-12-10T13:59:33Z",
   "seeds": [
     1001,
     1002,
@@ -217,5 +265,6 @@
   ],
   "runs": 6,
   "wrongRuns": 3,
-  "graderVersion": "1.0.0"
+  "graderVersion": "1.0.0",
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48548823248"
 }

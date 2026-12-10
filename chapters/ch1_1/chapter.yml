@@ -6,7 +6,8 @@
 # 55.5-56.2 A without FOC, 48.5-49.5 A with it; no-current-limit 159.5 A; proposed 61.8 A).
 # 1.1.3-brake: 24 -> 40° after the playtest (a correct brake solution measured 22.5° against 24°,
 # too close; reference 19.3-21.6°, coast-mode 100-109°): calibration proposes the reference
-# extreme + margin, 40° keeps about 2x the reference and still sits 60° below coast.
+# extreme + margin, 40° keeps about 2x the reference and still sits 60° below coast. CI
+# recalibration (run 48548823248): reference 17.2-21.9°, coast-mode 100-108°, proposed 24.3°.
 id: "1.1"
 folder: ch1_1
 title: {en: The device, he: "ההתקן"}

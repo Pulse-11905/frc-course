@@ -5,21 +5,21 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.5,
-      "proposedLimit": 0.18,
+      "proposedLimit": 0.127,
       "reference": {
         "n": 6,
         "min": 0.115234,
-        "max": 0.158144,
-        "mean": 0.12238566666666667,
-        "std": 0.015991612819085996
+        "max": 0.115234,
+        "mean": 0.115234,
+        "std": 0.0
       },
       "wrong": {
         "missing-inversion": {
           "n": 3,
-          "min": 139.11,
-          "max": 168.51,
-          "mean": 154.50333333333333,
-          "std": 12.042484055302792,
+          "min": 134.26,
+          "max": 174.73,
+          "mean": 156.23333333333332,
+          "std": 16.70370484519993,
           "failedAll": true
         }
       },
@@ -57,21 +57,21 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 62.0,
-      "proposedLimit": 62.5,
+      "proposedLimit": 60.4,
       "reference": {
         "n": 6,
-        "min": 54.307,
-        "max": 56.7992,
-        "mean": 55.7429,
-        "std": 0.7823334881408729
+        "min": 52.8792,
+        "max": 54.9332,
+        "mean": 54.45923333333334,
+        "std": 0.7195272213212114
       },
       "wrong": {
         "no-current-limit": {
           "n": 3,
-          "min": 159.66,
-          "max": 159.75,
-          "mean": 159.72,
-          "std": 0.04242640687119446,
+          "min": 158.81,
+          "max": 158.81,
+          "mean": 158.81,
+          "std": 0.0,
           "failedAll": true
         }
       },
@@ -82,22 +82,22 @@
     "1.1.3-brake": {
       "kind": "realtime",
       "comparator": "<=",
-      "currentLimit": 24.0,
-      "proposedLimit": 23.8,
+      "currentLimit": 40.0,
+      "proposedLimit": 24.3,
       "reference": {
         "n": 6,
-        "min": 19.3484,
-        "max": 21.5926,
-        "mean": 20.701116666666667,
-        "std": 0.7873986800781976
+        "min": 17.2135,
+        "max": 21.9104,
+        "mean": 19.475966666666668,
+        "std": 1.5023692329857603
       },
       "wrong": {
         "coast-mode": {
           "n": 3,
-          "min": 99.951,
-          "max": 108.87,
-          "mean": 104.96366666666665,
-          "std": 3.72425566015845,
+          "min": 100.36,
+          "max": 108.37,
+          "mean": 105.00333333333333,
+          "std": 3.392386901414534,
           "failedAll": true
         },
         "missing-inversion": {
@@ -196,7 +196,7 @@
     }
   },
   "ok": true,
-  "date": "2026-12-10T11:15:40Z",
+  "date": "2026-12-10T13:59:33Z",
   "seeds": [
     1001,
     1002,
@@ -204,5 +204,6 @@
   ],
   "runs": 6,
   "wrongRuns": 3,
-  "graderVersion": "1.0.0"
+  "graderVersion": "1.0.0",
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48548823248"
 }
