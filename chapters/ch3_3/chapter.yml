@@ -6,6 +6,11 @@
 # can't vary per seed (they're constants in the student's code).
 # Drafted on template + 0.1-1.4 + 3.1 + 3.2 (drafts); restacked on M2 + 3.1 + 3.2
 # (integrate/phase3): the RobotContainers are 3.2's plus DriveCharacterization.addTo.
+# 2027 port: the drive world runs the non-FOC Kraken (DriveTruth: drive kS 0.18 V, kV 0.883 V per
+# wheel rot/s; steer kS 0.25 V, kV 2.56 V per module rot/s). The reference's gains are what the
+# given characterization runs measure on 2027 (courseScenario drive-ff / steer-ff on the reference):
+# drive kS 0.162 / kV 0.906, steer kS 0.218 / kV 2.611 (2026: 0.16 / 0.92, 0.22 / 2.73); wheel
+# radius 0.0521 m and the ~61 A slip point are unchanged.
 id: "3.3"
 folder: ch3_3
 title: {en: "Characterize and odometry", he: "אפיון ואודומטריה"}

@@ -3,6 +3,7 @@ package frccourse.scenarios.ch3_3;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.networktables.NetworkTableInstance;
+import frccourse.grader.api.AutoChooser;
 import frccourse.grader.api.Chapter;
 import frccourse.grader.api.ChapterScenarios;
 import frccourse.grader.api.DriveMetrics;
@@ -49,7 +50,6 @@ public final class Scenarios implements ChapterScenarios {
   static final String SLIP = "Drive/MaxSlipMps";
   static final DriveTruth TRUTH = DriveTruth.of(RobotSpec.course());
 
-  static final String CHOOSER = "/SmartDashboard/Auto Choices/";
 
   /**
    * Select an option of the robot's auto chooser ("Auto Choices"), as a dashboard would: wait until
@@ -61,10 +61,10 @@ public final class Scenarios implements ChapterScenarios {
     NetworkTableInstance nt = NetworkTableInstance.getDefault();
     ds.waitUntil(
         "chooser offers " + option,
-        w -> Arrays.asList(nt.getEntry(CHOOSER + "options").getStringArray(new String[0])).contains(option),
+        w -> Arrays.asList(nt.getEntry(AutoChooser.OPTIONS).getStringArray(new String[0])).contains(option),
         20.0);
-    ds.world("auto chooser: " + option, w -> nt.getEntry(CHOOSER + "selected").setString(option));
-    ds.waitUntil("chooser picked " + option, w -> option.equals(nt.getEntry(CHOOSER + "active").getString("")), 5.0);
+    ds.world("auto chooser: " + option, w -> nt.getEntry(AutoChooser.SELECT).setString(option));
+    ds.waitUntil("chooser picked " + option, w -> option.equals(nt.getEntry(AutoChooser.ACTIVE).getString("")), 5.0);
   }
 
   static void auto(Chapter c, String name, String option, double seconds, Pose2d start) {

@@ -11,19 +11,19 @@ package frc.robot.commands;
 // DriveCommands, plus the same feedforward fit for the steer motors). Don't edit it: run the
 // commands, read the results, and put the numbers where they belong.
 
-import edu.wpi.first.math.filter.SlewRateLimiter;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.math.util.Units;
-import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
 import frc.robot.subsystems.drive.Drive;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.function.DoubleConsumer;
 import java.util.function.DoubleSupplier;
 import org.littletonrobotics.junction.Logger;
-import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
+import org.littletonrobotics.junction.networktables.LoggedNetworkChooser;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.math.filter.SlewRateLimiter;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.util.Units;
+import org.wpilib.system.Timer;
 
 /**
  * Characterization runs for the swerve (chapter 3.3). Each one runs until it's cancelled (let go of
@@ -52,11 +52,11 @@ public final class DriveCharacterization {
    * Adds the characterization runs and the launch test to an auto chooser, under the names above.
    * Run one in sim: pick it in the chooser, enable autonomous, disable when it's done.
    */
-  public static void addTo(LoggedDashboardChooser<Command> chooser, Drive drive) {
-    chooser.addOption(DRIVE_FF, driveFeedforward(drive));
-    chooser.addOption(STEER_FF, steerFeedforward(drive));
-    chooser.addOption(WHEEL_RADIUS, wheelRadius(drive));
-    chooser.addOption(LAUNCH, launch(drive));
+  public static void addTo(LoggedNetworkChooser<Command> chooser, Drive drive) {
+    chooser.add(DRIVE_FF, driveFeedforward(drive));
+    chooser.add(STEER_FF, steerFeedforward(drive));
+    chooser.add(WHEEL_RADIUS, wheelRadius(drive));
+    chooser.add(LAUNCH, launch(drive));
   }
 
   /**
@@ -66,7 +66,9 @@ public final class DriveCharacterization {
    */
   public static Command launch(Drive drive) {
     return Commands.run(
-            () -> drive.runVelocity(new ChassisSpeeds(drive.getMaxLinearSpeedMetersPerSec(), 0, 0)),
+            () ->
+                drive.runVelocity(
+                    new ChassisVelocities(drive.getMaxLinearSpeedMetersPerSec(), 0, 0)),
             drive)
         .withTimeout(LAUNCH_S)
         .andThen(Commands.runOnce(drive::stop, drive));
@@ -168,7 +170,7 @@ public final class DriveCharacterization {
     SlewRateLimiter limiter = new SlewRateLimiter(WHEEL_RADIUS_RAMP_RAD_PER_S2);
     double[] start = new double[4];
     double[] gyroDelta = {0.0};
-    var lastAngle = new edu.wpi.first.math.geometry.Rotation2d[] {null};
+    var lastAngle = new org.wpilib.math.geometry.Rotation2d[] {null};
 
     return Commands.parallel(
         // Drive control sequence
@@ -180,7 +182,7 @@ public final class DriveCharacterization {
             Commands.run(
                 () -> {
                   double speed = limiter.calculate(WHEEL_RADIUS_MAX_RAD_PER_S);
-                  drive.runVelocity(new ChassisSpeeds(0.0, 0.0, speed));
+                  drive.runVelocity(new ChassisVelocities(0.0, 0.0, speed));
                 },
                 drive)),
 
