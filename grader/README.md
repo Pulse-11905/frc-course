@@ -57,6 +57,12 @@ desktop natives' `java.library.path`), then `GradeMain`:
 3. one JVM per (scenario, seed), each in a fresh working directory
    `build/course/runs/<folder>-<set>/<scenario>-s<seed>/` (Phoenix keeps device config in
    `<cwd>/ctre_sim`), `-Pparallel` at a time (default: cores / 4, 1 to 4);
+   A real-time run brings the world and the Phoenix sim up first and waits until the devices
+   answer, then constructs the robot (whose constructor configures its devices: Phoenix's
+   `apply` waits only 0.1 s by default, and on a cold CI runner a sim that wasn't up yet made it
+   fail silently), then has the world re-read the devices' configuration. `run.json` records each
+   mechanism Talon's configuration as the script starts (`devices`), and the grader keeps every
+   run's `console.log` and `run.json` next to its log (`logs/<scenario>-s<seed>.*`);
 4. compares each value with its limit. A **real-time ✗ is re-run once**: both fail = `fail`, they
    disagree = `unsure` (the student isn't blocked; `runs` lists both values). A crash, a timeout or
    a metric exception = `error`, with the stack trace and the sim time;

@@ -189,10 +189,15 @@ public final class ScenarioMain {
     DsScript script = spec.buildScript();
 
     if (spec.mode() == World.Mode.REALTIME) {
-      program.construct();
+      // The Phoenix sim first, answering, and only then the robot: its constructor configures its
+      // devices (TalonFXConfigurator.apply waits 0.1 s by default), and on a cold runner a sim that
+      // isn't up yet made that apply time out silently: no gains, no Motion Magic, an arm that
+      // never moves (1.3's calibration on GitHub's runners).
       world = wb.mode(World.Mode.REALTIME).build().makeCurrent();
       world.start();
       waitForPhoenix();
+      program.construct();
+      if (!world.resyncDevices(15)) throw new IllegalStateException("Phoenix sim devices never answered");
       out.put("devices", deviceConfigs());
       program.start();
       CallCounter.watch(program.thread(), spec.instrumentPackage());
