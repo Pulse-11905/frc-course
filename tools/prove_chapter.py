@@ -5,7 +5,8 @@ course's init script, and checks:
 
 * the start state builds and the chapter's own checks are not all green;
 * the reference passes every check (public, and hidden with --hidden);
-* each wrong solution fails exactly the checks its WRONG.yml names (public set).
+* each wrong solution fails exactly the checks its WRONG.yml names (public set);
+* a chapter with ``event:`` (5.3): each event failure, as tools/prove_event.py proves it.
 
 For a chapter with ``baselineGraphs: true`` the reference is graded with ``-Pbaseline=<the start
 state>`` (the materials commit), so its graphs show the "before" faded behind the "after".
@@ -106,6 +107,12 @@ def main() -> int:
                     ok = False
                 else:
                     print(f"   ok: fails exactly {expect}")
+    # 5.3's event mode (chapter.yml `event:`): the reference fails what each failure names with
+    # -Pevent=<id>, and the reference + event-fixes/<id>/ passes (tools/prove_event.py)
+    if ch.data.get("event") and (not args.states or "event" in states):
+        from prove_event import prove_events
+
+        ok = prove_events(course, ch, Path(args.template), work, args.hidden) and ok
     print("PROVED" if ok else "NOT PROVED")
     return 0 if ok else 1
 
