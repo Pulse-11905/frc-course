@@ -49,7 +49,10 @@ decide:
 Copy `chapters/ch1_1/chapter.yml` and edit. Schema: DESIGN §3, plus these optional keys:
 `ownFiles`, `proof.task`, `event` (5.3), `calibration.seeds` (the hidden seeds; use 3, e.g.
 `[1001, 1002, 1003]`, to keep CI time down), `robotLimit` on a check (milestone robot runs),
-`studentTests` (5.2: checks that run the student's own JUnit tests, below). Rules:
+`studentTests` (5.2: checks that run the student's own JUnit tests, below), `seam` (5.4: the IO
+seam's globs, read by `5.4.1-seam` and `tools/upgrade_kit.py breaks`), `startPasses` (a reason
+string: the start state may pass every check, e.g. 5.4 with a dry-run kit; `prove_chapter.py`
+then reports it instead of a mismatch). Rules:
 
 * Every human text is `{en: ..., he: ...}`; Hebrew is a machine draft (comment at the top says
   so). Code names, log keys and units stay in English inside Hebrew, in backticks.

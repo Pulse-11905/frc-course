@@ -171,9 +171,9 @@
   "runs": 6,
   "wrongRuns": 3,
   "graderVersion": "1.0.0",
-  "shardSecsMax": 194.8,
-  "shardSecsSum": 1121.4,
-  "runSecsMean": 62.2,
+  "shardSecsMax": 210.8,
+  "shardSecsSum": 1219.2,
+  "runSecsMean": 67.7,
   "wrongFails": {
     "fire-and-forget": [
       "2.1.2-cancel"

@@ -4,3 +4,5 @@ build/
 __pycache__/
 *.pyc
 .venv/
+# App private keys never belong in the repo (courseauto.mentor_setup keeps them in ~/.pulse-course)
+*.pem

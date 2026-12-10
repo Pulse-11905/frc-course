@@ -47,7 +47,7 @@ the real CLI).
 | `COURSE_APP_PRIVATE_KEY` | **environment secret** of `course-ops` (course repo, `main` only) | `course-ops.yml`, `mentor-page.yml` | minted into `COURSE_APP_TOKEN` by `actions/create-github-app-token` with an explicit permission list |
 | `COURSE_APP_TOKEN` | the App's installation token (1 h) | `courseauto.ops`, `mentor_page` | everything that writes: comments, labels, the `course / grade` check run, `grader-assets`, materials commits to `main` (ruleset bypass), "grader unsure" issues, re-runs, deleting consumed artifacts |
 | `ANTHROPIC_API_KEY` | **environment secret** of `course-ops` | `course-ops.yml` only | AI advice on proofs and peer reviews (`review`). Optional: without it the AI part is skipped with a note. Set a monthly spend cap in the Claude Console. |
-| `COURSE_ADMIN_TOKEN` | the mentor's own token, on the mentor's machine only | `setup_student`, `materials deliver` | creating repos, rulesets, writing the caller workflows |
+| `COURSE_ADMIN_TOKEN` | the mentor's own token, on the mentor's machine only (default for `mentor_setup`: `gh auth token`) | `mentor_setup`, `setup_student`, `materials deliver` | creating repos, rulesets, writing the caller workflows |
 | `COURSE_APP_LOGIN` | optional env | | limits "our" comments to that author (`ops` and `mentor_page` take it from `roster.yml` `appSlug`) |
 | `COURSE_APP_ID` | repo **variable** | course repo | the App's ID for `create-github-app-token` (also `appId` in `roster.yml`) |
 | `GITHUB_TOKEN` | built in | every workflow | student repos: read only (`prepare` reads the PR's comments; `robot_run check` the compare API); course repo: `mentor-page`'s gh-pages push |
@@ -185,6 +185,24 @@ counts per chapter; with `--private-repo` / `MENTOR_PRIVATE_REPO` a weekly issue
 goes to that private repo). `--weekly` also opens the summary issue on the course repo. ⚠ rules:
 days on chapter > 2 × (hours × 7 / 4 h-per-week); no push in 7 days; hint 3 reached;
 4+ ✗ pushes in a row (`STREAK_WARN`).
+
+### `mentor_setup`
+```
+cd automation && python -m courseauto.mentor_setup --course-root .. [--org ORG] [--repo NAME] [--code CODE]
+        [--private-key FILE --app-id N --app-slug SLUG] [--anthropic-key-file FILE] [--state-dir DIR] [--dry-run]
+```
+The one-time setup of MENTOR-SETUP.md §3 (§3a). Creates the course App from `app-manifest.json`
+(GitHub's manifest flow: the course site's *Create the course App* page, or a form it serves on
+`localhost` when there's no `--code`), exchanges the code, keeps the App id/slug and, until it's
+stored, the private key under `--state-dir` (default `~/.pulse-course`, refused inside the repo).
+Then, with the mentor's token: refuses while org secrets `COURSE_BOT_TOKEN`/`ANTHROPIC_API_KEY`
+exist; the `course-ops` environment (branch policy `main` only), its two secrets (`gh secret set
+--env`; the Claude key from `COURSE_ANTHROPIC_API_KEY`, `--anthropic-key-file` or a hidden
+prompt), the variable `COURSE_APP_ID`, the `courseRef` tag on `main` if missing, the rulesets
+`course-repo-main` and `course-repo-tags`, fork-PR approval for all outside contributors,
+`roster.yml` `appSlug`/`appId` as a local commit, and a wait for the App's installation.
+Idempotent (a second run makes no write); `--dry-run` prints every call, reads included, and
+writes nothing (not even the single-use code exchange).
 
 ### `setup_student`
 ```

@@ -191,6 +191,10 @@ def caller_problem(text: bytes | None, target: str, course_repo: str, course_ref
     return None
 
 
+# A check's message in results.json longer than this is cut (the checklist has a size limit).
+MAX_CHECK_MESSAGE = 1000
+
+
 def validate_results_dir(d: Path, chapter: Chapter, set_: str, *, require_all: bool) -> None:
     """Check and clean one grader output dir in place. A missing results.json is allowed (the
     build failed before the grader could write it; the report synthesizes that from the log)."""
@@ -223,6 +227,13 @@ def validate_results_dir(d: Path, chapter: Chapter, set_: str, *, require_all: b
         for key in ("graph", "log"):
             if c.get(key) is not None and not safe_rel(c[key]):
                 raise Rejected(f"results.json: unsafe {key} path {c[key]!r}")
+        # the grader's words for a check (an error, or a ✗'s metric note): plain text, shown in the
+        # checklist; anything else is not what the grader writes
+        msg = c.get("message")
+        if msg is not None and not isinstance(msg, str):
+            raise Rejected(f"results.json: {c.get('id')}: message is not text")
+        if msg is not None and len(msg) > MAX_CHECK_MESSAGE:
+            c["message"] = msg[:MAX_CHECK_MESSAGE] + " …"
     res = neutralize_all(res, skip=("graph", "log", "id"))
     p.write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")
 

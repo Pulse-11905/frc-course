@@ -1,0 +1,6 @@
+# The self-test's first order (before the playtest): it homes with the arm wherever it booted (above
+# 30° on two of the hidden seeds: the carriage would come down on it), and it stows the arm right
+# after the elevator's last move to the low height, 0.20 m, below the line. The sim doesn't enforce
+# the collision in M1 (M1.1-safe measures it), so every other check passes.
+fails: ["M1.1-safe"]
+pattern: unsafe-order

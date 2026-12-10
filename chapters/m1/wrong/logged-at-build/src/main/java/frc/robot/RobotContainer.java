@@ -1,0 +1,102 @@
+// Based on AdvantageKit's TalonFX swerve template, Copyright (c) 2021-2026 Littleton Robotics
+// (BSD license, see AdvantageKit-License.md).
+
+package frc.robot;
+
+import edu.wpi.first.math.geometry.Pose2d;
+import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.Commands;
+import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
+import frc.robot.commands.DriveCommands;
+import frc.robot.commands.SelfTest;
+import frc.robot.generated.TunerConstants;
+import frc.robot.subsystems.arm.Arm;
+import frc.robot.subsystems.arm.ArmIO;
+import frc.robot.subsystems.arm.ArmIOTalonFX;
+import frc.robot.subsystems.drive.Drive;
+import frc.robot.subsystems.drive.GyroIO;
+import frc.robot.subsystems.drive.GyroIOPigeon2;
+import frc.robot.subsystems.drive.ModuleIO;
+import frc.robot.subsystems.drive.ModuleIOTalonFX;
+import frc.robot.subsystems.indexer.Indexer;
+import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
+
+/**
+ * Where the robot is put together: subsystems, commands and controller bindings.
+ *
+ * <p>Course controller layout (driver Xbox controller, port 0):
+ *
+ * <ul>
+ *   <li>left stick: drive (field relative); right stick X: turn; Start: reset the heading;
+ *   <li>right bumper (held): the indexer, which you build in chapter 0.1;
+ *   <li>Back: the M1 self-test (arm and elevator), which you build in milestone M1;
+ *   <li>the buttons given mechanisms use are in {@link MechanismBindings}.
+ * </ul>
+ */
+public class RobotContainer {
+  private final CommandXboxController driver = new CommandXboxController(0);
+  private final Drive drive;
+  private final MechanismBindings mechanisms;
+  private final LoggedDashboardChooser<Command> autoChooser;
+
+  private final Indexer indexer = new Indexer();
+
+  public RobotContainer() {
+    drive =
+        switch (Constants.currentMode) {
+            // REAL and SIM run the same code: in SIM the course world drives the Phoenix devices
+          case REAL, SIM -> new Drive(
+              new GyroIOPigeon2(),
+              new ModuleIOTalonFX(TunerConstants.FrontLeft),
+              new ModuleIOTalonFX(TunerConstants.FrontRight),
+              new ModuleIOTalonFX(TunerConstants.BackLeft),
+              new ModuleIOTalonFX(TunerConstants.BackRight));
+          case REPLAY -> new Drive(
+              new GyroIO() {},
+              new ModuleIO() {},
+              new ModuleIO() {},
+              new ModuleIO() {},
+              new ModuleIO() {});
+        };
+    // The arm's IO by mode: the TalonFX in REAL and SIM, nothing in REPLAY (the log has the inputs)
+    Arm arm =
+        switch (Constants.currentMode) {
+          case REAL, SIM -> new Arm(new ArmIOTalonFX());
+          case REPLAY -> new Arm(new ArmIO() {});
+        };
+    mechanisms = new MechanismBindings(driver, arm);
+
+    autoChooser = new LoggedDashboardChooser<>("Auto Choices");
+    autoChooser.addDefaultOption("Do nothing", Commands.none());
+
+    configureButtonBindings();
+  }
+
+  private void configureButtonBindings() {
+    drive.setDefaultCommand(
+        DriveCommands.joystickDrive(
+            drive, () -> -driver.getLeftY(), () -> -driver.getLeftX(), () -> -driver.getRightX()));
+
+    // Start: the way the robot faces now becomes "forward"
+    driver
+        .start()
+        .onTrue(
+            Commands.runOnce(
+                    () ->
+                        drive.setPose(
+                            new Pose2d(drive.getPose().getTranslation(), Rotation2d.kZero)),
+                    drive)
+                .ignoringDisable(true));
+
+    // The indexer runs while the right bumper is held
+    driver.rightBumper().whileTrue(indexer.run());
+
+    // M1: Back runs the arm and elevator self-test (a disable stops it)
+    driver.back().onTrue(SelfTest.m1(mechanisms.arm(), mechanisms.elevator()));
+  }
+
+  public Command getAutonomousCommand() {
+    return autoChooser.get();
+  }
+}

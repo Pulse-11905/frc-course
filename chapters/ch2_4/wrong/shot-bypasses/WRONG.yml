@@ -1,0 +1,5 @@
+# The reference with chapter 2.3's shot kept: it moves the elevator itself (elevator.goTo, then down
+# to 0.02 m), not through the superstructure (the playtest's 2.4, which passed and collided at M2).
+# The random scenario's shots from STOW lower the carriage onto the stowed arm.
+fails: ["2.4.5-random"]
+pattern: shot

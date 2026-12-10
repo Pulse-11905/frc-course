@@ -164,7 +164,13 @@ class SecretScopingTest(unittest.TestCase):
     def test_no_bot_token_anywhere(self):
         """The org-owner PAT is gone: nothing refers to it any more."""
         for p in COURSE_WF + TEMPLATE_WF + sorted((REAL_COURSE / "automation" / "courseauto").glob("*.py")):
-            self.assertNotIn("COURSE_BOT_TOKEN", p.read_text(encoding="utf-8"), p.name)
+            text = p.read_text(encoding="utf-8")
+            if p.name == "mentor_setup.py":
+                # names it only to refuse to run while the old org secret still exists
+                self.assertIn('FORBIDDEN_ORG_SECRETS = ("COURSE_BOT_TOKEN", "ANTHROPIC_API_KEY")', text)
+                self.assertNotRegex(text, r"environ[^\n]*COURSE_BOT_TOKEN")
+                continue
+            self.assertNotIn("COURSE_BOT_TOKEN", text, p.name)
 
     def test_app_token_permissions_are_explicit(self):
         """The App token is minted with an explicit list of permissions (never the App's full set),

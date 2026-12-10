@@ -289,6 +289,8 @@ class StudentAttackTest(unittest.TestCase):
                 dict(c, graph="../../../course.yml") for c in ALL_PASS["checks"]]))}, "unsafe graph path"),
             "not json": ({"public/results.json": "{nope"}, "isn't valid JSON"),
             "wrong set": ({"public/results.json": res(set="hidden")}, "set"),
+            "message not text": ({"public/results.json": json.dumps(dict(ALL_PASS, checks=[
+                dict(c, status="fail", message={"en": "x"}) for c in ALL_PASS["checks"]]))}, "message is not text"),
         }
         for name, (files, why) in cases.items():
             with self.subTest(name):

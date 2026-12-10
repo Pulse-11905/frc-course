@@ -67,7 +67,7 @@ public final class GradeMain {
   private final Path runsRoot;
   private final ChapterYaml yaml;
   private final int parallel;
-  /** Each check's metric note (console only), by check id. */
+  /** Each check's metric note, by check id (a ✗ also carries it as its results.json message). */
   private final Map<String, String> notes = new java.util.concurrent.ConcurrentHashMap<>();
 
   /** One scenario JVM run: its directory, parsed run.json, and the classpath it ran on. */
@@ -144,6 +144,7 @@ public final class GradeMain {
     long start = System.nanoTime();
     String chapterId = ChapterYaml.normalizeId(req("chapter"));
     String set = a.getOrDefault("set", "public");
+    clearOutputs();
     Files.createDirectories(out);
     Map<String, Object> res = new LinkedHashMap<>();
     res.put("schema", 1);
@@ -177,6 +178,23 @@ public final class GradeMain {
     printSummary(chapterId, set, checks, regression, (double) res.get("durationSec"),
         (List<?>) contract.get("proFeatures"));
     return 0;
+  }
+
+  /**
+   * Remove what an earlier grade left in the out folder (results.json, graphs/, logs/), so this
+   * grade's folder holds only this grade: a local {@code courseGrade} always writes to
+   * build/course/results, and an earlier chapter's logs stayed next to the new ones. Only the
+   * grader's own outputs: other files there (a caller's gradle.log) stay.
+   */
+  void clearOutputs() throws IOException {
+    Files.deleteIfExists(out.resolve("results.json"));
+    for (String dir : new String[] {"graphs", "logs"}) {
+      Path d = out.resolve(dir);
+      if (!Files.isDirectory(d)) continue;
+      try (var walk = Files.walk(d)) {
+        for (Path p : walk.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(p);
+      }
+    }
   }
 
   // ======================================================================= a set
@@ -395,12 +413,16 @@ public final class GradeMain {
       }
     }
     e.put("pattern", bad ? pattern : null);
-    if (cj != null && cj.hasNonNull("note")) notes.put(c.id(), cj.get("note").asText());
+    String note = cj != null && cj.hasNonNull("note") ? cj.get("note").asText() : null;
+    if (note != null) notes.put(c.id(), note);
     JsonNode w = cj == null ? null : cj.get("window");
     e.put("window", w != null && w.isArray() ? List.of(w.get(0).asDouble(), w.get(1).asDouble()) : null);
     e.put("simTime", o.simTime);
     e.put("stackTrace", o.status.equals("error") ? (o.stackTrace != null ? o.stackTrace : o.error) : null);
+    // The metric's note says what went wrong in this run (which step, which question, which
+    // collision): with a ✗ it reaches the student as the message (console and PR checklist)
     if (o.error != null) e.put("message", o.error);
+    else if (bad && note != null) e.put("message", note);
     return e;
   }
 
@@ -797,6 +819,9 @@ public final class GradeMain {
       Map<?, ?> m = meta.getOrDefault(id, Map.of());
       if (status.equals("error") && c.get("message") != null) {
         o.println(console("          error: " + String.valueOf(c.get("message")).lines().findFirst().orElse(""), cs));
+      } else if (v != null && c.get("message") != null) {
+        // the metric's note (a value-less ✗ already shows it as "not measured (...)")
+        o.println(console("          what happened: " + String.valueOf(c.get("message")), cs));
       }
       Object pattern = c.get("pattern");
       if (pattern != null && m.get("patterns") instanceof Map<?, ?> pm && pm.get(pattern) != null) {

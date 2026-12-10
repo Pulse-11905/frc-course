@@ -193,6 +193,10 @@ public final class World implements AutoCloseable {
     cCollision = truth.channel("Superstructure/Colliding");
     truth.allocate(b.recordSeconds, b.decimate);
     if (b.preloadPiece) pieces.preload();
+    // 5.3: a sensor that dies at power-on. The mechanisms above already wrote its first reading
+    // (the boot position), so it keeps reporting that, never the moving shaft. No truth event:
+    // only the robot's own log shows it
+    for (int id : b.sensorDeadAtBoot) sensorDead(id, true);
   }
 
   private Ports remapped(Ports inner, Map<Integer, Integer> remap) {
@@ -686,6 +690,7 @@ public final class World implements AutoCloseable {
     private long startUs = 1_000_000;
     private double busVolts = 12.0;
     private final Map<Integer, Integer> canIdRemap = new TreeMap<>();
+    private final java.util.Set<Integer> sensorDeadAtBoot = new java.util.TreeSet<>();
     private ArmTruth armTruth;
 
     private Builder(RobotSpec spec) {
@@ -855,6 +860,17 @@ public final class World implements AutoCloseable {
     /** 5.3-style wiring fault: the device the code calls {@code robotId} is really at {@code wiredId}. */
     public Builder canIdRemap(int robotId, int wiredId) {
       canIdRemap.put(robotId, wiredId);
+      return this;
+    }
+
+    /**
+     * 5.3-style fault: this sensor (CANcoder 22 or CANrange 42) dies at power-on: after its first
+     * reading (the boot position) it never reports the mechanism again (a CANcoder keeps reporting
+     * the boot angle, a CANrange reads far).
+     * {@link Fault.SensorDead} applied from a script freezes a sensor that already reported.
+     */
+    public Builder sensorDeadAtBoot(int canId) {
+      sensorDeadAtBoot.add(canId);
       return this;
     }
 
