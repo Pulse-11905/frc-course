@@ -441,11 +441,10 @@ public final class GradeMain {
     if (whole != null && !whole.isNull()) worst = Math.max(worst, whole.path("worstGapMs").asDouble(0));
     String what = "";
     if (whole != null && whole.path("stalls").isArray()) {
-      for (JsonNode g : whole.get("stalls")) {
-        if (g.size() >= 4) {
-          what = " (" + g.get(3).asText() + ")";
-          break;
-        }
+      JsonNode g = whole.get("stalls").size() > 0 ? whole.get("stalls").get(0) : null;
+      if (g != null && g.size() >= 3) {
+        what = " (" + (g.get(2).asText().equals("phoenix") ? "Phoenix sim" : "world physics")
+            + (g.size() >= 4 ? ": " + g.get(3).asText() : "") + ")";
       }
     }
     if (any) {

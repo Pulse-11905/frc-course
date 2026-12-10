@@ -24,7 +24,8 @@ import java.util.function.LongSupplier;
  * applied control request (the robot's own handle, found through {@link PhoenixDevices}) with what
  * the simulated device reports through the world's handle, and feeds {@link CommandWatch} (host
  * stalls in Phoenix's simulator threads). It also samples the machine: CPUs, system CPU load and
- * load average (is the runner starved?). Reads only; changes nothing the robot sees except that the
+ * load average (is the runner starved?), and records the JVM's garbage-collection pauses (a stall
+ * that coincides with one is the JVM's, not the machine's: a heap setting would fix it). Reads only; changes nothing the robot sees except that the
  * world's handle asks for its few status signals at 100 Hz.
  */
 public final class PhoenixWatch {
@@ -47,6 +48,9 @@ public final class PhoenixWatch {
   private double loadMax = -1;
   private int cpuSamples;
   private long nextCpuNanos;
+  /** Stop-the-world GC pauses: {start FPGA µs, duration ms}. */
+  private final List<double[]> gcPauses = new ArrayList<>();
+  private long uptimeToFpgaUs;
 
   private record Device(int id, PhoenixTalonPort port, StatusSignal<DeviceEnableValue> enable,
       StatusSignal<ControlModeValue> mode, List<StatusSignal<Boolean>> limits, BaseStatusSignal[] all) {}
@@ -57,6 +61,7 @@ public final class PhoenixWatch {
   }
 
   public synchronized void start() {
+    listenGc();
     try {
       for (int id : world.motorIds()) {
         PhoenixTalonPort p = world.phoenixTalon(id);
@@ -94,6 +99,41 @@ public final class PhoenixWatch {
         Thread.currentThread().interrupt();
       }
     }
+  }
+
+  private void listenGc() {
+    try {
+      uptimeToFpgaUs = RobotController.getFPGATime() - ManagementFactory.getRuntimeMXBean().getUptime() * 1000;
+      for (var gc : ManagementFactory.getGarbageCollectorMXBeans()) {
+        if (!(gc instanceof javax.management.NotificationEmitter e)) continue;
+        e.addNotificationListener((n, hb) -> {
+          if (!com.sun.management.GarbageCollectionNotificationInfo.GARBAGE_COLLECTION_NOTIFICATION.equals(n.getType())) {
+            return;
+          }
+          var info = com.sun.management.GarbageCollectionNotificationInfo.from(
+              (javax.management.openmbean.CompositeData) n.getUserData());
+          if (info.getGcName().contains("Concurrent")) return; // runs beside the program, not a pause
+          var gi = info.getGcInfo();
+          synchronized (gcPauses) {
+            if (gcPauses.size() < 10_000) gcPauses.add(new double[] {gi.getStartTime() * 1000.0 + uptimeToFpgaUs, gi.getDuration()});
+          }
+        }, null, null);
+      }
+    } catch (Throwable t) {
+      // no GC notifications on this JVM: stalls just aren't attributed
+    }
+  }
+
+  /** GC pauses as {from, to} seconds since enable ({@code enableUs} FPGA µs). */
+  public List<double[]> gcPausesS(long enableUs) {
+    List<double[]> out = new ArrayList<>();
+    synchronized (gcPauses) {
+      for (double[] p : gcPauses) {
+        double from = (p[0] - enableUs) / 1e6;
+        out.add(new double[] {from, from + p[1] / 1000});
+      }
+    }
+    return out;
   }
 
   private void loop() {
@@ -200,6 +240,18 @@ public final class PhoenixWatch {
     m.put("phoenixSamples", samples);
     m.put("phoenixStatusAgeMaxMs", HostStalls.r1(ageMax * 1000));
     m.put("phoenixWatch", off == null ? "on" : off);
+    long en = enableUs.getAsLong();
+    double gcMax = 0, gcTotal = 0;
+    int gcN = 0;
+    for (double[] p : gcPausesS(en < 0 ? 0 : en)) {
+      if (p[1] < 0) continue; // before enable
+      gcN++;
+      gcTotal += (p[1] - p[0]) * 1000;
+      gcMax = Math.max(gcMax, (p[1] - p[0]) * 1000);
+    }
+    m.put("gcPauses", gcN);
+    m.put("gcMaxMs", HostStalls.r1(gcMax));
+    m.put("gcTotalMs", HostStalls.r1(gcTotal));
     return m;
   }
 }

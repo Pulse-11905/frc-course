@@ -386,9 +386,16 @@ public final class ScenarioMain {
   private HostStalls.Run stallRun() {
     World w = world;
     if (w == null || w.mode() != World.Mode.REALTIME || enableUs < 0) return null;
+    PhoenixWatch watch = phoenixWatch;
+    List<double[]> gc = watch == null ? List.of() : watch.gcPausesS(enableUs);
     List<HostStalls.Gap> physics = new ArrayList<>();
     for (var g : w.tickGaps().gaps()) {
-      physics.add(new HostStalls.Gap(HostStalls.Source.PHYSICS, s(g.startUs()), s(g.endUs())));
+      double a = s(g.startUs()), b = s(g.endUs());
+      String detail = null;
+      for (double[] p : gc) {
+        if (p[0] < b && p[1] > a) detail = String.format(java.util.Locale.ROOT, "a %.0f ms GC pause", (p[1] - p[0]) * 1000);
+      }
+      physics.add(new HostStalls.Gap(HostStalls.Source.PHYSICS, a, b, detail));
     }
     List<HostStalls.Gap> loop = new ArrayList<>();
     List<HostStalls.Window> inj = new ArrayList<>();
