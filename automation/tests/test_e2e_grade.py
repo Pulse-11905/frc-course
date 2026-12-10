@@ -128,8 +128,12 @@ class GradeWorkflowTest(unittest.TestCase):
         self.assertIn("**All checks pass.**", body)
         self.assertIn("This PR is a draft, so only the public scenarios ran.", body)    # R31
         check = E.course_check(self.fake, s.repo, head)
-        self.assertEqual((check["conclusion"], check["app"]["id"]), ("success", E.APP_ID))
-        self.assertTrue(self.fake.required_checks_pass(s.repo, head))
+        # a draft ran the public set only: every check passes, but the required check isn't green
+        # (R31: only a result with the hidden set can be; drafts can't merge anyway)
+        self.assertEqual((check["conclusion"], check["app"]["id"]), ("action_required", E.APP_ID))
+        self.assertEqual(check["output"]["title"], "Public checks pass: mark Ready for review to run the hidden checks")
+        self.assertEqual(check["details_url"], f"https://github.com/{s.repo}/pull/7")
+        self.assertFalse(self.fake.required_checks_pass(s.repo, head))
         assets = self.fake.branch_files(s.repo, grade.ASSETS_BRANCH)
         rec = json.loads((E.graded("ch1_2-baseline") / "public" / "results.json").read_text(encoding="utf-8"))
         for chk in rec["checks"]:
@@ -248,57 +252,176 @@ class GradeWorkflowTest(unittest.TestCase):
 
 
     # ------------------------------------------------------------------ draft / ready for review (R31)
-    @unittest.skipUnless(E.have_graded("ch0_1-reference"), "run record_graded.py first")
-    def test_hidden_set_runs_only_when_ready_for_review(self):
-        """Draft pushes: public only, and the checklist says what makes the hidden set run. Ready
-        for review: public then hidden on the same commit. A re-run of the draft-time run after the
-        PR became ready follows the PR as it is now (the API), not the old payload."""
+    READY = "Public checks pass: mark Ready for review to run the hidden checks"
+    RUNNING = "Public checks pass: the hidden checks are running"
+    NUDGE = "mark it **Ready for review**"
+
+    def ready_case(self):
+        """A 0.1 PR opened as a draft, all of whose checks pass (public and hidden)."""
         s = E.Student(self.tmp, self.fake)
         s.write_state("0.1", "start", progress={"unlocked": ["0.1"], "merged": []})
         base = s.commit("Set up course settings")
         E.git(s.dir, "checkout", "-q", "-b", "ch0_1")
         s.write_state("0.1", "reference", progress={"unlocked": ["0.1"], "merged": []})
         head = s.commit("Stop the indexer when B is released")
-        c = E.real_course()
-        body = fill_template(prchecks.render_pr_template(c.chapter("0.1"), "en"),
+        body = fill_template(prchecks.render_pr_template(E.real_course().chapter("0.1"), "en"),
                              "Only the indexer's stop changed: B released now stops the roller.")
         pr = publish_pr(self.fake, s, 3, body, base, head, ref="ch0_1", draft=True)
         act = E.Actions(self.tmp, self.net, s.dir, s.repo)
         act.stub_gradle(s.dir, E.graded("ch0_1-reference"))
-        sets = lambda: [x["props"]["set"] for x in act.grader_calls()]
-        nudge = "mark it **Ready for review**"
+        return s, head, pr, act
+
+    def sets(self, act):
+        return [x["props"]["set"] for x in act.grader_calls()]
+
+    def mine(self, repo, head):
+        return [c for c in self.fake.check_runs.get(repo, []) if c["head_sha"] == head and c["app"]["id"] == E.APP_ID]
+
+    def ready(self, s):
+        """The student clicks Ready for review (GitHub's PR object changes at once)."""
+        self.fake.pulls[(s.repo, 3)]["draft"] = False
+
+    @unittest.skipUnless(E.have_graded("ch0_1-reference"), "run record_graded.py first")
+    def test_hidden_set_runs_only_when_ready_for_review(self):
+        """Draft pushes: public only, a required check that isn't green, and the checklist says what
+        makes the hidden set run. Ready for review: public then hidden on the same commit, green. A
+        re-run of the draft-time run after the PR became ready follows the PR as it is now (the
+        API), not the old payload."""
+        s, head, pr, act = self.ready_case()
         # a draft push
         run, ops = act.event("grade", "pull_request", E.pr_event("synchronize", pr, s.repo))
         self.assertOps(ops)
         job = run.jobs["grade/grade"]
         self.assertEqual(job.step("prep").outputs["run_hidden"], "false")
-        self.assertEqual(sets(), ["public"])
+        self.assertEqual(self.sets(act), ["public"])
         posted = E.checklist_body(self.fake, s.repo, 3)
         self.assertIn("**All checks pass.**", posted)
-        self.assertIn(nudge, posted)
-        self.assertIn(nudge, job.summary)                          # the run's own preview says it too
+        self.assertIn(self.NUDGE, posted)
+        self.assertIn(self.NUDGE, job.summary)                     # the run's own preview says it too
         self.assertPreview(job, posted)
-        # Ready for review: public, then hidden, on the same commit
-        self.fake.pulls[(s.repo, 3)]["draft"] = False
+        check = E.course_check(self.fake, s.repo, head)
+        self.assertEqual((check["conclusion"], check["output"]["title"]), ("action_required", self.READY))
+        self.assertFalse(self.fake.required_checks_pass(s.repo, head))
+        # Ready for review: GitHub's ready_for_review run grades public, then hidden, on the same commit
+        self.ready(s)
         run, ops = act.event("grade", "pull_request", E.pr_event("ready_for_review", dict(pr, draft=False), s.repo))
         self.assertOps(ops)
         self.assertEqual(run.jobs["grade/grade"].step("prep").outputs["run_hidden"], "true")
-        self.assertEqual(sets(), ["public", "public", "hidden"])
+        self.assertEqual(self.sets(act), ["public", "public", "hidden"])
         posted = E.checklist_body(self.fake, s.repo, 3)
         self.assertIn("public + hidden scenarios", posted)
-        self.assertNotIn(nudge, posted)
+        self.assertNotIn(self.NUDGE, posted)
         self.assertEqual(E.course_check(self.fake, s.repo, head)["conclusion"], "success")
+        self.assertTrue(self.fake.required_checks_pass(s.repo, head))
         self.assertEqual(st.pushes(E.checklist_state(self.fake, s.repo, 3)), 1)   # one commit, one push
+        self.assertEqual(self.fake.reruns, [])
         # "Re-run jobs" on the draft-time run: GitHub sends the old payload (draft: true)
         run, ops = act.event("grade", "pull_request", E.pr_event("synchronize", pr, s.repo))
         self.assertOps(ops)
         self.assertEqual(run.jobs["grade/grade"].step("prep").outputs["run_hidden"], "true")
-        self.assertEqual(sets()[-2:], ["public", "hidden"])
-        # back to draft (converted_to_draft doesn't grade), then a push: public only again
+        self.assertEqual(self.sets(act)[-2:], ["public", "hidden"])
+        self.assertTrue(self.fake.required_checks_pass(s.repo, head))
+        # back to draft (converted_to_draft doesn't grade), then a push: public only, not green
         self.fake.pulls[(s.repo, 3)]["draft"] = True
         run, ops = act.event("grade", "pull_request", E.pr_event("synchronize", dict(pr, draft=False), s.repo))
         self.assertEqual(run.jobs["grade/grade"].step("prep").outputs["run_hidden"], "false")
-        self.assertEqual(sets()[-1], "public")
+        self.assertEqual(self.sets(act)[-1], "public")
+        self.assertEqual(E.course_check(self.fake, s.repo, head)["conclusion"], "action_required")
+        self.assertFalse(self.fake.required_checks_pass(s.repo, head))
+        self.assertNoStrayNetwork()
+
+    @unittest.skipUnless(E.have_graded("ch0_1-reference"), "run record_graded.py first")
+    def test_ready_clicked_while_the_draft_run_is_going(self):
+        """The race: the draft's public-only run is still going when Ready for review is clicked.
+        GitHub starts the ready_for_review run in the same concurrency group, which cancels the
+        draft run; the cancelled run's artifact (upload-artifact runs on always()) must never
+        count, whichever order course-ops sees the two in. No second push needed."""
+        s, head, pr, act = self.ready_case()
+        act.caller("grade", "pull_request", E.pr_event("synchronize", pr, s.repo))
+        draft_run = self.fake.runs[s.repo][-1]
+        draft_run["conclusion"] = "cancelled"                       # cancelled by the next run
+        self.ready(s)
+        # course-ops passes while the ready_for_review run is still going
+        going = {"id": act.next_run, "path": ".github/workflows/grade.yml", "event": "pull_request",
+                 "status": "in_progress", "head_sha": head, "run_attempt": 1}
+        act.next_run += 1
+        self.fake.add_run(s.repo, going)
+        job = act.ops().jobs["ops"]
+        self.assertIn("superseded: the run was cancelled", job.summary)
+        self.assertEqual(self.mine(s.repo, head), [])               # nothing posted from the draft run
+        self.assertEqual(self.fake.reruns, [])
+        self.assertEqual(self.fake.artifacts[s.repo], [])          # consumed
+        # the ready_for_review run ends: public + hidden, green
+        going["status"], going["conclusion"] = "completed", "cancelled"   # (the placeholder: stands in for it)
+        act.caller("grade", "pull_request", E.pr_event("ready_for_review", dict(pr, draft=False), s.repo))
+        self.assertOps(act.ops())
+        self.assertEqual(self.sets(act), ["public", "public", "hidden"])
+        self.assertEqual([c["conclusion"] for c in self.mine(s.repo, head)], ["success"])
+        self.assertTrue(self.fake.required_checks_pass(s.repo, head))
+        # the same, with both artifacts waiting in one pass (the cancelled one is older)
+        s.write_state("0.1", "reference", progress={"unlocked": ["0.1"], "merged": []},
+                      extra={"notes/n.txt": "x\n"})
+        head2 = s.commit("Note what changed")
+        act.stub_gradle(s.dir, E.graded("ch0_1-reference"))         # write_state put the real gradlew back
+        self.fake.pulls[(s.repo, 3)]["head"]["sha"] = head2
+        pr2 = dict(pr, draft=False, head=dict(pr["head"], sha=head2))
+        act.caller("grade", "pull_request", E.pr_event("synchronize", pr2, s.repo))
+        self.fake.runs[s.repo][-1]["conclusion"] = "cancelled"
+        act.caller("grade", "pull_request", E.pr_event("synchronize", pr2, s.repo))
+        job = act.ops().jobs["ops"]
+        self.assertIn("superseded", job.summary)
+        self.assertEqual([c["conclusion"] for c in self.mine(s.repo, head2)], ["success"])
+        self.assertNoStrayNetwork()
+
+    @unittest.skipUnless(E.have_graded("ch0_1-reference"), "run record_graded.py first")
+    def test_draft_run_handled_after_ready_for_review(self):
+        """The other race: the draft run finished just before Ready for review was clicked, and
+        course-ops handles it after. Its result is public-only on a now-ready PR: not green,
+        "the hidden checks are running" while GitHub's ready_for_review run is there; and if no
+        newer run of the commit exists, course-ops re-runs the grade run itself (whose prepare
+        reads the PR as it is now), so the student never has to push again."""
+        s, head, pr, act = self.ready_case()
+        act.caller("grade", "pull_request", E.pr_event("synchronize", pr, s.repo))
+        draft_id = self.fake.runs[s.repo][-1]["id"]
+        self.ready(s)
+        # (a) GitHub's ready_for_review run is queued: wait for it
+        queued = {"id": act.next_run, "path": ".github/workflows/grade.yml", "event": "pull_request",
+                  "status": "queued", "head_sha": head, "run_attempt": 1}
+        act.next_run += 1
+        self.fake.add_run(s.repo, queued)
+        self.assertOps(act.ops())
+        check = E.course_check(self.fake, s.repo, head)
+        self.assertEqual((check["conclusion"], check["output"]["title"]), ("action_required", self.RUNNING))
+        self.assertFalse(self.fake.required_checks_pass(s.repo, head))
+        self.assertEqual(self.fake.reruns, [])
+        self.assertNotIn(self.NUDGE, E.checklist_body(self.fake, s.repo, 3))     # not a draft any more
+        # (b) no newer run of this commit (say GitHub never started one): course-ops re-runs it
+        self.fake.runs[s.repo].remove(queued)
+        self.fake.pulls[(s.repo, 3)]["draft"] = True
+        act.caller("grade", "pull_request", E.pr_event("synchronize", pr, s.repo))     # a draft-time run
+        stale_id = self.fake.runs[s.repo][-1]["id"]
+        self.ready(s)
+        self.assertOps(act.ops())
+        self.assertEqual(self.fake.reruns, [stale_id])
+        self.assertEqual(self.fake.tokens_for("POST", r"/rerun$"), {E.APP_TOKEN})
+        self.assertEqual(E.course_check(self.fake, s.repo, head)["output"]["title"], self.RUNNING)
+        # GitHub re-runs it with the ORIGINAL payload (draft: true); prepare reads the PR now
+        act.ctx.run_attempt = "2"
+        run, ops = act.event("grade", "pull_request", E.pr_event("synchronize", pr, s.repo))
+        self.assertEqual(run.jobs["grade/grade"].step("prep").outputs["run_hidden"], "true")
+        self.assertEqual(self.sets(act)[-2:], ["public", "hidden"])
+        self.assertEqual(E.course_check(self.fake, s.repo, head)["conclusion"], "success")
+        self.assertTrue(self.fake.required_checks_pass(s.repo, head))
+        self.assertEqual(self.fake.reruns, [stale_id])                 # nothing more
+        # a re-run that can't bring the hidden set (attempts used up) asks for a push instead
+        act.ctx.run_attempt = str(9)
+        self.fake.pulls[(s.repo, 3)]["draft"] = True
+        act.caller("grade", "pull_request", E.pr_event("synchronize", pr, s.repo))
+        self.ready(s)
+        self.assertOps(act.ops())
+        self.assertEqual(self.fake.reruns, [stale_id])
+        self.assertEqual(E.course_check(self.fake, s.repo, head)["output"]["title"], self.READY)
+        del draft_id
         self.assertNoStrayNetwork()
 
 

@@ -12,7 +12,10 @@ roster repo it lists the artifacts and, for each one:
   the same repo whose head is the run's commit) and only after validation (zip entries and sizes,
   ``results.json`` schema, chapter, declared check ids, graph/log paths; every string
   neutralized). Then: the checklist comment, graphs on ``grader-assets``, "grader unsure" alerts,
-  and the required check ``course / grade``, a check run only this App can write.
+  and the required check ``course / grade``, a check run only this App can write. It is green only
+  for a result that includes the hidden set (or a chapter without one); a public-only result is
+  ``action_required`` ("mark Ready for review"), a cancelled run's result is ignored, and a
+  public-only result for a PR that is ready by now gets its run re-run (R31).
 - ``course-robot-run`` (``robot-run.yml`` runner): robot-mode grader output. The log checks are
   repeated here from the issue itself; only the behavior results come from the artifact.
 - ``course-event`` (``notify.yml``, called by ``hint.yml`` and ``next-chapter.yml``): the event
@@ -105,6 +108,21 @@ LIST_BUDGET = 3000            # artifact listings an hour, whatever the roster's
 MIN_INTERVAL = 10.0           # seconds between full passes, at least
 HOT_INTERVAL = 5.0            # a repo whose artifact's run is still finishing, again after this
 MAX_RUN_MINUTES = 50.0        # never poll longer (the App token from create-github-app-token: 1 h)
+
+# The required check's title when a result is complete except for the hidden set (R31). Hebrew is a
+# MACHINE DRAFT and NEEDS A HUMAN CHECK.
+CHECK_TITLES = {
+    "en": {"pass": "All checks pass", "fix": "{n} to fix (see the checklist comment)",
+           "ready": "Public checks pass: mark Ready for review to run the hidden checks",
+           "running": "Public checks pass: the hidden checks are running"},
+    "he": {"pass": "כל הבדיקות עוברות", "fix": "{n} לתיקון (ראו את רשימת הבדיקה)",
+           "ready": "הבדיקות הפומביות עוברות: סמנו Ready for review כדי להריץ את הבדיקות הנסתרות",
+           "running": "הבדיקות הפומביות עוברות: הבדיקות הנסתרות רצות עכשיו"},
+}
+# A result that ran only the public set never passes the required check. Not "neutral": GitHub
+# counts neutral (and skipped) as a passing required check, so the merge wouldn't be blocked.
+WAITING_CONCLUSION = "action_required"
+MAX_RUN_ATTEMPTS = 3          # course-ops re-runs a ready PR's public-only run at most this often
 
 VIEW_PREFIX = "courseauto:view:v1"
 _VIEW_RE = re.compile(r"<!--\s*courseauto:view:v1\s+([A-Za-z0-9+/=]+)\s*-->")
@@ -287,6 +305,16 @@ def decode_view(text: str | None) -> dict | None:
         return None
 
 
+def has_hidden_set(chapter: Chapter) -> bool:
+    """The chapter has a hidden set: some check says ``hidden: true`` in chapter.yml."""
+    return any(c.get("hidden") for c in chapter.checks or [])
+
+
+def needs_hidden(chapter: Chapter, view: dict) -> bool:
+    """A result the hidden set should have been part of and wasn't (R31): it can't be green."""
+    return has_hidden_set(chapter) and "hidden" not in (view.get("sets") or [])
+
+
 def proof_hash(body: str | None) -> str:
     proof = (prchecks.section(body or "", "proof") or "").strip()
     return hashlib.sha256(proof.encode("utf-8")).hexdigest()[:16]
@@ -383,12 +411,25 @@ class Ops:
                 raise Rejected(f"{path} (at {str(ref)[:10]}) was changed: {prob}")
 
     # -------------------------------------------------------------- check runs
-    def post_check(self, repo: str, sha: str, ok: bool, title: str, summary_md: str, view: dict | None = None) -> None:
-        self.gh.post(f"/repos/{repo}/check-runs", {
-            "name": CHECK_NAME, "head_sha": sha, "status": "completed",
-            "conclusion": "success" if ok else "failure",
-            "output": {"title": title[:200], "summary": st.strip(summary_md)[:MAX_CHECK_TEXT],
-                       "text": encode_view(view)}})
+    def post_check(self, repo: str, sha: str, ok: bool | str, title: str, summary_md: str,
+                   view: dict | None = None, details_url: str | None = None) -> None:
+        """``ok``: True (success), False (failure) or a conclusion (e.g. WAITING_CONCLUSION)."""
+        conclusion = ok if isinstance(ok, str) else ("success" if ok else "failure")
+        body = {"name": CHECK_NAME, "head_sha": sha, "status": "completed", "conclusion": conclusion,
+                "output": {"title": title[:200], "summary": st.strip(summary_md)[:MAX_CHECK_TEXT],
+                           "text": encode_view(view)}}
+        if details_url:
+            body["details_url"] = details_url
+        self.gh.post(f"/repos/{repo}/check-runs", body)
+
+    def hidden_run_coming(self, repo: str, run: dict) -> bool:
+        """Is a newer grade run for the same commit already there (queued, running, or finished
+        and waiting for a pass)? GitHub starts one on ready_for_review."""
+        r = self.gh.get(f"/repos/{repo}/actions/runs", params={"head_sha": run.get("head_sha"),
+                                                              "event": "pull_request", "per_page": 100})
+        path = RUNNERS[ARTIFACT_GRADE][0]
+        return any((x.get("id") or 0) > (run.get("id") or 0) and str(x.get("path") or "").split("@")[0] == path
+                   for x in (r or {}).get("workflow_runs", []))
 
     def trusted_view(self, repo: str, sha: str) -> dict | None:
         """The last graded view for this commit, from our own check run (students can edit our
@@ -421,6 +462,10 @@ class Ops:
             if (((pr.get(side) or {}).get("repo") or {}).get("full_name") or "").lower() != repo.lower():
                 raise Rejected("the PR comes from another repository (a fork)")
         sha = run.get("head_sha")
+        if run.get("conclusion") == "cancelled":
+            # a newer run of the same PR replaced it (concurrency group), e.g. Ready for review was
+            # clicked while a draft's public-only run was going: never let its leftovers count
+            return "superseded: the run was cancelled"
         if (pr.get("head") or {}).get("sha") != sha:
             return "stale: the PR has a newer commit"
         if pr.get("state") != "open":
@@ -460,9 +505,33 @@ class Ops:
             course_repo=self.course_repo, mentor=self.roster.get("mentor"),
             bot_logins=tuple(x for x in [self.app_login] if x), commit_assets=not pr_only)
         n_bad = len(results.failing_ids(view))
-        title = "All checks pass" if not failed else f"{max(n_bad, 1)} to fix (see the checklist comment)"
-        self.post_check(repo, sha, not failed, title, body, state.get("view"))
-        return ("re-checked the description: " if pr_only else "graded: ") + ("✗" if failed else "pass")
+        titles = CHECK_TITLES.get(data["cfg"]["language"], CHECK_TITLES["en"])
+        what = "re-checked the description: " if pr_only else "graded: "
+        if failed:
+            self.post_check(repo, sha, False, titles["fix"].format(n=max(n_bad, 1)), body, state.get("view"))
+            return what + "✗"
+        if not needs_hidden(chapter, view):
+            self.post_check(repo, sha, True, titles["pass"], body, state.get("view"))
+            return what + "pass"
+        # public set only (a draft, or a run that started before Ready for review): never green
+        note = "pass without the hidden set; "
+        if pr.get("draft", False):
+            title, note = titles["ready"], note + "waits for Ready for review"
+        else:
+            title = titles["running"]
+            if self.hidden_run_coming(repo, run):
+                note += "a newer run of this commit will bring it"
+            elif not pr_only and (run.get("run_attempt") or 1) < MAX_RUN_ATTEMPTS:
+                # the PR is ready but nothing will run the hidden set: re-run this run (its prepare
+                # reads the PR as it is now, so the re-run includes the hidden set)
+                self.gh.post(f"/repos/{repo}/actions/runs/{run['id']}/rerun", {})
+                note += "re-ran the grade run with the hidden set"
+            else:
+                title = titles["ready"]
+                note += "nothing will run the hidden set; the student pushes again"
+        self.post_check(repo, sha, WAITING_CONCLUSION, title, body, state.get("view"),
+                        details_url=pr.get("html_url") or f"https://github.com/{repo}/pull/{number}")
+        return what + note
 
     def reject_grade(self, repo: str, run: dict, why: str) -> None:
         """A grade artifact we refused: say so on the PR's required check, so it never sits at

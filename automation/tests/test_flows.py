@@ -129,6 +129,30 @@ class GradeTest(unittest.TestCase):
                                         event={"action": "synchronize", "pull_request": pr}, repo=REPO)
             self.assertEqual((code, out["run_hidden"]), (0, want), (payload_draft, api_draft, log))
 
+    def test_public_only_results_are_never_green(self):
+        """R31: course-ops posts success only for a result that includes the hidden set (or a chapter
+        that has none); otherwise action_required, which a required check counts as not passed
+        (unlike neutral and skipped, which GitHub, and the fake, count as passed)."""
+        from courseauto import ops
+        c = course()
+        self.assertTrue(ops.has_hidden_set(c.chapter("1.2")))
+        self.assertFalse(ops.has_hidden_set(c.chapter("5.3")))           # the fixture's 5.3 has none
+        pub = {"sets": ["public"]}
+        self.assertTrue(ops.needs_hidden(c.chapter("1.2"), pub))
+        self.assertFalse(ops.needs_hidden(c.chapter("1.2"), {"sets": ["public", "hidden"]}))
+        self.assertFalse(ops.needs_hidden(c.chapter("5.3"), pub))
+        self.assertEqual(ops.WAITING_CONCLUSION, "action_required")
+        fake = FakeGitHub()
+        from courseauto import setup_student
+        fake.rulesets[REPO] = [setup_student.ruleset_body(None)]
+        for conclusion, passes in (("success", True), ("neutral", True), ("skipped", True),
+                                   ("action_required", False), ("failure", False)):
+            fake.check_runs[REPO] = [{"name": ops.CHECK_NAME, "head_sha": "a" * 40, "conclusion": conclusion,
+                                      "app": {"id": 1}}]
+            self.assertEqual(fake.required_checks_pass(REPO, "a" * 40), passes, conclusion)
+        self.assertEqual(set(ops.CHECK_TITLES), {"en", "he"})
+        self.assertTrue(all(set(t) == set(ops.CHECK_TITLES["en"]) for t in ops.CHECK_TITLES.values()))
+
     def test_build_failure_from_gradle_log(self):
         import tempfile, os
         with tempfile.TemporaryDirectory() as d:

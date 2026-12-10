@@ -91,9 +91,18 @@ python -m courseauto.grade report  --course-root .course --student-root . [--cha
   the PR's current state), **and** the public set has no ✗. A draft never runs it (the checklist
   says to mark the PR Ready for review: `readyWaits`); `ready_for_review` runs public then hidden
   on the same commit (nothing is reused); a push to a ready PR whose public set passes runs it
-  again, because `course / grade` is per commit. Not changed: a draft whose public set passes gets
-  a green `course / grade` (drafts can't be merged); between clicking Ready for review and the
-  hidden result, that check is still the draft run's (see MENTOR-SETUP "What is left").
+  again, because `course / grade` is per commit.
+- **Only a result with the hidden set is green** (`ops.needs_hidden`): a result that ran the public
+  set only, with no ✗, posts `course / grade` as `action_required` (not `neutral`: GitHub counts
+  neutral and skipped as a passing required check), titled "Public checks pass: mark Ready for
+  review to run the hidden checks" on a draft, or "…: the hidden checks are running" on a PR that
+  is ready by now (EN/HE, `details_url` = the PR). A chapter with no `hidden: true` check is
+  green on its public set. So clicking Ready for review never leaves a stale green check to merge
+  on. The ready_for_review run grades public then hidden; a cancelled run (a newer one of the PR
+  replaced it, e.g. Ready for review clicked mid-run) is ignored; if a public-only result arrives
+  for a PR that is ready now and no newer grade run of that commit exists, course-ops re-runs the
+  run (its `prepare` reads the PR now, so it includes the hidden set; at most 3 attempts), so the
+  student never has to push again.
 - `preview` (grade.yml's last step before the upload) writes the checklist exactly as the course
   will post it (`add_pr_checks` + `checklist.render`: same lines, push count, hint lines), minus
   graphs and logs, to the run's **Summary** page, and a `::notice` with the link to the log. The

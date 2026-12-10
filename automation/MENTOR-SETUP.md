@@ -322,12 +322,6 @@ through `secrets: inherit`; that is what this design removes.
   `results.json`. A student who writes code to fake a result (e.g. a shutdown hook that rewrites
   the file) gets a "pass" for that chapter. It's visible in their PR diff, `build.gradle` and
   workflow changes fail the allowed-files check, and the check-ins are there for exactly this.
-- A draft PR whose public scenarios pass gets a green `course / grade` (a draft can't be merged).
-  When the student clicks **Ready for review**, that green check stays on the commit until the
-  hidden run reports (a few minutes), so a student who merges at once skips the hidden
-  scenarios for that commit. Closing it would mean a non-passing check on every public-only
-  result (e.g. `action_required`, "mark the PR Ready for review"), which changes what drafts
-  show; it's left as it was. The checklist on a draft says the hidden scenarios still have to run.
 - A student can always mislead the course about their own repo (edit labels, comments, robot-run
   logs). None of it reaches another student, the course repo or a secret.
 - If the App's private key ever leaks (a mentor's laptop, a compromised course repo `main`),
@@ -352,7 +346,9 @@ The local tests (TESTING.md) can't check GitHub itself. On the first student PR,
 - a robot-run zip and a proof image attached by drag and drop can be downloaded by the App's token
   (private-repo attachments may need a browser session);
 - the ruleset shows the required check `course / grade` with the App as its source, and a PR
-  can't be merged before it's green;
+  can't be merged before it's green; a draft whose public checks pass shows it as "Action
+  required" ("Public checks pass: mark Ready for review…"), and after **Ready for review** it
+  turns green only once the hidden run reports;
 - a test PR that edits `.github/workflows/grade.yml` gets a red "Not graded" check.
 
 ## Troubleshooting
