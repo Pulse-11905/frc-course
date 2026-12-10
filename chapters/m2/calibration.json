@@ -42,10 +42,10 @@
       "wrong": {
         "no-cancel": {
           "n": 3,
-          "min": 1.06,
-          "max": 1.36,
-          "mean": 1.2066666666666668,
-          "std": 0.12256517540566826,
+          "min": 1.36,
+          "max": 1.66,
+          "mean": 1.5,
+          "std": 0.12328828005937946,
           "failedAll": true
         }
       },
@@ -145,9 +145,9 @@
   "runs": 6,
   "wrongRuns": 3,
   "graderVersion": "1.0.0",
-  "shardSecsMax": 49.5,
-  "shardSecsSum": 238.7,
-  "runSecsMean": 13.2,
+  "shardSecsMax": 181.1,
+  "shardSecsSum": 1038.9,
+  "runSecsMean": 57.6,
   "wrongFails": {
     "fixed-shot": [
       "M2.1-cycle"
@@ -191,9 +191,9 @@
       ],
       "wrong": {
         "no-cancel": [
-          1.06,
           1.36,
-          1.2
+          1.66,
+          1.48
         ]
       }
     },

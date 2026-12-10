@@ -165,9 +165,9 @@
   "runs": 6,
   "wrongRuns": 3,
   "graderVersion": "1.0.0",
-  "shardSecsMax": 67.8,
-  "shardSecsSum": 296.1,
-  "runSecsMean": 19.7,
+  "shardSecsMax": 215.7,
+  "shardSecsSum": 1037.5,
+  "runSecsMean": 69.0,
   "wrongFails": {
     "no-interlock": [
       "2.4.3-routes",
