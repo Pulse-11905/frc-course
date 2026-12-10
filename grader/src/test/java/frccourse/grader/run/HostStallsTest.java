@@ -112,6 +112,15 @@ class HostStallsTest {
   }
 
   @Test
+  void aTalonTimingOutWhileTheRobotsOwnCodeHeldTheLoopIsTheCodes() {
+    var g = new Gap(Source.PHOENIX, 3.10, 3.40, "Talon 51 mode NeutralOut");
+    var run = new HostStalls.Run(List.of(), List.of(), List.of(g), List.of(), List.of(0.0));
+    assertTrue(run.stats(0, 10).hostStall(), "on a starved machine: a host stall");
+    run.withRobotBusy(List.of(new Window(3.0, 3.3)));
+    assertFalse(run.stats(0, 10).hostStall(), "the robot's code held the loop (5.1's hotspot): its own");
+  }
+
+  @Test
   void aPhoenixStretchIsAHostStallUnlessExplained() {
     var g = new Gap(Source.PHOENIX, 3.0, 3.25, "Talon 11 mode DisabledOutput");
     var run = new HostStalls.Run(List.of(), List.of(), List.of(g), List.of(), List.of(0.0));

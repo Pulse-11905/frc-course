@@ -124,6 +124,16 @@ public final class HostStalls {
     private final List<Gap> phoenix;
     private final List<Window> injected;
     private final List<Double> enablesS;
+    private List<Window> robotBusy = List.of();
+
+    /**
+     * Windows in which the robot loop was late because of the robot's own code (ScenarioMain
+     * .robotBusy): a Talon that stops following its request there is explained.
+     */
+    public Run withRobotBusy(List<Window> busy) {
+      robotBusy = List.copyOf(busy);
+      return this;
+    }
 
     public Run(List<Gap> physics, List<Gap> loop, List<Window> injected, List<Double> enablesS) {
       this(physics, loop, List.of(), injected, enablesS);
@@ -140,6 +150,9 @@ public final class HostStalls {
     /** Explained: overlaps an injected stall, or (robot loop) is the warm-up right after an enable. */
     public boolean explained(Gap g) {
       for (Window w : injected) if (g.overlaps(w.fromS(), w.toS())) return true;
+      if (g.source() == Source.PHOENIX) {
+        for (Window w : robotBusy) if (g.overlaps(w.fromS(), w.toS())) return true;
+      }
       if (g.source() != Source.PHYSICS) {
         for (double e : enablesS) if (g.fromS() >= e - 1e-9 && g.fromS() < e + LOOP_WARMUP_S) return true;
       }
