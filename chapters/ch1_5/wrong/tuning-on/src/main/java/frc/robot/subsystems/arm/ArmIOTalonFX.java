@@ -40,13 +40,13 @@ public class ArmIOTalonFX implements ArmIO {
   private static final double KS = 0.035;
 
   /** Volts per arm rotation per second. */
-  private static final double KV = 7.20;
+  private static final double KV = 7.16;
 
   /** Volts per arm rotation per second squared (SysId's fit; the 20 ms log barely sees it). */
-  private static final double KA = 0.087;
+  private static final double KA = 0.020;
 
   /** Volts that hold the arm level against gravity (scaled by the cosine of the angle). */
-  private static final double KG = 0.418;
+  private static final double KG = 0.413;
 
   private final TalonFX motor = new TalonFX(ArmConstants.MOTOR_ID, new CANBus());
   private final CANcoder cancoder = new CANcoder(ArmConstants.CANCODER_ID, new CANBus());

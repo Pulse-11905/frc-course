@@ -1,17 +1,17 @@
 {
   "about": "Chapter 1.7: the arm's physical numbers for the course's sim. They start as the robot spec's CAD numbers; fit them to the robot log (robot-logs/). Read only by chapter 1.7's check: the course world itself never uses this file.",
   "arm": {
-    "massKg": 8.16,
+    "massKg": 7.82,
     "centerOfMassM": 0.22,
-    "frictionNm": 2.62,
-    "viscousNmPerRadPerSec": 0.2,
+    "frictionNm": 2.33,
+    "viscousNmPerRadPerSec": 0.0,
     "gearboxEfficiency": 1.0
   },
   "notes": {
-    "massKg": "SysId on robot-logs/reference-robot-m1.wpilog (arm, Degrees): kG 0.376 V -> mass x com = kG*N*Kt/(R*9.81) = 1.795 kg*m, / 0.22 m",
+    "massKg": "SysId on robot-logs/reference-robot-m1.wpilog (arm, Degrees): kG 0.476 V -> mass x com = kG*N*Kt/(R*9.81) = 1.72 kg*m, / 0.22 m",
     "centerOfMassM": "kept the spec's: the log can't separate mass from where it sits",
-    "frictionNm": "kS 0.056 V -> kS*N*Kt/R",
-    "viscousNmPerRadPerSec": "kV 7.444 V/(rot/s) (x360 from SysId) -> (kV/2pi - N/Kv)*N*Kt/R",
+    "frictionNm": "kS 0.066 V -> kS*N*Kt/R",
+    "viscousNmPerRadPerSec": "kV 7.157 V/(rot/s) (x360 from SysId) -> (kV/2pi - N/Kv)*N*Kt/R = -0.02: the fit finds no drag beyond the motor's back-EMF, so 0",
     "gearboxEfficiency": "1: a lossy gearbox and a heavier arm need the same volts; mass and friction carry it"
   }
 }

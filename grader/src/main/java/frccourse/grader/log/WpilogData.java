@@ -72,13 +72,13 @@ public final class WpilogData {
         case "string" -> {
           String text = r.getString();
           d.strings.put(e[0], text);
-          d.texts.computeIfAbsent(e[0], k -> new ArrayList<>()).add(new Text(r.getTimestamp(), text));
+          d.texts.computeIfAbsent(e[0], k -> new ArrayList<>()).add(new Text(r.getTimestamp() / 1000, text));
           continue;
         }
         case "string[]" -> {
           d.textArrays
               .computeIfAbsent(e[0], k -> new ArrayList<>())
-              .add(new TextArray(r.getTimestamp(), r.getStringArray()));
+              .add(new TextArray(r.getTimestamp() / 1000, r.getStringArray()));
           continue;
         }
         case "struct:Pose2d" -> {
