@@ -18,7 +18,7 @@
    "task": 2,
    "kind": "realtime",
    "status": "pass",
-   "value": 0.282565,
+   "value": 0.276751,
    "limit": 1.0,
    "comparator": "<=",
    "unit": "deg",
@@ -26,15 +26,37 @@
    "seed": 1,
    "variation": null,
    "runs": [
-    0.282565
+    0.276751
    ],
    "graph": "graphs/1.2.2-hold.png",
    "log": "logs/hold-s1.wpilog",
    "pattern": null,
    "window": [
-    8.508,
-    9.508
+    8.512,
+    9.512
    ],
+   "simTime": null,
+   "stackTrace": null
+  },
+  {
+   "id": "1.2.2-no-foc",
+   "task": 2,
+   "kind": "contract",
+   "status": "pass",
+   "value": 0,
+   "limit": 0,
+   "comparator": "<=",
+   "unit": "probes",
+   "scenario": "hold",
+   "seed": 1,
+   "variation": null,
+   "runs": [
+    0
+   ],
+   "graph": "graphs/1.2.2-no-foc.png",
+   "log": "logs/hold-s1.wpilog",
+   "pattern": null,
+   "window": null,
    "simTime": null,
    "stackTrace": null
   },
@@ -43,7 +65,7 @@
    "task": 3,
    "kind": "realtime",
    "status": "pass",
-   "value": 0.000616,
+   "value": 0,
    "limit": 1.0,
    "comparator": "<=",
    "unit": "deg",
@@ -51,14 +73,14 @@
    "seed": 1,
    "variation": null,
    "runs": [
-    0.000616
+    0
    ],
    "graph": "graphs/1.2.3-overshoot.png",
    "log": "logs/moves-s1.wpilog",
    "pattern": null,
    "window": [
-    2.502,
-    4.505
+    0.502,
+    2.503
    ],
    "simTime": null,
    "stackTrace": null
@@ -68,7 +90,7 @@
    "task": 3,
    "kind": "realtime",
    "status": "pass",
-   "value": 0.744101,
+   "value": 0.748216,
    "limit": 1.2,
    "comparator": "<=",
    "unit": "s",
@@ -76,14 +98,14 @@
    "seed": 1,
    "variation": null,
    "runs": [
-    0.744101
+    0.748216
    ],
    "graph": "graphs/1.2.3-settle.png",
    "log": "logs/moves-s1.wpilog",
    "pattern": null,
    "window": [
-    6.507,
-    8.509
+    6.504,
+    8.507
    ],
    "simTime": null,
    "stackTrace": null
@@ -93,7 +115,7 @@
    "task": 3,
    "kind": "realtime",
    "status": "pass",
-   "value": 0.116329,
+   "value": 0.136772,
    "limit": 3.0,
    "comparator": "<=",
    "unit": "deg",
@@ -101,14 +123,14 @@
    "seed": 1,
    "variation": null,
    "runs": [
-    0.116329
+    0.136772
    ],
    "graph": "graphs/1.2.3-tracking.png",
    "log": "logs/moves-s1.wpilog",
    "pattern": null,
    "window": [
-    6.64,
-    7.44
+    6.519,
+    7.319
    ],
    "simTime": null,
    "stackTrace": null
@@ -118,7 +140,7 @@
    "task": 4,
    "kind": "realtime",
    "status": "pass",
-   "value": 0.004179,
+   "value": 0.004212,
    "limit": 1.5,
    "comparator": "<=",
    "unit": "deg",
@@ -126,19 +148,19 @@
    "seed": 1,
    "variation": null,
    "runs": [
-    0.004179
+    0.004212
    ],
    "graph": "graphs/1.2.4-stall.png",
    "log": "logs/stall-s1.wpilog",
    "pattern": null,
    "window": [
-    8.408,
-    9.408
+    8.407,
+    9.407
    ],
    "simTime": null,
    "stackTrace": null
   }
  ],
  "regression": null,
- "durationSec": 104.0
+ "durationSec": 102.3
 }
