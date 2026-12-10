@@ -170,7 +170,7 @@ rootProject { p ->
                 // regression=false: skip the milestone regression line (results.json regression: null);
                 // rerun=false, noRerun=<ids>, failFast=true: prove-only (tools/prove_chapter.py), see
                 // the grader README
-                ['seed', 'event', 'parallel', 'regression', 'rerun', 'noRerun', 'failFast'].each { k ->
+                ['seed', 'event', 'parallel', 'regression', 'rerun', 'noRerun', 'failFast', 'startBarrier'].each { k ->
                     if (prop(k)) {
                         args += ["--${k}", prop(k)]
                     }

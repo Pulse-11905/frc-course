@@ -57,7 +57,10 @@ desktop natives' `java.library.path`), then `GradeMain`:
    check reports its worst seed;
 3. one JVM per (scenario, seed), each in a fresh working directory
    `build/course/runs/<folder>-<set>/<scenario>-s<seed>/` (Phoenix keeps device config in
-   `<cwd>/ctre_sim`), `-Pparallel` at a time (default: cores / 4, 1 to 4);
+   `<cwd>/ctre_sim`), `-Pparallel` at a time (default: cores / 4, 1 to 4). Side by side (`-Pparallel` above 1) they run
+   in waves with synchronized starts (`run/StartBarrier`: each real-time JVM waits, world and Phoenix
+   up and robot constructed, until the whole wave is ready, so no run is graded while another JVM
+   starts up; `-PstartBarrier=false`: a plain pool);
    A real-time run brings the world and the Phoenix sim up first and waits until the devices
    answer, then constructs the robot (whose constructor configures its devices: Phoenix's
    `apply` waits only 0.1 s by default, and on a cold CI runner a sim that wasn't up yet made it
