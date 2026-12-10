@@ -23,6 +23,9 @@ You need, once:
 - **The docs site and the mentor page** on GitHub Pages: the course repo's `docs.yml` workflow
   publishes both.
 
+The App, the `course-ops` environment and its secrets, and the course repo's rules are one
+command: see [Create the course App](app-setup.md) (three steps, about ten minutes).
+
 ## Adding a student {#add-student}
 
 Run the setup script once per student, from the course repo's `automation/` folder, with your

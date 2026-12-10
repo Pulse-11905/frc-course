@@ -30,6 +30,56 @@ Everything privileged runs in **one workflow in the course repo** (`course-ops.y
 short-lived installation token of a GitHub App that belongs to the org. Student repos hold **no
 secret at all** (see "Security" below for why).
 
+### 3a. The quick way: one command (about 10 minutes)
+
+`courseauto.mentor_setup` does all of this section (and the `v1` tag of §5.3 and the Claude key of
+§4.2) from the App manifest `automation/app-manifest.json`, idempotently. You need: the course repo
+pushed (§5.1, so do that first) and a clone of it; to be an **owner** of the org; `gh` logged in as
+you (`gh auth login`, then `gh auth refresh -s workflow,admin:org`); Python 3.11+ with PyYAML.
+
+1. **Create the App.** On the course site: *For mentors → Create the course App*
+   (`docs/en/mentor-guide/app-setup.md`), check the org name and click **Create the App on
+   GitHub**, then **Create GitHub App** on the page GitHub shows (the permissions below are filled
+   in; change the name if it's taken). GitHub sends you back with a code (single use, one hour) and
+   the page shows the command with it. No site yet? Skip this step: run the command without
+   `--code` and it serves the same form on `localhost` and catches the code itself.
+2. **Run the command** from your clone (`--dry-run` first prints every call and changes nothing):
+   ```bash
+   cd automation
+   python -m courseauto.mentor_setup --course-root .. --org COURSE_ORG --code <code>
+   ```
+   It opens the App's install page: choose **All repositories**, click **Install**; it waits for
+   that. It asks for the course's Claude API key without echoing it (or reads
+   `COURSE_ANTHROPIC_API_KEY` / `--anthropic-key-file`; never your shell's own
+   `ANTHROPIC_API_KEY`; Enter skips it). It then, with **your** token:
+   - **refuses to start** while the org has the secret `COURSE_BOT_TOKEN` or `ANTHROPIC_API_KEY`
+     (step 6 below): it prints the `gh secret delete … --org` commands and changes nothing;
+   - exchanges the code (`POST /app-manifests/{code}/conversions`) and keeps the App id, slug and
+     private key in `~/.pulse-course/` (never in the repo; the key file is deleted once stored);
+   - creates the `course-ops` environment (deployment branches: `main` only) and sets its secrets
+     `COURSE_APP_PRIVATE_KEY` and `ANTHROPIC_API_KEY` (`gh secret set --env`), and the repo
+     variable `COURSE_APP_ID`;
+   - creates the tag `v1` (`courseRef`) on `main` if it doesn't exist (it never moves it);
+   - creates the rulesets `course-repo-main` and `course-repo-tags` (step 7) and sets fork pull
+     request approval for all outside collaborators (step 8);
+   - writes `appSlug`/`appId` into `roster.yml` (and `org`, `courseRepo`, `mentor` while they're
+     still the placeholders) and **commits it locally**.
+3. **Review and push** that commit (`git show`, `git push`), then run `course-ops` once by hand
+   (§5.5).
+
+Run it again any time: it changes only what isn't right (a loosened ruleset, a changed variable)
+and says "nothing to change" otherwise. If it stops with "NOT DONE: the App isn't installed",
+install it from the printed link and run it again without `--code`. If the code expired after the
+App was created, generate a private key in the App's settings and run it with
+`--private-key FILE --app-id N --app-slug SLUG`.
+
+What it can't do for you: install the App (GitHub has no API for that; it opens the page), make
+the Claude key and its spend cap (§4.1), and delete old org secrets (it tells you to).
+
+### 3b. By hand (the fallback)
+
+The same, click by click.
+
 1. Org → Settings → Developer settings → GitHub Apps → **New GitHub App**:
    - name: e.g. `pulse-course` (its comments appear as `pulse-course[bot]`); homepage: the
      course's docs site;
@@ -90,9 +140,10 @@ note, and you read proofs yourself in the weekly batch.
 
 ## 5. The course repo
 1. Create `COURSE_ORG/COURSE_REPO` (public) and push `pulse-course/course/` to it.
-2. Edit `roster.yml`: `org: COURSE_ORG`, `courseRepo: COURSE_REPO`, `mentor:` your login, `appSlug:` + `appId:` (§3),
-   the student team slug; **delete the two example students**.
-3. Tag the version the student repos pin: `git tag v1 && git push origin v1`. To ship a fix to all
+2. Edit `roster.yml`: `org: COURSE_ORG`, `courseRepo: COURSE_REPO`, `mentor:` your login, `appSlug:` + `appId:` (§3;
+   `mentor_setup` writes these five), the student team slug; **delete the two example students**.
+3. Tag the version the student repos pin: `git tag v1 && git push origin v1` (`mentor_setup`, §3a,
+   does it when the tag doesn't exist yet). To ship a fix to all
    students later, move the tag: `git tag -f v1 && git push -f origin v1` (breaking changes get `v2`
    and a template update).
 4. Settings → Pages: source "Deploy from a branch", branch `gh-pages`, folder `/ (root)`. The
