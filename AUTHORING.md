@@ -224,8 +224,12 @@ reference and wrong). Then:
 2. update the "What the grader checks" table on **both** docs pages;
 3. commit chapter.yml, calibration.json and the docs together.
 
-A few runs per seed is enough while building; the nightly `calibrate.yml` repeats it with 100
-reference runs and 50 per wrong, and limits get revisited from that.
+A few runs per seed is enough while building; the nightly `calibrate.yml` repeats it for every
+chapter with 100 reference runs and up to 50 per wrong solution (the sequential stopping and
+targeting described under "Prove on GitHub"), sharded into one job per chapter × state × batch of
+runs (`python tools/ci_prove.py --nightly --chapters 1.4` runs it for one chapter on your branch).
+It reports each chapter's calibration and plan 14's real-time gate, and limits get revisited from
+that.
 
 ## Prove on GitHub
 

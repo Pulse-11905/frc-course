@@ -1,106 +1,364 @@
-# Nightly calibration (plan 08 §6): for each written chapter, run the reference and each planted
-# wrong solution on the hidden seeds, check pass/fail, and propose limits with a margin.
-# Results: one artifact per chapter (calibration.json); the job fails on a calibration failure
-# (reference not all-pass, a wrong solution not failing, or real-time overlap).
+# Nightly calibration (plan 08 §6) and plan 14's real-time variation gate, for every written chapter
+# (or the ones asked for), sharded like prove.yml / variance.yml so no job runs long: one job per
+# (chapter, reference | wrong:<name>, batch of hidden-seed runs), at most `max-parallel` at a time.
+# Variance x50 is a nightly / release gate: this is where it runs for every chapter (variance.yml is
+# the same thing for one chapter, by hand).
+#
+#   plan    every chapter's shards: the reference's `runs` runs; each wrong solution's first
+#           `stop_after` (graded on the checks its WRONG.yml names only). The batch grows past
+#           `shard_size` if the matrix would exceed GitHub's 256 jobs.
+#   runs    those runs (courseauto.ciprove shard)
+#   decide  the sequential stopping rule (courseauto.calibrate.early_stop): a wrong solution whose
+#           targeted checks are all far from the reference and the limit stops; the others
+#           (marginal pairs) get the rest of `wrong_runs`, on the checks that weren't clear
+#   more    those remaining runs
+#   report  per chapter: calibration (reference all-pass, each wrong failing what it names on every
+#           run, stepped determinism, proposed limits) and the real-time gate, over every run made in
+#           this workflow run (nothing is reused from earlier runs). Artifact `calibration-result`:
+#           result.json, summary.md, verdict.txt, calibration/<chapter>/calibration.json. Fails on a
+#           calibration failure or a gate failure.
+#
+# Same layout as prove.yml: `.ci/` (this workflow's tooling), `course/` (the ref under test: on the
+# nightly schedule, the default branch), `template/` (robot-template).
 name: calibrate
+run-name: >-
+  calibrate ${{ inputs.chapters || 'all' }} @ ${{ inputs.ref || github.ref_name }}${{ github.event_name == 'schedule' && ' (nightly)' || '' }} ${{ inputs.request_id }}
 
 on:
   schedule:
     - cron: "0 2 * * *"
   workflow_dispatch:
     inputs:
-      chapter:
-        description: one chapter id (empty = every written chapter)
+      chapters:
+        description: comma list of chapter ids (empty = every written chapter)
+        type: string
+        default: ""
+      ref:
+        description: branch, tag or sha of this repo (empty = the branch the workflow runs from)
+        type: string
+        default: ""
+      template_ref:
+        description: robot-template ref (empty = its default branch)
         type: string
         default: ""
       runs:
         description: reference runs per chapter (spread across the hidden seeds)
         type: number
         default: 100
-      wrong-runs:
-        description: runs per wrong solution
+      wrong_runs:
+        description: runs per wrong solution (a clear one stops after `stop_after`)
         type: number
         default: 50
+      stop_after:
+        description: a wrong solution's runs before the stopping rule (0 = every wrong runs `wrong_runs` times)
+        type: number
+        default: 10
+      shard_size:
+        description: runs per job (grows if the matrix would exceed 256 jobs)
+        type: number
+        default: 5
+      java:
+        description: JDK major version for the builds; auto = what the ref's and the template's build.gradle declare
+        type: string
+        default: auto
+      request_id:
+        description: free text shown in the run name (tools/ci_prove.py finds its run by it)
+        type: string
+        default: ""
+
+# one nightly at a time (a late one waits; it never cancels a running one); dispatches run freely
+concurrency:
+  group: ${{ github.event_name == 'schedule' && 'calibrate-nightly' || format('calibrate-{0}', github.run_id) }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
+env:
+  PYTHONUTF8: "1"
+
 jobs:
-  chapters:
-    name: chapters
+  plan:
+    name: plan
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
-      list: ${{ steps.list.outputs.list }}
+      shards: ${{ steps.plan.outputs.shards }}
+      sha: ${{ steps.plan.outputs.sha }}
+      template_sha: ${{ steps.plan.outputs.template_sha }}
+      java: ${{ steps.plan.outputs.java }}
+      plan: ${{ steps.plan.outputs.plan }}
     env:
-      PYTHONPATH: automation
+      PYTHONPATH: .ci/automation
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
         with:
-          python-version-file: .python-version
-      - run: python -m pip install --quiet "PyYAML>=6,<7"
-      - name: List written chapters
-        id: list
-        env:
-          ONLY: ${{ inputs.chapter }}
-        run: |
-          python -c "
-          import json, os
-          from courseauto.chapters import Course
-          c = Course('.')
-          only = os.environ.get('ONLY') or ''
-          ids = [only] if only else c.existing()
-          print('list=' + json.dumps(ids))
-          " >> "$GITHUB_OUTPUT"
-
-  calibrate:
-    name: calibrate ${{ matrix.chapter }}
-    needs: chapters
-    if: needs.chapters.outputs.list != '[]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 360
-    strategy:
-      fail-fast: false
-      max-parallel: 6
-      matrix:
-        chapter: ${{ fromJSON(needs.chapters.outputs.list) }}
-    env:
-      PYTHONPATH: automation
-    steps:
+          path: .ci
+          persist-credentials: false
       - uses: actions/checkout@v4
-
-      - name: Check out the template repo
-        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          path: course
+          persist-credentials: false
+      - uses: actions/checkout@v4
         with:
           repository: ${{ vars.TEMPLATE_REPO || format('{0}/robot-template', github.repository_owner) }}
-          path: .template
-
+          ref: ${{ inputs.template_ref }}
+          path: template
+          persist-credentials: false
+      - name: Toolchain versions (Python of the tooling)
+        run: cp .ci/.python-version .python-version
       - uses: actions/setup-python@v5
         with:
           python-version-file: .python-version
       - run: python -m pip install --quiet "PyYAML>=6,<7"
+      - name: Plan
+        id: plan
+        env:
+          CHAPTERS: ${{ inputs.chapters || 'all' }}
+          RUNS: ${{ inputs.runs || 100 }}
+          WRONG_RUNS: ${{ inputs.wrong_runs || 50 }}
+          STOP_AFTER: ${{ github.event_name == 'schedule' && 10 || inputs.stop_after }}
+          SHARD_SIZE: ${{ inputs.shard_size || 5 }}
+          JAVA: ${{ inputs.java || 'auto' }}
+        run: >-
+          python -m courseauto.ciprove plan --mode calibrate --course-root course --template template
+          --chapters "$CHAPTERS" --runs "$RUNS" --wrong-runs "$WRONG_RUNS" --stop-after "$STOP_AFTER"
+          --shard-size "$SHARD_SIZE" --java "$JAVA"
 
+  runs:
+    name: runs ${{ matrix.key }}
+    needs: plan
+    if: needs.plan.outputs.shards != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 6    # the org has ~20 concurrent jobs, shared by every author's runs
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.shards) }}
+    env:
+      PYTHONPATH: .ci/automation
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: .ci
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          path: course
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.TEMPLATE_REPO || format('{0}/robot-template', github.repository_owner) }}
+          ref: ${{ needs.plan.outputs.template_sha }}
+          path: template
+          persist-credentials: false
+      - name: Toolchain versions (Python of the tooling; the JDK the ref under test builds with)
+        env:
+          JAVA: ${{ needs.plan.outputs.java }}
+        run: cp .ci/.python-version .python-version && echo "$JAVA" > .java-version
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version-file: .java-version   # the course pins the JDK in one place
-
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Calibrate
+          java-version-file: .java-version
+      - name: Set up Gradle (caches ~/.gradle, wrapper, WPILib and vendor deps)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true    # the prove jobs save the cache; hundreds of shards needn't
+      - name: Hidden-seed runs
         env:
           CHAPTER: ${{ matrix.chapter }}
-          RUNS: ${{ inputs.runs || 100 }}
-          WRONG_RUNS: ${{ inputs.wrong-runs || 50 }}
+          STATE: ${{ matrix.state }}
+          TOTAL: ${{ matrix.total }}
+          INDICES: ${{ matrix.indices }}
+          CHECKS: ${{ matrix.checks }}
+          KEY: ${{ matrix.key }}
         run: >-
-          python -m courseauto.calibrate --course-root . --template .template
-          --chapter "$CHAPTER" --runs "$RUNS" --wrong-runs "$WRONG_RUNS"
-          --work "$RUNNER_TEMP/calibrate" --out "build/calibration/$CHAPTER/calibration.json"
-
-      - name: Upload calibration.json
+          python -m courseauto.ciprove shard --course-root course --template template
+          --chapter "$CHAPTER" --state "$STATE" --total "$TOTAL" --indices "$INDICES" --checks "$CHECKS"
+          --work "$RUNNER_TEMP/shard" --out "out/shard-$KEY.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: res-shard-${{ matrix.key }}
+          path: out
+          retention-days: 3
+      - name: Upload each run's results, graphs and logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: calibration-${{ matrix.chapter }}
-          path: build/calibration/${{ matrix.chapter }}
+          name: work-shard-${{ matrix.key }}
+          path: ${{ runner.temp }}/shard/run*
           if-no-files-found: ignore
+          retention-days: 3
+
+  decide:
+    name: decide
+    needs: [plan, runs]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      shards: ${{ steps.decide.outputs.shards }}
+    env:
+      PYTHONPATH: .ci/automation
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: .ci
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          path: course
+          persist-credentials: false
+      - name: Toolchain versions (Python of the tooling)
+        run: cp .ci/.python-version .python-version
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
+      - name: Download the first runs' results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: res-shard-*
+          merge-multiple: true
+          path: in
+      - name: Sequential stopping rule
+        id: decide
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: >-
+          mkdir -p in out && printf '%s' "$PLAN" > plan.json &&
+          python -m courseauto.ciprove decide --course-root course --plan plan.json --inputs in
+          --out out/decide.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: res-decide
+          path: out
+          retention-days: 3
+
+  more:
+    name: more ${{ matrix.key }}
+    needs: [plan, decide]
+    if: always() && needs.decide.result == 'success' && needs.decide.outputs.shards != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 6    # the org has ~20 concurrent jobs, shared by every author's runs
+      matrix:
+        include: ${{ fromJSON(needs.decide.outputs.shards) }}
+    env:
+      PYTHONPATH: .ci/automation
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: .ci
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          path: course
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.TEMPLATE_REPO || format('{0}/robot-template', github.repository_owner) }}
+          ref: ${{ needs.plan.outputs.template_sha }}
+          path: template
+          persist-credentials: false
+      - name: Toolchain versions (Python of the tooling; the JDK the ref under test builds with)
+        env:
+          JAVA: ${{ needs.plan.outputs.java }}
+        run: cp .ci/.python-version .python-version && echo "$JAVA" > .java-version
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+      - name: Set up Gradle (caches ~/.gradle, wrapper, WPILib and vendor deps)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Hidden-seed runs
+        env:
+          CHAPTER: ${{ matrix.chapter }}
+          STATE: ${{ matrix.state }}
+          TOTAL: ${{ matrix.total }}
+          INDICES: ${{ matrix.indices }}
+          CHECKS: ${{ matrix.checks }}
+          KEY: ${{ matrix.key }}
+        run: >-
+          python -m courseauto.ciprove shard --course-root course --template template
+          --chapter "$CHAPTER" --state "$STATE" --total "$TOTAL" --indices "$INDICES" --checks "$CHECKS"
+          --work "$RUNNER_TEMP/shard" --out "out/shard-$KEY.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: res-shard-${{ matrix.key }}
+          path: out
+          retention-days: 3
+      - name: Upload each run's results, graphs and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: work-shard-${{ matrix.key }}
+          path: ${{ runner.temp }}/shard/run*
+          if-no-files-found: ignore
+          retention-days: 3
+
+  report:
+    name: report
+    needs: [plan, runs, decide, more]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: .ci/automation
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: .ci
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          path: course
+          persist-credentials: false
+      - name: Toolchain versions (Python of the tooling)
+        run: cp .ci/.python-version .python-version
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
+      - name: Download every job's result
+        uses: actions/download-artifact@v4
+        with:
+          pattern: res-*
+          merge-multiple: true
+          path: in
+      - name: Summarize
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          REF: ${{ inputs.ref || github.ref_name }}
+          TEMPLATE_REF: ${{ inputs.template_ref || 'main' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          mkdir -p in && printf '%s' "$PLAN" > plan.json &&
+          python -m courseauto.ciprove aggregate --course-root course --plan plan.json --inputs in
+          --out result --ref "$REF" --template-ref "$TEMPLATE_REF" --run-url "$RUN_URL"
+      - name: Upload the result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: calibration-result
+          path: result
+          if-no-files-found: ignore
+          retention-days: 30

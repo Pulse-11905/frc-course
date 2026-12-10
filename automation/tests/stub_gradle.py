@@ -29,18 +29,19 @@ def main(argv):
     if props.get("baseline"):
         b = Path(props["baseline"])
         rec["baseline_files"] = sorted(p.relative_to(b).as_posix() for p in b.rglob("*.java")) if b.is_dir() else None
-    log = os.environ.get("FAKE_GRADER_LOG")
-    if log:
-        with open(log, "a", encoding="utf-8") as f:
-            f.write(json.dumps(rec) + "\n")
-    if "courseGrade" not in argv:
-        return 0
     src = Path(os.environ.get("FAKE_GRADER_DIR", "."))
     for r in json.loads(os.environ.get("FAKE_GRADER_RULES") or "[]"):
         p = cwd / r["file"]
         if p.exists() and r["contains"] in p.read_text(encoding="utf-8", errors="replace"):
             src = Path(r["dir"])
             break
+    rec["recorded"] = str(src)     # the recording this call copies (which state it graded)
+    log = os.environ.get("FAKE_GRADER_LOG")
+    if log:
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec) + "\n")
+    if "courseGrade" not in argv:
+        return 0
     set_ = props.get("set", "public")
     out = Path(props.get("out", "build/course/results"))
     if not out.is_absolute():

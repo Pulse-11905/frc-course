@@ -224,7 +224,7 @@ python -m courseauto.assemble --upto 1.2 --stage start|reference [--wrong NAME] 
 ```
 DESIGN §3 states. A missing chapter is a clear error naming the missing file.
 
-### `calibrate` (calibrate.yml)
+### `calibrate` (calibrate.yml runs the same analysis sharded: `courseauto.ciprove plan --mode calibrate`, `decide`, `aggregate`)
 ```
 python -m courseauto.calibrate --chapter 1.2 [--runs 100] [--wrong-runs 50] [--stop-after 10]
         [--course-root .] [--template ../template] [--work build/calibrate] [--out FILE]

@@ -9,8 +9,8 @@ exists, one scenario JVM at a time (ORG_GRADLE_PROJECT_parallel=1). Expect 10-30
   worktree of it, the real courseGrade runs with -Pbaseline (the init script builds the baseline
   and GradeMain runs it as "before"), report posts the checklist and commits the graphs;
 - calibrate.yml dispatched for 0.1 with 3 reference runs and 1 run per wrong solution and seed,
-  on the real template: a real calibration.json, and the time per run (printed) to size the
-  nightly 100-run job against its 360-minute timeout.
+  on the real template (plan, runs, decide, report jobs): a real calibration.json, and the time
+  per run (printed).
 """
 
 import json
@@ -79,28 +79,27 @@ class RealGraderWorkflowTest(unittest.TestCase):
         shutil.rmtree(tmp, ignore_errors=True)
 
     def test_calibrate_small(self):
+        from test_e2e_calibrate import _rm, course_checkout, result_of, template_with_stub
         tmp = Path(tempfile.mkdtemp(prefix="e2e-gradle-cal-"))
-        ws = tmp / "course"
-        E.course_copy(ws, full=True)
-
-        def template(dest, w=None):
-            shutil.copytree(REAL_TEMPLATE, dest, ignore=shutil.ignore_patterns(".git", "build", ".gradle", "ctre_sim", "logs"))
+        src = tmp / "course-src"
+        E.course_copy(src, full=True)
+        ws = tmp / "ws"
+        ws.mkdir()
         act = E.Actions(tmp, FakeNetwork(FakeGitHub()), ws, "pulse-test/frc-course", lock=True, secrets={},
-                        checkouts={"pulse-test/robot-template": template})
+                        checkouts={"": course_checkout(src),
+                                   "pulse-test/robot-template": lambda d, w=None: template_with_stub(d, w, stub=False)})
         gradle_env(act)
         t0 = time.time()
-        run = act.workflow("calibrate", "workflow_dispatch", {}, inputs={"chapter": "0.1", "runs": 3, "wrong-runs": 1})
+        inputs = {"chapters": "0.1", "runs": 3, "wrong_runs": 1}
+        run = act.workflow("calibrate", "workflow_dispatch", {"inputs": inputs}, inputs=inputs)
         secs = time.time() - t0
-        job = run.jobs["calibrate"]
-        rep = json.loads((ws / "build/calibration/0.1/calibration.json").read_text(encoding="utf-8"))
+        rep = json.loads(result_of(run)["calibration/0.1/calibration.json"])
         n = 3 + 3 * len(rep["wrong"])
-        print(f"\nreal calibration of 0.1: {n} grader runs in {secs:.0f} s = {secs / n:.0f} s/run; "
-              f"the nightly 100 + 50/wrong would take ~{secs / n * (100 + 50 * len(rep['wrong'])) / 60:.0f} min "
-              "on this machine")
-        self.assertEqual(job.result, "success", job.log()[-4000:])
+        print(f"\nreal calibration of 0.1: {n} grader runs in {secs:.0f} s = {secs / n:.0f} s/run")
+        self.assertEqual(run.jobs["runs"].result, "success", run.jobs["runs"].log()[-4000:])
+        self.assertEqual(run.jobs["report"].result, "success", run.jobs["report"].log()[-4000:])
         self.assertTrue(rep["ok"], json.dumps(rep, indent=1))
-        shutil.rmtree(tmp, ignore_errors=True)
-
+        _rm(tmp)
 
 if __name__ == "__main__":
     unittest.main()

@@ -313,7 +313,8 @@ class Actions:
                 else REAL_COURSE.parent / "gradelock.py"
 
             def wrap(step, argv):
-                if "gradlew" in (step.get("run") or "") or "courseauto.calibrate" in (step.get("run") or ""):
+                run = step.get("run") or ""
+                if "gradlew" in run or "courseauto.calibrate" in run or "courseauto.ciprove shard" in run:
                     return [sys.executable, str(lockpy), "automation", "--", *argv]
                 return argv
             self.ctx.step_wrapper = wrap
