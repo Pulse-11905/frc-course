@@ -23,7 +23,11 @@ import java.util.List;
  *       action a shot does, 12 %). Check 2.5.2-recovery (time back within 1 %).
  *   <li>{@code burst}: the superstructure at SHOOT_LOW, a magazine of three balls (each loaded the
  *       moment the previous one leaves), the operator's Start (the student's {@code Burst}). Checks
- *       2.5.3-gate (worst speed deficit at a shot) and 2.5.4-burst (balls scored).
+ *       2.5.3-gate (worst speed deficit at a shot) and 2.5.4-burst (balls scored). The ball's
+ *       flight has no random spread here ({@code shotNoise(0)}): whether a ball scores depends only
+ *       on the speed it left at, so a ball fed 6 % below speed always falls short and one fed at
+ *       speed always scores (with the world's default 1 % spread, the pain's slow balls scored
+ *       now and then, and the burst check couldn't tell it from the fix).
  * </ul>
  */
 public final class Scenarios implements ChapterScenarios {
@@ -58,7 +62,12 @@ public final class Scenarios implements ChapterScenarios {
         (s, v) -> {
           double settle = v.uniform(3.0, 2.6, 3.4, "burst %.1f s after the low-shot request");
           s.realtime()
-              .world(w -> w.collisions(true).noisySensor(NOISE_STD_M, FLICKER).piecesAvailable(0))
+              .world(
+                  w ->
+                      w.collisions(true)
+                          .noisySensor(NOISE_STD_M, FLICKER)
+                          .piecesAvailable(0)
+                          .shotNoise(0))
               .script(
                   ds -> {
                     startSafe(ds).press(Xbox.LEFT_BUMPER).waitS(settle);
@@ -140,7 +149,12 @@ public final class Scenarios implements ChapterScenarios {
     double worst = 0, at = from;
     for (WorldEvent e : shots) {
       double t = run.toS(e.timeUs());
-      double deficit = 100 * (LOW_RPS - run.truthAt(SHOOTER, t - 0.002)) / LOW_RPS;
+      // The speed the ball left at: the highest truth sample in the 25 ms before the shot event.
+      // In real time the event's timestamp and the truth samples can be a few ms apart, so the
+      // sample just before the event may already show this ball's own dip (seen in 2 of 50
+      // reference runs of the variance gate). A ball fed while the flywheel is still recovering
+      // is below speed over the whole window.
+      double deficit = 100 * (LOW_RPS - run.truth(SHOOTER, t - 0.025, t - 0.002, 0.001).max()) / LOW_RPS;
       if (deficit > worst) {
         worst = deficit;
         at = t;

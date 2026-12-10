@@ -7,7 +7,10 @@
 # checks are re-run once on a fail. The reference is flat (recovery 0.035 s, gate 0 %, 3/3), so the
 # proposals are tighter than useful: the limits sit between the reference and the nearest wrong
 # (recovery: open loop 0.185 s; gate: the pain 6 %, an open-loop shooter with the gate 0.04-0.1 %
-# passes on purpose).
+# passes on purpose). Integration (variance 50, run 48573867313): the burst runs with no shot
+# spread (shotNoise 0), so the pain's slow balls can't score by luck, and the gate reads the
+# highest speed in the 25 ms before each shot (event time and truth can be a few ms apart in real
+# time; 2/50 reference runs read their own ball's dip).
 id: "2.5"
 folder: ch2_5
 title: {en: "Shooter", he: "המשגר"}
