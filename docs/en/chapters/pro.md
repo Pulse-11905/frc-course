@@ -83,8 +83,11 @@ coupling or a busy bus, it can matter more.
        cause, not just the symptom);
     3. every difference left, including "no visible difference", and why a simulation might not
        show one.
-- **Attach it:** drag the image into the proof section of the PR description (this chapter's PR
-  uses the `pro.md` template).
+- **Attach it:** drag the image into the proof section of the PR description. This chapter's PR
+  uses its own template, `.github/PULL_REQUEST_TEMPLATE/pro.md`, which GitHub doesn't fill in by
+  itself: work on a branch named `pro`, and on the "Open a pull request" page add
+  `&template=pro.md` to the end of the address (it ends in `?expand=1&template=pro.md`), or paste
+  that file into the description.
 
 ## What the grader checks {#grader-checks}
 
