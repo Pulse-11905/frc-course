@@ -1,0 +1,1 @@
+class ArmConfig { /* stub */ }

@@ -1,0 +1,111 @@
+# The course robot: the single source of truth for its spec.
+# The world (simulator) loads these values, the template's constants are generated/checked
+# against them, and the docs' "course robot" page is rendered from them. Change a number here
+# and everything follows. Units are SI unless the key says otherwise.
+# Angles: degrees, arm angle measured from horizontal (pointing out of the robot), positive = up.
+schemaVersion: 1
+name: Course Robot
+canBus: rio            # Phoenix sim has one bus, so every CAN ID below is unique
+
+motor:
+  model: Kraken X60
+  freeSpeedRps: 100.0          # rotor, 12 V
+  stallTorqueNm: 7.09
+  stallCurrentA: 366
+  freeCurrentA: 2
+
+robot:
+  massKg: 52.0
+  bumperLengthM: 0.86
+  bumperWidthM: 0.86
+
+drivetrain:
+  type: CTRE swerve
+  modules:                      # drive / steer / CANcoder IDs
+    frontLeft:  {drive: 1,  steer: 2,  cancoder: 3,  xM:  0.28, yM:  0.28}
+    frontRight: {drive: 4,  steer: 5,  cancoder: 6,  xM:  0.28, yM: -0.28}
+    backLeft:   {drive: 7,  steer: 8,  cancoder: 9,  xM: -0.28, yM:  0.28}
+    backRight:  {drive: 10, steer: 11, cancoder: 12, xM: -0.28, yM: -0.28}
+  pigeonId: 13
+  driveGearRatio: 6.75
+  steerGearRatio: 21.428571     # 150/7
+  couplingRatio: 3.571428       # 25/7
+  wheelRadiusM: 0.0508          # true value in the world; 3.3 measures it
+  wheelCoefFriction: 1.2
+  maxSpeedMps: 4.6
+
+arm:                            # the intake arm
+  motorId: 21
+  cancoderId: 22
+  gearRatio: 60.0               # rotor rotations per arm rotation
+  cancoderToArmRatio: 1.0       # CANcoder on the arm axle
+  cancoderMagnetOffsetRot: -0.137   # what Phoenix Tuner would report for this robot
+  lengthM: 0.45                 # pivot to roller
+  massKg: 4.0
+  centerOfMassM: 0.22
+  hardStopMinDeg: -8.0          # deployed, resting on the bumper stop
+  hardStopMaxDeg: 112.0         # stowed, past vertical
+  deployedDeg: -5.0
+  stowedDeg: 105.0
+  frictionNm: 0.6               # true values; 1.5 and 1.7 fit them
+  viscousNmPerRadPerSec: 0.15
+  roller:
+    motorId: 23
+    gearRatio: 3.0
+
+elevator:
+  leaderId: 31
+  followerId: 32                # opposed: follows the leader in the opposite direction
+  gearRatio: 9.0                # rotor rotations per drum rotation
+  drumRadiusM: 0.0225
+  carriageMassKg: 7.5           # includes the shooter
+  hardStopMinM: 0.0
+  hardStopMaxM: 0.66
+  softLimitMinM: 0.01
+  softLimitMaxM: 0.63
+  frictionN: 12.0
+
+indexer:
+  motorId: 41
+  gearRatio: 4.0
+  sensor:
+    type: CANrange
+    id: 42
+    pieceDistanceM: 0.10        # closer than this = piece present
+
+shooter:
+  leaderId: 51
+  followerId: 52                # opposed
+  gearRatio: 1.0
+  flywheelMoiKgM2: 0.0032
+  exitAngleDeg: 55.0
+  wheelRadiusM: 0.0508
+  frictionNm: 0.05
+  shotEnergyLossFraction: 0.12  # RPM drop when a ball passes through
+
+superstructure:
+  # the built-in conflict: the elevator may not go below this height unless the arm is deployed
+  elevatorMinHeightWithArmStowedM: 0.25
+  armDeployedBelowDeg: 30.0
+  shots:
+    low:  {elevatorM: 0.20, rpm: 3200}   # needs the arm deployed (it's below 0.25 m)
+    high: {elevatorM: 0.60, rpm: 4200}
+
+leds:
+  candleId: 61
+  count: 40
+
+vision:
+  coprocessor: PhotonVision
+  cameras:
+    front: {name: front, xM: 0.25, yM: 0.0, zM: 0.30, rollDeg: 0, pitchDeg: -20, yawDeg: 0,
+            fovDeg: 70, widthPx: 1280, heightPx: 800, fps: 30, latencyMs: 35}
+    back:  {name: back, xM: -0.25, yM: 0.0, zM: 0.30, rollDeg: 0, pitchDeg: -20, yawDeg: 180,
+            fovDeg: 70, widthPx: 1280, heightPx: 800, fps: 30, latencyMs: 35}
+
+field:                          # the course field: a carpet area, not any season's game
+  lengthM: 8.0
+  widthM: 6.0
+  pickupZone: {xM: 6.5, yM: 1.0, widthM: 1.5, heightM: 1.5}
+  goal: {xM: 0.0, yM: 3.0, lowHeightM: 1.2, highHeightM: 2.1}
+  aprilTags: course-field-tags.json   # 8 printed tags, poses in the world resources

@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "chapter": "1.2", "set": "public", "graderVersion": "1.2.0", "commit": "fff0000000000000000000000000000000000000",
+  "build": {"ok": false, "message": "src/main/java/frc/robot/subsystems/arm/ArmControl.java:12: error: ';' expected\n    double kG = 0.3\n                   ^\n1 error"},
+  "contract": {"allowedFilesViolations": [], "proFeatures": []},
+  "checks": [],
+  "regression": null,
+  "durationSec": 41.0
+}

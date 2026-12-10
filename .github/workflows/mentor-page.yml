@@ -1,0 +1,75 @@
+# The mentor page, hourly (plan 00 §5, plan 12 §6), and the weekly summary issue (Mondays).
+#
+# Writes site/mentor/index.html with courseauto.mentor_page (which also runs the similarity check),
+# then publishes only that path to the `gh-pages` branch, under /mentor/. docs.yml publishes the
+# rest of the site to the same branch and leaves /mentor/ alone. Pages source: gh-pages, root.
+name: mentor-page
+
+on:
+  schedule:
+    - cron: "17 * * * *"     # hourly
+    - cron: "0 6 * * 1"      # Monday 06:00 UTC: page + weekly summary issue
+  workflow_dispatch:
+    inputs:
+      weekly:
+        description: also open the weekly summary issue
+        type: boolean
+        default: false
+
+permissions:
+  contents: write     # push to gh-pages
+  issues: write       # weekly summary issue
+
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+
+jobs:
+  mentor-page:
+    name: mentor-page
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONPATH: automation
+      COURSE_BOT_TOKEN: ${{ secrets.COURSE_BOT_TOKEN }}
+      GITHUB_TOKEN: ${{ github.token }}
+      MENTOR_PAGE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/mentor/
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
+
+      - name: Build the mentor page
+        env:
+          WEEKLY: ${{ github.event.schedule == '0 6 * * 1' || inputs.weekly == true }}
+        run: |
+          ARGS=()
+          if [ "$WEEKLY" = "true" ]; then ARGS+=(--weekly); fi
+          python -m courseauto.mentor_page --course-root . --out site/mentor/index.html "${ARGS[@]}"
+
+      - name: Publish to gh-pages under /mentor/
+        run: |
+          set -euo pipefail
+          PAGES="$RUNNER_TEMP/pages"
+          REMOTE="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          rm -rf "$PAGES"
+          if git ls-remote --exit-code --heads "$REMOTE" gh-pages >/dev/null 2>&1; then
+            git clone --quiet --depth 1 --branch gh-pages "$REMOTE" "$PAGES"
+          else
+            mkdir -p "$PAGES"
+          fi
+          mkdir -p "$PAGES/mentor"
+          cp site/mentor/index.html "$PAGES/mentor/index.html"
+          touch "$PAGES/.nojekyll"
+          cd "$PAGES"
+          rm -rf .git
+          git init --quiet -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit --quiet -m "Publish site (mentor page update)"
+          git push --quiet --force "$REMOTE" gh-pages

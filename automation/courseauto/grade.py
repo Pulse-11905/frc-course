@@ -1,0 +1,326 @@
+"""Grade-job orchestration, used by ``.github/workflows/grade.yml``.
+
+    python -m courseauto.grade prepare --course-root .course --student-root .
+        -> step outputs: chapter, folder, run_hidden, event_failure, language, pr
+    python -m courseauto.grade report --course-root .course --student-root . \
+        --public build/course/public [--hidden build/course/hidden] \
+        [--public-log gradle-public.log] [--hidden-log gradle-hidden.log]
+        -> merges results + PR checks, updates state, commits graphs/logs to the orphan
+           ``grader-assets`` branch, upserts the checklist comment, pings the mentor on
+           ``unsure``; exit 1 on any blocking ✗ (never on ``unsure``).
+
+Env: GITHUB_TOKEN (student repo: comments, grader-assets), COURSE_BOT_TOKEN (optional: unsure
+alerts on the course repo), GITHUB_REPOSITORY, GITHUB_EVENT_PATH, GITHUB_RUN_ID,
+COURSE_REPO (owner/name of the course repo), COURSE_DOCS_URL (docs site base).
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+from pathlib import Path
+from typing import Any
+
+from . import checklist, prchecks, results, state as st
+from .chapters import Course, normalize_id
+from .common import (docs_base_from_env, CourseError, append_step_summary, code, iso, load_course_yml, load_event, load_yaml,
+                     norm_lang, parse_time, run_cli, set_output, utcnow)
+from .gh import GitHub
+
+ASSETS_BRANCH = "grader-assets"
+PROGRESS_FILE = ".github/course-progress.yml"
+UNSURE_LABEL = "grader-unsure"
+MAX_ASSET_BYTES = 20_000_000
+
+_BRANCH_PATTERNS = [
+    (re.compile(r"(?:^|[/_\-])ch(\d)_(\d)(?:$|[/_\-])", re.I), lambda m: f"{m.group(1)}.{m.group(2)}"),
+    (re.compile(r"(?:^|[/_\-])(\d)\.(\d)(?:$|[/_\-])"), lambda m: f"{m.group(1)}.{m.group(2)}"),
+    (re.compile(r"(?:^|[/_\-])m([1-4])(?:$|[/_\-])", re.I), lambda m: f"M{m.group(1)}"),
+    (re.compile(r"(?:^|[/_\-])robot[-_]prep(?:$|[/_\-])", re.I), lambda m: "robot-prep"),
+    (re.compile(r"(?:^|[/_\-])pro(?:$|[/_\-])", re.I), lambda m: "pro"),
+]
+
+
+# ------------------------------------------------------------------ chapter detection
+
+def detect_chapter(course: Course, body: str | None, branch: str | None,
+                   progress: dict | None) -> str:
+    """PR body marker > branch name > the lowest unlocked, unmerged core chapter."""
+    cid = prchecks.chapter_from_body(body)
+    if cid and course.has(cid):
+        return normalize_id(cid)
+    for pat, fn in _BRANCH_PATTERNS:
+        m = pat.search(branch or "")
+        if m and course.has(fn(m)):
+            return normalize_id(fn(m))
+    progress = progress or {}
+    merged = {str(x) for x in progress.get("merged") or []}
+    unlocked = [str(x) for x in progress.get("unlocked") or [course.first()]]
+    for cid in course.core_ids():
+        if cid in unlocked and cid not in merged:
+            return cid
+    return course.first()
+
+
+def read_progress(student_root: str | os.PathLike) -> dict:
+    p = Path(student_root) / PROGRESS_FILE
+    return (load_yaml(p) or {}) if p.exists() else {}
+
+
+# ------------------------------------------------------------------ assets (graphs + logs)
+
+def asset_prefix(pr: int, run: Any) -> str:
+    return f"{pr}/{run}"
+
+
+def raw_url(repo: str, path: str) -> str:
+    return f"https://raw.githubusercontent.com/{repo}/{ASSETS_BRANCH}/{path}"
+
+
+def download_url(repo: str, path: str) -> str:
+    return f"https://github.com/{repo}/raw/{ASSETS_BRANCH}/{path}"
+
+
+def collect_assets(view: dict, dirs: dict[str, str | None], repo: str, prefix: str) -> dict[str, bytes]:
+    """Read graph PNGs (every check) and logs (failing/unsure/error checks only) from the result
+    dirs, set ``graphUrl``/``logUrl`` on each check, and return the files to commit."""
+    files: dict[str, bytes] = {}
+    for c in view.get("checks", []):
+        base = dirs.get(c.get("set") or "public") or dirs.get("public")
+        if not base:
+            continue
+        for key, url_key, want in (("graph", "graphUrl", True),
+                                   ("log", "logUrl", c.get("status") in ("fail", "error", "unsure"))):
+            rel = c.get(key)
+            if not rel or not want:
+                continue
+            src = Path(base) / rel
+            if not src.is_file() or src.stat().st_size > MAX_ASSET_BYTES:
+                continue
+            dest = f"{prefix}/{c.get('set') or 'public'}/{rel}".replace("\\", "/")
+            files[dest] = src.read_bytes()
+            c[url_key] = raw_url(repo, dest) if key == "graph" else download_url(repo, dest)
+    return files
+
+
+# ------------------------------------------------------------------ mentor alert on "unsure"
+
+def notify_unsure(bot: GitHub, course_repo: str, mentor: str | None, repo: str, pr: int,
+                  check_ids: list[str], view: dict) -> None:
+    """One issue per (repo, PR) on the course repo, labelled grader-unsure, mentioning the mentor.
+    Later unsure checks on the same PR become comments on that issue."""
+    title = f"Grader unsure: {repo}#{pr}"
+    bot.ensure_label(course_repo, UNSURE_LABEL, "fbca04", "the grader couldn't tell (flaky real-time check)")
+    lines = []
+    for c in view.get("checks", []):
+        if c["id"] in check_ids:
+            runs = ", ".join(str(r) for r in c.get("runs") or [c.get("value")])
+            lines.append(f"- `{c['id']}` runs {runs} (limit {c.get('comparator')} {c.get('limit')}), "
+                         f"seed {c.get('seed')}, commit `{(view.get('commit') or '')[:7]}`")
+    body = (f"{'@' + mentor + ' ' if mentor else ''}The grader was unsure on "
+            f"https://github.com/{repo}/pull/{pr}:\n\n" + "\n".join(lines) +
+            "\n\nThe student isn't blocked by these. If one keeps flaking, recalibrate its limit.")
+    existing = None
+    for issue in bot.paginate(f"/repos/{course_repo}/issues", {"state": "open", "labels": UNSURE_LABEL}):
+        if issue.get("title") == title:
+            existing = issue
+            break
+    if existing:
+        bot.comment(course_repo, existing["number"], body)
+    else:
+        bot.post(f"/repos/{course_repo}/issues", {"title": title, "body": body, "labels": [UNSURE_LABEL]})
+
+
+# ------------------------------------------------------------------ prepare
+
+def cmd_prepare(args) -> int:
+    event = load_event(args.event)
+    pr = event.get("pull_request") or {}
+    course = Course(args.course_root)
+    progress = read_progress(args.student_root)
+    cid = args.chapter or detect_chapter(course, pr.get("body"), (pr.get("head") or {}).get("ref"), progress)
+    ch = course.chapter(cid)
+    cfg = load_course_yml(Path(args.student_root) / "course.yml")
+    event_failure = ""
+    run_hidden = bool(pr) and not pr.get("draft", False)
+    number = pr.get("number")
+    repo = os.environ.get("GITHUB_REPOSITORY")
+    if number and repo and os.environ.get("GITHUB_TOKEN"):
+        gh = GitHub(os.environ["GITHUB_TOKEN"])
+        c = gh.find_comment(repo, number, st.CHECKLIST_MARKER)
+        state = st.load(c.get("body") if c else None, cid)
+        ev = state.get("event") or {}
+        if ev.get("failure") and not ev.get("passedAt"):
+            event_failure = ev["failure"]
+    set_output("chapter", cid)
+    set_output("folder", ch.folder)
+    set_output("exists", "true" if ch.exists else "false")
+    set_output("run_hidden", "true" if run_hidden else "false")
+    set_output("event_failure", event_failure)
+    set_output("language", cfg["language"])
+    set_output("pr", str(number or ""))
+    set_output("pr_only", "true" if event.get("action") == "edited" else "false")
+    return 0
+
+
+# ------------------------------------------------------------------ report
+
+def build_view(course: Course, chapter_id: str, public_dir: str | None, hidden_dir: str | None,
+               public_log: str | None = None, hidden_log: str | None = None,
+               commit: str | None = None) -> dict:
+    pub = results.load_or_build_failure(public_dir, chapter_id, "public", public_log, commit) if public_dir else None
+    hid = None
+    if hidden_dir and (Path(hidden_dir).exists() or (hidden_log and os.path.exists(hidden_log))):
+        hid = results.load_or_build_failure(hidden_dir, chapter_id, "hidden", hidden_log, commit)
+    view = results.merge(pub, hid)
+    view["chapter"] = view.get("chapter") or chapter_id
+    if commit and not view.get("commit"):
+        view["commit"] = commit
+    return view
+
+
+def view_from_state(state: dict, chapter_id: str, commit: str | None) -> dict:
+    """PR-description edits (ticking boxes, writing the proof) re-check only the PR side: reuse the
+    last grader results kept in the state instead of re-running Gradle."""
+    last = dict(state.get("view") or {})
+    if not last:
+        raise CourseError("no earlier grader run on this PR to reuse")
+    view = {k: v for k, v in last.items() if k not in ("prChecks", "push")}
+    view["checks"] = [dict(c) for c in last.get("checks", [])]
+    view["contract"] = {k: list(v) for k, v in (last.get("graderContract") or last.get("contract") or {}).items()}
+    view["chapter"] = view.get("chapter") or chapter_id
+    if last.get("commit") and commit and last["commit"] != commit:
+        raise CourseError("the last grader run is for another commit")
+    return view
+
+
+def report(gh: GitHub, *, repo: str, pr_number: int, course: Course, chapter_id: str, lang: str,
+           view: dict, dirs: dict, pr: dict, files: list, commits: list, run_id: Any,
+           at: str, docs_base: str | None = None, bot: GitHub | None = None,
+           course_repo: str | None = None, mentor: str | None = None,
+           bot_logins: tuple = (), commit_assets: bool = True) -> tuple[str, bool, dict]:
+    """Everything after the grader ran. Returns (comment body, job_failed, state)."""
+    from . import event as event_mod
+
+    chapter = course.chapter(chapter_id)
+    entries, outside = prchecks.run_all(chapter, pr.get("body") or "", files, commits,
+                                        view.get("checks", []), bot_logins)
+    view["prChecks"] = entries
+    con = view.setdefault("contract", {"allowedFilesViolations": [], "proFeatures": []})
+    view["graderContract"] = {k: list(v or []) for k, v in con.items()}
+    for p in outside:
+        if p not in con.setdefault("allowedFilesViolations", []):
+            con["allowedFilesViolations"].append(p)
+
+    existing = gh.find_comment(repo, pr_number, st.CHECKLIST_MARKER)
+    state = st.load(existing.get("body") if existing else None, chapter_id)
+    state["chapter"] = chapter_id
+
+    ev_entry = event_mod.evaluate(state, view, chapter, push_time=at)
+    if ev_entry:
+        view["prChecks"].append(ev_entry)
+
+    sha = view.get("commit") or (pr.get("head") or {}).get("sha") or ""
+    if commit_assets:
+        try:
+            files_ = collect_assets(view, dirs, repo, asset_prefix(pr_number, run_id))
+            if files_:
+                gh.commit_files(repo, ASSETS_BRANCH, files_, f"Grader assets for #{pr_number} run {run_id}",
+                                orphan_if_missing=True, skip_if_unchanged=False)
+        except CourseError as e:  # graphs are nice to have; never fail the run over them
+            print(f"warning: could not commit grader assets: {e}")
+            for c in view.get("checks", []):
+                c.pop("graphUrl", None)
+                c.pop("logUrl", None)
+
+    st.record_run(state, view, sha, at, run_id)
+    view["push"] = st.pushes(state)
+    state["view"] = st.compact_view(view)
+
+    unsure = [i for i in results.unsure_ids(view) if i not in state.get("unsureNotified", [])]
+    if unsure and bot and course_repo:
+        try:
+            notify_unsure(bot, course_repo, mentor, repo, pr_number, unsure, view)
+            state.setdefault("unsureNotified", []).extend(unsure)
+        except CourseError as e:
+            print(f"warning: could not alert the mentor: {e}")
+
+    body = checklist.render(view, state, chapter, lang, docs_base)
+    gh.upsert_comment(repo, pr_number, st.CHECKLIST_MARKER, body, existing)
+    return body, results.job_failed(view), state
+
+
+def cmd_report(args) -> int:
+    event = load_event(args.event)
+    pr = event.get("pull_request") or {}
+    repo = os.environ.get("GITHUB_REPOSITORY") or args.repo
+    if not pr or not repo:
+        raise CourseError("report needs a pull_request event and GITHUB_REPOSITORY")
+    number = pr["number"]
+    gh = GitHub.from_env("GITHUB_TOKEN")
+    fresh = gh.get(f"/repos/{repo}/pulls/{number}")
+    course = Course(args.course_root)
+    cid = args.chapter or detect_chapter(course, fresh.get("body"), (fresh.get("head") or {}).get("ref"),
+                                         read_progress(args.student_root))
+    lang = load_course_yml(Path(args.student_root) / "course.yml")["language"]
+    commit = (fresh.get("head") or {}).get("sha")
+    if args.from_state:
+        if event.get("action") == "edited" and "body" not in (event.get("changes") or {}):
+            print("PR edit didn't touch the description; nothing to re-check")
+            return 0
+        c = gh.find_comment(repo, number, st.CHECKLIST_MARKER)
+        try:
+            view = view_from_state(st.load(c.get("body") if c else None, cid), cid, commit)
+        except CourseError as e:
+            # The full grader run for this commit is still going; it will post the real result.
+            print(f"description re-check skipped: {e}")
+            return 0
+    else:
+        view = build_view(course, cid, args.public, args.hidden, args.public_log, args.hidden_log, commit)
+    files = gh.paginate(f"/repos/{repo}/pulls/{number}/files")
+    commits = gh.paginate(f"/repos/{repo}/pulls/{number}/commits")
+    roster = _roster(args.course_root)
+    bot = GitHub(os.environ["COURSE_BOT_TOKEN"]) if os.environ.get("COURSE_BOT_TOKEN") else None
+    pushed_at = fresh.get("updated_at") or iso(utcnow())
+    body, failed, _ = report(
+        gh, repo=repo, pr_number=number, course=course, chapter_id=cid, lang=norm_lang(lang), view=view,
+        dirs={"public": args.public, "hidden": args.hidden}, pr=fresh, files=files, commits=commits,
+        run_id=os.environ.get("GITHUB_RUN_ID", "local"), at=pushed_at,
+        docs_base=docs_base_from_env(), bot=bot,
+        course_repo=os.environ.get("COURSE_REPO"), mentor=roster.get("mentor"),
+        bot_logins=tuple(x for x in [roster.get("bot")] if x), commit_assets=not args.from_state)
+    append_step_summary(body)
+    if failed:
+        print("Grade: at least one ✗ (see the checklist comment on the PR).")
+    return 1 if failed else 0
+
+
+def _roster(course_root: str) -> dict:
+    p = Path(course_root) / "roster.yml"
+    return (load_yaml(p) or {}) if p.exists() else {}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="courseauto.grade", description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("prepare", "report"):
+        p = sub.add_parser(name)
+        p.add_argument("--course-root", default=".course")
+        p.add_argument("--student-root", default=".")
+        p.add_argument("--event", default=None, help="event JSON (default $GITHUB_EVENT_PATH)")
+        p.add_argument("--chapter", default=None, help="override chapter detection")
+        if name == "report":
+            p.add_argument("--repo", default=None)
+            p.add_argument("--public", default=None)
+            p.add_argument("--hidden", default=None)
+            p.add_argument("--public-log", default=None)
+            p.add_argument("--hidden-log", default=None)
+            p.add_argument("--from-state", action="store_true",
+                           help="PR description edited: re-run only the PR checks, reuse the last grader results")
+    args = ap.parse_args(argv)
+    return cmd_prepare(args) if args.cmd == "prepare" else cmd_report(args)
+
+
+if __name__ == "__main__":
+    run_cli(main)

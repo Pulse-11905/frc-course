@@ -1,0 +1,1 @@
+class Arm { /* control stub */ }

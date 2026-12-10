@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "chapter": "1.2", "set": "public", "graderVersion": "1.2.0", "commit": "abc1234def5678900000000000000000000000000",
+  "build": {"ok": true, "message": null},
+  "contract": {"allowedFilesViolations": [], "proFeatures": []},
+  "checks": [
+    {"id": "1.2.2-hold", "task": 2, "kind": "realtime",
+     "status": "pass", "value": 0.31, "limit": 1.0, "comparator": "<=", "unit": "deg",
+     "scenario": "hold45", "seed": 1, "variation": null,
+     "runs": [0.31],
+     "graph": "graphs/1.2.2-hold.png", "log": "logs/hold45-s1.wpilog",
+     "pattern": null, "window": null, "simTime": null, "stackTrace": null},
+    {"id": "1.2.3-smooth", "task": 3, "kind": "realtime",
+     "status": "fail", "value": 6.1, "limit": 3.0, "comparator": "<=", "unit": "deg",
+     "scenario": "deploy", "seed": 1, "variation": null,
+     "runs": [6.1, 5.9],
+     "graph": "graphs/1.2.3-smooth.png", "log": "logs/deploy-s1.wpilog",
+     "pattern": null, "window": [2.0, 4.0], "simTime": null, "stackTrace": null},
+    {"id": "1.2.3-cmd", "task": 3, "kind": "stepped",
+     "status": "pass", "value": 1, "limit": 1, "comparator": "<=", "unit": "calls",
+     "scenario": "cmdcount", "seed": 1, "variation": null,
+     "runs": [1],
+     "graph": null, "log": null,
+     "pattern": null, "window": null, "simTime": null, "stackTrace": null}
+  ],
+  "regression": null,
+  "durationSec": 312.4
+}

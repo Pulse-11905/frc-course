@@ -1,0 +1,64 @@
+# Reusable: AI advice (plan 09 §4-5), never blocking.
+# Called from each student repo's .github/workflows/next-chapter.yml (template).
+#
+# - proof: on merge, and when the proof section of a merged PR labelled `revise` or
+#   `revise-suggested` is edited -> advice comment + `revise-suggested` label if a rubric answer is "no";
+# - peer: on a submitted review -> flags reviews with < 2 line-tied comments, plus advice.
+# Sends only the proof text, its graph images and the chapter rubric (no names, no repo names).
+# Without ANTHROPIC_API_KEY the AI part is skipped with a note (the line-comment count still runs).
+name: review
+
+on:
+  workflow_call:
+    inputs:
+      course-repo:
+        type: string
+        required: true
+      course-ref:
+        type: string
+        required: false
+        default: v1
+    secrets:
+      ANTHROPIC_API_KEY:
+        description: Claude API key (org secret, with a monthly spend cap in the Claude Console)
+        required: false
+
+jobs:
+  review:
+    name: review
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    env:
+      PYTHONPATH: .course/automation
+      GITHUB_TOKEN: ${{ github.token }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - name: Check out the student's main
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Check out the course repo at the pinned ref
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.course-repo }}
+          ref: ${{ inputs.course-ref }}
+          path: .course
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
+
+      - name: Advice on the proof
+        if: github.event_name == 'pull_request'
+        run: python -m courseauto.review proof --course-root .course --student-root .
+
+      - name: Advice on the peer review
+        if: github.event_name == 'pull_request_review'
+        run: python -m courseauto.review peer --course-root .course --student-root .

@@ -1,0 +1,69 @@
+id: "1.2"
+folder: ch1_2
+title: {en: Control on the motor, he: "בקרה על המנוע"}
+hours: 2
+phase: 1
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/subsystems/arm/**
+proofKeys: [Arm/PositionDegrees, World/Arm/AngleDegrees]
+baselineGraphs: true
+tasks:
+  - n: 1
+    title: {en: The stall, he: "העצירה"}
+    pain: true
+    painCheckboxes:
+      - {id: sags, en: "the arm sags during the stall", he: "הזרוע שוקעת בזמן העצירה", required: true}
+      - {id: bounces, en: "it bounces after the stall", he: "היא קופצת אחרי העצירה", required: true}
+      - {id: other, en: "something else", he: "משהו אחר"}
+  - {n: 2, title: {en: Hold on the motor, he: "החזקה על המנוע"}}
+  - {n: 3, title: {en: Smooth moves, he: "תנועות חלקות"}}
+  - {n: 4, title: {en: Proof, he: "הוכחה"}}
+checks:
+  - id: "1.2.2-hold"
+    task: 2
+    kind: realtime
+    scenario: hold45
+    title: {en: "Holds 45°", he: "מחזיק 45°"}
+    unit: deg
+    comparator: "<="
+    limit: 1.0
+    hidden: true
+    graph: {keys: [Arm/PositionDegrees, World/Arm/AngleDegrees]}
+    whereToLook: {en: "`Arm/PositionDegrees` vs `World/Arm/AngleDegrees` during the stall.", he: "`Arm/PositionDegrees` מול `World/Arm/AngleDegrees` בזמן העצירה."}
+    hints:
+      - {en: "When the main loop stalls, who is still controlling the arm?", he: "כשהלולאה הראשית נתקעת, מי עדיין שולט בזרוע?"}
+      - {en: "The Talon can hold a position by itself. What does it need to be told?", he: "ה־Talon יכול להחזיק מיקום לבד. מה צריך להגיד לו?"}
+      - {en: "Read the position control section.", he: "קראו את החלק על בקרת מיקום.", link: "chapters/ch1_2.md#position-control"}
+    patterns:
+      missing-kg: {en: "This looks like the arm isn't compensating for gravity.", he: "זה נראה כאילו הזרוע לא מפצה על כוח המשיכה."}
+  - id: "1.2.3-smooth"
+    task: 3
+    kind: realtime
+    scenario: deploy
+    title: {en: Smooth moves, he: "תנועות חלקות"}
+    unit: deg
+    comparator: "<="
+    limit: 3.0
+    hidden: true
+    whereToLook: {en: "`Arm/PositionDegrees` vs `Arm/SetpointDegrees` on the deploy move.", he: "`Arm/PositionDegrees` מול `Arm/SetpointDegrees` בתנועת הפריסה."}
+    hints:
+      - {en: "When the arm arrives at the target, how fast is it still moving?", he: "כשהזרוע מגיעה ליעד, כמה מהר היא עדיין נעה?"}
+      - {en: "Motion Magic plans the move. Which of its limits sets how hard the arm brakes?", he: "Motion Magic מתכנן את התנועה. איזו מהמגבלות שלו קובעת כמה חזק הזרוע בולמת?"}
+      - {en: "Read the Motion Magic section.", he: "קראו את החלק על Motion Magic.", link: "chapters/ch1_2.md#motion-magic"}
+  - id: "1.2.3-cmd"
+    task: 3
+    kind: stepped
+    scenario: cmdcount
+    title: {en: One request per move, he: "בקשה אחת לכל תנועה"}
+    unit: calls
+    comparator: "<="
+    limit: 1
+proof:
+  needsGraph: true
+  rubric: {en: "1. Does the graph show measured vs true angle during the stall? 2. Does the text say why the motor-controlled arm holds? 3. Is any difference left unexplained?", he: "1. האם הגרף מראה זווית נמדדת מול אמיתית? 2. האם הטקסט אומר למה הזרוע מחזיקה? 3. האם נשאר הבדל לא מוסבר?"}
+summary: {en: "Your arm holds through a 100 ms loop stall because the Talon runs the control.", he: "הזרוע שלכם מחזיקה גם בעצירה של 100ms כי ה־Talon מריץ את הבקרה."}
+reviewChecklist:
+  - {en: "Are units in names or types?", he: "האם היחידות מופיעות בשמות או בטיפוסים?"}
+  - {en: "Is anything left commented out?", he: "האם נשאר קוד בהערה?"}
+calibration: {seeds: [11, 22]}

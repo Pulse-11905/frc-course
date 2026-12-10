@@ -1,0 +1,6 @@
+site/
+build/
+.gradle/
+__pycache__/
+*.pyc
+.venv/

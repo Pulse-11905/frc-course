@@ -1,0 +1,13 @@
+id: "0.1"
+folder: ch0_1
+title: {en: First PR, he: "ה־PR הראשון"}
+hours: 2
+phase: 0
+milestone: false
+allowedFiles: [src/main/java/frc/robot/subsystems/indexer/**]
+tasks:
+  - {n: 1, title: {en: Indexer roller, he: "גלגלת המזין"}}
+checks:
+  - {id: "0.1.1-runs", task: 1, kind: stepped, scenario: roller, title: {en: Roller runs, he: "הגלגלת מסתובבת"}, unit: rps, comparator: ">=", limit: 10.0}
+proof: {needsGraph: false, rubric: {en: "Does the PR contain only the roller change?", he: "האם ה־PR מכיל רק את שינוי הגלגלת?"}}
+summary: {en: "You made your first clean PR.", he: "יצרתם את ה־PR הנקי הראשון שלכם."}

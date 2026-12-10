@@ -1,0 +1,237 @@
+"""Calibrate a chapter's checks (plan 08 §6, §12; DESIGN §8 items 2-3).
+
+For one chapter: assemble the reference and each planted wrong solution, run the grader's hidden
+set N times spread across the hidden seeds, then:
+- the reference must pass every check on every run;
+- each wrong solution must fail every check its ``WRONG.yml`` names, on every run;
+- stepped checks must give identical values per seed (determinism);
+- for each numeric check: propose a limit = reference extreme + margin (wider than the measured
+  spread). For real-time checks the limit must separate *all* reference runs from *all* wrong
+  runs; overlap is a calibration failure (plan 14's fallback: grade it against a stepped model).
+Writes ``chapters/<folder>/calibration.json``.
+
+    python -m courseauto.calibrate --chapter 1.2 [--runs 100] [--wrong-runs 50] [--work build/calib]
+
+chapter.yml extension read here (optional)::
+
+    calibration: {seeds: [101, 202, 303, 404, 505]}
+
+The grader is run as a subprocess (``gradlew -I <course>/gradle/course-init.gradle courseGrade
+-Pchapter=<id> -Pset=hidden -Pseed=<seed> -Pout=<dir>``); tests inject a fake runner.
+"""
+
+from __future__ import annotations
+
+import argparse
+import math
+import os
+import statistics
+import subprocess
+import sys
+from pathlib import Path
+from typing import Callable
+
+from . import assemble, results
+from .chapters import Course
+from .common import DEFAULT_TEMPLATE_ROOT, CourseError, iso, run_cli, utcnow, write_json
+
+DEFAULT_SEEDS = [1001, 1002, 1003, 1004, 1005]
+MARGIN_SPREAD = 0.5     # margin >= half the reference spread
+MARGIN_REL = 0.10       # ... and >= 10% of the reference extreme
+MARGIN_ABS = 1e-6
+
+Runner = Callable[[Path, str, str, "int | None", Path], dict]
+
+
+def gradle_runner(course_root: Path) -> Runner:
+    init = (course_root / "gradle" / "course-init.gradle").resolve()
+
+    def run(repo: Path, chapter: str, set_: str, seed: int | None, out: Path) -> dict:
+        exe = "gradlew.bat" if os.name == "nt" else "./gradlew"
+        cmd = [exe, "-I", str(init), "courseGrade", f"-Pchapter={chapter}", f"-Pset={set_}", f"-Pout={out}"]
+        if seed is not None:
+            cmd.append(f"-Pseed={seed}")
+        out.mkdir(parents=True, exist_ok=True)
+        log = out / "gradle.log"
+        with open(log, "w", encoding="utf-8") as f:
+            subprocess.run(cmd, cwd=repo, stdout=f, stderr=subprocess.STDOUT, check=False)
+        return results.load_or_build_failure(out, chapter, set_, str(log))
+    return run
+
+
+def _sig(x: float) -> float:
+    if x == 0 or not math.isfinite(x):
+        return x
+    return round(x, -int(math.floor(math.log10(abs(x)))) + 2)
+
+
+def propose_limit(comparator: str, ref: list[float], wrong: list[float]) -> tuple[float | None, list[str]]:
+    """Pure decision. ``wrong``: values from wrong solutions that are expected to fail this check."""
+    notes: list[str] = []
+    if not ref or comparator not in ("<=", "<", ">=", ">"):
+        return None, notes
+    upper = comparator in ("<=", "<")
+    edge = max(ref) if upper else min(ref)
+    spread = max(ref) - min(ref)
+    margin = max(MARGIN_SPREAD * spread, MARGIN_REL * abs(edge), MARGIN_ABS)
+    proposed = edge + margin if upper else edge - margin
+    if wrong:
+        w_edge = min(wrong) if upper else max(wrong)
+        overlap = (w_edge <= edge) if upper else (w_edge >= edge)
+        if overlap:
+            notes.append(f"overlap: reference {'max' if upper else 'min'} {edge:g} vs wrong "
+                         f"{'min' if upper else 'max'} {w_edge:g}")
+            return None, notes
+        crosses = (proposed >= w_edge) if upper else (proposed <= w_edge)
+        if crosses:
+            proposed = (edge + w_edge) / 2.0
+            notes.append(f"margin squeezed to the midpoint between reference and wrong ({proposed:g})")
+    return _sig(proposed), notes
+
+
+def _stats(vals: list[float]) -> dict:
+    if not vals:
+        return {"n": 0}
+    return {"n": len(vals), "min": min(vals), "max": max(vals), "mean": statistics.fmean(vals),
+            "std": statistics.pstdev(vals) if len(vals) > 1 else 0.0}
+
+
+def analyze(chapter, ref_runs: list[dict], wrong_runs: dict[str, list[dict]], wrong_fails: dict[str, list[str]]) -> dict:
+    """Pure: turn grader results into the calibration report."""
+    meta = {c["id"]: c for c in chapter.checks}
+    ids = list(meta) or sorted({c["id"] for r in ref_runs for c in r.get("checks", [])})
+    report = {"chapter": chapter.id, "checks": {}, "wrong": {}, "ok": True}
+    # index values
+    def collect(runs):
+        by: dict[str, list[tuple]] = {}
+        for r in runs:
+            build_ok = (r.get("build") or {}).get("ok", True)
+            for c in r.get("checks", []):
+                by.setdefault(c["id"], []).append((c.get("status"), c.get("value"), c.get("seed"), build_ok))
+        return by
+    ref = collect(ref_runs)
+    wro = {n: collect(rs) for n, rs in wrong_runs.items()}
+    for r in ref_runs:
+        if not (r.get("build") or {}).get("ok", True):
+            report["ok"] = False
+            report.setdefault("problems", []).append("reference build failed: " + str((r.get("build") or {}).get("message"))[:300])
+            break
+    for cid in ids:
+        m = meta.get(cid, {})
+        kind = m.get("kind")
+        comp = m.get("comparator")
+        probs: list[str] = []
+        rv = ref.get(cid, [])
+        if not rv:
+            probs.append("no reference runs reported this check")
+        bad = [s for s, *_ in rv if s != "pass"]
+        if bad:
+            probs.append(f"reference not all-pass: {len(bad)}/{len(rv)} runs were {sorted(set(bad))}")
+        ref_vals = [v for _, v, *_ in rv if isinstance(v, (int, float))]
+        if kind == "stepped":
+            per_seed: dict = {}
+            for _, v, seed, _ in rv:
+                per_seed.setdefault(seed, set()).add(v)
+            nd = [s for s, vs in per_seed.items() if len(vs) > 1]
+            if nd:
+                probs.append(f"stepped check not deterministic for seeds {nd}")
+        w_vals: list[float] = []
+        w_stats = {}
+        for name, fails in wrong_fails.items():
+            if cid not in fails:
+                continue
+            wv = wro.get(name, {}).get(cid, [])
+            not_failed = [s for s, *_ in wv if s not in ("fail", "error")]
+            vals = [v for _, v, *_ in wv if isinstance(v, (int, float))]
+            w_vals += vals
+            w_stats[name] = dict(_stats(vals), failedAll=bool(wv) and not not_failed)
+            if not wv:
+                probs.append(f"wrong/{name}: no runs reported this check")
+            elif not_failed:
+                probs.append(f"wrong/{name}: did not fail on {len(not_failed)}/{len(wv)} runs")
+        proposed, notes = propose_limit(comp, ref_vals, w_vals)
+        if any(n.startswith("overlap") for n in notes):
+            probs.append(notes[0] + (" (real-time: use the stepped Talon model fallback)" if kind == "realtime" else ""))
+            notes = notes[1:]
+        report["checks"][cid] = {
+            "kind": kind, "comparator": comp, "currentLimit": m.get("limit"), "proposedLimit": proposed,
+            "reference": _stats(ref_vals), "wrong": w_stats, "notes": notes, "problems": probs,
+            "ok": not probs,
+        }
+        if probs:
+            report["ok"] = False
+    for name, fails in wrong_fails.items():
+        missing = [f for f in fails if f not in report["checks"]]
+        report["wrong"][name] = {"fails": fails,
+                                 "ok": all(report["checks"].get(f, {}).get("wrong", {}).get(name, {}).get("failedAll")
+                                           for f in fails) and not missing,
+                                 "unknownChecks": missing}
+        if not report["wrong"][name]["ok"]:
+            report["ok"] = False
+    return report
+
+
+def seeds_for(chapter) -> list[int]:
+    cal = chapter.data.get("calibration") or {}
+    return list(cal.get("seeds") or DEFAULT_SEEDS)
+
+
+def plan_runs(seeds: list[int], total: int) -> list[int]:
+    """Spread ``total`` runs across seeds, round-robin."""
+    return [seeds[i % len(seeds)] for i in range(max(total, len(seeds)))]
+
+
+def calibrate(course: Course, chapter_id: str, runner: Runner, work: Path, template: Path,
+              runs: int = 100, wrong_runs: int = 50, assembler=None, log=print) -> dict:
+    chapter = course.chapter(chapter_id)
+    if not chapter.exists:
+        raise CourseError(f"chapter {chapter_id} isn't written yet")
+    assembler = assembler or assemble.assemble
+    seeds = seeds_for(chapter)
+    work = Path(work)
+    ref_dir = work / "reference" / "repo"
+    assembler(course, template, chapter_id, "reference", ref_dir, None, False, True)
+    ref_runs = []
+    for i, seed in enumerate(plan_runs(seeds, runs)):
+        ref_runs.append(runner(ref_dir, chapter_id, "hidden", seed, work / "reference" / f"run{i}"))
+    log(f"reference: {len(ref_runs)} runs")
+    wrong_runs_by, wrong_fails = {}, {}
+    for name in assemble.wrong_names(course, chapter_id):
+        meta = assemble.wrong_meta(course, chapter_id, name)
+        wrong_fails[name] = [str(x) for x in meta.get("fails") or []]
+        d = work / "wrong" / name / "repo"
+        assembler(course, template, chapter_id, "start", d, name, False, True)
+        wrong_runs_by[name] = [runner(d, chapter_id, "hidden", seed, work / "wrong" / name / f"run{i}")
+                               for i, seed in enumerate(plan_runs(seeds, wrong_runs))]
+        log(f"wrong/{name}: {len(wrong_runs_by[name])} runs")
+    report = analyze(chapter, ref_runs, wrong_runs_by, wrong_fails)
+    versions = sorted({str(r.get("graderVersion")) for r in ref_runs if r.get("graderVersion")})
+    report.update({"date": iso(utcnow()), "seeds": seeds, "runs": runs, "wrongRuns": wrong_runs,
+                   "graderVersion": versions[-1] if versions else None})
+    return report
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="courseauto.calibrate")
+    ap.add_argument("--chapter", required=True)
+    ap.add_argument("--course-root", default=None)
+    ap.add_argument("--template", default=str(DEFAULT_TEMPLATE_ROOT))
+    ap.add_argument("--runs", type=int, default=100)
+    ap.add_argument("--wrong-runs", type=int, default=50)
+    ap.add_argument("--work", default="build/calibrate")
+    ap.add_argument("--out", default=None, help="default chapters/<folder>/calibration.json")
+    args = ap.parse_args(argv)
+    course = Course(args.course_root)
+    report = calibrate(course, args.chapter, gradle_runner(course.root), Path(args.work) / args.chapter,
+                       Path(args.template), args.runs, args.wrong_runs)
+    out = Path(args.out) if args.out else course.chapter(args.chapter).path / "calibration.json"
+    write_json(out, report)
+    print(f"wrote {out}: {'OK' if report['ok'] else 'CALIBRATION FAILED'}")
+    for cid, c in report["checks"].items():
+        print(f"  {cid}: limit {c['currentLimit']} -> proposed {c['proposedLimit']}  " +
+              ("; ".join(c["problems"]) if c["problems"] else "ok"))
+    return 0 if report["ok"] else 1
+
+
+if __name__ == "__main__":
+    run_cli(main)

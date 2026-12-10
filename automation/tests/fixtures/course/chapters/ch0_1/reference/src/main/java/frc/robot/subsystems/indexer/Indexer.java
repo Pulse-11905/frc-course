@@ -1,0 +1,1 @@
+class Indexer { void run() {} }

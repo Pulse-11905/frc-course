@@ -1,0 +1,89 @@
+# Reusable: the "Robot run" issue form (plan 07 Milestones, plan 08 §9). Never blocks anything.
+# Called from each student repo's .github/workflows/robot-run.yml (template).
+#
+# 1. download the zipped log from the issue, check REAL mode / SHA on main / clean build;
+# 2. check out that commit and run the grader's robot mode on the log (looser limits);
+# 3. comment the result; on a pass add `on-robot:<milestone>`.
+name: robot-run
+
+on:
+  workflow_call:
+    inputs:
+      course-repo:
+        type: string
+        required: true
+      course-ref:
+        type: string
+        required: false
+        default: v1
+
+jobs:
+  robot-run:
+    name: robot-run
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: robot-run-${{ github.repository }}-${{ github.event.issue.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      issues: write
+    env:
+      PYTHONPATH: .course/automation
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out the student's repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check out the course repo at the pinned ref
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.course-repo }}
+          ref: ${{ inputs.course-ref }}
+          path: .course
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
+
+      - name: Download the log and check its metadata
+        id: check
+        run: python -m courseauto.robot_run check --course-root .course --student-root . --out "$RUNNER_TEMP/robot-run"
+
+      - name: Check out the commit the robot ran
+        if: steps.check.outputs.ok == 'true'
+        env:
+          SHA: ${{ steps.check.outputs.sha }}
+        run: git checkout --quiet "$SHA"
+
+      - name: Set up Java 17
+        if: steps.check.outputs.ok == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle (with cache)
+        if: steps.check.outputs.ok == 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run the milestone's behavior checks on the log
+        if: steps.check.outputs.ok == 'true'
+        continue-on-error: true
+        env:
+          MILESTONE: ${{ steps.check.outputs.milestone }}
+          LOG: ${{ steps.check.outputs.log }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon -I .course/gradle/course-init.gradle courseGrade \
+            "-Pchapter=$MILESTONE" -Pset=robot "-Plog=$LOG" "-Pout=$RUNNER_TEMP/robot-run/results"
+
+      - name: Comment the result
+        if: steps.check.outputs.ok == 'true'
+        run: >-
+          python -m courseauto.robot_run report --course-root .course --student-root .
+          --out "$RUNNER_TEMP/robot-run" --results "$RUNNER_TEMP/robot-run/results"

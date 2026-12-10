@@ -1,0 +1,73 @@
+# Reusable: when a chapter PR is merged (plan 07 "Unlock and materials", plan 09 §7, plan 10 §5).
+# Called from each student repo's .github/workflows/next-chapter.yml (template).
+#
+# 1. commits the next chapter's materials + PR template + progress file to main (bot token);
+# 2. posts the chapter summary comment on the merged PR;
+# 3. assigns a peer reviewer in rotation (or notes "AI review + mentor sample").
+name: materials
+
+on:
+  workflow_call:
+    inputs:
+      course-repo:
+        type: string
+        required: true
+      course-ref:
+        type: string
+        required: false
+        default: v1
+      docs-url:
+        type: string
+        required: false
+        default: ""
+    secrets:
+      COURSE_BOT_TOKEN:
+        description: org bot token (commits to main past the ruleset; reads teammates' repos)
+        required: true
+
+jobs:
+  unlock:
+    name: unlock
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: materials-${{ github.repository }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    env:
+      PYTHONPATH: .course/automation
+      GITHUB_TOKEN: ${{ github.token }}
+      COURSE_BOT_TOKEN: ${{ secrets.COURSE_BOT_TOKEN }}
+      COURSE_REPO: ${{ inputs.course-repo }}
+      COURSE_DOCS_URL: ${{ inputs.docs-url }}
+    steps:
+      - name: Check out the student's main
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Check out the course repo at the pinned ref
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.course-repo }}
+          ref: ${{ inputs.course-ref }}
+          path: .course
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
+
+      - name: Unlock the next chapter
+        run: python -m courseauto.materials unlock --course-root .course --student-root .
+
+      - name: Post the chapter summary
+        run: python -m courseauto.summary post --course-root .course --student-root .
+
+      - name: Assign a peer reviewer
+        run: python -m courseauto.reviewers assign --course-root .course --student-root .

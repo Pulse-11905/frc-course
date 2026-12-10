@@ -1,0 +1,182 @@
+# Robot-side guide
+
+Everything in this course works in simulation. This page is for when you take your code to the
+**real** course robot: for a milestone's optional robot run, or just to see it move. It's also the
+reading for the [Robot prep](chapters/robot_prep.md) chapter.
+
+A real robot can hurt people. An arm swings with the force of a 60 : 1 gearbox, an elevator drops
+when it loses power, and a flywheel at 4000 rpm throws whatever touches it. Read the safety part
+first, every time you're new to a robot.
+
+This page is written for the 2026 control system (roboRIO 2, the FRC Driver Station), which the
+course uses until it moves to 2027 and SystemCore.
+
+## Safety first {#safety}
+
+### The rules {#rules}
+
+- **Safety glasses on**, for everyone near the robot, whenever it has a battery in it.
+- **Never work on a robot that has power.** Before you put your hands inside it, turn off the
+  **main breaker** (press its red button) and unplug the battery.
+- **Mechanisms move without power, too.** The elevator can drop and the arm can fall when the
+  robot turns off. Support them, or lower them to their stops, before you reach underneath. Never
+  put a hand under the elevator carriage.
+- **Only run code from `main`** that has passed its chapter in sim. The grader already checked it
+  against the robot's limits.
+- **A mentor's OK** before the first time you enable a robot, and whenever you're unsure.
+
+### Before you enable {#before-enable}
+
+Go through this every time:
+
+1. **Battery:** charged (above about 12.5 V with the robot off), strapped down, connector firmly
+   in.
+2. **Robot:** wheels off the ground on blocks, unless the test is driving. Arm stowed and resting,
+   elevator at the bottom. Nothing loose on the robot or in the shooter.
+3. **Area:** clear. Nobody within reach of the arm, the elevator, the shooter or the bumpers. For
+   a driving test, the whole area the robot could reach is clear.
+4. **Spotter:** a second person whose only job is to watch the robot and shout "stop!". They don't
+   hold the laptop and don't touch the robot.
+5. **You at the Driver Station know the two keys:**
+    - **Enter disables** the robot. Use it for anything unexpected.
+    - **Space is the emergency stop.** It disables the robot until the roboRIO is restarted. Use
+      it when something is wrong and getting worse.
+
+    Keep one hand near them the whole time the robot is enabled.
+6. **Say "enabling!" out loud**, wait for the spotter to say "clear", then enable.
+
+### While it's enabled {#while-enabled}
+
+- Watch the robot, not the laptop.
+- **Disable first, think second.** Any surprise (a wrong direction, a noise, a smell, a mechanism
+  hitting its stop) means Enter, straight away. A disabled robot is never the wrong call.
+- Disable before anyone walks up to the robot, even "just for a second".
+- If the robot won't disable from the Driver Station, press Space. If that fails too, the
+  spotter cuts power at the main breaker, but only if they can reach it without getting near a
+  moving mechanism.
+
+## CAN wiring and IDs {#can}
+
+All the course robot's motor controllers and sensors talk over **CAN**: one pair of wires that
+runs from device to device, like a chain.
+
+- **Two wires: yellow is CAN High, green is CAN Low.** They're twisted together and go from the
+  roboRIO through every device, one after another. Yellow always connects to yellow, green to
+  green.
+- **The chain needs a 120 Ω terminator at each end.** The roboRIO has one built in, at its end.
+  The far end needs one too: often the PDH (check its termination setting), or a separate
+  terminator.
+- **A break in the chain hides every device after it.** If a group of devices disappears at once,
+  look at the connection just before the first one that's missing. Loose crimps and connectors
+  pulled by a moving mechanism are the usual causes.
+- **Every device has an ID.** The course robot's IDs are in the
+  [CAN ID table](robot.md#can-ids). They're unique across the whole robot, even between devices of
+  different types. Your code finds each device by its ID, so a wrong ID means your code talks to
+  the wrong motor, or to nothing.
+
+## Phoenix Tuner X {#tuner}
+
+Phoenix Tuner X is CTRE's app for setting up its devices. Install it from the Microsoft Store (or
+CTRE's site) on the laptop you use with the robot. It talks to the devices through the robot
+program running on the roboRIO; when no robot program is running, Tuner can start a temporary
+diagnostic server for you.
+
+Connect the laptop to the robot (USB, Ethernet or the robot's Wi-Fi), open Tuner and pick the
+robot. The **Devices** page lists every CTRE device it can see.
+
+### Check the devices {#tuner-devices}
+
+- **Every device in the [CAN ID table](robot.md#can-ids) should be listed**, once. A missing
+  device is usually wiring (see above). Two devices with the same ID show as a conflict.
+- **Blink** a device to find it on the robot: its LED flashes. Use this to check that ID 21 really
+  is the arm motor.
+
+### Set IDs {#tuner-ids}
+
+New CTRE devices come with ID 0. **Add new devices to the bus one at a time,** and give each its
+ID from the table before you plug in the next. Two devices with the same ID can't be told apart.
+
+### Firmware {#tuner-firmware}
+
+Every device needs the **2026 Phoenix 6 firmware**, to match the Phoenix 6 26.x library in your
+repo. Tuner shows each device's firmware version and can update one device or many at once (field
+upgrade). Don't update firmware with the robot enabled.
+
+### Self-test {#tuner-self-test}
+
+The **Self-Test Snapshot** for a device shows what it reports right now: position, velocity,
+current, temperature, and any **faults** (such as undervoltage or a hardware fault). Run it on any
+device that behaves oddly, before you change code.
+
+For the arm's CANcoder, compare what it reports with the arm's real angle. On the course robot the
+magnet offset is in the [robot spec](robot.md#arm). A different robot will have its own: write it
+down and tell your mentor.
+
+### Driving a motor from Tuner {#tuner-control}
+
+Tuner can run a motor directly (its control page). Treat this exactly like enabling the robot:
+the [safety checklist](#before-enable) applies, and the robot must be enabled from the Driver
+Station for the motor to move.
+
+## Breakers and the PDH {#power}
+
+Power goes from the battery, through the **main breaker** (120 A; it's also the robot's on/off
+switch), to the **PDH** (REV's Power Distribution Hub). The PDH splits it into channels, each
+protected by its own breaker or fuse.
+
+- **Each motor controller has its own channel and breaker:** 40 A for each Kraken.
+- **Small devices** (CANcoders, the Pigeon 2, the CANrange, the CANdle, the radio and the camera
+  coprocessor) are powered from smaller breakers or fuses, as your robot's wiring diagram shows.
+- **Breakers reset themselves** after they cool down. A breaker that keeps tripping is telling
+  you something: usually a mechanism stalled against a stop, pulling far more current than it
+  should. Disable, find out why (the current in the log), and fix that. Never swap in a bigger
+  breaker.
+- **Low battery voltage** (a "brownout") makes the robot turn things off to protect itself. If the
+  log shows the voltage dipping under about 7 V, swap the battery before you blame the code.
+
+## Running a milestone on the robot {#milestone}
+
+Every milestone (M1–M4) is a self-test command. It must pass in sim to move on. Running it on the
+robot is **optional**, can happen any time later, and earns the milestone an **"on robot"** mark.
+
+### 1. Get the right code {#run-code}
+
+The grader accepts a robot run only if the log shows the robot ran **a commit on your `main`**,
+built **clean** (no uncommitted changes).
+
+```
+git switch main
+git pull
+git status          # must say: nothing to commit, working tree clean
+```
+
+If `git status` lists any changed file, commit it on a branch or restore it first. A run from a
+branch or with local changes won't count.
+
+### 2. Deploy and run {#run-deploy}
+
+1. Plug a USB stick into the roboRIO. AdvantageKit writes the log there.
+2. Connect to the robot and deploy: `Ctrl+Shift+P` → **WPILib: Deploy Robot Code**.
+3. Set the robot up as the milestone's page describes (on blocks, on carpet, or on the course
+   field), and go through the [safety checklist](#before-enable).
+4. Start the self-test as the milestone's page says, and watch it the whole way through. Disable
+   on anything unexpected; you can always run it again.
+5. Disable when it's done.
+
+### 3. Get the log {#run-log}
+
+In AdvantageScope: **File → Download Logs…**, connect to the robot, and download the newest log.
+Open it once to check it's the right run. Then zip it (right-click → **Compress to ZIP file**).
+A self-test log is far below GitHub's 25 MB attachment limit.
+
+### 4. File the "Robot run" issue {#run-issue}
+
+1. In your repo, go to **Issues → New issue** and choose **Robot run**.
+2. Pick the milestone, fill in the form and attach the zip.
+3. Submit. A workflow downloads the log and checks it: REAL mode, the commit is on your `main`, the
+   build was clean. Then it runs the milestone's behavior checks, with looser limits than in sim.
+4. It comments the result on the issue. On a pass, it adds the label `on-robot:M1` (or M2, M3,
+   M4), and your mentor's page shows the mark.
+
+If it doesn't pass, the comment says which check and why. Fix what it points to (often the setup,
+not the code), run again, and file a new Robot run issue with the new log.

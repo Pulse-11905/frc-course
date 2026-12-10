@@ -1,0 +1,146 @@
+# Reusable: grade a student's chapter PR (plan 07 "The loop", plan 08, plan 09 §1).
+# Called from each student repo's .github/workflows/grade.yml (template). Runs in the student repo.
+#
+# - every push: the chapter's public scenarios; when the PR isn't a draft: the hidden set too;
+# - a newer push cancels a run still in progress (concurrency group per PR);
+# - PR-description edits (ticking boxes, writing the proof) re-check only the PR side, reusing
+#   the last grader results (no Gradle run), in their own concurrency group;
+# - posts/updates the one checklist comment, commits graphs/logs to the orphan `grader-assets`
+#   branch, uploads everything as a run artifact;
+# - fails the job on any ✗ except "grader unsure", which pings the mentor on the course repo.
+# The job is named `grade`, so the caller's required status check is "grade / grade".
+name: grade
+
+on:
+  workflow_call:
+    inputs:
+      course-repo:
+        description: owner/name of the course repo (world, grader, chapters, automation)
+        type: string
+        required: true
+      course-ref:
+        description: the course repo tag the student repo is pinned to
+        type: string
+        required: false
+        default: v1
+      docs-url:
+        description: base URL of the docs site (for links in comments); default https://<owner>.github.io/<repo>
+        type: string
+        required: false
+        default: ""
+    secrets:
+      COURSE_BOT_TOKEN:
+        description: org bot token; only used to open "grader unsure" alerts on the course repo
+        required: false
+
+jobs:
+  grade:
+    name: grade
+    if: github.event.pull_request.state == 'open'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    concurrency:
+      group: grade-${{ github.repository }}-${{ github.event.pull_request.number }}-${{ github.event.action == 'edited' && 'edit' || 'run' }}
+      cancel-in-progress: true
+    permissions:
+      contents: write        # grader-assets branch
+      pull-requests: write   # checklist comment
+      issues: write
+      actions: read
+    env:
+      COURSE_REPO: ${{ inputs.course-repo }}
+      COURSE_DOCS_URL: ${{ inputs.docs-url }}
+      PYTHONPATH: .course/automation
+      GITHUB_TOKEN: ${{ github.token }}
+      COURSE_BOT_TOKEN: ${{ secrets.COURSE_BOT_TOKEN }}
+    steps:
+      - name: Check out the student's code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Check out the course repo at the pinned ref
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.course-repo }}
+          ref: ${{ inputs.course-ref }}
+          path: .course
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyYAML
+        run: python -m pip install --quiet "PyYAML>=6,<7"
+
+      - name: Work out the chapter and what to run
+        id: prep
+        run: python -m courseauto.grade prepare --course-root .course --student-root .
+
+      - name: Set up Java 17
+        if: steps.prep.outputs.pr_only != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle (with cache)
+        if: steps.prep.outputs.pr_only != 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run the public scenarios
+        if: steps.prep.outputs.pr_only != 'true'
+        continue-on-error: true
+        env:
+          CHAPTER: ${{ steps.prep.outputs.chapter }}
+          EVENT_FAILURE: ${{ steps.prep.outputs.event_failure }}
+        run: |
+          set -o pipefail
+          mkdir -p build/course
+          chmod +x ./gradlew
+          EXTRA=()
+          if [ -n "$EVENT_FAILURE" ]; then EXTRA+=("-Pevent=$EVENT_FAILURE"); fi
+          ./gradlew --no-daemon -I .course/gradle/course-init.gradle courseGrade \
+            "-Pchapter=$CHAPTER" -Pset=public -Pout=build/course/public "${EXTRA[@]}" \
+            2>&1 | tee build/course/gradle-public.log
+
+      - name: Run the hidden scenarios (PR is ready for review)
+        if: >-
+          steps.prep.outputs.pr_only != 'true' && steps.prep.outputs.run_hidden == 'true' &&
+          hashFiles('build/course/public/results.json') != ''
+        continue-on-error: true
+        env:
+          CHAPTER: ${{ steps.prep.outputs.chapter }}
+          EVENT_FAILURE: ${{ steps.prep.outputs.event_failure }}
+        run: |
+          set -o pipefail
+          EXTRA=()
+          if [ -n "$EVENT_FAILURE" ]; then EXTRA+=("-Pevent=$EVENT_FAILURE"); fi
+          ./gradlew --no-daemon -I .course/gradle/course-init.gradle courseGrade \
+            "-Pchapter=$CHAPTER" -Pset=hidden -Pout=build/course/hidden "${EXTRA[@]}" \
+            2>&1 | tee build/course/gradle-hidden.log
+
+      - name: Post the checklist
+        if: steps.prep.outputs.pr_only != 'true'
+        run: >-
+          python -m courseauto.grade report --course-root .course --student-root .
+          --chapter "${{ steps.prep.outputs.chapter }}"
+          --public build/course/public --public-log build/course/gradle-public.log
+          --hidden build/course/hidden --hidden-log build/course/gradle-hidden.log
+
+      - name: Re-check the PR description
+        if: steps.prep.outputs.pr_only == 'true'
+        run: >-
+          python -m courseauto.grade report --course-root .course --student-root .
+          --chapter "${{ steps.prep.outputs.chapter }}" --from-state
+
+      - name: Upload results, graphs and logs
+        if: always() && steps.prep.outputs.pr_only != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: grader-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/course
+          if-no-files-found: ignore
+          retention-days: 30

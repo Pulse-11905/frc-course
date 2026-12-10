@@ -1,0 +1,13 @@
+id: "1.1"
+folder: ch1_1
+title: {en: The device, he: "ההתקן"}
+hours: 2
+phase: 1
+milestone: false
+allowedFiles: [src/main/java/frc/robot/subsystems/arm/**]
+tasks:
+  - {n: 1, title: {en: Units, he: "יחידות"}}
+checks:
+  - {id: "1.1.1-units", task: 1, kind: contract, title: {en: Angle in degrees, he: "זווית במעלות"}, comparator: "==", limit: 1}
+proof: {needsGraph: true, rubric: {en: r, he: r}}
+summary: {en: "You configured the arm.", he: "הגדרתם את הזרוע."}

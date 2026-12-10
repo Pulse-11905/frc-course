@@ -1,0 +1,32 @@
+/* Hebrew pages are right to left. Code, log keys and numbers read left to right inside them,
+   including code inside a sentence and inside a table cell. */
+[dir="rtl"] .md-typeset pre,
+[dir="rtl"] .md-typeset code,
+[dir="rtl"] .md-typeset kbd,
+[dir="rtl"] .md-typeset .ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+[dir="rtl"] .md-typeset pre {
+  text-align: left;
+}
+/* A short code span split across two lines reads in the wrong order in right-to-left text. */
+[dir="rtl"] .md-typeset :not(pre) > code {
+  white-space: nowrap;
+}
+
+/* The "machine translation, waiting for a human check" note at the top of a Hebrew page. */
+.md-typeset .admonition.mt {
+  font-size: 0.62rem;
+  margin-top: 0.4em;
+}
+
+/* "Being written" note on a chapter page that is still a placeholder. */
+.md-typeset .admonition.being-written {
+  font-size: 0.7rem;
+}
+
+/* Wide tables (the course map, the CAN IDs) scroll instead of squeezing. */
+.md-typeset table:not([class]) {
+  font-size: 0.68rem;
+}

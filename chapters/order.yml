@@ -1,0 +1,237 @@
+# The chapter sequence (DESIGN §2). Read by courseauto (materials, grade, mentor page, assemble,
+# calibrate) and by the docs build.
+#
+# Fields per entry:
+#   id, folder            DESIGN §2 table; Java scenario package = frccourse.scenarios.<folder>
+#   title {en, he}        Hebrew titles are a MACHINE DRAFT and NEED A HUMAN CHECK
+#   hours                 student estimate (plan 03); the mentor page flags > 2x this
+#   phase                 0-5
+#   milestone             true for M1-M4
+#   unlock.after          the chapter whose merge unlocks this one (null = the first chapter)
+#   unlock.requires       optional opt-in from the student's course.yml (only `pro` exists)
+#   unlock.blocking       false = optional, never blocks the core sequence
+#
+# 30 core entries (25 chapters + 4 milestones + Robot prep) + the optional Pro chapter = 31.
+chapters:
+  - id: "0.1"
+    folder: ch0_1
+    title: {en: "First PR", he: "ה־PR הראשון"}
+    hours: 2
+    phase: 0
+    milestone: false
+    unlock: {after: null}
+
+  - id: "1.1"
+    folder: ch1_1
+    title: {en: "The device", he: "ההתקן"}
+    hours: 2
+    phase: 1
+    milestone: false
+    unlock: {after: "0.1"}
+  - id: "1.2"
+    folder: ch1_2
+    title: {en: "Control on the motor", he: "בקרה על המנוע"}
+    hours: 2
+    phase: 1
+    milestone: false
+    unlock: {after: "1.1"}
+  - id: "1.3"
+    folder: ch1_3
+    title: {en: "The IO seam and replay", he: "שכבת ה־IO ו־replay"}
+    hours: 2
+    phase: 1
+    milestone: false
+    unlock: {after: "1.2"}
+  - id: "1.4"
+    folder: ch1_4
+    title: {en: "Where is zero?", he: "איפה האפס?"}
+    hours: 2
+    phase: 1
+    milestone: false
+    unlock: {after: "1.3"}
+  - id: pro
+    folder: pro
+    title: {en: "Phoenix Pro: fused CANcoder and FOC", he: "Phoenix Pro: CANcoder משולב ו־FOC"}
+    hours: 1.5
+    phase: 1
+    milestone: false
+    unlock: {after: "1.4", requires: pro, blocking: false}
+  - id: "1.5"
+    folder: ch1_5
+    title: {en: "Characterize and tune", he: "אפיון וכיול"}
+    hours: 1.5
+    phase: 1
+    milestone: false
+    unlock: {after: "1.4"}
+  - id: "1.6"
+    folder: ch1_6
+    title: {en: "Faults", he: "תקלות"}
+    hours: 1
+    phase: 1
+    milestone: false
+    unlock: {after: "1.5"}
+  - id: robot-prep
+    folder: robot_prep
+    title: {en: "Robot prep", he: "הכנה לרובוט"}
+    hours: 0.5
+    phase: 1
+    milestone: false
+    unlock: {after: "1.6"}
+  - id: M1
+    folder: m1
+    title: {en: "Milestone 1: arm and elevator self-test", he: "אבן דרך 1: בדיקה עצמית של הזרוע והמעלית"}
+    hours: 0.5
+    phase: 1
+    milestone: true
+    unlock: {after: robot-prep}
+  - id: "1.7"
+    folder: ch1_7
+    title: {en: "Make the sim match", he: "להתאים את הסימולציה"}
+    hours: 1
+    phase: 1
+    milestone: false
+    unlock: {after: M1}
+
+  - id: "2.1"
+    folder: ch2_1
+    title: {en: "Composition", he: "הרכבת פקודות"}
+    hours: 2
+    phase: 2
+    milestone: false
+    unlock: {after: "1.7"}
+  - id: "2.2"
+    folder: ch2_2
+    title: {en: "Triggers as state", he: "טריגרים כמצב"}
+    hours: 1
+    phase: 2
+    milestone: false
+    unlock: {after: "2.1"}
+  - id: "2.3"
+    folder: ch2_3
+    title: {en: "Game-piece state + tests", he: "מצב פריט המשחק + בדיקות"}
+    hours: 2
+    phase: 2
+    milestone: false
+    unlock: {after: "2.2"}
+  - id: "2.4"
+    folder: ch2_4
+    title: {en: "Superstructure", he: "סופרסטרקצ'ר"}
+    hours: 2
+    phase: 2
+    milestone: false
+    unlock: {after: "2.3"}
+  - id: "2.5"
+    folder: ch2_5
+    title: {en: "Shooter", he: "המשגר"}
+    hours: 1.5
+    phase: 2
+    milestone: false
+    unlock: {after: "2.4"}
+  - id: M2
+    folder: m2
+    title: {en: "Milestone 2: intake, hold, shoot", he: "אבן דרך 2: איסוף, החזקה, ירי"}
+    hours: 0.5
+    phase: 2
+    milestone: true
+    unlock: {after: "2.5"}
+
+  - id: "3.1"
+    folder: ch3_1
+    title: {en: "Driving well", he: "לנהוג טוב"}
+    hours: 2
+    phase: 3
+    milestone: false
+    unlock: {after: M2}
+  - id: "3.2"
+    folder: ch3_2
+    title: {en: "Driver controls", he: "שליטת הנהג"}
+    hours: 1.5
+    phase: 3
+    milestone: false
+    unlock: {after: "3.1"}
+  - id: "3.3"
+    folder: ch3_3
+    title: {en: "Characterize and odometry", he: "אפיון ואודומטריה"}
+    hours: 2
+    phase: 3
+    milestone: false
+    unlock: {after: "3.2"}
+  - id: M3
+    folder: m3
+    title: {en: "Milestone 3: drive a measured path", he: "אבן דרך 3: נסיעה במסלול מדוד"}
+    hours: 0.5
+    phase: 3
+    milestone: true
+    unlock: {after: "3.3"}
+
+  - id: "4.1"
+    folder: ch4_1
+    title: {en: "Vision", he: "ראייה"}
+    hours: 1.5
+    phase: 4
+    milestone: false
+    unlock: {after: M3}
+  - id: "4.2"
+    folder: ch4_2
+    title: {en: "Trusting vision", he: "מתי לסמוך על הראייה"}
+    hours: 1.5
+    phase: 4
+    milestone: false
+    unlock: {after: "4.1"}
+  - id: "4.3"
+    folder: ch4_3
+    title: {en: "Shooting from anywhere", he: "לירות מכל מקום"}
+    hours: 1
+    phase: 4
+    milestone: false
+    unlock: {after: "4.2"}
+  - id: "4.4"
+    folder: ch4_4
+    title: {en: "Autonomous", he: "אוטונומי"}
+    hours: 1.5
+    phase: 4
+    milestone: false
+    unlock: {after: "4.3"}
+  - id: "4.5"
+    folder: ch4_5
+    title: {en: "Auto-align", he: "יישור אוטומטי"}
+    hours: 1
+    phase: 4
+    milestone: false
+    unlock: {after: "4.4"}
+  - id: M4
+    folder: m4
+    title: {en: "Milestone 4: two-piece auto with vision", he: "אבן דרך 4: אוטונומי של שני פריטים עם ראייה"}
+    hours: 0.5
+    phase: 4
+    milestone: true
+    unlock: {after: "4.5"}
+
+  - id: "5.1"
+    folder: ch5_1
+    title: {en: "Performance", he: "ביצועים"}
+    hours: 1
+    phase: 5
+    milestone: false
+    unlock: {after: M4}
+  - id: "5.2"
+    folder: ch5_2
+    title: {en: "Find the bug", he: "למצוא את הבאג"}
+    hours: 1
+    phase: 5
+    milestone: false
+    unlock: {after: "5.1"}
+  - id: "5.3"
+    folder: ch5_3
+    title: {en: "Event day", he: "יום תחרות"}
+    hours: 1
+    phase: 5
+    milestone: false
+    unlock: {after: "5.2"}
+  - id: "5.4"
+    folder: ch5_4
+    title: {en: "Season upgrade", he: "שדרוג עונה"}
+    hours: 0.5
+    phase: 5
+    milestone: false
+    unlock: {after: "5.3"}

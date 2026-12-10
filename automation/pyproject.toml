@@ -1,0 +1,12 @@
+# Metadata only. The workflows don't install this package: they run it in place with
+# PYTHONPATH=<course>/automation and `python -m courseauto.<module> ...`.
+[project]
+name = "courseauto"
+version = "1.0.0"
+description = "The GitHub side of the FRC production-code course: grading comments, hints, materials, reviews, mentor page."
+requires-python = ">=3.11"
+dependencies = ["PyYAML>=6,<7"]
+license = { text = "MIT" }
+
+[tool.setuptools]
+packages = ["courseauto"]

@@ -1,0 +1,39 @@
+# ============================================================================================
+#  EXAMPLE ROSTER: the two students below are FAKE (example-*). Replace them with real students
+#  by running courseauto.setup_student (see automation/MENTOR-SETUP.md); delete the examples.
+# ============================================================================================
+#
+# Read by: setup_student (appends here), the grade workflow (mentor login for "grader unsure"
+# alerts), reviewers (rotation), and the mentor page (table + check-ins).
+#
+# org            the course's GitHub organization; student repos are <org>/<github>-robot
+# courseRepo     this repo's name (in <org>)
+# templateRepo   the template repo's name (in <org>)
+# mentor         the mentor's GitHub login (mentioned on alerts and the weekly issue)
+# bot            the bot account's login (its commits are skipped by the commit-message check)
+# studentTeam    org team of all students: gets read access to every student repo
+# botTeam        org team holding the bot: may bypass the main-branch ruleset (materials commits)
+# students[]     github, name (shown on the mentor page), language (en|he), pro, started (date),
+#                checkins: milestones whose "explain your PR" check-in is done (the mentor edits it)
+#
+# Keep `students:` as the LAST key: setup_student appends entries at the end of the file.
+org: COURSE_ORG
+courseRepo: COURSE_REPO
+templateRepo: robot-template
+mentor: mentor-login
+bot: course-bot
+studentTeam: course-students
+botTeam: course-bot
+students:
+  - github: example-noa
+    name: Noa (example)
+    language: he
+    pro: false
+    started: "2027-01-10"
+    checkins: []
+  - github: example-dan
+    name: Dan (example)
+    language: en
+    pro: true
+    started: "2027-01-10"
+    checkins: []

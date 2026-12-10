@@ -1,0 +1,11 @@
+# Test fixture roster.
+org: test-org
+courseRepo: course
+templateRepo: robot-template
+mentor: mentor-user
+studentTeam: course-students
+botTeam: course-bot
+students:
+  - {github: noa, name: Noa, language: he, pro: false, started: "2027-01-01", checkins: []}
+  - {github: dan, name: Dan, language: en, pro: true, started: "2027-01-01", checkins: [M1]}
+  - {github: lior, name: Lior, language: en, pro: false, started: "2027-01-01", checkins: []}

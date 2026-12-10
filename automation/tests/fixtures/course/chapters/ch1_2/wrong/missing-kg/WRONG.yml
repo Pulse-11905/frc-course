@@ -1,0 +1,2 @@
+fails: ["1.2.2-hold"]
+pattern: missing-kg

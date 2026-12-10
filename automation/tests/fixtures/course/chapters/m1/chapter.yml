@@ -1,0 +1,12 @@
+id: M1
+folder: m1
+title: {en: "Milestone 1", he: "אבן דרך 1"}
+hours: 0.5
+phase: 1
+milestone: true
+allowedFiles: ["src/main/java/frc/robot/SelfTest.java"]
+tasks:
+  - {n: 1, title: {en: Self-test, he: "בדיקה עצמית"}}
+checks:
+  - {id: "M1.1-arm", task: 1, kind: realtime, title: {en: Arm self-test, he: "בדיקה עצמית לזרוע"}, unit: deg, comparator: "<=", limit: 2.0}
+summary: {en: "Your arm and elevator pass the self-test.", he: "הזרוע והמעלית עוברות את הבדיקה העצמית."}

@@ -1,0 +1,247 @@
+# courseauto: the GitHub side of the course
+
+Python 3.11+ package, **stdlib + PyYAML only**. Pure functions (rendering, state, rules) with unit
+tests, plus thin CLIs that the course workflows run as
+
+```bash
+PYTHONPATH=<course>/automation python -m courseauto.<module> <command> [options]
+```
+
+In the student-repo workflows the course repo is checked out at `.course`, so
+`PYTHONPATH=.course/automation`; in the course repo's own workflows it's `automation`.
+Nothing is installed (`pyproject.toml` is metadata only).
+
+Setting up the org for the first time: **[MENTOR-SETUP.md](MENTOR-SETUP.md)**.
+
+## Tests
+
+```bash
+cd course/automation
+python -m unittest discover -s tests
+```
+
+No network: GitHub is an in-memory fake (`tests/fakes.py`), the Claude API and the Gradle
+runner are injected fakes, and grader output is hand-written `results.json` fixtures
+(`tests/fixtures/results/`) that follow DESIGN §4 exactly. `tests/test_workflows.py` parses every
+workflow YAML and checks that callers and reusable workflows agree (inputs, secrets, permissions,
+the required check name, step outputs, and that every `python -m courseauto...` line parses with
+the real CLI).
+
+## Secrets and environment variables
+
+| Name | Kind | Where | Used for |
+|---|---|---|---|
+| `COURSE_BOT_TOKEN` | org secret | student repos (via `secrets: inherit`), course repo | everything that crosses repos: materials commits to `main` (bypassing the ruleset), reading teammates' repos (reviewer rotation, mentor page), "grader unsure" issues on the course repo, `setup_student` |
+| `ANTHROPIC_API_KEY` | org secret | student repos | AI advice on proofs and peer reviews (`review`). Optional: without it the AI part is skipped with a note. Set a monthly spend cap in the Claude Console. |
+| `GITHUB_TOKEN` | built in | every workflow | the repo's own comments, labels, `grader-assets` branch, reading PR files/commits |
+| `GITHUB_REPOSITORY`, `GITHUB_EVENT_PATH`, `GITHUB_RUN_ID`, `GITHUB_OUTPUT`, `GITHUB_STEP_SUMMARY` | built in | | event payload, outputs, job summary |
+| `COURSE_REPO` | set by grade.yml from its input | | `owner/name` of the course repo, for unsure alerts |
+| `COURSE_DOCS_URL` | set from the `docs-url` input | | base URL of the docs site; checklist and hint links go to `<base>/[he/]chapters/<folder>/#task-N`. Empty: `https://<owner>.github.io/<course-repo>` from `COURSE_REPO` |
+| `MENTOR_PAGE_URL` | set by mentor-page.yml | | link in the weekly summary issue |
+| `TEMPLATE_REPO` | repo **variable** (optional) | course repo | calibrate.yml: `owner/name` of the template repo (default `<owner>/robot-template`) |
+| `PYTHONPATH` | | | `.course/automation` or `automation` |
+
+## The CLIs
+
+All CLIs print a clear one-line `error: ...` and exit 2 on a known problem (missing chapter,
+bad roster, GitHub error).
+
+### `grade` (grade.yml)
+```
+python -m courseauto.grade prepare --course-root .course --student-root . [--event FILE] [--chapter ID]
+python -m courseauto.grade report  --course-root .course --student-root . [--chapter ID]
+        --public DIR [--public-log FILE] [--hidden DIR] [--hidden-log FILE] [--from-state]
+```
+- `prepare` works out the chapter (PR-body marker `<!-- courseauto:chapter=1.2 -->` > branch name
+  like `ch1_2`/`m1`/`pro` > the lowest unlocked unmerged chapter in `.github/course-progress.yml`)
+  and sets outputs `chapter`, `folder`, `exists`, `run_hidden` (PR not a draft), `event_failure`
+  (5.3 event mode), `language`, `pr`, `pr_only` (the event is a description edit).
+- `report` loads `results.json` (or synthesizes a build failure from the Gradle log when the
+  grader never wrote one), merges public + hidden (a check shows its hidden run when that run is
+  worse), adds the PR checks, updates the state, commits graphs (every check) and logs (failing,
+  unsure, error checks) to the orphan `grader-assets` branch at `<pr>/<run_id>/<set>/<path>`,
+  links them by raw URL, upserts the checklist comment, opens/updates a `grader-unsure` issue on
+  the course repo mentioning the mentor, writes the job summary. **Exit 1 on any blocking ✗**
+  (`fail`/`error`); `unsure` never fails the job; the commit-message line never blocks.
+- `--from-state`: description edits re-run only the PR checks and reuse the last grader results
+  from the state (no Gradle). If the full run for a newer commit hasn't finished, it exits 0 and
+  leaves the result to that run.
+
+### `hints` (hint.yml)
+```
+python -m courseauto.hints comment --course-root .course --student-root . [--event FILE]
+```
+`/hint <task>` or `/hint <checkId>`: level 1 any time on a ✗ check (the recognized mistake
+`pattern` text instead of the generic question when there is one), level 2 after the check
+failed on ≥ 2 pushes, level 3 after ≥ 3 (with the docs link), then the `need help` label. Each
+hint is recorded in the state; the checklist re-renders with the new hint status line.
+`/event-start` (chapter 5.3) starts event mode and re-runs the latest grade run.
+
+### `materials` (materials.yml)
+```
+python -m courseauto.materials unlock  --course-root .course --student-root . [--event FILE] [--dry-run]
+python -m courseauto.materials deliver --course-root . --repo ORG/student-robot --chapter 1.3 [--chapter ...]
+        [--language en|he] [--pro] [--dry-run]
+```
+On merge: next chapter(s) from `order.yml` + `course.yml` `pro`; copies
+`chapters/<folder>/materials/**`; replaces `.github/pull_request_template.md` (materials' own copy,
+else generated from chapter.yml in the student's language); optional chapters get
+`.github/PULL_REQUEST_TEMPLATE/<folder>.md`; updates `.github/course-progress.yml`; one bot commit
+to `main` via the Git Data API; idempotent. A chapter that isn't written yet unlocks in the
+progress file and the student gets a note; `deliver` is the mentor's catch-up command.
+
+### `summary` (materials.yml)
+```
+python -m courseauto.summary post --course-root .course --student-root . [--event FILE]
+```
+The closing comment on a merged PR: what they proved (`summary` in chapter.yml), the graphs, hints
+used, pushes, and the on-robot status for milestones.
+
+### `reviewers` (materials.yml)
+```
+python -m courseauto.reviewers assign --course-root .course --student-root . [--event FILE]
+```
+A teammate who has merged the chapter, in rotation (fewest reviews, then longest since the last,
+then roster order), never the author, never the author's previous reviewer again; else a note
+"AI review plus the mentor's weekly sample". History: `reviews:` in each student's progress file.
+
+### `review` (review.yml)
+```
+python -m courseauto.review proof --course-root .course --student-root . [--event FILE]
+python -m courseauto.review peer  --course-root .course --student-root . [--event FILE]
+```
+Claude Messages API over `urllib`: `POST https://api.anthropic.com/v1/messages`, model
+`claude-opus-5-5`, `anthropic-version: 2023-06-01`, effort `medium`, JSON-schema output. The system
+prompt is the fixed instructions plus the chapter rubric with `cache_control: ephemeral` (the
+rubric prefix is shared by every student; short rubrics may be under the minimum cacheable size,
+which is harmless). Sent: the proof text (comments, links, @mentions, roster names/logins and
+repo names scrubbed) and up to 4 proof images as base64. Never sent: names, logins, repo names.
+Output: advice comment (`<!-- courseauto:ai-review -->`) and the `revise-suggested` label when
+any rubric answer is "no". Peer: counts line-tied review comments (< 2 is flagged in a comment
+carrying `<!-- courseauto:peer-review reviewer=... lineComments=N ok=... -->`).
+
+### `robot_run` (robot-run.yml)
+```
+python -m courseauto.robot_run check  --course-root .course --student-root . --out DIR [--event FILE]
+python -m courseauto.robot_run report --course-root .course --student-root . --out DIR --results DIR
+```
+`check` parses the issue form, downloads the zip, extracts the largest `.wpilog`, reads
+AdvantageKit metadata with the pure-Python WPILOG reader (`courseauto.wpilog`, WPILib datalog spec
+1.0) and checks `RealMetadata/RuntimeType` ∈ {`kRoboRIO`, `kRoboRIO2`, `kSystemCore`},
+`RealMetadata/GitSHA` is on `main` (compare API: `ahead`/`identical`), `RealMetadata/GitDirty` ∈
+{`0`, `false`, `All changes committed`, `clean`}. Outputs `ok`, `milestone`, `sha`, `log`. The
+workflow then runs the grader's robot mode on that commit; `report` comments and adds
+`on-robot:<M>` when the log checks and every behavior check pass.
+
+### `mentor_page` (mentor-page.yml)
+```
+python -m courseauto.mentor_page --course-root . --out site/mentor/index.html [--weekly] [--page-url URL]
+```
+Reads `roster.yml` and each student repo through one `RepoReader` class; writes the static page
+(table, ⚠ rules, queue, check-ins due, how far ahead the build is); runs `similarity` on merged
+diffs per chapter. `--weekly` also opens the summary issue on the course repo. ⚠ rules:
+days on chapter > 2 × (hours × 7 / 4 h-per-week); no push in 7 days; hint 3 reached;
+4+ ✗ pushes in a row (`STREAK_WARN`).
+
+### `setup_student`
+```
+python -m courseauto.setup_student --course-root . --github LOGIN --name "Name" [--language en|he] [--pro]
+        [--started YYYY-MM-DD] [--dry-run]
+```
+Appends to `roster.yml` (text append; comments survive), generates `<org>/<login>-robot` from the
+template, sets merge-commits-only, gives the student write and the student team read, adds the
+ruleset (PR required, required status check `grade / grade`, merge method `merge` only, no
+force-push or deletion, bot team may bypass), commits `course.yml`, the first chapter's PR template
+in the student's language and the four caller workflows with `COURSE_ORG/COURSE_REPO` replaced,
+creates the labels. `--dry-run` prints every API call and changes nothing.
+
+### `assemble`
+```
+python -m courseauto.assemble --upto 1.2 --stage start|reference [--wrong NAME] --out DIR
+        [--course-root .] [--template ../template] [--pro] [--force]
+```
+DESIGN §3 states. A missing chapter is a clear error naming the missing file.
+
+### `calibrate` (calibrate.yml)
+```
+python -m courseauto.calibrate --chapter 1.2 [--runs 100] [--wrong-runs 50] [--course-root .]
+        [--template ../template] [--work build/calibrate] [--out FILE]
+```
+Assembles the reference and every `wrong/<name>`, runs `gradlew -I gradle/course-init.gradle
+courseGrade -Pchapter=<id> -Pset=hidden -Pseed=<seed> -Pout=<dir>` across the hidden seeds
+(`calibration.seeds` in chapter.yml, default 1001–1005), then: reference all-pass; each wrong
+fails every check its `WRONG.yml` names on every run; stepped checks identical per seed; a
+proposed limit = reference extreme + max(½ spread, 10 %), squeezed to the midpoint if it would
+cross a wrong run; **overlap between reference and wrong runs is a calibration failure** (for
+real-time checks the report points at the stepped-model fallback). Writes
+`chapters/<folder>/calibration.json`; exit 1 on failure.
+
+### Libraries (no CLI)
+`chapters` (order.yml/chapter.yml, tolerates unwritten chapters), `results` (results.json),
+`state` (markers), `checklist` (rendering), `prchecks` (PR checks + the PR template), `event`
+(5.3), `similarity`, `wpilog`, `gh` (REST client + Git Data commits), `common`.
+
+## Interfaces other parts rely on
+
+### What the grader must produce
+`results.json` exactly as DESIGN §4. Also relied on here:
+- `graph` and `log` are paths **relative to the `-Pout` dir**;
+- `contract.proFeatures` is a list of strings (shown verbatim in backticks);
+- `variation` is a short English phrase (shown in backticks, also in Hebrew comments);
+- if the build fails before `courseGrade` can write `results.json`, courseauto synthesizes a
+  build-failure result from the Gradle output (compiler `error:` lines + "What went wrong");
+- robot mode (`-Pset=robot -Plog=<file>`) writes the same schema; `-Pevent=<failureId>` is passed
+  on 5.3 runs while event mode is on.
+
+### chapter.yml keys read beyond DESIGN §3 (all optional)
+| key | used by | meaning |
+|---|---|---|
+| `ownFiles` | prchecks | extra globs always allowed in this chapter's diff |
+| `proof.task` | prchecks | the task number the "Proof" line belongs to |
+| `event: {task, minutes, failures: [{id, en, he}]}` | event (5.3 only) | the hidden failure list |
+| `calibration: {seeds: [...]}` | calibrate | hidden seeds to spread runs over |
+
+Files any chapter may change (`prchecks.ALWAYS_ALLOWED`): `proof/**`, `notes/**`.
+
+### The PR template format (generated by `prchecks.render_pr_template`)
+```
+<!-- courseauto:chapter=1.2 -->
+<!-- courseauto:pain task=1 -->      then  - [ ] label <!-- pain:<id> required -->
+<!-- courseauto:proof -->            the proof section, up to the next courseauto marker
+<!-- courseauto:ai -->               then  - [ ] ... <!-- ai:nothing|explanations|code -->
+<!-- courseauto:end -->
+```
+Checkboxes are matched by the hidden ids, never by their words, so Hebrew works the same.
+`required` comes from chapter.yml (deleting a line counts as unticked). A materials folder may ship
+its own `.github/pull_request_template.md`; it must keep these markers.
+
+### Commit-message guide (`prchecks.COMMIT_GUIDE`, shown, never blocking)
+1. The subject says what the commit does, as a command: "Add arm gear ratio", not "Added …"/"Adds …".
+2. The subject is at most 72 characters, with no period at the end.
+3. More words: one blank line after the subject, then the body.
+Merge commits and the bot's commits are skipped; Hebrew subjects get rules 2–3 only.
+
+### State marker
+`<!-- courseauto:checklist -->` identifies the comment; `<!-- courseauto:state:v1 <base64(zlib(JSON))> -->`
+holds `pushLog` ([sha7, bad] per graded commit), `failed` (check → commits it failed on),
+`hints`, `hintLog`, `runs` (sha, set, seeds, graderVersion, run id, fails, unsure), `view` (last
+merged results, for re-rendering), `event`, `unsureNotified`. Survives re-rendering; the mentor
+page decodes it.
+
+### Files and branches in a student repo
+- `.github/course-progress.yml` (bot-written): `unlocked`, `merged`, `reviews`;
+- `grader-assets` (orphan branch): `<pr>/<run_id>/<public|hidden>/graphs/...` and `.../logs/...`;
+- labels: `need help`, `revise`, `revise-suggested`, `robot-run`, `on-robot:M1..M4`;
+  course repo: `grader-unsure`, `weekly-summary`.
+
+### Publishing (Pages from the `gh-pages` branch)
+`docs.yml` builds MkDocs into `site/`, runs `./gradlew :world:publish -PmavenRepoDir=$PWD/site/maven`,
+and force-publishes `site/` to `gh-pages` **except `/mentor/`**. `mentor-page.yml` writes
+`site/mentor/index.html` and publishes only `/mentor/`. Both share the `gh-pages` concurrency
+group, so they never race. Nothing in `docs/` may use the `mentor/` path.
+
+## Feedback voice and Hebrew
+Every student-facing string lives in a module-level `S = {"en": ..., "he": ...}` table. Short,
+plain, specific, never blaming, points at evidence, never gives code (plan 09). **Every Hebrew
+string is a machine draft marked "NEEDS A HUMAN CHECK"** in its module. Hebrew comments are
+wrapped in `<div dir="rtl">` and keep code, log keys and numbers in backticks.

@@ -1,0 +1,11 @@
+# Test fixture: a short order.yml (the real one is course/chapters/order.yml).
+chapters:
+  - {id: "0.1", folder: ch0_1, title: {en: First PR, he: "ה־PR הראשון"}, hours: 2, phase: 0, milestone: false, unlock: {after: null}}
+  - {id: "1.1", folder: ch1_1, title: {en: The device, he: "ההתקן"}, hours: 2, phase: 1, milestone: false, unlock: {after: "0.1"}}
+  - {id: "1.2", folder: ch1_2, title: {en: Control on the motor, he: "בקרה על המנוע"}, hours: 2, phase: 1, milestone: false, unlock: {after: "1.1"}}
+  - {id: "1.3", folder: ch1_3, title: {en: The IO seam and replay, he: "שכבת ה־IO"}, hours: 2, phase: 1, milestone: false, unlock: {after: "1.2"}}
+  - {id: "1.4", folder: ch1_4, title: {en: "Where is zero?", he: "איפה האפס?"}, hours: 2, phase: 1, milestone: false, unlock: {after: "1.3"}}
+  - {id: pro, folder: pro, title: {en: Phoenix Pro, he: "Phoenix Pro"}, hours: 1.5, phase: 1, milestone: false, unlock: {after: "1.4", requires: pro, blocking: false}}
+  - {id: "1.5", folder: ch1_5, title: {en: Characterize and tune, he: "אפיון וכיול"}, hours: 1.5, phase: 1, milestone: false, unlock: {after: "1.4"}}
+  - {id: M1, folder: m1, title: {en: "Milestone 1", he: "אבן דרך 1"}, hours: 0.5, phase: 1, milestone: true, unlock: {after: "1.5"}}
+  - {id: "5.3", folder: ch5_3, title: {en: Event day, he: "יום תחרות"}, hours: 1, phase: 5, milestone: false, unlock: {after: M1}}

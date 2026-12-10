@@ -1,0 +1,19 @@
+id: "5.3"
+folder: ch5_3
+title: {en: Event day, he: "יום תחרות"}
+hours: 1
+phase: 5
+milestone: false
+allowedFiles: ["src/**"]
+tasks:
+  - {n: 1, title: {en: Checklist, he: "צ'קליסט"}}
+  - {n: 2, title: {en: The fix, he: "התיקון"}}
+checks:
+  - {id: "5.3.2-fixed", task: 2, kind: realtime, title: {en: Robot works again, he: "הרובוט עובד שוב"}, comparator: "==", limit: 1}
+event:
+  task: 2
+  minutes: 10
+  failures:
+    - {id: dead-sensor, en: "a dead sensor", he: "חיישן מת"}
+    - {id: wrong-can-id, en: "a wrong CAN ID", he: "מזהה CAN שגוי"}
+proof: {needsGraph: false}

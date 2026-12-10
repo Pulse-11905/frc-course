@@ -1,0 +1,144 @@
+# The course website (English and Hebrew), published to GitHub Pages by .github/workflows/docs.yml.
+#
+#   pip install -r docs/requirements.txt
+#   python tools/render_robot_spec.py      # robot-spec.yml -> the course robot page (EN and HE)
+#   mkdocs build --strict -d site          # or: mkdocs serve
+#   python tools/check_docs.py             # page pairs, chapter pages, task anchors, hint links
+#
+# Sources: docs/en/... and docs/he/... side by side (mkdocs-static-i18n, folder structure).
+# The mentor page is written to site/mentor/ after the build, by courseauto; nothing in docs/
+# may use that path. The site address comes from DOCS_SITE_URL when the workflow sets it.
+site_name: FRC Production Code Course
+site_description: >-
+  A course that takes FRC students from a beginner simulator to production robot code, one pull
+  request per chapter, graded in simulation.
+site_url: !ENV [DOCS_SITE_URL, ""]
+edit_uri: ""
+
+docs_dir: docs
+site_dir: site
+
+exclude_docs: |
+  CHAPTER-PAGE-GUIDE.md
+  requirements.txt
+
+theme:
+  name: material
+  features:
+    - content.code.copy
+    - navigation.top
+    - navigation.footer
+    - navigation.sections
+    - navigation.indexes
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+
+extra_css:
+  - stylesheets/extra.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - toc:
+      permalink: true
+      # Keeps Hebrew letters in heading ids. Ids that other things link to (task-1, proof, ...)
+      # are always written by hand with {#id}, so they are the same in both languages.
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+
+validation:
+  omitted_files: warn
+  absolute_links: info
+  unrecognized_links: info
+  anchors: warn
+
+nav:
+  - index.md
+  - course-map.md
+  - ai-use.md
+  - robot.md
+  - git-guide.md
+  - peer-review.md
+  - robot-side.md
+  - Phase 0:
+      - chapters/ch0_1.md
+  - Phase 1:
+      - chapters/ch1_1.md
+      - chapters/ch1_2.md
+      - chapters/ch1_3.md
+      - chapters/ch1_4.md
+      - chapters/pro.md
+      - chapters/ch1_5.md
+      - chapters/ch1_6.md
+      - chapters/robot_prep.md
+      - chapters/m1.md
+      - chapters/ch1_7.md
+  - Phase 2:
+      - chapters/ch2_1.md
+      - chapters/ch2_2.md
+      - chapters/ch2_3.md
+      - chapters/ch2_4.md
+      - chapters/ch2_5.md
+      - chapters/m2.md
+  - Phase 3:
+      - chapters/ch3_1.md
+      - chapters/ch3_2.md
+      - chapters/ch3_3.md
+      - chapters/m3.md
+  - Phase 4:
+      - chapters/ch4_1.md
+      - chapters/ch4_2.md
+      - chapters/ch4_3.md
+      - chapters/ch4_4.md
+      - chapters/ch4_5.md
+      - chapters/m4.md
+  - Phase 5:
+      - chapters/ch5_1.md
+      - chapters/ch5_2.md
+      - chapters/ch5_3.md
+      - chapters/ch5_4.md
+  - For mentors:
+      - mentor-guide/index.md
+
+plugins:
+  - search
+  - i18n:
+      docs_structure: folder
+      fallback_to_default: true
+      languages:
+        - locale: en
+          name: English
+          default: true
+          build: true
+        - locale: he
+          name: עברית
+          build: true
+          site_name: קורס קוד ייצור ל-FRC
+          nav_translations:
+            Phase 0: שלב 0
+            Phase 1: שלב 1
+            Phase 2: שלב 2
+            Phase 3: שלב 3
+            Phase 4: שלב 4
+            Phase 5: שלב 5
+            For mentors: למנטורים

@@ -1,0 +1,106 @@
+# Nightly calibration (plan 08 §6): for each written chapter, run the reference and each planted
+# wrong solution on the hidden seeds, check pass/fail, and propose limits with a margin.
+# Results: one artifact per chapter (calibration.json); the job fails on a calibration failure
+# (reference not all-pass, a wrong solution not failing, or real-time overlap).
+name: calibrate
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+    inputs:
+      chapter:
+        description: one chapter id (empty = every written chapter)
+        type: string
+        default: ""
+      runs:
+        description: reference runs per chapter (spread across the hidden seeds)
+        type: number
+        default: 100
+      wrong-runs:
+        description: runs per wrong solution
+        type: number
+        default: 50
+
+permissions:
+  contents: read
+
+jobs:
+  chapters:
+    name: chapters
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    env:
+      PYTHONPATH: automation
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
+      - name: List written chapters
+        id: list
+        env:
+          ONLY: ${{ inputs.chapter }}
+        run: |
+          python -c "
+          import json, os
+          from courseauto.chapters import Course
+          c = Course('.')
+          only = os.environ.get('ONLY') or ''
+          ids = [only] if only else c.existing()
+          print('list=' + json.dumps(ids))
+          " >> "$GITHUB_OUTPUT"
+
+  calibrate:
+    name: calibrate ${{ matrix.chapter }}
+    needs: chapters
+    if: needs.chapters.outputs.list != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        chapter: ${{ fromJSON(needs.chapters.outputs.list) }}
+    env:
+      PYTHONPATH: automation
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out the template repo
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.TEMPLATE_REPO || format('{0}/robot-template', github.repository_owner) }}
+          path: .template
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Calibrate
+        env:
+          CHAPTER: ${{ matrix.chapter }}
+          RUNS: ${{ inputs.runs || 100 }}
+          WRONG_RUNS: ${{ inputs.wrong-runs || 50 }}
+        run: >-
+          python -m courseauto.calibrate --course-root . --template .template
+          --chapter "$CHAPTER" --runs "$RUNS" --wrong-runs "$WRONG_RUNS"
+          --work "$RUNNER_TEMP/calibrate" --out "build/calibration/$CHAPTER/calibration.json"
+
+      - name: Upload calibration.json
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: calibration-${{ matrix.chapter }}
+          path: build/calibration/${{ matrix.chapter }}
+          if-no-files-found: ignore
