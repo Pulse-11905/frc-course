@@ -12,7 +12,7 @@
 // What it does:
 // 1. Includes the course repo as a composite build (beforeSettings), so the course's OWN world and
 //    grader are built from this checkout and substitute any frccourse:world the student build
-//    already depends on (the template uses it for simulateJava): exactly one copy, always the
+//    already depends on (the template uses it for `run`, 2027's simulateJava): exactly one copy, always the
 //    grader's pinned one. The template's settings.gradle skips its own includeBuild when this init
 //    script is active.
 // 2. Adds a `courseGrader` configuration (frccourse:grader + its two small deps from Maven Central)
@@ -20,9 +20,9 @@
 // 3. courseGrade runs frccourse.grader.GradeMain once (after the robot is compiled once); GradeMain
 //    starts every scenario run as its own JVM from build/course/java.args, each in a fresh working
 //    directory under build/course/runs/ (Phoenix sim keeps device config in <cwd>/ctre_sim, spike
-//    pitfall 1), with the desktop natives set up like GradleRIO's simulateJava/test tasks
+//    pitfall 1), with the desktop natives set up like GradleRIO's run/test tasks
 //    (extractReleaseNative, java.library.path, PATH or LD_LIBRARY_PATH; HALSIM_EXTENSIONS unset).
-// 4. Windows: paths with non-ASCII characters are passed in 8.3 form (the JDK 17 launcher reads
+// 4. Windows: paths with non-ASCII characters are passed in 8.3 form (the JDK launcher reads
 //    its command line in the ANSI code page). Natives still need an ASCII path: chapter 0.1's
 //    setup check tells students to use one.
 
@@ -36,7 +36,7 @@ beforeSettings { settings ->
 
 rootProject { p ->
     p.afterEvaluate {
-        if (!p.plugins.hasPlugin('edu.wpi.first.GradleRIO')) {
+        if (!p.plugins.hasPlugin('org.wpilib.GradleRIO')) {
             if (p.projectDir.canonicalPath != courseHome.canonicalPath) {
                 p.logger.warn("[course] ${p.name} is not a GradleRIO robot project; course tasks not added")
             }

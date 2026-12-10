@@ -1,13 +1,16 @@
-// Shared setup for world/ and grader/. Versions match the template (GradleRIO 2026.2.1).
+// Shared setup for world/ and grader/. Versions match the template (GradleRIO 2027.0.0-alpha-8,
+// Java 25; see PORTING.md).
 //
 // WPILib, Phoenix 6 and AdvantageKit are compileOnly: at run time they come from the robot
 // project's own runtime classpath (the grader runs inside the student's robot build), so there is
 // exactly one copy of each. Tests get them through testImplementation.
 ext {
     courseVersion = '1.0.0'          // = frccourse.grader.GraderVersion.VERSION
-    wpilibVersion = '2026.2.1'
-    phoenixVersion = '26.3.1'
-    akitVersion = '26.0.2'
+    wpilibVersion = '2027.0.0-alpha-8'
+    wpilibYear = '2027_alpha7'       // the local install folder alpha-8 uses (C:/Users/Public/wpilib/2027_alpha7)
+    opencvVersion = '2027-4.13.0-3'
+    phoenixVersion = '26.70.0-alpha-2'
+    akitVersion = '27.0.0-alpha-7'
 }
 
 subprojects {
@@ -16,15 +19,17 @@ subprojects {
     version = rootProject.courseVersion
 
     java {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_25
+        targetCompatibility = JavaVersion.VERSION_25
         withSourcesJar()
     }
 
     repositories {
-        def localWpilib = new File(System.getenv('PUBLIC') ?: 'C:/Users/Public', 'wpilib/2026/maven')
+        def y = rootProject.wpilibYear
+        def localWpilib = new File(System.getenv('PUBLIC') ?: 'C:/Users/Public', "wpilib/${y}/maven")
         if (!localWpilib.exists()) {
-            localWpilib = new File(System.getProperty('user.home'), 'wpilib/2026/maven')
+            def xdg = System.getenv('XDG_DATA_HOME') ?: new File(System.getProperty('user.home'), '.local/share').path
+            localWpilib = new File(xdg, "wpilib/${y}/maven")
         }
         if (localWpilib.exists()) {
             maven { name 'wpilibLocal'; url localWpilib.toURI() }
@@ -32,19 +37,25 @@ subprojects {
         maven { name 'wpilib'; url 'https://frcmaven.wpi.edu/artifactory/release/' }
         maven { name 'ctre'; url 'https://maven.ctr-electronics.com/release/' }
         maven { name 'akit'; url 'https://frcmaven.wpi.edu/artifactory/littletonrobotics-mvn-release/' }
-        // world v3 (maple-sim) and v4 (PhotonLib): see world/build.gradle
-        maven { name 'maplesim'; url 'https://shenzhen-robotics-alliance.github.io/maple-sim/vendordep/repos/releases' }
+        // world v4 (PhotonLib 2027 dev builds): see world/build.gradle. (v3's maple-sim is in world/libs.)
         maven { name 'photon'; url 'https://maven.photonvision.org/repository/internal' }
+        maven { name 'photonSnapshots'; url 'https://maven.photonvision.org/repository/snapshots' }
         mavenCentral()
     }
 
-    def wpi = { String group, String name -> "edu.wpi.first.${group}:${name}-java:${rootProject.wpilibVersion}" }
+    // = GradleRIO 2027.0.0-alpha-8's wpi.java.deps.wpilib() (WPIJavaDepsExtension) + commands v2
+    def wpi = { String group, String name -> "org.wpilib.${group}:${name}-java:${rootProject.wpilibVersion}" }
     ext.wpilibJava = [
         wpi('wpiutil', 'wpiutil'), wpi('wpimath', 'wpimath'), wpi('wpiunits', 'wpiunits'),
         wpi('hal', 'hal'), wpi('ntcore', 'ntcore'), wpi('wpilibj', 'wpilibj'), wpi('wpinet', 'wpinet'),
-        'org.ejml:ejml-simple:0.44.0', 'us.hebi.quickbuf:quickbuf-runtime:1.4',
-        'com.fasterxml.jackson.core:jackson-databind:2.19.2',
+        wpi('datalog', 'datalog'), wpi('telemetry', 'telemetry'), wpi('tunables', 'tunables'),
+        wpi('fields', 'fields'), wpi('drivers', 'drivers'), wpi('epilogue', 'epilogue-runtime'),
+        wpi('commandsv2', 'commandsv2'), "org.wpilib:annotations-java:${rootProject.wpilibVersion}",
+        'org.ejml:ejml-simple:0.46.0', 'us.hebi.quickbuf:quickbuf-runtime:1.4', 'io.avaje:avaje-jsonb:3.14',
     ]
+    // WPILib 2026 brought Jackson along; 2027 doesn't (it uses avaje-jsonb), so the world and the
+    // grader depend on it themselves (a real runtime dependency, Maven Central).
+    ext.jackson = 'com.fasterxml.jackson.core:jackson-databind:2.19.2'
     ext.phoenixJava = "com.ctre.phoenix6:wpiapi-java:${rootProject.phoenixVersion}"
 
     dependencies {
@@ -54,7 +65,7 @@ subprojects {
 
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'
-        options.release = 17
+        options.release = 25
     }
     tasks.withType(Javadoc).configureEach { options.encoding = 'UTF-8'; failOnError = false }
     test {

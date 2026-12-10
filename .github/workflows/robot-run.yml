@@ -60,12 +60,12 @@ jobs:
           SHA: ${{ steps.check.outputs.sha }}
         run: git checkout --quiet "$SHA"
 
-      - name: Set up Java 17
+      - name: Set up Java 25 (WPILib 2027)
         if: steps.check.outputs.ok == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "25"
 
       - name: Set up Gradle (with cache)
         if: steps.check.outputs.ok == 'true'

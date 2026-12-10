@@ -1,9 +1,13 @@
 package frccourse.world.vision;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import edu.wpi.first.apriltag.AprilTagFieldLayout;
-import edu.wpi.first.math.geometry.Rotation3d;
-import edu.wpi.first.math.geometry.Transform3d;
+import org.wpilib.fields.Field;
+import org.wpilib.fields.FieldTag;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Quaternion;
+import org.wpilib.math.geometry.Translation3d;
+import org.wpilib.math.geometry.Rotation3d;
+import org.wpilib.math.geometry.Transform3d;
 import frccourse.world.RobotSpec;
 import java.io.IOException;
 import java.io.InputStream;
@@ -16,7 +20,7 @@ import java.util.List;
  * {@code vision.cameras}). Pure WPILib (no PhotonLib), so graders and spec tests can use it too.
  *
  * <p>The tag layout is the jar resource {@code frccourse/world/course-field-tags.json} (WPILib's
- * AprilTagFieldLayout JSON): 8 tags (36h11, 6.5 in) on the 8 × 6 m field's walls: 1–2 either side
+ * Field JSON): 8 tags (36h11, 6.5 in) on the 8 × 6 m field's walls: 1–2 either side
  * of the goal (x = 0), 3–4 on the far wall (3 at the pickup zone), 5–6 on the y = 0 wall, 7–8 on
  * the y = 6 wall.
  */
@@ -26,10 +30,28 @@ public final class CourseField {
   private CourseField() {}
 
   /** The course field's tag layout (a fresh copy each call; origin = the field's corner). */
-  public static AprilTagFieldLayout tags() {
+  public static Field tags() {
     try (InputStream in = CourseField.class.getResourceAsStream(TAGS_RESOURCE)) {
       if (in == null) throw new IOException("missing resource " + TAGS_RESOURCE);
-      return new ObjectMapper().readValue(in, AprilTagFieldLayout.class);
+      // The resource keeps 2026's Field JSON shape ({tags: [{ID, pose}], field:
+      // {length, width}}); WPILib 2027's Field reads a different shape, so build it here.
+      var root = new ObjectMapper().readTree(in);
+      List<FieldTag> tags = new ArrayList<>();
+      for (var t : root.get("tags")) {
+        var tr = t.get("pose").get("translation");
+        var q = t.get("pose").get("rotation").get("quaternion");
+        tags.add(
+            new FieldTag(
+                t.get("ID").asInt(),
+                new Pose3d(
+                    new Translation3d(tr.get("x").asDouble(), tr.get("y").asDouble(), tr.get("z").asDouble()),
+                    new Rotation3d(
+                        new Quaternion(
+                            q.get("W").asDouble(), q.get("X").asDouble(), q.get("Y").asDouble(), q.get("Z").asDouble())))));
+      }
+      var f = root.get("field");
+      return new Field(
+          "course", null, null, null, f.get("length").asDouble(), f.get("width").asDouble(), "FRC", tags);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }

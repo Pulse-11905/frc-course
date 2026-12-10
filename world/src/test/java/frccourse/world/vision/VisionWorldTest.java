@@ -4,10 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import edu.wpi.first.apriltag.AprilTagFieldLayout;
-import edu.wpi.first.hal.HAL;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
+import org.wpilib.fields.Field;
+import org.wpilib.hardware.hal.HAL;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
 import frccourse.world.Fault;
 import frccourse.world.RobotSpec;
 import java.util.Arrays;
@@ -24,22 +24,22 @@ import org.photonvision.targeting.PhotonPipelineResult;
 class VisionWorldTest {
   static final RobotSpec SPEC = RobotSpec.course();
   /** On the field's centre line 2 m from the goal wall, facing the goal. */
-  static final Pose2d FACING_GOAL = new Pose2d(2.0, 3.0, Rotation2d.k180deg);
+  static final Pose2d FACING_GOAL = new Pose2d(2.0, 3.0, Rotation2d.PI);
 
   @BeforeAll
   static void hal() {
-    HAL.initialize(500, 0);
+    HAL.initialize();
   }
 
   @Test
   void theFieldHasEightTagsOnItsWalls() {
-    AprilTagFieldLayout l = CourseField.tags();
+    Field l = CourseField.tags();
     assertEquals(8, l.getTags().size());
     assertEquals(8.0, l.getFieldLength(), 1e-9);
     assertEquals(6.0, l.getFieldWidth(), 1e-9);
     for (var t : l.getTags()) {
-      double x = t.pose.getX(), y = t.pose.getY();
-      assertTrue(x == 0 || x == 8 || y == 0 || y == 6, "tag " + t.ID + " on a wall");
+      double x = t.getPose().getX(), y = t.getPose().getY();
+      assertTrue(x == 0 || x == 8 || y == 0 || y == 6, "tag " + t.getID() + " on a wall");
     }
     List<CourseField.Camera> cams = CourseField.cameras(SPEC);
     assertEquals(List.of("front", "back"), cams.stream().map(CourseField.Camera::name).toList());
@@ -48,7 +48,7 @@ class VisionWorldTest {
 
   @Test
   void geometryFromAKnownPose() {
-    AprilTagFieldLayout l = CourseField.tags();
+    Field l = CourseField.tags();
     assertEquals(List.of(1, 2), VisionGeometry.visibleTags(l, CourseField.camera(SPEC, "front"), FACING_GOAL));
     assertEquals(List.of(3, 4), VisionGeometry.visibleTags(l, CourseField.camera(SPEC, "back"), FACING_GOAL));
     // facing a side wall from 1.5 m: the front camera sees only that wall's near tag
@@ -82,7 +82,7 @@ class VisionWorldTest {
     PhotonPipelineResult r = results.get(results.size() - 1);
     assertEquals(2, r.getTargets().size());
     assertTrue(r.getMultiTagResult().isPresent(), "multi-tag estimate");
-    double ageS = (edu.wpi.first.wpilibj.RobotController.getFPGATime() - r.metadata.captureTimestampMicros) / 1e6;
+    double ageS = (org.wpilib.system.RobotController.getMonotonicTime() - r.metadata.captureTimestampNanos) / 1e9;
     assertTrue(ageS > 0.02 && ageS < 0.2, "capture timestamp ~ latency old: " + ageS);
     assertTrue(robotSide.isConnected());
   }

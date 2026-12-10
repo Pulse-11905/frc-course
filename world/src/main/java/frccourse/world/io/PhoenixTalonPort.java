@@ -2,6 +2,7 @@ package frccourse.world.io;
 
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.MotorOutputConfigs;
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.ControlModeValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
@@ -40,7 +41,7 @@ public final class PhoenixTalonPort implements MotorPort {
 
   public PhoenixTalonPort(int canId, boolean mountedClockwisePositive, BooleanSupplier enabled) {
     this.canId = canId;
-    this.talon = new TalonFX(canId);
+    this.talon = new TalonFX(canId, new CANBus());
     this.sim = talon.getSimState();
     this.sim.Orientation =
         mountedClockwisePositive ? ChassisReference.Clockwise_Positive : ChassisReference.CounterClockwise_Positive;

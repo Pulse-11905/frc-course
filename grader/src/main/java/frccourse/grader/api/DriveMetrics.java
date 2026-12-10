@@ -1,6 +1,6 @@
 package frccourse.grader.api;
 
-import edu.wpi.first.math.geometry.Translation2d;
+import org.wpilib.math.geometry.Translation2d;
 import frccourse.grader.log.WpilogData;
 import java.util.ArrayList;
 import java.util.List;

@@ -1,10 +1,10 @@
 # `frccourse:world`: the course simulator
 
 The course robot (`course/robot-spec.yml`) as a simulation the student's unchanged robot code
-drives. Package `frccourse.world`. Java 17, WPILib 2026 / Phoenix 6 26.x as `compileOnly` (the
-robot project provides them at run time, so there is exactly one copy of each). maple-sim 0.4.0-beta
-and dyn4j 5.0.2 are real dependencies (the template's `vendordeps/maple-sim.json` pins the same
-versions and adds maple-sim's Maven repo); PhotonLib v2026.3.4 is `compileOnly` (from 4.1 the robot
+drives. Package `frccourse.world`. Java 25, WPILib 2027.0.0-alpha-8 / Phoenix 6 26.70.0-alpha-2 as `compileOnly` (the
+robot project provides them at run time, so there is exactly one copy of each). maple-sim (a source
+build for 2027, packed into the world jar: `libs/README.md`) and dyn4j 5.0.2 (a real dependency,
+Maven Central) come with the world; PhotonLib dev-v2027.0.0-alpha-2-90-g36248706 is `compileOnly` (from 4.1 the robot
 project's photonlib vendordep provides it and its natives).
 
 ```
@@ -170,7 +170,7 @@ velocity reads non-zero), so a homing routine waiting for a stop never sees one 
 ## Drivetrain (v3): `frccourse.world.drive`
 
 `MapleSimDrive` (the builder's default `World.MAPLE_SIM`) is the course robot's swerve on
-**maple-sim 0.4.0-beta** (its 2026 release, built against WPILib 2026.2.1; + dyn4j 5.0.2). maple-sim's
+**maple-sim built from source for WPILib 2027.0.0-alpha-8** (no 2027 release yet; `world/libs/README.md`; its classes are packed into the world jar; + dyn4j 5.0.2). maple-sim's
 `SwerveDriveSimulation` is a dyn4j rigid body with maple-sim's tire model: a wheel grips until its
 force exceeds μ·m·g/4, then it skids. It runs in the drive's own dyn4j world with the course field's
 four walls (8 × 6 m); maple-sim's season arena, its NetworkTables publishing and its battery are not
@@ -283,7 +283,7 @@ on the robot side, no `VisionSystemSim` in robot code.
 3. The tag layout for the robot: ship `src/main/deploy/course-field-tags.json` (a copy of the world
    resource) and load it with `new AprilTagFieldLayout(Filesystem.getDeployDirectory().toPath()
    .resolve("course-field-tags.json"))`; a spec test compares it with `CourseField.tags()`.
-4. The world attaches when a scenario says `world(w -> w.vision(true))`; in `simulateJava` it
+4. The world attaches when a scenario says `world(w -> w.vision(true))`; in `./gradlew run` (2026's `simulateJava`) it
    attaches automatically once PhotonLib is on the classpath (`SimulateJava` checks
    `VisionWorlds.photonLibPresent()`). Without the vendordep the world never touches PhotonLib.
 5. Measurements go to `Drive.addVisionMeasurement(pose, timestampSeconds, stdDevs)` (given in the
@@ -320,7 +320,7 @@ Results on a laptop (10 runs each): drive as in "Run-to-run variation" above, wo
 ## Using it from robot code
 
 Students never touch the world. The template's `CourseHooks` calls
-`SimulateJava.startIfSimulating()` in SIM mode (`./gradlew simulateJava`), and logs
+`SimulateJava.startIfSimulating()` in SIM mode (`./gradlew run`), and logs
 `World.current().publish(...)` every loop. The grader builds its own world per scenario (and sets
 the `course.harness` system property so `SimulateJava` stays out of the way).
 

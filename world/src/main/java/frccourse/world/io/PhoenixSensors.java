@@ -1,5 +1,6 @@
 package frccourse.world.io;
 
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.hardware.CANrange;
 import com.ctre.phoenix6.hardware.Pigeon2;
@@ -24,7 +25,7 @@ public final class PhoenixSensors {
 
     public Cancoder(int canId, double magnetOffsetRot) {
       this.canId = canId;
-      this.sim = new CANcoder(canId).getSimState();
+      this.sim = new CANcoder(canId, new CANBus()).getSimState();
       this.magnetOffsetRot = magnetOffsetRot;
     }
 
@@ -57,7 +58,7 @@ public final class PhoenixSensors {
 
     public Range(int canId) {
       this.canId = canId;
-      this.sim = new CANrange(canId).getSimState();
+      this.sim = new CANrange(canId, new CANBus()).getSimState();
     }
 
     @Override
@@ -84,7 +85,7 @@ public final class PhoenixSensors {
 
     public Gyro(int canId) {
       this.canId = canId;
-      this.sim = new Pigeon2(canId).getSimState();
+      this.sim = new Pigeon2(canId, new CANBus()).getSimState();
     }
 
     @Override

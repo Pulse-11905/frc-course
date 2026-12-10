@@ -79,12 +79,12 @@ jobs:
         id: prep
         run: python -m courseauto.grade prepare --course-root .course --student-root .
 
-      - name: Set up Java 17
+      - name: Set up Java 25 (WPILib 2027)
         if: steps.prep.outputs.pr_only != 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "25"
 
       - name: Set up Gradle (with cache)
         if: steps.prep.outputs.pr_only != 'true'

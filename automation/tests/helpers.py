@@ -12,7 +12,7 @@ COURSE = FIXTURES / "course"
 TEMPLATE = FIXTURES / "template"
 RESULTS = FIXTURES / "results"
 REAL_COURSE = HERE.parent.parent          # course/
-REAL_TEMPLATE = REAL_COURSE.parent / "template"
+REAL_TEMPLATE = Path(os.environ.get("COURSE_TEMPLATE") or REAL_COURSE.parent / "template")  # a worktree elsewhere: set COURSE_TEMPLATE
 
 from courseauto.chapters import Course  # noqa: E402
 

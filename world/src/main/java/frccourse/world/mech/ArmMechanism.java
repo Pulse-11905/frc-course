@@ -1,7 +1,7 @@
 package frccourse.world.mech;
 
-import edu.wpi.first.math.geometry.Pose3d;
-import edu.wpi.first.math.geometry.Rotation3d;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Rotation3d;
 import frccourse.world.RobotSpec;
 import frccourse.world.TruthLog;
 import frccourse.world.TruthSink;

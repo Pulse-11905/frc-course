@@ -1,6 +1,6 @@
 package frccourse.world.physics;
 
-import edu.wpi.first.math.system.plant.DCMotor;
+import org.wpilib.math.system.DCMotor;
 
 /**
  * Electrical model of one brushless motor: stator current from terminal voltage and rotor speed.
@@ -28,7 +28,7 @@ public final class Motor {
   /** The course robot's motor (robot-spec.yml {@code motor.model}). */
   public static Motor krakenX60() {
     DCMotor m = DCMotor.getKrakenX60Foc(1);
-    return new Motor(m.rOhms, m.KvRadPerSecPerVolt, m.KtNMPerAmp, m.freeCurrentAmps);
+    return new Motor(m.R, m.Kv, m.Kt, m.freeCurrent);
   }
 
   /** Stator current (A) at {@code volts} (NaN = open/coast) and rotor speed (rad/s). */

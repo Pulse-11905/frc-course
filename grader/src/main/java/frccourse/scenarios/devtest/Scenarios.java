@@ -1,7 +1,7 @@
 package frccourse.scenarios.devtest;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
 import frccourse.grader.api.Chapter;
 import frccourse.grader.api.ChapterScenarios;
 import frccourse.grader.api.DriveMetrics;
@@ -41,7 +41,7 @@ public final class Scenarios implements ChapterScenarios {
         (s, v) ->
             s.realtime()
                 .timeoutS(60)
-                .world(w -> w.gamePieces(false).startPose(new Pose2d(1.5, 1.5, Rotation2d.kZero)))
+                .world(w -> w.gamePieces(false).startPose(new Pose2d(1.5, 1.5, Rotation2d.ZERO)))
                 .script(
                     ds ->
                         ds.enable()
@@ -80,14 +80,14 @@ public final class Scenarios implements ChapterScenarios {
             s.realtime()
                 .timeoutS(60)
                 .world(
-                    w -> w.gamePieces(false).vision(true).startPose(new Pose2d(2.5, 3.0, Rotation2d.k180deg)))
+                    w -> w.gamePieces(false).vision(true).startPose(new Pose2d(2.5, 3.0, Rotation2d.PI)))
                 .script(
                     ds ->
                         ds.enable()
                             .waitS(0.5)
                             .world(
                                 "teleport 0.5 m",
-                                w -> w.drive().resetPose(new Pose2d(2.9, 2.7, Rotation2d.k180deg)))
+                                w -> w.drive().resetPose(new Pose2d(2.9, 2.7, Rotation2d.PI)))
                             .mark("start")
                             .waitS(4.0)
                             .mark("end")));

@@ -1,7 +1,7 @@
 package frccourse.grader.log;
 
-import edu.wpi.first.util.datalog.DataLogReader;
-import edu.wpi.first.util.datalog.DataLogRecord;
+import org.wpilib.datalog.DataLogReader;
+import org.wpilib.datalog.DataLogRecord;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -14,7 +14,10 @@ import java.util.TreeMap;
  * name. Pure Java (WPILib's DataLogReader), so it works outside a robot JVM too.
  */
 public final class WpilogData {
-  /** One series: FPGA µs timestamps and values (booleans as 0/1). */
+  /**
+   * One series: monotonic-clock µs timestamps and values (booleans as 0/1). WPILib 2027's
+   * DataLogRecord reports nanoseconds (the file stores µs); the grader keeps µs throughout.
+   */
   public static final class Series {
     public final List<Long> t = new ArrayList<>();
     public final List<Double> v = new ArrayList<>();
@@ -70,7 +73,7 @@ public final class WpilogData {
           String[] parts = {"/x", "/y", "/rotation"};
           for (String part : parts) {
             Series s = d.series.computeIfAbsent(e[0] + part, k -> new Series());
-            s.t.add(r.getTimestamp());
+            s.t.add(r.getTimestamp() / 1000);
             s.v.add(b.getDouble());
           }
           continue;
@@ -79,7 +82,7 @@ public final class WpilogData {
           continue;
         }
       }
-      d.series.computeIfAbsent(e[0], k -> new Series()).t.add(r.getTimestamp());
+      d.series.computeIfAbsent(e[0], k -> new Series()).t.add(r.getTimestamp() / 1000);
       d.series.get(e[0]).v.add(value);
     }
     return d;

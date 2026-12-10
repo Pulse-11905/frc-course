@@ -1,20 +1,20 @@
 package frccourse.world.drive;
 
-import static edu.wpi.first.units.Units.Kilograms;
-import static edu.wpi.first.units.Units.KilogramSquareMeters;
-import static edu.wpi.first.units.Units.Meters;
-import static edu.wpi.first.units.Units.Radians;
-import static edu.wpi.first.units.Units.RadiansPerSecond;
-import static edu.wpi.first.units.Units.Seconds;
-import static edu.wpi.first.units.Units.Volts;
+import static org.wpilib.units.Units.Kilograms;
+import static org.wpilib.units.Units.KilogramSquareMeters;
+import static org.wpilib.units.Units.Meters;
+import static org.wpilib.units.Units.Radians;
+import static org.wpilib.units.Units.RadiansPerSecond;
+import static org.wpilib.units.Units.Seconds;
+import static org.wpilib.units.Units.Volts;
 
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.system.plant.DCMotor;
-import edu.wpi.first.units.measure.Angle;
-import edu.wpi.first.units.measure.AngularVelocity;
-import edu.wpi.first.units.measure.Voltage;
+import org.wpilib.math.util.MathUtil;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.system.DCMotor;
+import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.units.measure.Voltage;
 import frccourse.world.RobotSpec;
 import frccourse.world.TruthLog;
 import frccourse.world.TruthSink;
@@ -310,12 +310,12 @@ public final class MapleSimDrive implements DriveWorld {
     double slip = 0;
     for (int i = 0; i < 4; i++) {
       var m = modules[i];
-      wheelSpeed[i] = m.getDriveWheelFinalSpeed().in(RadiansPerSecond) * wheelR;
+      wheelSpeed[i] = m.getDriveWheelFinalVelocity().in(RadiansPerSecond) * wheelR;
       Vector2 world = chassis.getWorldPoint(new Vector2(moduleXY[i].getX(), moduleXY[i].getY()));
       Vector2 gv = chassis.getLinearVelocity(world);
       double facing = m.getSteerAbsoluteFacing().getRadians() + h;
       groundSpeed[i] = gv.x * Math.cos(facing) + gv.y * Math.sin(facing);
-      driveAmps[i] = m.getDriveMotorStatorCurrent().in(edu.wpi.first.units.Units.Amps);
+      driveAmps[i] = m.getDriveMotorStatorCurrent().in(org.wpilib.units.Units.Amps);
       slip = Math.max(slip, Math.abs(wheelSpeed[i] - groundSpeed[i]));
     }
     maxSlip = slip;
@@ -375,9 +375,9 @@ public final class MapleSimDrive implements DriveWorld {
     for (int i = 0; i < 4; i++) {
       var m = modules[i];
       double wheelRot = m.getDriveWheelFinalPosition().in(Radians) / (2 * Math.PI);
-      double wheelRps = m.getDriveWheelFinalSpeed().in(RadiansPerSecond) / (2 * Math.PI);
+      double wheelRps = m.getDriveWheelFinalVelocity().in(RadiansPerSecond) / (2 * Math.PI);
       double steerRot = m.getSteerAbsoluteAngle().in(Radians) / (2 * Math.PI);
-      double steerRps = m.getSteerAbsoluteEncoderSpeed().in(RadiansPerSecond) / (2 * Math.PI);
+      double steerRps = m.getSteerAbsoluteEncoderVelocity().in(RadiansPerSecond) / (2 * Math.PI);
       double c = opt.coupling ? couplingRatio : 0;
       drive[i].writeRotor(wheelRot * driveGear + steerRot * c, wheelRps * driveGear + steerRps * c, 0);
       steer[i].writeRotor(steerRot * steerGear, steerRps * steerGear, 0);
@@ -407,7 +407,7 @@ public final class MapleSimDrive implements DriveWorld {
       double w = encoderVelocity.in(RadiansPerSecond); // rotor
       double v = port.terminalVolts();
       if (Double.isNaN(v)) {
-        volts = w / motor.KvRadPerSecPerVolt;
+        volts = w / motor.Kv;
         return Volts.of(volts);
       }
       double still = 0.5; // rad/s at the rotor

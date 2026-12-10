@@ -4,8 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
 import frccourse.world.RobotSpec;
 import frccourse.world.TruthLog;
 import frccourse.world.World;
@@ -92,7 +92,7 @@ class MapleSimDriveTest {
 
   @Test
   void straightLineMatchesTheTrueFeedforward() {
-    World w = world(new Pose2d(1.5, 3, Rotation2d.kZero), b -> {});
+    World w = world(new Pose2d(1.5, 3, Rotation2d.ZERO), b -> {});
     configureDrive(w, 50); // below the slip current: no slip
     steer(w, 0, 0, 0, 0);
     w.step(0.3);
@@ -113,7 +113,7 @@ class MapleSimDriveTest {
 
   @Test
   void accelerationMatchesTheTrueKa() {
-    World w = world(new Pose2d(1.5, 3, Rotation2d.kZero), b -> {});
+    World w = world(new Pose2d(1.5, 3, Rotation2d.ZERO), b -> {});
     configureDrive(w, 0);
     steer(w, 0, 0, 0, 0);
     w.step(0.3);
@@ -138,7 +138,7 @@ class MapleSimDriveTest {
   @Test
   void launchWithoutCurrentLimitSlipsAndALimitStopsIt() {
     for (double limit : new double[] {0, 50}) {
-      World w = world(new Pose2d(1.5, 3, Rotation2d.kZero), b -> {});
+      World w = world(new Pose2d(1.5, 3, Rotation2d.ZERO), b -> {});
       configureDrive(w, limit);
       steer(w, 0, 0, 0, 0);
       w.step(0.3);
@@ -152,7 +152,7 @@ class MapleSimDriveTest {
 
   @Test
   void spinningInPlaceMeasuresTheWheelRadius() {
-    World w = world(new Pose2d(4, 3, Rotation2d.kZero), b -> {});
+    World w = world(new Pose2d(4, 3, Rotation2d.ZERO), b -> {});
     configureDrive(w, 50);
     steer(w, 135, 45, -135, -45); // tangential: counter-clockwise spin
     w.step(0.5);
@@ -176,7 +176,7 @@ class MapleSimDriveTest {
 
   @Test
   void theWallStopsTheRobotButNotItsWheels() {
-    World w = world(new Pose2d(6.5, 3, Rotation2d.kZero), b -> {});
+    World w = world(new Pose2d(6.5, 3, Rotation2d.ZERO), b -> {});
     configureDrive(w, 120); // the template's slip current
     steer(w, 0, 0, 0, 0);
     w.step(0.3);
@@ -193,7 +193,7 @@ class MapleSimDriveTest {
   void bumpsAreSeededAndMoveTheRobotSideways() {
     double[][] y = new double[2][];
     for (int r = 0; r < 2; r++) {
-      World w = world(new Pose2d(1.0, 3, Rotation2d.kZero), b -> b.driveOptions(o -> o.bumps(0.5, 0.6)));
+      World w = world(new Pose2d(1.0, 3, Rotation2d.ZERO), b -> b.driveOptions(o -> o.bumps(0.5, 0.6)));
       configureDrive(w, 60);
       steer(w, 0, 0, 0, 0);
       w.step(0.3);
@@ -211,11 +211,11 @@ class MapleSimDriveTest {
 
   @Test
   void startPoseNoiseIsSeededAndNoted() {
-    World a = world(new Pose2d(1.0, 3, Rotation2d.kZero), b -> b.startPoseNoise(0.2, 5));
-    World b2 = world(new Pose2d(1.0, 3, Rotation2d.kZero), b -> b.startPoseNoise(0.2, 5));
+    World a = world(new Pose2d(1.0, 3, Rotation2d.ZERO), b -> b.startPoseNoise(0.2, 5));
+    World b2 = world(new Pose2d(1.0, 3, Rotation2d.ZERO), b -> b.startPoseNoise(0.2, 5));
     assertEquals(a.drive().pose(), b2.drive().pose());
     assertTrue(a.drive().pose().getTranslation().getDistance(a.nominalStartPose().getTranslation()) > 1e-4);
-    assertEquals(new Pose2d(1.0, 3, Rotation2d.kZero), a.nominalStartPose());
+    assertEquals(new Pose2d(1.0, 3, Rotation2d.ZERO), a.nominalStartPose());
     assertTrue(a.bootNotes().get(0).startsWith("robot placed"), a.bootNotes().toString());
   }
 }

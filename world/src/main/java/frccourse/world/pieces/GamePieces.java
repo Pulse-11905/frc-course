@@ -1,8 +1,8 @@
 package frccourse.world.pieces;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Pose3d;
-import edu.wpi.first.math.geometry.Translation2d;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Translation2d;
 import frccourse.world.RobotPoseProvider;
 import frccourse.world.RobotSpec;
 import frccourse.world.TruthLog;
@@ -241,8 +241,8 @@ public final class GamePieces {
       s.put("World/GamePiecePoses");
     } else {
       // held: inside the robot above the indexer
-      s.put("World/GamePiecePoses", new Pose3d(robot).plus(new edu.wpi.first.math.geometry.Transform3d(
-          state == State.HELD ? -0.05 : 0.30, 0, 0.30, new edu.wpi.first.math.geometry.Rotation3d())));
+      s.put("World/GamePiecePoses", new Pose3d(robot).plus(new org.wpilib.math.geometry.Transform3d(
+          state == State.HELD ? -0.05 : 0.30, 0, 0.30, new org.wpilib.math.geometry.Rotation3d())));
     }
   }
 

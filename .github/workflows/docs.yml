@@ -55,11 +55,11 @@ jobs:
       - name: Check the docs (pages, anchors, hint links)
         run: python tools/check_docs.py
 
-      - name: Set up Java 17
+      - name: Set up Java 25 (WPILib 2027)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "25"
 
       - uses: gradle/actions/setup-gradle@v4
 

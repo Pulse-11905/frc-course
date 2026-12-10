@@ -1,6 +1,6 @@
 package frccourse.world;
 
-import edu.wpi.first.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Pose3d;
 
 /**
  * Where {@link World#publish(TruthSink)} writes the world's state, so robot code can log it next to

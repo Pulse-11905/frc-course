@@ -2,9 +2,14 @@ package frccourse.grader.run;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.RobotController;
-import edu.wpi.first.wpilibj.simulation.SimHooks;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchType;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.driverstation.DriverStation;
+import org.wpilib.system.RobotController;
+import org.wpilib.simulation.SimHooks;
 import frccourse.grader.api.Chapter;
 import frccourse.grader.api.DsScript;
 import frccourse.grader.api.Graph;
@@ -136,7 +141,7 @@ public final class ScenarioMain {
   private Double simTime() {
     if (enableUs < 0) return null;
     try {
-      return Math.round((RobotController.getFPGATime() - enableUs) / 1e4) / 100.0;
+      return Math.round(((RobotController.getMonotonicTime() / 1000) - enableUs) / 1e4) / 100.0;
     } catch (Throwable t) {
       return null;
     }
@@ -200,7 +205,7 @@ public final class ScenarioMain {
       SimHooks.pauseTiming();
       SimHooks.restartTiming();
       SimHooks.stepTimingAsync(1.0); // never run the robot at FPGA time 0 (spike pitfall 2)
-      world = wb.mode(World.Mode.STEPPED).startUs(RobotController.getFPGATime()).build().makeCurrent();
+      world = wb.mode(World.Mode.STEPPED).startUs((RobotController.getMonotonicTime() / 1000)).build().makeCurrent();
       var devices = world.steppedDevices();
       String iface = spec.motorIOInterface();
       StudentHooks.setMotorIOFactory(
@@ -376,8 +381,8 @@ public final class ScenarioMain {
   // ---------------------------------------------------------------- the robot thread hook
 
   private void loopHook() {
-    long now = RobotController.getFPGATime();
-    boolean en = DriverStation.isEnabled();
+    long now = (RobotController.getMonotonicTime() / 1000);
+    boolean en = RobotState.isEnabled();
     if (instrument) {
       int[] c = CallCounter.takeCounts();
       if (lastLoopUs >= 0 && loopIndex > 0 && enableUs >= 0) {
@@ -427,7 +432,7 @@ public final class ScenarioMain {
     if (s instanceof DsScript.Enable e) {
       RobotProgram.setEnabled(e.on(), e.autonomous());
       if (e.on() && enableUs < 0) {
-        enableUs = RobotController.getFPGATime();
+        enableUs = (RobotController.getMonotonicTime() / 1000);
         nextStallUs = enableUs;
       }
     } else if (s instanceof DsScript.Button b) {
@@ -435,12 +440,12 @@ public final class ScenarioMain {
     } else if (s instanceof DsScript.Axis a) {
       RobotProgram.setAxis(a.port(), a.axis(), a.value());
     } else if (s instanceof DsScript.Mark m) {
-      marks.put(m.name(), RobotController.getFPGATime());
+      marks.put(m.name(), (RobotController.getMonotonicTime() / 1000));
     } else if (s instanceof DsScript.StallOnce so) {
       stallOnceMs = so.ms();
     } else if (s instanceof DsScript.StallEvery se) {
       stallMs = se.ms();
-      nextStallUs = RobotController.getFPGATime() + (long) (se.periodS() * 1e6);
+      nextStallUs = (RobotController.getMonotonicTime() / 1000) + (long) (se.periodS() * 1e6);
       stallPeriodS = se.periodS();
     } else if (s instanceof DsScript.ApplyFault af) {
       if (af.apply()) world.apply(af.fault());
@@ -454,18 +459,18 @@ public final class ScenarioMain {
     for (DsScript.Step s : script.steps()) {
       program.checkAlive();
       if (s instanceof DsScript.Wait w) {
-        sleepUntil(RobotController.getFPGATime() + (long) (w.seconds() * 1e6));
+        sleepUntil((RobotController.getMonotonicTime() / 1000) + (long) (w.seconds() * 1e6));
       } else if (s instanceof DsScript.WaitUntil wu) {
-        long end = RobotController.getFPGATime() + (long) (wu.timeoutS() * 1e6);
+        long end = (RobotController.getMonotonicTime() / 1000) + (long) (wu.timeoutS() * 1e6);
         while (!wu.condition().test(world)) {
-          if (RobotController.getFPGATime() > end) {
-            marks.put(wu.what() + ":timeout", RobotController.getFPGATime());
+          if ((RobotController.getMonotonicTime() / 1000) > end) {
+            marks.put(wu.what() + ":timeout", (RobotController.getMonotonicTime() / 1000));
             break;
           }
           program.checkAlive();
           Thread.sleep(1);
         }
-        marks.putIfAbsent(wu.what(), RobotController.getFPGATime());
+        marks.putIfAbsent(wu.what(), (RobotController.getMonotonicTime() / 1000));
       } else {
         common(s);
       }
@@ -474,7 +479,7 @@ public final class ScenarioMain {
 
   private void sleepUntil(long targetUs) throws InterruptedException {
     long now;
-    while ((now = RobotController.getFPGATime()) < targetUs) {
+    while ((now = (RobotController.getMonotonicTime() / 1000)) < targetUs) {
       Thread.sleep(Math.max(1, Math.min(20, (targetUs - now) / 1000)));
       program.checkAlive();
     }
@@ -497,8 +502,8 @@ public final class ScenarioMain {
         int max = (int) Math.round(wu.timeoutS() / 0.02);
         int i = 0;
         while (!wu.condition().test(world) && i++ < max) stepLoops(1);
-        if (i > max) marks.put(wu.what() + ":timeout", RobotController.getFPGATime());
-        marks.putIfAbsent(wu.what(), RobotController.getFPGATime());
+        if (i > max) marks.put(wu.what() + ":timeout", (RobotController.getMonotonicTime() / 1000));
+        marks.putIfAbsent(wu.what(), (RobotController.getMonotonicTime() / 1000));
       } else {
         common(s);
       }

@@ -179,7 +179,7 @@ class WorkflowTest(unittest.TestCase):
         upload = next(s for s in job["steps"] if "upload-artifact" in str(s.get("uses")))
         self.assertIn("always()", upload["if"])
         java = next(s for s in job["steps"] if "setup-java" in str(s.get("uses")))
-        self.assertEqual(java["with"]["java-version"], "17")
+        self.assertEqual(java["with"]["java-version"], "25")  # WPILib 2027
         self.assertTrue(any("setup-gradle" in str(s.get("uses")) for s in job["steps"]))
         run = "\n".join(s.get("run", "") for s in job["steps"])
         self.assertIn("-I .course/gradle/course-init.gradle courseGrade", run)

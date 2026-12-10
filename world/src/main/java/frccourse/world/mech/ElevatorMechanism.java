@@ -1,6 +1,6 @@
 package frccourse.world.mech;
 
-import edu.wpi.first.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Pose3d;
 import frccourse.world.RobotSpec;
 import frccourse.world.TruthLog;
 import frccourse.world.TruthSink;
@@ -155,7 +155,7 @@ public final class ElevatorMechanism implements Mechanism {
   }
 
   public Pose3d componentPose() {
-    return new Pose3d(-0.10, 0.0, physics.positionM(), new edu.wpi.first.math.geometry.Rotation3d());
+    return new Pose3d(-0.10, 0.0, physics.positionM(), new org.wpilib.math.geometry.Rotation3d());
   }
 
   public double heightM() {

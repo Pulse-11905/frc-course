@@ -1,0 +1,208 @@
+[
+  {
+    "fileMatcher": "**/*.java",
+    "flags": "g",
+    "replacements": [
+      {
+        "from": "((?:\\w+\\.)*RobotController)\\.getFPGATime\\(\\)",
+        "to": "($1.getMonotonicTime() / 1000)"
+      },
+      {
+        "from": "org\\.wpilib\\.util\\.datalog\\.",
+        "to": "org.wpilib.datalog."
+      },
+      {
+        "from": "import org\\.wpilib\\.driverstation\\.DriverStationErrors;(?!\nimport org\\.wpilib\\.driverstation\\.DriverStation;)",
+        "to": "import org.wpilib.driverstation.DriverStationErrors;\nimport org.wpilib.driverstation.DriverStation;"
+      },
+      {
+        "from": "\\b(Pose2d|Pose3d|Rotation2d|Rotation3d|Transform2d|Transform3d|Translation2d|Translation3d)\\.kZero\\b",
+        "to": "$1.ZERO"
+      },
+      {
+        "from": "\\bRotation2d\\.k180deg\\b",
+        "to": "Rotation2d.PI"
+      },
+      {
+        "from": "\\bRotation2d\\.kPi\\b",
+        "to": "Rotation2d.PI"
+      },
+      {
+        "from": "\\bRotation2d\\.kCW_Pi_2\\b",
+        "to": "Rotation2d.CW_PI_2"
+      },
+      {
+        "from": "\\bRotation2d\\.kCCW_Pi_2\\b",
+        "to": "Rotation2d.CCW_PI_2"
+      },
+      {
+        "from": "\\bRotation2d\\.kCW_90deg\\b",
+        "to": "Rotation2d.CW_90DEG"
+      },
+      {
+        "from": "\\bRotation2d\\.kCCW_90deg\\b",
+        "to": "Rotation2d.CCW_90DEG"
+      },
+      {
+        "from": "\\bSwerveModuleState\\b",
+        "to": "SwerveModuleVelocity"
+      },
+      {
+        "from": "\\.toSwerveModuleStates\\(",
+        "to": ".toSwerveModuleVelocities("
+      },
+      {
+        "from": "\\.desaturateWheelSpeeds\\(",
+        "to": ".desaturateWheelVelocities("
+      },
+      {
+        "from": "\\.toChassisSpeeds\\(",
+        "to": ".toChassisVelocities("
+      },
+      {
+        "from": "org\\.wpilib\\.vision\\.apriltag\\.AprilTagFieldLayout",
+        "to": "org.wpilib.fields.Field"
+      },
+      {
+        "from": "org\\.wpilib\\.vision\\.apriltag\\.AprilTag;",
+        "to": "org.wpilib.fields.FieldTag;"
+      },
+      {
+        "from": "\\bAprilTagFieldLayout\\b",
+        "to": "Field"
+      },
+      {
+        "from": "ChassisVelocities\\.discretize\\(([A-Za-z_][\\w.]*),\\s*",
+        "to": "$1.discretize("
+      },
+      {
+        "from": "ChassisVelocities\\.fromFieldRelativeSpeeds\\(([A-Za-z_][\\w.]*),\\s*",
+        "to": "$1.toRobotRelative("
+      },
+      {
+        "from": "ChassisVelocities\\.fromRobotRelativeSpeeds\\(([A-Za-z_][\\w.]*),\\s*",
+        "to": "$1.toFieldRelative("
+      },
+      {
+        "from": "(?<!this)\\.nominalVoltageVolts\\b",
+        "to": ".nominalVoltage"
+      },
+      {
+        "from": "(?<!this)\\.stallTorqueNewtonMeters\\b",
+        "to": ".stallTorque"
+      },
+      {
+        "from": "(?<!this)\\.stallCurrentAmps\\b",
+        "to": ".stallCurrent"
+      },
+      {
+        "from": "(?<!this)\\.freeCurrentAmps\\b",
+        "to": ".freeCurrent"
+      },
+      {
+        "from": "(?<!this)\\.freeSpeedRadPerSec\\b",
+        "to": ".freeSpeed"
+      },
+      {
+        "from": "\\.rOhms\\b",
+        "to": ".R"
+      },
+      {
+        "from": "\\.KvRadPerSecPerVolt\\b",
+        "to": ".Kv"
+      },
+      {
+        "from": "\\.KtNMPerAmp\\b",
+        "to": ".Kt"
+      },
+      {
+        "from": "org\\.littletonrobotics\\.junction\\.networktables\\.LoggedDashboardChooser",
+        "to": "org.littletonrobotics.junction.networktables.LoggedNetworkChooser"
+      },
+      {
+        "from": "\\bLoggedDashboardChooser\\b",
+        "to": "LoggedNetworkChooser"
+      },
+      {
+        "from": "\\.addDefaultOption\\(",
+        "to": ".addDefault("
+      },
+      {
+        "from": "\\.addOption\\(",
+        "to": ".add("
+      },
+      {
+        "from": "(\\b(?:driver|operator|controller|gamepad)\\s*)\\.start\\(\\)",
+        "to": "$1.menu()"
+      },
+      {
+        "from": "(\\b(?:driver|operator|controller|gamepad)\\s*)\\.back\\(\\)",
+        "to": "$1.view()"
+      },
+      {
+        "from": "\\.getLeftTriggerAxis\\(\\)",
+        "to": ".getLeftTrigger()"
+      },
+      {
+        "from": "\\.getRightTriggerAxis\\(\\)",
+        "to": ".getRightTrigger()"
+      },
+      {
+        "from": "HAL\\.initialize\\(\\s*\\d+\\s*,\\s*\\d+\\s*\\)",
+        "to": "HAL.initialize()"
+      },
+      {
+        "from": "DriverStation::is(Enabled|Disabled|Autonomous|Teleop|AutonomousEnabled|TeleopEnabled|DSAttached|FMSAttached)\\b",
+        "to": "RobotState::is$1"
+      },
+      {
+        "from": "DriverStation::isTest\\b",
+        "to": "RobotState::isUtility"
+      },
+      {
+        "from": "new (TalonFX|TalonFXS|CANcoder|Pigeon2|CANrange|CANdle|CANdi)\\(([^,()]+)\\)",
+        "to": "new $1($2, new CANBus())"
+      },
+      {
+        "from": "import com\\.ctre\\.phoenix6\\.hardware\\.(TalonFX|TalonFXS|CANcoder|Pigeon2|CANrange|CANdle|CANdi);",
+        "to": "import com.ctre.phoenix6.CANBus;\nimport com.ctre.phoenix6.hardware.$1;"
+      },
+      {
+        "from": "\\bAprilTag\\b(?!\\w)(?=\\s+\\w+\\s*[=;:,)])",
+        "to": "FieldTag"
+      },
+      {
+        "from": "new AprilTag\\(",
+        "to": "new FieldTag("
+      },
+      {
+        "from": "\\bDriverStation\\.refreshData\\(\\)",
+        "to": "org.wpilib.driverstation.internal.DriverStationBackend.refreshData()"
+      },
+      {
+        "from": "\\.distanceMeters\\b",
+        "to": ".distance"
+      },
+      {
+        "from": "DebounceType\\.kFalling\\b",
+        "to": "DebounceType.FALLING"
+      },
+      {
+        "from": "DebounceType\\.kRising\\b",
+        "to": "DebounceType.RISING"
+      },
+      {
+        "from": "DebounceType\\.kBoth\\b",
+        "to": "DebounceType.BOTH"
+      },
+      {
+        "from": "(\\b(?:driver|operator|controller|gamepad)\\s*)\\.getHID\\(\\)\\.set(\\w*)Deadband\\(",
+        "to": "$1.getController().set$2Deadband("
+      },
+      {
+        "from": "new Alert\\(\\s*(\"[^\"]*\")\\s*,\\s*(Level\\.\\w+|Alert\\.Level\\.\\w+)\\s*\\)",
+        "to": "new Alert($1, $1, $2)"
+      }
+    ]
+  }
+]

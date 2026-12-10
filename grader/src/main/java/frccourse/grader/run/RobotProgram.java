@@ -1,10 +1,17 @@
 package frccourse.grader.run;
 
-import edu.wpi.first.hal.HAL;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.RobotBase;
-import edu.wpi.first.wpilibj.simulation.DriverStationSim;
-import edu.wpi.first.wpilibj.simulation.SimHooks;
+import org.wpilib.hardware.hal.HAL;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchType;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.driverstation.DriverStation;
+import org.wpilib.framework.RobotBase;
+import org.wpilib.simulation.DriverStationSim;
+import org.wpilib.simulation.SimHooks;
+import org.wpilib.driverstation.GenericHID;
+import org.wpilib.hardware.hal.RobotMode;
 
 /**
  * Starts and stops the student's robot program in-process, without the Sim GUI or a DS socket
@@ -22,20 +29,19 @@ public final class RobotProgram {
 
   /** HAL + driver station in a known state: attached, disabled, two Xbox controllers. */
   public static void initHal() {
-    if (!HAL.initialize(500, 0)) throw new IllegalStateException("HAL.initialize failed");
+    if (!HAL.initialize()) throw new IllegalStateException("HAL.initialize failed");
     DriverStationSim.setDsAttached(true);
     DriverStationSim.setEnabled(false);
-    DriverStationSim.setAutonomous(false);
-    DriverStationSim.setTest(false);
+    DriverStationSim.setRobotMode(RobotMode.TELEOPERATED);
     for (int port = 0; port < 2; port++) {
-      DriverStationSim.setJoystickType(port, 1); // XInput gamepad
-      DriverStationSim.setJoystickIsXbox(port, true);
-      DriverStationSim.setJoystickButtonCount(port, 10);
-      DriverStationSim.setJoystickAxisCount(port, 6);
-      DriverStationSim.setJoystickPOVCount(port, 1);
+      DriverStationSim.setJoystickIsGamepad(port, true);
+      DriverStationSim.setJoystickGamepadType(port, GenericHID.HIDType.XBOX_ONE.value);
+      DriverStationSim.setJoystickButtonsMaximumIndex(port, frccourse.grader.api.Xbox.BUTTON_COUNT);
+      DriverStationSim.setJoystickAxesMaximumIndex(port, 6);
+      DriverStationSim.setJoystickPOVsMaximumIndex(port, 1);
     }
     DriverStationSim.notifyNewData();
-    DriverStation.refreshData();
+    org.wpilib.driverstation.internal.DriverStationBackend.refreshData();
   }
 
   public void construct() throws ReflectiveOperationException {
@@ -91,7 +97,7 @@ public final class RobotProgram {
   }
 
   public static void setEnabled(boolean enabled, boolean autonomous) {
-    DriverStationSim.setAutonomous(autonomous);
+    DriverStationSim.setRobotMode(autonomous ? RobotMode.AUTONOMOUS : RobotMode.TELEOPERATED);
     DriverStationSim.setEnabled(enabled);
     DriverStationSim.notifyNewData();
   }

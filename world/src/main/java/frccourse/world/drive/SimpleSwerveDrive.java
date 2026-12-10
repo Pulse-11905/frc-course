@@ -1,12 +1,12 @@
 package frccourse.world.drive;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.geometry.Twist2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
-import edu.wpi.first.math.kinematics.SwerveModuleState;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.geometry.Twist2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.kinematics.SwerveDriveKinematics;
+import org.wpilib.math.kinematics.SwerveModuleVelocity;
 import frccourse.world.RobotSpec;
 import frccourse.world.TruthLog;
 import frccourse.world.TruthSink;
@@ -71,7 +71,7 @@ public final class SimpleSwerveDrive implements DriveWorld {
 
   @Override
   public void tick(double dt) {
-    SwerveModuleState[] states = new SwerveModuleState[4];
+    SwerveModuleVelocity[] states = new SwerveModuleVelocity[4];
     for (int i = 0; i < 4; i++) {
       v1[0] = drive[i].terminalVolts();
       driveP[i].step(dt, v1);
@@ -84,12 +84,12 @@ public final class SimpleSwerveDrive implements DriveWorld {
       double steerRps = steerP[i].velocityRadPerSec() / (2 * Math.PI);
       steer[i].writeRotor(steerRot * steerGear, steerRps * steerGear, 0);
       encoders[i].write(steerRot, steerRps);
-      states[i] = new SwerveModuleState(wheelRps * 2 * Math.PI * wheelR, new Rotation2d(steerP[i].angleRad()));
+      states[i] = new SwerveModuleVelocity(wheelRps * 2 * Math.PI * wheelR, new Rotation2d(steerP[i].angleRad()));
     }
-    ChassisSpeeds s = kinematics.toChassisSpeeds(states);
+    ChassisVelocities s = kinematics.toChassisVelocities(states);
     Pose2d p = pose;
-    pose = p.exp(new Twist2d(s.vxMetersPerSecond * dt, s.vyMetersPerSecond * dt, s.omegaRadiansPerSecond * dt));
-    yawRateDegPerSec = Math.toDegrees(s.omegaRadiansPerSecond);
+    pose = p.plus(new Twist2d(s.vx * dt, s.vy * dt, s.omega * dt).exp());
+    yawRateDegPerSec = Math.toDegrees(s.omega);
     gyro.write(pose.getRotation().getDegrees(), yawRateDegPerSec);
   }
 

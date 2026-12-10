@@ -1,10 +1,10 @@
 package frccourse.world.vision;
 
-import edu.wpi.first.apriltag.AprilTag;
-import edu.wpi.first.apriltag.AprilTagFieldLayout;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Pose3d;
-import edu.wpi.first.math.geometry.Translation3d;
+import org.wpilib.fields.FieldTag;
+import org.wpilib.fields.Field;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Translation3d;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,11 +30,11 @@ public final class VisionGeometry {
   }
 
   /** The tag ids camera {@code c} sees with the robot at {@code robot} (sorted by id). */
-  public static List<Integer> visibleTags(AprilTagFieldLayout layout, CourseField.Camera c, Pose2d robot) {
+  public static List<Integer> visibleTags(Field layout, CourseField.Camera c, Pose2d robot) {
     Pose3d cam = new Pose3d(robot).plus(c.robotToCamera());
     List<Integer> out = new ArrayList<>();
-    for (AprilTag t : layout.getTags()) {
-      if (sees(c, cam, t.pose)) out.add(t.ID);
+    for (FieldTag t : layout.getTags()) {
+      if (sees(c, cam, t.getPose())) out.add(t.getID());
     }
     out.sort(Integer::compare);
     return out;
@@ -52,7 +52,7 @@ public final class VisionGeometry {
     double minU = Double.MAX_VALUE, maxU = -Double.MAX_VALUE, minV = Double.MAX_VALUE, maxV = -Double.MAX_VALUE;
     for (double[] k : corners) {
       // corner in the tag's plane (tag frame: y left, z up), then in the camera frame
-      Pose3d p = tag.plus(new edu.wpi.first.math.geometry.Transform3d(0, k[0], k[1], new edu.wpi.first.math.geometry.Rotation3d()));
+      Pose3d p = tag.plus(new org.wpilib.math.geometry.Transform3d(0, k[0], k[1], new org.wpilib.math.geometry.Rotation3d()));
       Translation3d r = p.relativeTo(cam).getTranslation();
       if (r.getX() <= 0.05) return false;
       double u = c.widthPx() / 2.0 - f * r.getY() / r.getX();

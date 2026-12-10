@@ -1,6 +1,6 @@
 package frccourse.world.drive;
 
-import edu.wpi.first.math.system.plant.DCMotor;
+import org.wpilib.math.system.DCMotor;
 import frccourse.world.RobotSpec;
 
 /**
@@ -59,9 +59,9 @@ public record DriveTruth(
     double drag = spec.num("drivetrain.sim.rollingDragPerS");
     double j = spec.num("drivetrain.sim.steerMoiKgM2");
     double mu = spec.num("drivetrain.wheelCoefFriction");
-    double rOhm = m.rOhms;
-    double kt = m.KtNMPerAmp;
-    double kvMotor = m.KvRadPerSecPerVolt;
+    double rOhm = m.R;
+    double kt = m.Kt;
+    double kvMotor = m.Kv;
     double twoPi = 2 * Math.PI;
     // drive, per module: F = m/4 (a + c v), wheel torque F r, motor current F r / (G kt)
     double perVoltPerForce = rOhm * r / (gD * kt); // volts per newton at the wheel
@@ -73,7 +73,7 @@ public record DriveTruth(
     double steerKa = rOhm * j * twoPi / (gS * kt);
     double grip = mu * mass * GRAVITY / 4;
     double slipAmps = grip * r / (gD * kt);
-    double free = m.freeSpeedRadPerSec / gD * r;
+    double free = m.freeSpeed / gD * r;
     double vMax = (12.0 - driveKs) / driveKv * twoPi * r;
     return new DriveTruth(r, driveKs, driveKv, driveKa, steerKs, steerKv, steerKa, slipAmps, free, vMax);
   }

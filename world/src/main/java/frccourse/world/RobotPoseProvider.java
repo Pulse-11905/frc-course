@@ -1,6 +1,6 @@
 package frccourse.world;
 
-import edu.wpi.first.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose2d;
 
 /**
  * Where the robot is on the course field (true pose, meters / field frame). The game-piece rules use

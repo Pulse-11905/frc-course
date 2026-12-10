@@ -1,8 +1,9 @@
 package frccourse.grader.api;
 
 /**
- * Xbox controller numbering as the Driver Station reports it (buttons 1-based). The course's
- * controller layout (docs: robot-side guide) fixes which button does what.
+ * Xbox controller numbering as WPILib 2027's {@code XboxController.Button} / {@code .Axis} enums
+ * number it (0-based; 2026 was 1-based with a different order). The course's controller layout
+ * (docs: robot-side guide) fixes which button does what.
  */
 public final class Xbox {
   private Xbox() {}
@@ -10,9 +11,15 @@ public final class Xbox {
   public static final int DRIVER = 0;
   public static final int OPERATOR = 1;
 
-  public static final int A = 1, B = 2, X = 3, Y = 4, LEFT_BUMPER = 5, RIGHT_BUMPER = 6, BACK = 7,
-      START = 8, LEFT_STICK = 9, RIGHT_STICK = 10;
+  // XboxController.Button (WPILib 2027): A 0, B 1, X 2, Y 3, VIEW 4, XBOX 5, MENU 6, LEFT_STICK 7,
+  // RIGHT_STICK 8, LEFT_BUMPER 9, RIGHT_BUMPER 10. BACK = VIEW, START = MENU.
+  public static final int A = 0, B = 1, X = 2, Y = 3, BACK = 4, START = 6, LEFT_STICK = 7,
+      RIGHT_STICK = 8, LEFT_BUMPER = 9, RIGHT_BUMPER = 10;
 
-  public static final int LEFT_X = 0, LEFT_Y = 1, LEFT_TRIGGER = 2, RIGHT_TRIGGER = 3, RIGHT_X = 4,
-      RIGHT_Y = 5;
+  /** The highest button index above, + 1 (how many buttons the simulated pad reports). */
+  public static final int BUTTON_COUNT = 15;
+
+  // XboxController.Axis (WPILib 2027)
+  public static final int LEFT_X = 0, LEFT_Y = 1, RIGHT_X = 2, RIGHT_Y = 3, LEFT_TRIGGER = 4,
+      RIGHT_TRIGGER = 5;
 }

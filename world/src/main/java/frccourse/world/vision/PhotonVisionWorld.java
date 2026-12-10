@@ -1,16 +1,16 @@
 package frccourse.world.vision;
 
-import edu.wpi.first.apriltag.AprilTag;
-import edu.wpi.first.apriltag.AprilTagFieldLayout;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Pose3d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Rotation3d;
-import edu.wpi.first.math.geometry.Transform3d;
-import edu.wpi.first.math.geometry.Translation3d;
-import edu.wpi.first.math.interpolation.TimeInterpolatableBuffer;
-import edu.wpi.first.networktables.NetworkTableInstance;
-import edu.wpi.first.wpilibj.RobotController;
+import org.wpilib.fields.FieldTag;
+import org.wpilib.fields.Field;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Rotation3d;
+import org.wpilib.math.geometry.Transform3d;
+import org.wpilib.math.geometry.Translation3d;
+import org.wpilib.math.interpolation.TimeInterpolatableBuffer;
+import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.system.RobotController;
 import frccourse.world.Fault;
 import frccourse.world.RobotPoseProvider;
 import frccourse.world.RobotSpec;
@@ -49,7 +49,7 @@ import org.photonvision.targeting.TargetCorner;
 final class PhotonVisionWorld implements VisionWorld {
   private static final double STALE_S = 0.6;
 
-  private final AprilTagFieldLayout layout;
+  private final Field layout;
   private final VisionSystemSim sim = new VisionSystemSim("course");
   private final List<Cam> cams = new ArrayList<>();
   private final List<Frame> frames = Collections.synchronizedList(new ArrayList<>());
@@ -59,7 +59,7 @@ final class PhotonVisionWorld implements VisionWorld {
   private final double fieldWidth;
   private final Map<String, Fault.VisionBadFrames> badFrames = new ConcurrentHashMap<>();
   private volatile Fault.VisionBadFrames badFramesAll;
-  private RobotPoseProvider truePose = () -> Pose2d.kZero;
+  private RobotPoseProvider truePose = () -> Pose2d.ZERO;
 
   private static final class Cam {
     final CourseField.Camera spec;
@@ -69,7 +69,7 @@ final class PhotonVisionWorld implements VisionWorld {
     volatile int badFrame;
     volatile int frameCount;
     volatile Pose3d[] seenTags = new Pose3d[0];
-    volatile Pose3d cameraPose = Pose3d.kZero;
+    volatile Pose3d cameraPose = Pose3d.ZERO;
     int cTags, cBad, cFrames, cDead;
 
     Cam(CourseField.Camera spec, PhotonCameraSim sim) {
@@ -113,13 +113,14 @@ final class PhotonVisionWorld implements VisionWorld {
 
   @Override
   public synchronized void periodic() {
-    long nowUs = RobotController.getFPGATime();
+    long nowUs = (RobotController.getMonotonicTime() / 1000);
     history.addSample(nowUs / 1e6, truePose.pose());
     List<org.photonvision.simulation.VisionTargetSim> targets = new ArrayList<>(sim.getVisionTargets());
     for (Cam cam : cams) {
       Optional<Long> due = cam.sim.consumeNextEntryTime();
       if (due.isEmpty() || cam.dead) continue;
-      long publishUs = due.get();
+      long publishNs = due.get(); // PhotonLib 2027 sim times are nanoseconds
+      long publishUs = publishNs / 1000;
       double latencyMs = cam.sim.prop.estLatencyMs();
       double captureS = publishUs / 1e6 - latencyMs / 1e3;
       Pose2d robot = history.getSample(captureS).orElse(truePose.pose());
@@ -128,7 +129,7 @@ final class PhotonVisionWorld implements VisionWorld {
       PhotonPipelineResult r = cam.sim.process(latencyMs, camPose, targets);
       Fault.BadFrame bad = pickBadFrame(cam);
       if (bad != null && !makeBad(bad, r, cam, camPose)) bad = null;
-      cam.sim.submitProcessedFrame(r, publishUs);
+      cam.sim.submitProcessedFrame(r, publishNs);
       record(cam, r, bad, robot, publishUs);
     }
   }
@@ -145,11 +146,11 @@ final class PhotonVisionWorld implements VisionWorld {
     switch (kind) {
       case FAR_SINGLE_TAG -> {
         // the farthest tag facing the camera, seen alone, with a pose 0.6–1.0 m and 8° off
-        AprilTag far = null;
+        FieldTag far = null;
         double best = 3.0;
-        for (AprilTag t : layout.getTags()) {
-          Translation3d toCam = camPose.getTranslation().minus(t.pose.getTranslation());
-          Translation3d normal = new Translation3d(1, 0, 0).rotateBy(t.pose.getRotation());
+        for (FieldTag t : layout.getTags()) {
+          Translation3d toCam = camPose.getTranslation().minus(t.getPose().getTranslation());
+          Translation3d normal = new Translation3d(1, 0, 0).rotateBy(t.getPose().getRotation());
           double facing = toCam.getX() * normal.getX() + toCam.getY() * normal.getY();
           double d = toCam.getNorm();
           if (facing > 0.3 * d && d > best) {
@@ -162,20 +163,20 @@ final class PhotonVisionWorld implements VisionWorld {
         Pose3d fake =
             camPose.transformBy(
                 new Transform3d(0, side * (0.6 + 0.4 * random.nextDouble()), 0, new Rotation3d(0, 0, Math.toRadians(8 * side))));
-        replaceTargets(r, far, fake, new Transform3d(camPose, far.pose), 0.05);
+        replaceTargets(r, far, fake, new Transform3d(camPose, far.getPose()), 0.05);
         return true;
       }
       case AMBIGUOUS -> {
-        AprilTag tag = firstSeenTag(r);
+        FieldTag tag = firstSeenTag(r);
         if (tag == null) return false;
         // the planar ambiguity: the camera mirrored across the tag's vertical plane through its normal
-        Pose3d camInTag = camPose.relativeTo(tag.pose);
+        Pose3d camInTag = camPose.relativeTo(tag.getPose());
         Pose3d mirrored =
             new Pose3d(
                 new Translation3d(camInTag.getX(), -camInTag.getY(), camInTag.getZ()),
                 new Rotation3d(-camInTag.getRotation().getX(), camInTag.getRotation().getY(), -camInTag.getRotation().getZ()));
-        Pose3d fake = tag.pose.transformBy(new Transform3d(mirrored.getTranslation(), mirrored.getRotation()));
-        replaceTargets(r, tag, fake, new Transform3d(camPose, tag.pose), 0.6);
+        Pose3d fake = tag.getPose().transformBy(new Transform3d(mirrored.getTranslation(), mirrored.getRotation()));
+        replaceTargets(r, tag, fake, new Transform3d(camPose, tag.getPose()), 0.6);
         return true;
       }
       case OFF_FIELD -> {
@@ -190,7 +191,7 @@ final class PhotonVisionWorld implements VisionWorld {
         Pose3d fake = new Pose3d(new Translation3d(fx, fy, camPose.getZ() + 1.0), camPose.getRotation());
         if (r.multitagResult.isPresent()) {
           MultiTargetPNPResult m = r.multitagResult.get();
-          m.estimatedPose = new PnpResult(new Transform3d(Pose3d.kZero, fake), 0.1);
+          m.estimatedPose = new PnpResult(new Transform3d(Pose3d.ZERO, fake), 0.1);
           for (PhotonTrackedTarget t : r.targets) retarget(t, fake);
         } else {
           for (PhotonTrackedTarget t : r.targets) retarget(t, fake);
@@ -199,17 +200,17 @@ final class PhotonVisionWorld implements VisionWorld {
       }
       case STALE -> {
         if (!r.hasTargets()) return false;
-        r.metadata.captureTimestampMicros -= (long) (STALE_S * 1e6);
+        r.metadata.captureTimestampNanos -= (long) (STALE_S * 1e9);
         return true;
       }
     }
     return false;
   }
 
-  private AprilTag firstSeenTag(PhotonPipelineResult r) {
+  private FieldTag firstSeenTag(PhotonPipelineResult r) {
     for (PhotonTrackedTarget t : r.targets) {
       var p = layout.getTagPose(t.fiducialId);
-      if (p.isPresent()) return new AprilTag(t.fiducialId, p.get());
+      if (p.isPresent()) return new FieldTag(t.fiducialId, p.get());
     }
     return null;
   }
@@ -222,18 +223,18 @@ final class PhotonVisionWorld implements VisionWorld {
   }
 
   /** Replace every target with one detection of {@code tag}, its best pose seen from {@code fake}. */
-  private void replaceTargets(PhotonPipelineResult r, AprilTag tag, Pose3d fake, Transform3d truth, double ambiguity) {
+  private void replaceTargets(PhotonPipelineResult r, FieldTag tag, Pose3d fake, Transform3d truth, double ambiguity) {
     List<TargetCorner> corners;
     if (!r.targets.isEmpty() && r.targets.get(0).detectedCorners != null && r.targets.get(0).detectedCorners.size() == 4) {
       corners = r.targets.get(0).detectedCorners;
     } else {
       corners = List.of(new TargetCorner(600, 380), new TargetCorner(620, 380), new TargetCorner(620, 400), new TargetCorner(600, 400));
     }
-    Transform3d best = new Transform3d(fake, tag.pose);
+    Transform3d best = new Transform3d(fake, tag.getPose());
     double yaw = -Math.toDegrees(Math.atan2(truth.getY(), truth.getX()));
     double pitch = Math.toDegrees(Math.atan2(truth.getZ(), truth.getX()));
     PhotonTrackedTarget t =
-        new PhotonTrackedTarget(yaw, pitch, 0.05, 0, tag.ID, -1, -1f, best, truth, ambiguity, corners, corners);
+        new PhotonTrackedTarget(yaw, pitch, 0.05, 0, tag.getID(), -1, -1f, best, truth, ambiguity, corners, corners);
     r.targets.clear();
     r.targets.add(t);
     r.multitagResult = Optional.empty();
@@ -258,7 +259,7 @@ final class PhotonVisionWorld implements VisionWorld {
       ambiguity = t.poseAmbiguity;
     }
     frames.add(
-        new Frame(publishUs, r.metadata.captureTimestampMicros, cam.spec.name(), ids, bad, robot, implied, ambiguity));
+        new Frame(publishUs, r.metadata.captureTimestampNanos / 1000, cam.spec.name(), ids, bad, robot, implied, ambiguity));
     cam.tagCount = ids.length;
     cam.badFrame = bad == null ? 0 : bad.ordinal() + 1;
     cam.frameCount++;

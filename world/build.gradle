@@ -6,31 +6,41 @@ buildscript {
 
 apply plugin: 'maven-publish'
 
-// v3 drivetrain: maple-sim 0.4.0-beta (its 2026 release, built against WPILib 2026.2.1) + dyn4j.
-// They are real runtime dependencies of the world (students never call them): they reach the robot
-// through the composite build / the published POM. The template's vendordeps/maple-sim.json adds
-// the same versions and maple-sim's Maven repo.
-ext.mapleSimVersion = '0.4.0-beta'
-// v4 vision: PhotonLib is compileOnly. It needs its JNI (photontargeting) and OpenCV, which only a
-// robot project with the photonlib vendordep has (chapter 4.1's materials). The world only touches
-// PhotonLib classes when a scenario turns vision on (World.Builder.vision).
-ext.photonVersion = 'v2026.3.4'
-def wpi2 = { String group, String name -> "edu.wpi.first.${group}:${name}-java:${rootProject.wpilibVersion}" }
+// v3 drivetrain: maple-sim built from source for WPILib 2027.0.0-alpha-8 (no maple-sim release
+// supports 2027 yet; world/libs/README.md says which commit and how), + dyn4j from Maven Central.
+// The maple-sim classes are packed into the world jar, so robot projects need no maple-sim
+// vendordep (the template has none from 2027 on) and there's exactly one copy. dyn4j stays a real
+// runtime dependency (POM / composite build).
+def mapleSimJar = files('libs/maplesim-java-0.4.0-beta-wpilib2027a8.jar')
+// v4 vision: PhotonLib is compileOnly. It needs its JNI (photontargeting), OpenCV, cscore and the
+// WPILib AprilTag library, which only a robot project with the photonlib vendordep has (chapter
+// 4.1's materials). The world only touches PhotonLib classes when a scenario turns vision on
+// (World.Builder.vision). 2027: no PhotonLib release yet; the dev build the SystemCoreTesting
+// table names ("latest dev release"), from PhotonVision's snapshot repo.
+ext.photonVersion = 'dev-v2027.0.0-alpha-2-90-g36248706'
+def wpi2 = { String group, String name -> "org.wpilib.${group}:${name}-java:${rootProject.wpilibVersion}" }
 def visionJava = [
     "org.photonvision:photonlib-java:${photonVersion}", "org.photonvision:photontargeting-java:${photonVersion}",
     wpi2('apriltag', 'apriltag'), wpi2('cscore', 'cscore'), wpi2('cameraserver', 'cameraserver'),
-    'edu.wpi.first.thirdparty.frc2025.opencv:opencv-java:4.10.0-3',
+    "org.wpilib.thirdparty.opencv:opencv-java:${rootProject.opencvVersion}",
 ]
 
 dependencies {
     compileOnly wpilibJava
     compileOnly phoenixJava
     compileOnly visionJava
-    implementation "org.ironmaple:maplesim-java:${mapleSimVersion}"
+    compileOnly mapleSimJar
     implementation 'org.dyn4j:dyn4j:5.0.2'
+    api jackson
     testImplementation wpilibJava
     testImplementation phoenixJava
     testImplementation visionJava
+    testImplementation mapleSimJar
+}
+tasks.named('jar') {
+    from { mapleSimJar.collect { zipTree(it) } } {
+        exclude 'META-INF/MANIFEST.MF'
+    }
 }
 
 // Tests of the drive and vision worlds need WPILib's desktop natives (maple-sim touches
@@ -43,10 +53,10 @@ def nativeClassifier = osName.contains('win') ? 'windowsx86-64'
         : (arch == 'aarch64' ? 'linuxarm64' : 'linuxx86-64')
 configurations { testNatives { canBeConsumed = false; transitive = false } }
 dependencies {
-    ['wpiutil', 'wpinet', 'ntcore', 'hal', 'wpimath', 'cscore', 'apriltag'].each { n ->
-        testNatives "edu.wpi.first.${n}:${n}-cpp:${rootProject.wpilibVersion}:${nativeClassifier}@zip"
+    ['wpiutil', 'wpinet', 'ntcore', 'hal', 'wpimath', 'datalog', 'telemetry', 'tunables', 'fields', 'cscore', 'apriltag'].each { n ->
+        testNatives "org.wpilib.${n}:${n}-cpp:${rootProject.wpilibVersion}:${nativeClassifier}@zip"
     }
-    testNatives "edu.wpi.first.thirdparty.frc2025.opencv:opencv-cpp:4.10.0-3:${nativeClassifier}@zip"
+    testNatives "org.wpilib.thirdparty.opencv:opencv-cpp:${rootProject.opencvVersion}:${nativeClassifier}@zip"
     testNatives "org.photonvision:photontargeting-cpp:${photonVersion}:${nativeClassifier}@zip"
 }
 def testNativeDir = layout.buildDirectory.dir('testNatives')

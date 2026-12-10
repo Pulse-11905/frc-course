@@ -29,7 +29,7 @@ from .common import (CourseError, code, load_course_yml, load_event, load_json, 
 from .gh import GitHub, download
 
 MILESTONES = ("M1", "M2", "M3", "M4")
-REAL_RUNTIMES = ("kRoboRIO", "kRoboRIO2", "kSystemCore")
+REAL_RUNTIMES = ("SYSTEMCORE", "kRoboRIO", "kRoboRIO2", "kSystemCore")  # 2027 enum name first; 2026 logs too
 CLEAN_VALUES = ("0", "false", "all changes committed", "clean")
 MARKER = "<!-- courseauto:robot-run -->"
 LOG_URL_RE = re.compile(

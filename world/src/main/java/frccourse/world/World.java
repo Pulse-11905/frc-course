@@ -1,10 +1,15 @@
 package frccourse.world;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Pose3d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.RobotController;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchType;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.driverstation.DriverStation;
+import org.wpilib.system.RobotController;
 import frccourse.world.drive.DriveWorld;
 import frccourse.world.drive.MapleSimDrive;
 import frccourse.world.drive.SimpleSwerveDrive;
@@ -105,7 +110,7 @@ public final class World implements AutoCloseable {
     this.spec = b.spec;
     this.mode = b.mode;
     this.random = new Random(b.seed);
-    this.enabled = b.enabled != null ? b.enabled : DriverStation::isEnabled;
+    this.enabled = b.enabled != null ? b.enabled : RobotState::isEnabled;
     if (mode == Mode.STEPPED) {
       stepped = new SteppedDevices(enabled);
       steppedTimeUs = b.startUs;
@@ -113,7 +118,7 @@ public final class World implements AutoCloseable {
       ports = remapped(stepped, b.canIdRemap);
     } else {
       stepped = null;
-      clock = b.clock != null ? b.clock : RobotController::getFPGATime;
+      clock = b.clock != null ? b.clock : () -> RobotController.getMonotonicTime() / 1000; // µs (2027 clocks are ns)
       ports = remapped(Ports.phoenix(enabled), b.canIdRemap);
     }
     int delayTicks = (int) Math.round(b.measurementDelayMs / (TICK_S * 1000));
@@ -502,7 +507,7 @@ public final class World implements AutoCloseable {
     sink.put("World/RobotPose3d", new Pose3d(robot));
     Pose3d elev = elevator.componentPose();
     // AdvantageScope components: 0 = arm, 1 = elevator carriage, 2 = shooter (rides the carriage)
-    sink.put("World/ComponentPoses", arm.componentPose(), elev, elev.plus(new edu.wpi.first.math.geometry.Transform3d(0, 0, 0.35, new edu.wpi.first.math.geometry.Rotation3d())));
+    sink.put("World/ComponentPoses", arm.componentPose(), elev, elev.plus(new org.wpilib.math.geometry.Transform3d(0, 0, 0.35, new org.wpilib.math.geometry.Rotation3d())));
     sink.put("World/Superstructure/Colliding", colliding);
     pieces.publish(sink, robot);
   }
@@ -647,7 +652,7 @@ public final class World implements AutoCloseable {
     private double shotNoise = 0.01;
     private boolean collisions;
     private Pose2d startPose =
-        new Pose2d(ShotModel.NOMINAL_DISTANCE_M, 3.0, Rotation2d.k180deg); // facing the goal
+        new Pose2d(ShotModel.NOMINAL_DISTANCE_M, 3.0, Rotation2d.PI); // facing the goal
     private DriveFactory drive = MAPLE_SIM;
     private final MapleSimDrive.Options driveOptions = new MapleSimDrive.Options();
     private double startNoiseXyM;
@@ -786,7 +791,7 @@ public final class World implements AutoCloseable {
       return this;
     }
 
-    /** Who says the robot is enabled (default {@code DriverStation::isEnabled}). */
+    /** Who says the robot is enabled (default {@code RobotState::isEnabled}). */
     public Builder enabled(BooleanSupplier e) {
       enabled = e;
       return this;
