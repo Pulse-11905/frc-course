@@ -32,21 +32,29 @@ theme:
     - navigation.sections
     - navigation.indexes
     - search.highlight
+  # PULSE 11905 team design (docs/stylesheets/pulse.css): dark brown is the default, the toggle
+  # switches to a cream variant. "custom" colors come from pulse.css, not from Material.
   palette:
-    - media: "(prefers-color-scheme: light)"
-      scheme: default
-      primary: indigo
-      toggle:
-        icon: material/weather-night
-        name: Dark mode
-    - media: "(prefers-color-scheme: dark)"
-      scheme: slate
-      primary: indigo
+    - scheme: slate
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-sunny
         name: Light mode
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+  font:
+    text: Assistant        # headings use Rubik, loaded by pulse.css
+    code: JetBrains Mono
+  logo: assets/images/logo.png
+  favicon: assets/images/favicon.png
 
 extra_css:
+  - stylesheets/pulse.css
   - stylesheets/extra.css
 
 # The FRC software the course is built and tested on (DESIGN.md §0). Pages write
