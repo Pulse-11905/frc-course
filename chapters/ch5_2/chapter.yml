@@ -128,7 +128,7 @@ checks:
       - en: "After a reset to 90°, with the robot not turning, what heading should odometry report? Does the answer depend on anything that happened before the reset?"
         he: "אחרי איפוס ל־`90°`, כשהרובוט לא מסתובב, איזה כיוון האודומטריה צריכה לדווח? האם התשובה תלויה במשהו שקרה לפני האיפוס?"
       - en: "The two poses only differ after a vision correction. A test without one can't see the bug."
-        he: "שתי התנוחות שונות רק אחרי תיקון של הראייה. בדיקה בלי תיקון כזה לא יכולה לראות את הבאג."
+        he: "שתי ה־poses שונות רק אחרי תיקון של הראייה. בדיקה בלי תיקון כזה לא יכולה לראות את הבאג."
       - en: "Read the chapter page's section on tests that catch bugs."
         he: "קראו בעמוד הפרק את החלק על בדיקות שתופסות באגים."
         link: "chapters/ch5_2.md#task-3"

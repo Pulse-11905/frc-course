@@ -41,7 +41,7 @@ tasks:
     title: {en: "Feel it: the loop overruns when the robot shoots", he: "להרגיש: הלולאה חורגת כשהרובוט יורה"}
     pain: true
     painCheckboxes:
-      - {id: when, en: "LoggedRobot/UserCodeMS goes over 20 ms only while a shot button is held", he: "`LoggedRobot/UserCodeMS` עובר את `20 ms` רק כשכפתור ירי לחוץ", required: true}
+      - {id: when, en: "LoggedRobot/UserCodeMS goes over 20 ms only while a shot button is held", he: "‏`LoggedRobot/UserCodeMS` עובר את `20 ms` רק כשכפתור ירי לחוץ", required: true}
       - {id: console, en: "the console prints \"Loop time of 0.02s overrun\" during the shots", he: "הקונסולה מדפיסה \"Loop time of 0.02s overrun\" בזמן הירי", required: true}
       - {id: which, en: "the log alone doesn't say which part of the loop is slow", he: "הלוג לבד לא אומר איזה חלק של הלולאה איטי", required: true}
       - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
@@ -67,7 +67,7 @@ checks:
     graph: {keys: [LoggedRobot/UserCodeMS, LoopTrace/ShooterMs]}
     whereToLook:
       en: "The `LoopTrace/...` keys in the run's log while the robot is enabled: there should be at least two sections, one around each part of the loop you suspect."
-      he: "המפתחות `LoopTrace/...` בלוג של ההרצה כשהרובוט מאופשר: צריכים להיות לפחות שני חלקים, אחד סביב כל חלק של הלולאה שאתם חושדים בו."
+      he: "המפתחות `LoopTrace/...` בלוג של הריצה כשהרובוט פעיל: צריכים להיות לפחות שני חלקים, אחד סביב כל חלק של הלולאה שאתם חושדים בו."
     hints:
       - en: "The loop is slow as a whole. How would you find out which part of it takes the time?"
         he: "הלולאה איטית כולה. איך תגלו איזה חלק שלה לוקח את הזמן?"
@@ -77,12 +77,12 @@ checks:
         he: "קראו בעמוד הפרק את החלק על מדידת הלולאה ואת `LoopTracer` שקיבלתם."
         link: "chapters/ch5_1.md#task-2"
     patterns:
-      no-sections: {en: "No LoopTrace/... section was logged while the robot was enabled.", he: "שום חלק `LoopTrace/...` לא נרשם כשהרובוט היה מאופשר."}
+      no-sections: {en: "No LoopTrace/... section was logged while the robot was enabled.", he: "שום חלק `LoopTrace/...` לא נרשם כשהרובוט היה פעיל."}
   - id: "5.1.3-config"
     task: 3
     kind: contract
     scenario: shoot
-    title: {en: "No configuration applied while enabled", he: "אין החלת הגדרות כשהרובוט מאופשר"}
+    title: {en: "No configuration applied while enabled", he: "אין החלת הגדרות כשהרובוט פעיל"}
     unit: calls
     comparator: "<="
     limit: 0
@@ -90,23 +90,23 @@ checks:
     graph: {keys: [LoggedRobot/UserCodeMS, Course/Perf/ConfigApplies]}
     whereToLook:
       en: "`Course/Perf/ConfigApplies` (every configure() of a motor) after enable, next to `LoggedRobot/UserCodeMS`: each step up is a loop that waited for a device."
-      he: "‏`Course/Perf/ConfigApplies` (כל `configure()` של מנוע) אחרי האפשור, ליד `LoggedRobot/UserCodeMS`: כל מדרגה היא לולאה שחיכתה להתקן."
+      he: "‏`Course/Perf/ConfigApplies` (כל `configure()` של מנוע) אחרי ה־enable, ליד `LoggedRobot/UserCodeMS`: כל מדרגה היא לולאה שחיכתה להתקן."
     hints:
       - en: "When does the flywheel actually need its configuration: once, or every time it shoots?"
-        he: "מתי הגלגל התנופה באמת צריך את ההגדרות שלו: פעם אחת, או בכל ירייה?"
+        he: "מתי גלגל התנופה באמת צריך את ההגדרות שלו: פעם אחת, או בכל ירייה?"
       - en: "A configuration is sent to the device and waited for. Do it once, while the robot is disabled; during the match send only control requests."
-        he: "הגדרות נשלחות להתקן וממתינים לתשובה. עשו את זה פעם אחת, כשהרובוט מושבת; במהלך המשחק שלחו רק בקשות שליטה."
+        he: "הגדרות נשלחות להתקן וממתינים לתשובה. עשו את זה פעם אחת, כשהרובוט מושבת; במהלך המשחק שלחו רק בקשות בקרה."
       - en: "Read the chapter page's section on blocking calls."
         he: "קראו בעמוד הפרק את החלק על קריאות חוסמות."
         link: "chapters/ch5_1.md#task-3"
     patterns:
-      once-per-shot: {en: "The configuration is applied once per shot: better than every loop, but still while enabled, right when the robot shoots.", he: "ההגדרות מוחלות פעם אחת בכל ירייה: יותר טוב מכל לולאה, אבל עדיין כשהרובוט מאופשר, בדיוק כשהוא יורה."}
+      once-per-shot: {en: "The configuration is applied once per shot: better than every loop, but still while enabled, right when the robot shoots.", he: "ההגדרות מוחלות פעם אחת בכל ירייה: יותר טוב מכל לולאה, אבל עדיין כשהרובוט פעיל, בדיוק כשהוא יורה."}
       every-loop: {en: "The configuration is applied in many loops while a shot is held.", he: "ההגדרות מוחלות בהרבה לולאות כל עוד ירייה לחוצה."}
   - id: "5.1.3-file"
     task: 3
     kind: contract
     scenario: shoot
-    title: {en: "No file read while enabled", he: "אין קריאת קובץ כשהרובוט מאופשר"}
+    title: {en: "No file read while enabled", he: "אין קריאת קובץ כשהרובוט פעיל"}
     unit: calls
     comparator: "<="
     limit: 0
@@ -114,7 +114,7 @@ checks:
     graph: {keys: [LoggedRobot/UserCodeMS, Course/Perf/ShotTableLoads]}
     whereToLook:
       en: "`Course/Perf/ShotTableLoads` (every ShotTable.load()) after enable, next to `LoggedRobot/UserCodeMS`."
-      he: "‏`Course/Perf/ShotTableLoads` (כל `ShotTable.load()`) אחרי האפשור, ליד `LoggedRobot/UserCodeMS`."
+      he: "‏`Course/Perf/ShotTableLoads` (כל `ShotTable.load()`) אחרי ה־enable, ליד `LoggedRobot/UserCodeMS`."
     hints:
       - en: "Does the shot table change during a match?"
         he: "האם טבלת הירי משתנה במהלך משחק?"
@@ -124,7 +124,7 @@ checks:
         he: "קראו בעמוד הפרק את החלק על קריאות חוסמות, ובדקו מתי ה־bindings שקיבלתם בונים את `PrepareShot`."
         link: "chapters/ch5_1.md#task-3"
     patterns:
-      once-per-shot: {en: "The table is read once per shot (in initialize()): still a file read while enabled, right when the robot shoots.", he: "הטבלה נקראת פעם אחת בכל ירייה (ב־`initialize()`): עדיין קריאת קובץ כשהרובוט מאופשר, בדיוק כשהוא יורה."}
+      once-per-shot: {en: "The table is read once per shot (in initialize()): still a file read while enabled, right when the robot shoots.", he: "הטבלה נקראת פעם אחת בכל ירייה (ב־`initialize()`): עדיין קריאת קובץ כשהרובוט פעיל, בדיוק כשהוא יורה."}
       every-loop: {en: "The table is read in many loops while a shot is held.", he: "הטבלה נקראת בהרבה לולאות כל עוד ירייה לחוצה."}
   - id: "5.1.3-shot"
     task: 3
@@ -143,12 +143,12 @@ checks:
       - en: "Moving the slow work must not change what the flywheel does. Does the motor still get everything it got before?"
         he: "הזזת העבודה האיטית לא אמורה לשנות מה שגלגל התנופה עושה. האם המנוע עדיין מקבל את כל מה שהוא קיבל קודם?"
       - en: "The velocity loop runs on the Talon with the gains from the configuration. Without them it has nothing to push with."
-        he: "לולאת המהירות רצה על ה־Talon עם ההגבר מההגדרות. בלעדיהן אין לה במה לדחוף."
+        he: "לולאת המהירות רצה על ה־Talon עם ה־gains מההגדרות. בלעדיהם אין לה במה לדחוף."
       - en: "Read the chapter page's section on blocking calls: move, don't delete."
         he: "קראו בעמוד הפרק את החלק על קריאות חוסמות: להזיז, לא למחוק."
         link: "chapters/ch5_1.md#task-3"
     patterns:
-      no-gains: {en: "The flywheel never spins up: its configuration (with the velocity gains) never reaches the motor.", he: "גלגל התנופה אף פעם לא מסתובב: ההגדרות שלו (עם ההגבר של המהירות) לא מגיעות למנוע."}
+      no-gains: {en: "The flywheel never spins up: its configuration (with the velocity gains) never reaches the motor.", he: "גלגל התנופה אף פעם לא מסתובב: ההגדרות שלו (עם ה־gains של המהירות) לא מגיעות למנוע."}
 proof:
   task: 3
   needsGraph: true
@@ -157,10 +157,10 @@ proof:
     he: "1. האם ההוכחה מראה את `LoggedRobot/UserCodeMS` ואת החלקים הנמדדים לפני התיקון ואחריו, על אותן יריות? 2. האם הטקסט מציין את שתי הנקודות החמות, אומר למה כל אחת חוסמת את הלולאה (למה היא מחכה) ולאן העבודה עברה? 3. האם נשאר משהו לא מוסבר, כמו לולאה שעדיין איטית אחרי התיקון, או שינוי בזמן ההאצה של גלגל התנופה?"
 summary:
   en: "You proved the loop no longer waits on configuration or files while the robot is enabled: the tracer found the two hotspots, the blocking work now happens once at boot, and the flywheel spins up exactly as before."
-  he: "הוכחתם שהלולאה כבר לא מחכה להגדרות או לקבצים כשהרובוט מאופשר: המדידה מצאה את שתי הנקודות החמות, העבודה החוסמת קורית עכשיו פעם אחת באתחול, וגלגל התנופה מאיץ בדיוק כמו קודם."
+  he: "הוכחתם שהלולאה כבר לא מחכה להגדרות או לקבצים כשהרובוט פעיל: המדידה מצאה את שתי הנקודות החמות, העבודה החוסמת קורית עכשיו פעם אחת באתחול, וגלגל התנופה מאיץ בדיוק כמו קודם."
 reviewChecklist:
   - {en: "Is every configure() in a constructor (or another place that runs only while disabled)?", he: "האם כל `configure()` נמצא בבנאי (או במקום אחר שרץ רק כשהרובוט מושבת)?"}
   - {en: "Is the shot table read once, and is a missing or broken file found at boot rather than mid-match?", he: "האם טבלת הירי נקראת פעם אחת, והאם קובץ חסר או שבור מתגלה באתחול ולא באמצע משחק?"}
   - {en: "Are the LoopTracer sections named so a teammate can tell what each one covers?", he: "האם לחלקים של `LoopTracer` יש שמות שחבר לצוות יבין מה כל אחד מכסה?"}
-  - {en: "Does the flywheel still do exactly what it did before (same gains, same limits)?", he: "האם גלגל התנופה עדיין עושה בדיוק מה שעשה קודם (אותו הגבר, אותן מגבלות)?"}
+  - {en: "Does the flywheel still do exactly what it did before (same gains, same limits)?", he: "האם גלגל התנופה עדיין עושה בדיוק מה שעשה קודם (אותם gains, אותן מגבלות)?"}
 calibration: {seeds: [1001, 1002, 1003]}
