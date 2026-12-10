@@ -78,6 +78,11 @@ public final class ScenarioMain {
   /** Stalls this harness injected on purpose (DsScript.stallOnce/stallEvery): {from, to} FPGA µs. */
   private final List<long[]> injected = Collections.synchronizedList(new ArrayList<>());
   private final List<Long> enables = Collections.synchronizedList(new ArrayList<>());
+  /** Time dilation (GradeMain's {@code --timewarp}, real-time runs on Linux): the rate, 1 = none. */
+  private final double timewarp;
+  /** run.json {@code timewarp}: the self-check (TimeWarp); null when not dilated. */
+  private volatile Map<String, Object> warp;
+  private TimeWarp.Clocks warpStart;
 
   static final long LOOP_GAP_RECORD_US = 40_000;
   static final int MAX_GAPS = 2000;
@@ -86,6 +91,7 @@ public final class ScenarioMain {
     this.args = args;
     this.runDir = Path.of(args.getOrDefault("runDir", ".")).toAbsolutePath();
     Files.createDirectories(runDir);
+    this.timewarp = Double.parseDouble(args.getOrDefault("timewarp", "1"));
   }
 
   public static void main(String[] argv) {
@@ -156,6 +162,13 @@ public final class ScenarioMain {
     } catch (Throwable ignored) {
       // the error itself matters more
     }
+    try {
+      // a dilated run that crashed or timed out still checks its clocks: the robot's crash is the
+      // student's error, a broken clock the infrastructure's (GradeMain.checkWarp)
+      if (warp != null && warpStart != null && warp.get("ok") == null) warpClocks();
+    } catch (Throwable ignored) {
+      // unchecked: GradeMain treats it as broken
+    }
     write();
     System.err.println("[course] " + message);
     if (exit == 3) {
@@ -175,6 +188,12 @@ public final class ScenarioMain {
 
   private synchronized void write() {
     try {
+      Map<String, Object> w = warp;
+      if (w != null) {
+        // GradeMain compares this with the real seconds the process lived (TimeWarp.judgeRealRate)
+        w.put("jvmUptimeS", java.lang.management.ManagementFactory.getRuntimeMXBean().getUptime() / 1000.0);
+        out.put("timewarp", w);
+      }
       ObjectMapper m = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
       Files.writeString(runDir.resolve("run.json"), m.writeValueAsString(out));
     } catch (Exception e) {
@@ -227,6 +246,7 @@ public final class ScenarioMain {
       world = wb.mode(World.Mode.REALTIME).build().makeCurrent();
       world.start();
       waitForPhoenix();
+      if (timewarp > 1) warpProbe();
       // before the robot's constructor starts AdvantageKit's Logger (receivers can't be added after)
       if (!script.loggedKeys().isEmpty()) logged = LoggedOutputs.install(script.loggedKeys());
       program.construct();
@@ -237,6 +257,7 @@ public final class ScenarioMain {
       program.start();
       CallCounter.watch(program.thread(), spec.instrumentPackage());
       runRealtime(script);
+      if (warp != null) warpClocks();
     } else {
       if (!script.loggedKeys().isEmpty()) {
         throw new IllegalStateException("DsScript.waitUntilLogged is real time only (AdvantageKit's receiver"
@@ -318,6 +339,19 @@ public final class ScenarioMain {
     h.put("medianMs", round(median));
     h.put("p95Ms", round(p95));
     h.put("slowShare", round(slowShare));
+    // the robot's own work per loop, in the run's (possibly dilated) milliseconds: CPU headroom
+    for (String key : new String[] {"LoggedRobot/UserCodeMS", "LoggedRobot/FullCycleMS"}) {
+      String k = log.resolve(key);
+      if (k == null) continue;
+      WpilogData.Series ser = log.get(k);
+      List<Double> v = new ArrayList<>();
+      for (int i = 0; i < ser.t.size(); i++) if (ser.t.get(i) >= from) v.add(ser.v.get(i));
+      if (v.isEmpty()) continue;
+      Collections.sort(v);
+      String n = key.endsWith("UserCodeMS") ? "userCodeMs" : "fullCycleMs";
+      h.put(n + "P50", round(v.get(v.size() / 2)));
+      h.put(n + "P95", round(v.get(Math.min(v.size() - 1, (int) (v.size() * 0.95)))));
+    }
     out.put("loopPeriod", h);
     out.put("starved", starved);
     if (starved) {
@@ -366,6 +400,7 @@ public final class ScenarioMain {
     out.put("marks", marksS());
     out.put("events", world.truth().events().stream().map(e -> Map.of(
         "t", round(ctx.toS(e.timeUs())), "type", e.type(), "detail", e.detail())).toList());
+    if (world.mode() == World.Mode.REALTIME) out.put("jvm", jvmCpu());
     out.put("worldMeanTickMs", world.meanTickMs());
     out.put("worldMaxTickMs", world.maxTickMs());
     write();
@@ -542,6 +577,56 @@ public final class ScenarioMain {
     }
     o.put("series", series);
     return o;
+  }
+
+  // ---------------------------------------------------------------- time dilation (TimeWarp)
+
+  /**
+   * Dilated runs, before the robot is constructed: the Notifier/sleep probe. A failed probe ends the
+   * run at once (exit 4) with {@code timewarp.ok = false}: GradeMain stops the grade as an
+   * infrastructure error. {@code ok} stays null until the script's end has checked the clocks, so a
+   * run that hangs or dies in between counts as unchecked too.
+   */
+  private void warpProbe() throws InterruptedException {
+    Map<String, Object> w = Collections.synchronizedMap(new LinkedHashMap<>());
+    w.put("rate", timewarp);
+    w.put("ok", null);
+    warp = w;
+    Map<String, Object> probe = TimeWarp.probe(timewarp);
+    w.put("probe", probe);
+    List<?> problems = (List<?>) probe.get("problems");
+    System.out.println("[course] time dilation x" + TimeWarp.fmt(timewarp) + ": probe " + probe);
+    if (!problems.isEmpty()) {
+      w.put("ok", false);
+      w.put("problems", problems);
+      out.put("error", "time dilation self-check failed: " + problems);
+      write();
+      System.out.flush();
+      Runtime.getRuntime().halt(4);
+    }
+    warpStart = TimeWarp.Clocks.now();
+  }
+
+  /** Dilated runs, at the script's end: every clock kept the JVM's rate. */
+  private void warpClocks() {
+    TimeWarp.Clocks end = TimeWarp.Clocks.now();
+    List<String> problems = TimeWarp.judgeClocks(warpStart, end);
+    warp.put("clocks", TimeWarp.clocksJson(warpStart, end));
+    warp.put("problems", problems);
+    warp.put("ok", problems.isEmpty());
+    if (!problems.isEmpty()) System.out.println("[course] time dilation self-check failed: " + problems);
+  }
+
+  /** run.json {@code jvm}: this JVM's CPU (real seconds, from /proc) and the cores it kept busy. */
+  private Map<String, Object> jvmCpu() {
+    Map<String, Object> m = new LinkedHashMap<>();
+    double up = java.lang.management.ManagementFactory.getRuntimeMXBean().getUptime() / 1000.0;
+    double cpu = TimeWarp.processCpuS();
+    m.put("uptimeS", round(up));
+    m.put("realS", round(up / timewarp));
+    m.put("cpuS", Double.isFinite(cpu) ? round(cpu) : null);
+    m.put("cores", Double.isFinite(cpu) && up > 0 ? round(cpu / (up / timewarp)) : null);
+    return m;
   }
 
   // ---------------------------------------------------------------- the robot thread hook

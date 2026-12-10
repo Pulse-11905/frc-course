@@ -21,6 +21,10 @@ on:
         description: runs per wrong solution
         type: number
         default: 50
+      timewarp:
+        description: "real-time scenario JVMs at N x real speed (libfaketime + tools/timewarp's shim, Linux; grader README \"Time dilation\"); 1 = real time"
+        type: string
+        default: "1"
 
 permissions:
   contents: read
@@ -87,8 +91,15 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Time dilation (libfaketime + the clockwait shim, tools/timewarp/setup.sh)
+        if: inputs.timewarp != '' && inputs.timewarp != '1'
+        env:
+          TIMEWARP: ${{ inputs.timewarp }}
+        run: bash tools/timewarp/setup.sh "$TIMEWARP"
+
       - name: Calibrate
         env:
+          ORG_GRADLE_PROJECT_timewarp: ${{ inputs.timewarp || '1' }}
           CHAPTER: ${{ matrix.chapter }}
           RUNS: ${{ inputs.runs || 100 }}
           WRONG_RUNS: ${{ inputs.wrong-runs || 50 }}
@@ -104,3 +115,13 @@ jobs:
           name: calibration-${{ matrix.chapter }}
           path: build/calibration/${{ matrix.chapter }}
           if-no-files-found: ignore
+
+      - name: Time-dilation gate (a broken self-check fails the job, never a check)
+        if: always() && inputs.timewarp != '' && inputs.timewarp != '1'
+        run: |
+          found=$(find "$RUNNER_TEMP" -name infrastructure-error.txt 2>/dev/null || true)
+          if [ -n "$found" ]; then
+            for f in $found; do echo "::error title=time dilation broken::$(head -c 3000 "$f")"; done
+            exit 1
+          fi
+          echo "time dilation: every dilated scenario JVM passed its self-check"

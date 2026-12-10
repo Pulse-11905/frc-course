@@ -19,7 +19,7 @@
 # itself. `group` (ci_prove.py: branch label + chapters + calibrate) cancels a superseded run.
 name: prove
 run-name: >-
-  prove ${{ inputs.chapters }} @ ${{ inputs.ref }}${{ inputs.template_ref != 'main' && format(' (template {0})', inputs.template_ref) || '' }}${{ inputs.calibrate && ' +calibrate' || '' }} ${{ inputs.request_id }}
+  prove ${{ inputs.chapters }} @ ${{ inputs.ref }}${{ inputs.template_ref != 'main' && format(' (template {0})', inputs.template_ref) || '' }}${{ inputs.calibrate && ' +calibrate' || '' }}${{ inputs.timewarp != '' && inputs.timewarp != '1' && format(' x{0}', inputs.timewarp) || '' }} ${{ inputs.request_id }}
 
 on:
   workflow_dispatch:
@@ -70,6 +70,10 @@ on:
         description: a newer run with the same group cancels this one (empty = never)
         type: string
         default: ""
+      timewarp:
+        description: "real-time scenario JVMs at N x real speed (libfaketime + tools/timewarp's shim, Linux; grader README \"Time dilation\"); 1 = real time"
+        type: string
+        default: "1"
 
 concurrency:
   group: prove-${{ inputs.group != '' && inputs.group || github.run_id }}
@@ -199,9 +203,15 @@ jobs:
           mkdir -p ~/.gradle
           printf '%s\n' 'systemProp.org.gradle.internal.repository.max.retries=6' \
             'systemProp.org.gradle.internal.repository.initial.backoff=2000' >> ~/.gradle/gradle.properties
+      - name: Time dilation (libfaketime + the clockwait shim, tools/timewarp/setup.sh)
+        if: inputs.timewarp != '' && inputs.timewarp != '1'
+        env:
+          TIMEWARP: ${{ inputs.timewarp }}
+        run: bash course/tools/timewarp/setup.sh "$TIMEWARP"
       - name: Prove
         env:
           CHAPTER: ${{ matrix.chapter }}
+          ORG_GRADLE_PROJECT_timewarp: ${{ inputs.timewarp }}
         run: >-
           python -m courseauto.ciprove prove --course-root course --template template
           --chapter "$CHAPTER" --work "$RUNNER_TEMP/prove" --out "out/prove-$CHAPTER.json"
@@ -222,6 +232,15 @@ jobs:
             !${{ runner.temp }}/prove/*/repo-*
           if-no-files-found: ignore
           retention-days: 7
+      - name: Time-dilation gate (a broken self-check fails the job, never a check)
+        if: always() && inputs.timewarp != '' && inputs.timewarp != '1'
+        run: |
+          found=$(find "$RUNNER_TEMP" -name infrastructure-error.txt 2>/dev/null || true)
+          if [ -n "$found" ]; then
+            for f in $found; do echo "::error title=time dilation broken::$(head -c 3000 "$f")"; done
+            exit 1
+          fi
+          echo "time dilation: every dilated scenario JVM passed its self-check"
 
   calibrate:
     name: calibrate ${{ matrix.key }}
@@ -286,8 +305,14 @@ jobs:
           mkdir -p ~/.gradle
           printf '%s\n' 'systemProp.org.gradle.internal.repository.max.retries=6' \
             'systemProp.org.gradle.internal.repository.initial.backoff=2000' >> ~/.gradle/gradle.properties
+      - name: Time dilation (libfaketime + the clockwait shim, tools/timewarp/setup.sh)
+        if: inputs.timewarp != '' && inputs.timewarp != '1'
+        env:
+          TIMEWARP: ${{ inputs.timewarp }}
+        run: bash course/tools/timewarp/setup.sh "$TIMEWARP"
       - name: Calibration runs
         env:
+          ORG_GRADLE_PROJECT_timewarp: ${{ inputs.timewarp }}
           CHAPTER: ${{ matrix.chapter }}
           STATE: ${{ matrix.state }}
           TOTAL: ${{ matrix.total }}
@@ -310,6 +335,15 @@ jobs:
           path: ${{ runner.temp }}/shard/run*
           if-no-files-found: ignore
           retention-days: 3
+      - name: Time-dilation gate (a broken self-check fails the job, never a check)
+        if: always() && inputs.timewarp != '' && inputs.timewarp != '1'
+        run: |
+          found=$(find "$RUNNER_TEMP" -name infrastructure-error.txt 2>/dev/null || true)
+          if [ -n "$found" ]; then
+            for f in $found; do echo "::error title=time dilation broken::$(head -c 3000 "$f")"; done
+            exit 1
+          fi
+          echo "time dilation: every dilated scenario JVM passed its self-check"
 
   report:
     name: report
