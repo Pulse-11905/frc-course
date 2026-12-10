@@ -258,9 +258,12 @@ public class Drive extends SubsystemBase {
     return states;
   }
 
-  /** Returns the measured chassis speeds of the robot. */
+  /**
+   * Returns the measured chassis velocities of the robot (robot relative). Public for autonomous
+   * path following (PathPlanner's AutoBuilder wants a supplier of them).
+   */
   @AutoLogOutput(key = "SwerveChassisSpeeds/Measured")
-  private ChassisVelocities getChassisVelocities() {
+  public ChassisVelocities getChassisVelocities() {
     return kinematics.toChassisVelocities(getModuleStates());
   }
 
