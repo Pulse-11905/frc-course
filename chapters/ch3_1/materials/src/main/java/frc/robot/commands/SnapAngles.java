@@ -1,6 +1,6 @@
 package frc.robot.commands;
 
-import edu.wpi.first.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Rotation2d;
 
 /**
  * The headings the driver can snap to (chapter 3.1): the course field's four walls. Given by the

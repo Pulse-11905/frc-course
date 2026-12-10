@@ -121,8 +121,8 @@ checks:
     hidden: true
     graph: {keys: [World/Drive/XMeters, World/Drive/YMeters]}
     whereToLook:
-      en: "`World/Drive/XMeters` and `World/Drive/YMeters` during each push (forward, left, then Start and forward again). On blue, forward is +x and left is +y."
-      he: "`World/Drive/XMeters` ו־`World/Drive/YMeters` בזמן כל דחיפה (קדימה, שמאלה, ואז Start וקדימה שוב). בכחול, קדימה זה `+x` ושמאלה זה `+y`."
+      en: "`World/Drive/XMeters` and `World/Drive/YMeters` during each push (forward, left, then Menu and forward again). On blue, forward is +x and left is +y."
+      he: "`World/Drive/XMeters` ו־`World/Drive/YMeters` בזמן כל דחיפה (קדימה, שמאלה, ואז Menu וקדימה שוב). בכחול, קדימה זה `+x` ושמאלה זה `+y`."
     hints:
       - en: "When does your robot find out which alliance it's on? On a real field the robot is on long before the field tells it."
         he: "מתי הרובוט שלכם מגלה באיזו ברית הוא? במגרש אמיתי הרובוט דולק הרבה לפני שהמגרש אומר לו."
@@ -133,7 +133,7 @@ checks:
         link: "chapters/ch3_1.md#alliance"
     patterns:
       wrong-way: {en: "On blue the robot drove the wrong way: does it think it's red?", he: "בכחול הרובוט נסע לכיוון הלא נכון: האם הוא חושב שהוא אדום?"}
-      start-not-flipped: {en: "Driving was right until Start was pressed: the reset sets a heading that isn't forward for this alliance.", he: "הנהיגה הייתה נכונה עד שלחצו על Start: האיפוס קובע כיוון שהוא לא 'קדימה' בשביל הברית הזו."}
+      start-not-flipped: {en: "Driving was right until Menu was pressed: the reset sets a heading that isn't forward for this alliance.", he: "הנהיגה הייתה נכונה עד שלחצו על Menu: האיפוס קובע כיוון שהוא לא 'קדימה' בשביל הברית הזו."}
   - id: "3.1.4-red"
     task: 4
     kind: realtime
@@ -150,14 +150,14 @@ checks:
     hints:
       - en: "The red driver stands at the other end of the field, facing the other way. Which way is 'forward' for them, in field coordinates?"
         he: "הנהג האדום עומד בצד השני של המגרש, ופונה לכיוון ההפוך. לאיזה כיוון 'קדימה' בשבילו, בקואורדינטות של המגרש?"
-      - en: "Field-relative driving turns the driver's request by the robot's heading. On red, the driver's 'forward' is blue's forward turned half a turn, and so is the heading Start should reset to. Let one helper do that turning."
-        he: "נהיגה יחסית למגרש מסובבת את הבקשה של הנהג לפי הכיוון של הרובוט. באדום, ה'קדימה' של הנהג הוא הקדימה של הכחול מסובב בחצי סיבוב, וכך גם הכיוון שאליו Start צריך לאפס. תנו לעוזר אחד לעשות את הסיבוב הזה."
+      - en: "Field-relative driving turns the driver's request by the robot's heading. On red, the driver's 'forward' is blue's forward turned half a turn, and so is the heading Menu should reset to. Let one helper do that turning."
+        he: "נהיגה יחסית למגרש מסובבת את הבקשה של הנהג לפי הכיוון של הרובוט. באדום, ה'קדימה' של הנהג הוא הקדימה של הכחול מסובב בחצי סיבוב, וכך גם הכיוון שאליו Menu צריך לאפס. תנו לעוזר אחד לעשות את הסיבוב הזה."
       - en: "Read the chapter page's section on the driver's perspective."
         he: "קראו בעמוד הפרק את החלק על נקודת המבט של הנהג."
         link: "chapters/ch3_1.md#perspective"
     patterns:
       wrong-way: {en: "On red the robot drove toward the driver: the driver's request isn't turned for the red alliance.", he: "באדום הרובוט נסע לכיוון הנהג: הבקשה של הנהג לא מסובבת בשביל הברית האדומה."}
-      start-not-flipped: {en: "Driving was right until Start was pressed: on red, 'forward' after the reset must face away from the red wall.", he: "הנהיגה הייתה נכונה עד שלחצו על Start: באדום, 'קדימה' אחרי האיפוס צריך לפנות הרחק מהקיר האדום."}
+      start-not-flipped: {en: "Driving was right until Menu was pressed: on red, 'forward' after the reset must face away from the red wall.", he: "הנהיגה הייתה נכונה עד שלחצו על Menu: באדום, 'קדימה' אחרי האיפוס צריך לפנות הרחק מהקיר האדום."}
 proof:
   task: 5
   needsGraph: true

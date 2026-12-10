@@ -204,6 +204,10 @@
         "to": "AllianceStationID.UNKNOWN"
       },
       {
+        "from": "(\\b(?:driver|operator|controller|gamepad)\\s*)\\.(pov\\w*|setRumble)\\(",
+        "to": "$1.getHID().$2("
+      },
+      {
         "from": "DebounceType\\.kFalling\\b",
         "to": "DebounceType.FALLING"
       },

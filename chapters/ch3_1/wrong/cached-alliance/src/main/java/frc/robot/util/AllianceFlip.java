@@ -1,10 +1,10 @@
 package frc.robot.util;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.DriverStation.Alliance;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
 
 /**
  * Chapter 3.1: the one place that knows which alliance the robot is on. Every pose, point and
@@ -27,8 +27,7 @@ public final class AllianceFlip {
    * True when the driver station says the robot is on the red alliance (right now). Asked every
    * time, never remembered: the robot boots before the field tells it its alliance.
    */
-  private static final boolean RED =
-      DriverStation.getAlliance().orElse(Alliance.Blue) == Alliance.Red;
+  private static final boolean RED = MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.RED;
 
   public static boolean isRed() {
     return RED;
@@ -43,7 +42,7 @@ public final class AllianceFlip {
 
   /** A field direction written from blue's side, as it is for the robot's alliance. */
   public static Rotation2d apply(Rotation2d blue) {
-    return isRed() ? blue.plus(Rotation2d.kPi) : blue;
+    return isRed() ? blue.plus(Rotation2d.PI) : blue;
   }
 
   /** A field pose written from blue's side, as it is for the robot's alliance. */

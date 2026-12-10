@@ -11,20 +11,20 @@ package frc.robot.commands;
 // field-relative stick drive). Chapter 3.1 adds heading hold, snap-to-angle and the driver's
 // perspective (through AllianceFlip).
 
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Transform2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.util.AllianceFlip;
 import java.util.function.DoubleSupplier;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.math.controller.PIDController;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Transform2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.util.MathUtil;
+import org.wpilib.system.Timer;
 
 public class DriveCommands {
   private static final double DEADBAND = 0.1;
@@ -55,8 +55,8 @@ public class DriveCommands {
     linearMagnitude = linearMagnitude * linearMagnitude;
 
     // Return new linear velocity
-    return new Pose2d(Translation2d.kZero, linearDirection)
-        .transformBy(new Transform2d(linearMagnitude, 0.0, Rotation2d.kZero))
+    return new Pose2d(Translation2d.ZERO, linearDirection)
+        .transformBy(new Transform2d(linearMagnitude, 0.0, Rotation2d.ZERO))
         .getTranslation();
   }
 
@@ -71,7 +71,7 @@ public class DriveCommands {
   private static double turnToward(Drive drive, PIDController pid, Rotation2d target) {
     double max = drive.getMaxAngularSpeedRadPerSec() * HEADING_MAX_FRACTION;
     Logger.recordOutput("DriveCommands/HeadingTargetDegrees", target.getDegrees());
-    return MathUtil.clamp(
+    return Math.clamp(
         pid.calculate(drive.getRotation().getRadians(), target.getRadians()), -max, max);
   }
 
@@ -80,14 +80,13 @@ public class DriveCommands {
    * alliance the robot is on (AllianceFlip turns blue's forward into red's).
    */
   private static void driveFromDriver(Drive drive, Translation2d linear, double omegaRadPerSec) {
-    ChassisSpeeds speeds =
-        new ChassisSpeeds(
+    ChassisVelocities speeds =
+        new ChassisVelocities(
             linear.getX() * drive.getMaxLinearSpeedMetersPerSec(),
             linear.getY() * drive.getMaxLinearSpeedMetersPerSec(),
             omegaRadPerSec);
-    Rotation2d driverForward = AllianceFlip.apply(Rotation2d.kZero);
-    drive.runVelocity(
-        ChassisSpeeds.fromFieldRelativeSpeeds(speeds, drive.getRotation().minus(driverForward)));
+    Rotation2d driverForward = AllianceFlip.apply(Rotation2d.ZERO);
+    drive.runVelocity(speeds.toRobotRelative(drive.getRotation().minus(driverForward)));
   }
 
   /**
@@ -131,7 +130,7 @@ public class DriveCommands {
   public static Command snapToNearest(
       Drive drive, DoubleSupplier xSupplier, DoubleSupplier ySupplier) {
     PIDController pid = headingController();
-    Rotation2d[] target = {Rotation2d.kZero};
+    Rotation2d[] target = {Rotation2d.ZERO};
     return Commands.run(
             () ->
                 driveFromDriver(
@@ -149,7 +148,7 @@ public class DriveCommands {
 
   /** The angle in the set closest to {@code heading} (both through the alliance helper). */
   private static Rotation2d nearest(Rotation2d heading) {
-    Rotation2d best = Rotation2d.kZero;
+    Rotation2d best = Rotation2d.ZERO;
     double bestError = Double.POSITIVE_INFINITY;
     for (Rotation2d angle : SnapAngles.all()) {
       Rotation2d a = AllianceFlip.apply(angle);
