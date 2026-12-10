@@ -371,8 +371,9 @@ them:
   (1.2's test-angle buttons are the superstructure's, and the interlock refuses homing with the arm
   up and a stow over a low carriage). 5.4 now has its own `moves` (the safe start, then deploy /
   stow in turn, 4 public / 4-6 hidden) and `homing` (1.4's script with the arm booted down, on its
-  stop in public, below 25° hidden, and the carriage at 0.21 m / anywhere), graded by 1.3.2-sim
-  and 1.4.4-home unchanged. 5.1's `shoot` is reused as is; 5.4.1-shot's limit is 5.1.3-shot's
+  stop in public, below 25° hidden, and the carriage at 0.21 m / anywhere; driver A first, a
+  no-op deploy, because 2.4's `Superstructure` judges by the arm's last goal too, which is the
+  boot goal, stowed, until an arm move is asked), graded by 1.3.2-sim and 1.4.4-home unchanged. 5.1's `shoot` is reused as is; 5.4.1-shot's limit is 5.1.3-shot's
   2.0 s and its graph `Shooter/VelocityRpm`.
 - **Docs (EN/HE)**: 5.3's chooser line, the safe start and `Superstructure/RefusedReason`; 5.4's
   seam paragraph (Leds), the checks table and "Prove nothing changed".
@@ -380,7 +381,30 @@ them:
 
 ### Proof
 
-PROOF_PLACEHOLDER
+All on GitHub, prove only (`--hidden`), no calibration (it waits for the Phase 4 rebase):
+
+- **5.3 on `1922c1a`: PROVED, event mode included**
+  (https://github.com/Pulse-11905/frc-course/actions/runs/48641811971). Reference 5.3.2-elevator
+  0.00014-0.00015 m, 5.3.2-arm 0.77-0.94° (limits 0.02 m / 3.0°), alerts / quiet 0; each wrong
+  fails exactly its check; each event failure fails exactly [5.3.2-arm, 5.3.2-elevator] on public
+  and hidden (dead-arm-sensor: 0.6 m `not-homed`, 113° `stow-refused`; wrong-can-id: 0.06 m
+  `reads-wrong-motor`, 109° `stow-refused`), and the reference + its event fix passes everything.
+  Earlier runs: `1e809d3` on the end of M2 (48635345522) and `26dfb57` on the end of M3
+  (48636986355, the 5.3 job): the same except the dead-arm-sensor fix, which failed
+  `spotlessCheck` (a 101-column comment), fixed in `1922c1a`.
+- **5.4 on `04e32f9`: PROVED**
+  (https://github.com/Pulse-11905/frc-course/actions/runs/48643084374). Start all green, reported
+  through `startPasses`; reference 5.4.1-arm 0.79-0.80° (limit 1.0°: less margin than the draft's
+  0.28° on 1.2's five targets, since every move is now a full deploy or stow; look at it in the
+  calibration), elevator 0.00014 m, shot 0.42 s (limit 2.0 s); hand-edited-vendordep,
+  lost-motion-magic (116.8°) and seam-leak fail exactly their checks. The earlier run on `26dfb57`
+  (48636986355) failed 5.4.1-elevator everywhere (0.6 m: homing refused, fixed in `04e32f9`).
+- **Spot check, 5.1 on `26dfb57`** (end of M3, 5.1's MechanismBindings now 3.2's + PrepareShot):
+  PROVED (https://github.com/Pulse-11905/frc-course/actions/runs/48636986355; that run's verdict
+  is NOT ALL PROVED because of its 5.3 and 5.4 jobs, above). Reference 5.1.3-shot 0.43 s. 5.2 isn't
+  touched by anything here. The regression line (M3's public scenario now) isn't in
+  prove_chapter's output; not inspected.
+- `tools/check_docs.py` clean; automation unit tests OK (152, 3 skipped).
 
 ### Left for when 4.4 / 4.5 (and the rest of Phase 4) land
 
