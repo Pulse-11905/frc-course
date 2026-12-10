@@ -86,8 +86,8 @@ public class ArmIOTalonFX implements ArmIO {
 
     TalonFXConfiguration config = new TalonFXConfiguration();
     // EVENT FIX (5.3, revert when the CANcoder is replaced): the arm's CANcoder is broken, its
-    // reading never changes after power-on. Until it's replaced, use the motor's own encoder and the
-    // pit rule "power on with the arm on its stowed stop" (set below).
+    // reading never changes after power-on. Until it's replaced, use the motor's own encoder and
+    // the pit rule "power on with the arm on its stowed stop" (set below).
     config.Feedback.FeedbackSensorSource = FeedbackSensorSourceValue.RotorSensor;
     config.Feedback.SensorToMechanismRatio = ArmConstants.GEAR_RATIO;
     // The motor is mounted so that counter-clockwise moves the arm down: positive must mean up

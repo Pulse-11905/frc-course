@@ -191,7 +191,8 @@ Phase 5 lands before Phases 3 and 4. The files came from `draft/phase5`: 5.1 = 5
 
 1. Delete `TEMP_SKIP_UNWRITTEN` and its use in `layers()` (assemble.py), and the "BASE" comments
    at the top of `chapters/ch5_1/chapter.yml` and `chapters/ch5_2/chapter.yml`.
-2. Merge 5.1's `MechanismBindings` with the last 3.x-4.x version (whatever M4's or 4.3's materials
+2. Merge 5.1's `MechanismBindings` with the last 3.x-4.x version (done for 3.x on
+   `integrate/phase5b`: it is 3.2's + `PrepareShot`; still to do for whatever M4's or 4.3's materials
    add: drive / vision / shooting bindings), and 5.1's materials `Shooter.java` with any 3.x-4.x
    change to the shooter (4.3 "Shooting from anywhere" may touch it). If M4 rebinds the shot
    buttons, move `PrepareShot` onto them and update the 5.1 scenario and pages.
@@ -317,3 +318,113 @@ listing 3.1, 3.2, 3.3, M3).
    regression line becomes M3 (a real-time drive run) instead of M2.
 10. **AUTHORING.md**: the Phase 4 rows and the controller layout continue from this branch's
    (driver POV up / down and the operator's right stick click are taken).
+
+## 5.3 and 5.4 on main (branch `integrate/phase5b`)
+
+Pre-integrated before Phase 4, on main's end of M3 (main was merged in at `c0d03db`) + 5.1 + 5.2,
+with 4.1-M4 left out by the same `TEMP_SKIP_UNWRITTEN` (no change to it: 5.3 and 5.4 sit after
+5.2). 5.3 came from `chapter/ch5_3` (final `4e954e7`), 5.4 from `chapter/ch5_4` (final `770e455`),
+their own files and tools only; not brought in: `chapters/DRAFT-BASE`, `chapters/SKIP-UNWRITTEN`,
+`COURSE_SKIP_UNWRITTEN`, `tools/draft_base.py` and their assemble.py hunks. What changed under
+them:
+
+- **Tooling (additive).** `tools/prove_event.py` (new) and its call in `tools/prove_chapter.py` for
+  a chapter with `event:` (5.3's `329e0a7`, cherry-picked once); `World.Builder.sensorDeadAtBoot`
+  (from the phase-5 snapshot, with `f045938`'s comment; world/README.md lists it);
+  `tools/upgrade_kit.py` (new); `prove_chapter.py` reads chapter.yml `startPasses: <reason>` and
+  reports an all-green start instead of a mismatch (5.4's dry-run kit). AUTHORING.md lists `seam`
+  and `startPasses`. Grader: `ch3_2.Scenarios.startSafe` is public (one word), so 5.3 and 5.4 use
+  3.2's hardened safe start (buttons held until the world shows the result).
+- **5.1 on Phase 3.** 5.1's materials `MechanismBindings` replaced 3.2's file whole, so every state
+  from 5.1 on had lost 3.2's `Automation` gate on the auto-stow and `DriverCourse.install()`. It is
+  now 3.2's + 5.1's `PrepareShot` on operator B (and its javadoc paragraph).
+- **5.3 reference / wrongs `RobotContainer`** = M3's + a `doNothing` field + `new
+  PreMatchCheck(arm, mechanisms.elevator(), () -> autoChooser.get() != doNothing)`. The draft's
+  "Arm check" stand-in auto is gone: M3's chooser already offers real routines (3.3's
+  characterization runs, "Square Test"). The scenarios select the chooser's first option that isn't
+  "Do nothing" (read from `/SmartDashboard/Auto Choices/options`), once at boot and again after
+  the pits, so no auto name is hard-coded.
+- **5.3 event fixes on main's files.** `dead-arm-sensor` = 1.6's `ArmIOTalonFX` (config retries
+  through `PhoenixUtil.tryUntilOk`, `CanBus` status, the SysId voltage path, tunable kP / Motion
+  Magic) with the rotor-sensor workaround and `setPosition(HARD_STOP_MAX_DEG)` at boot;
+  `wrong-can-id` = 1.4's `ElevatorConstants` with `LEADER_ID = 33`.
+- **5.3 scenarios after 2.4.** The draft homed with operator X with the arm up (boot 112°): 2.4's
+  interlock refuses that. Both scenarios now use the safe start (arm down, home, the
+  superstructure's STOW). Operator and match presses are held 0.3 s.
+- **5.3's event failures fail both match checks** (chapter.yml `fails`), because the interlock
+  couples the mechanisms: a frozen arm reading ("up") refuses the homing, so the elevator never
+  moves; an elevator reading stuck at 0 m ("low") refuses the arm's stow. New patterns
+  `not-homed` (5.3.2-elevator) and `stow-refused` (5.3.2-arm) put the interlock's
+  `Superstructure/RefusedReason` in the note; the page's task 2 tells students to check that reason
+  against the truth. The fix is still one file each.
+- **5.4's stand-in indexer is gone** (2.1's given indexer is on `MotorIO`). With the dry-run kit
+  the reference is the applied kit (its vendordeps, the same files as the template's) and the start
+  passes every check (`startPasses`). `seam:` lists Phase 2-3's given files explicitly:
+  `indexer/PieceSensorIO.java`, `arm/ArmIOMotorIO.java` (both also match `*IO*`) and
+  `leds/Leds.java` (3.2's CANdle wrapper, outside the IO layer: the page says the course counts it
+  as part of the seam). On the assembled 5.4 reference every vendor-API import is inside the seam.
+- **5.4's wrongs on main's files.** `lost-motion-magic` = 1.6's `ArmIOTalonFX` with
+  `setMotionMagic` commented out (the `Arm`'s tunables push the limits there since 1.5);
+  `seam-leak` = 3.2's `Arm` (with `manual(...)`) plus its own `TalonFX`; `hand-edited-vendordep`
+  unchanged.
+- **5.4's same-scenario checks.** 1.3's `moves` and 1.4's `homing` can't run unchanged after 2.4
+  (1.2's test-angle buttons are the superstructure's, and the interlock refuses homing with the arm
+  up and a stow over a low carriage). 5.4 now has its own `moves` (the safe start, then deploy /
+  stow in turn, 4 public / 4-6 hidden) and `homing` (1.4's script with the arm booted down, on its
+  stop in public, below 25° hidden, and the carriage at 0.21 m / anywhere), graded by 1.3.2-sim
+  and 1.4.4-home unchanged. 5.1's `shoot` is reused as is; 5.4.1-shot's limit is 5.1.3-shot's
+  2.0 s and its graph `Shooter/VelocityRpm`.
+- **Docs (EN/HE)**: 5.3's chooser line, the safe start and `Superstructure/RefusedReason`; 5.4's
+  seam paragraph (Leds), the checks table and "Prove nothing changed".
+- **calibration.json** of 5.3 and 5.4 are the drafts' (draft base); not redone here.
+
+### Proof
+
+PROOF_PLACEHOLDER
+
+### Left for when 4.4 / 4.5 (and the rest of Phase 4) land
+
+1. Rebase this onto Phase 4 (`TEMP_SKIP_UNWRITTEN` then goes, as in "5.1 and 5.2 on main").
+2. **5.3's RobotContainers** (reference and the three wrongs): take 4.4/4.5/M4's RobotContainer and
+   add the `doNothing` field (or 4.4's own "do nothing" command) and the `PreMatchCheck` line. 4.4's
+   do-nothing option must keep the name "Do nothing" (the scenarios select it by name), and the
+   chooser must offer at least one other routine.
+3. **5.3's page**: "Your chooser already has routines to pick" then names 4.4's autos; re-read task
+   2's interlock paragraph against 4.5 (auto-align may add its own refusals or automation).
+4. **5.4 `seam:`**: add any given Phase 4 file that owns a vendor device outside a `*IO*` name (4.1's
+   vision: `VisionIOPhotonVision` is matched by `*IO*`; check for PhotonLib imports in 4.x
+   materials, e.g. a camera sim or a `PhotonUtils` helper).
+5. **5.4 wrongs**: if a Phase 4 overlay changes `Arm.java` or `ArmIOTalonFX.java`, rebuild
+   `seam-leak` / `lost-motion-magic` on the newest copy (and 5.3's `dead-arm-sensor` fix on the
+   newest `ArmIOTalonFX`; `wrong-can-id` on the newest `ElevatorConstants`).
+6. Re-prove **and recalibrate** 5.1, 5.2, 5.3, 5.4 on the end of M4 (`ci_prove.py --chapters
+   5.1,5.2,5.3,5.4 --calibrate`); the regression line becomes M4's public scenario. Drop the "BASE"
+   comments in the four chapter.yml files.
+
+### 5.4's kit: what the WPILib 2027 (2027 → 2028) rewrite needs
+
+The active kit (`chapters/ch5_4/materials/upgrade/`) stays a dry run (from = to = the template
+the course runs on; checked: its vendordeps are byte-identical to robot-template `main` d880705).
+The course moves to WPILib 2027 soon and has no students yet, so the first real kit is the one a
+2027 student meets next season: 2027 → 2028. When the course is ported:
+
+1. **Port first, then make the kit.** The kit's `to` must be the stack the grader runs on (the
+   same-scenario checks load the world into the student's robot). After the 2027 port, the active
+   kit is again a dry run (2027 → 2027) until 2028 releases; then rehearse and make
+   `tools/upgrade_kit.py make --from <2027 template> --to <2028 template> --changes
+   chapters/ch5_4/kits/2028/CHANGES.md` (kits/README.md).
+2. **`kits/2027/`** (the 2026 → 2027 rehearsal on the draft base) is history, not a kit to ship:
+   its findings feed the port (wt/port2027), not students. Its CHANGES.md rows about
+   `indexer/Indexer.java` (0.1's raw TalonFX) no longer hold: 2.1's given indexer is on `MotorIO`;
+   the one vendor-device file outside the IO layer is now 3.2's `Leds` (Phoenix 6's CANdle API), so
+   a Phoenix change hits it. Rehearse on the real start (a student repo at the end of 5.3 on the
+   full course, Phases 0-4), not the draft base.
+3. **The reference and `startPasses`.** With a real kit: the reference = the applied kit (vendordeps,
+   `upgrade/files/` build files, `.wpilib` projectYear) + the API fixes from the rehearsal, inside
+   the seam; drop `startPasses` (the assembled start then fails 5.4.1-versions). Consider letting
+   `upgrade_kit.py make` also write `reference/vendordeps/` so the two can't drift.
+4. **The same-scenario checks** (5.4's own `moves` / `homing`, 5.1's `shoot`) are written against
+   the course robot's buttons and the 2.4 interlock; after the port check they still drive the
+   ported robot (2027 renumbers Xbox buttons 0-based; the grader's `Xbox` constants must follow).
+5. **Recalibrate** 5.4 on the new stack; update the 5.4 page's "no version changes" wording only via
+   the generated KIT.md (the page names no version).
