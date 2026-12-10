@@ -11,9 +11,12 @@
 # order; the reference sim-config is the SysId-style fit of it (tools/fit_arm_sysid.py: kS 0.0696,
 # kV 7.155, kG 0.4627 -> 7.59 kg at 0.22 m, friction 2.46 N*m, viscous 0). First 2027 CI
 # calibration (run 48571458196, the earlier log): reference 1.17°, mass-only 3.13°, sim-from-1.5
-# 6.19°, mass-times-com 20.5°; proposed 1.28°; the new log's calibration is in calibration.json. Limit 1.5° (2026:
-# 1.2° from an offline replica, never calibrated): the fit a student gets from SysId lands near
-# 1.2°, and the nearest wrong fit is still twice the limit.
+# 6.19°, mass-times-com 20.5°; limit 1.2 -> 1.5°. On the log after M1's safe order (CI 48663032766):
+# reference 2.35° ("too-fast"), mass-only 4.30°, sim-from-1.5 6.50°, mass-times-com 20.5°. The
+# stand-in arm's true equivalent is ~8.1 kg at 0.22 m (5.6 kg at 0.27 m on a 0.85 gearbox; a grid
+# search finds 8.10 kg / 2.35 N*m at 0.25°), but SysId's kG on this log reads low (7.59 kg;
+# the earlier log's 7.82 kg was closer), and the chapter grades what a student gets from SysId: limit
+# 1.5 -> 3.0°, still 1.3° under the nearest wrong. The calibration is in calibration.json.
 id: "1.7"
 folder: ch1_7
 title: {en: "Make the sim match", he: "להתאים את הסימולציה"}
@@ -42,7 +45,7 @@ checks:
     title: {en: "The sim answers the log's voltages like the robot did", he: "הסימולציה מגיבה למתחים של הלוג כמו שהרובוט הגיב"}
     unit: deg
     comparator: "<="
-    limit: 1.5
+    limit: 3.0
     hidden: true
     graph: {keys: [Arm/PositionDegrees, Arm/AppliedVolts]}
     whereToLook:

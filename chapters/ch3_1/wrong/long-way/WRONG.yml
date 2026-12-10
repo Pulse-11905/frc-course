@@ -1,2 +1,5 @@
-fails: ["3.1.3-snap", "3.1.3-short"]
+# 2027: Rotation2d's angles are wrapped to ±180°, so the long way round still ends on the target
+# (3.1.3-snap passes, 1.36° in CI 48663032766); on 2026 the unwrapped heading never settled and
+# 3.1.3-snap failed too. 3.1.3-short is what catches it.
+fails: ["3.1.3-short"]
 pattern: long-way
