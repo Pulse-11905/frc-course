@@ -61,6 +61,10 @@ public final class ScenarioMain {
   /** Real time: robot commands vs the simulated Talons, and the machine's load (host stalls). */
   private volatile PhoenixWatch phoenixWatch;
   private volatile long enableUs = -1;
+  /** DsScript.deadline: no wait goes past this FPGA time (µs). */
+  private long deadlineUs = Long.MAX_VALUE;
+  /** The robot's logged outputs the script waits on (DsScript.waitUntilLogged); null: none. */
+  private LoggedOutputs logged;
   private volatile double stallOnceMs;
   private volatile double stallPeriodS;
   private volatile double stallMs;
@@ -196,6 +200,9 @@ public final class ScenarioMain {
     out.put("stackTrace", null);
     out.put("simTime", null);
 
+    if (spec.replayLog() != null || spec.mode() != World.Mode.REALTIME) {
+      arriveAtStartBarrier(false); // counted, but nothing to wait for: no real-time window here
+    }
     if (spec.replayLog() != null) {
       runReplay(ch, spec, v, name, seed);
       return;
@@ -223,15 +230,23 @@ public final class ScenarioMain {
       world = wb.mode(World.Mode.REALTIME).build().makeCurrent();
       world.start();
       waitForPhoenix();
+      // before the robot's constructor starts AdvantageKit's Logger (receivers can't be added after)
+      if (!script.loggedKeys().isEmpty()) logged = LoggedOutputs.install(script.loggedKeys());
       program.construct();
       if (!world.resyncDevices(15)) throw new IllegalStateException("Phoenix sim devices never answered");
       out.put("devices", deviceConfigs());
+      // JVMs side by side start their robots together, after every one's heavy start-up (StartBarrier)
+      arriveAtStartBarrier(true);
       phoenixWatch = new PhoenixWatch(world, () -> enableUs);
       phoenixWatch.start();
       program.start();
       CallCounter.watch(program.thread(), spec.instrumentPackage());
       runRealtime(script);
     } else {
+      if (!script.loggedKeys().isEmpty()) {
+        throw new IllegalStateException("DsScript.waitUntilLogged is real time only (AdvantageKit's receiver"
+            + " thread isn't in step with stepped time)");
+      }
       SimHooks.pauseTiming();
       SimHooks.restartTiming();
       SimHooks.stepTimingAsync(1.0); // never run the robot at FPGA time 0 (spike pitfall 2)
@@ -241,7 +256,15 @@ public final class ScenarioMain {
       StudentHooks.setMotorIOFactory(
           id -> {
             SteppedTalon t = devices.talon(id);
-            if (t == null) throw new IllegalArgumentException("no motor with CAN ID " + id + " in the world");
+            if (t == null) {
+              // A CAN ID nothing in the world is wired to (5.3's event fix "the leader is now 33"
+              // graded on a robot without that failure): Phoenix's simulator answers for any ID,
+              // so real time gives the robot a Talon that moves nothing. Do the same: a Talon on
+              // its own, never stepped, its rotor still (followers find it by its ID).
+              System.out.println("[course] the robot asked for a motor with CAN ID " + id
+                  + ": nothing in the world is wired to it, so it moves nothing");
+              t = (SteppedTalon) devices.motor(id, false);
+            }
             return MotorIOBridge.create(iface, t);
           });
       program.construct();
@@ -268,6 +291,14 @@ public final class ScenarioMain {
     if (spec.mode() == World.Mode.REALTIME) loopHealth(log, spec.slowLoopAllowed());
     RunContext ctx = new RunContext(world, log, enableUs, new LinkedHashMap<>(marks), List.copyOf(loops), v);
     measure(ch, ctx, folder, name, seed);
+  }
+
+  /** GradeMain's --barrier (a wave of JVMs run side by side), if any: see StartBarrier. */
+  private void arriveAtStartBarrier(boolean waitForAll) throws InterruptedException {
+    String dir = args.get("barrier");
+    if (dir == null) return;
+    StartBarrier.arrive(Path.of(dir), args.get("barrierId"), Integer.parseInt(args.getOrDefault("barrierParties", "1")),
+        waitForAll);
   }
 
   /** A real-time run is "starved" when the robot loop was this slow (ms) ... */
@@ -657,9 +688,30 @@ public final class ScenarioMain {
     for (DsScript.Step s : script.steps()) {
       program.checkAlive();
       if (s instanceof DsScript.Wait w) {
-        sleepUntil(RobotController.getFPGATime() + (long) (w.seconds() * 1e6));
+        sleepUntil(Math.min(deadlineUs, RobotController.getFPGATime() + (long) (w.seconds() * 1e6)));
+      } else if (s instanceof DsScript.Deadline d) {
+        deadlineUs = RobotController.getFPGATime() + (long) (d.seconds() * 1e6);
+      } else if (s instanceof DsScript.WaitUntilLogged wl) {
+        long now = RobotController.getFPGATime();
+        long from = now + (long) (wl.notBeforeS() * 1e6);
+        long end = Math.min(deadlineUs, now + (long) (wl.timeoutS() * 1e6));
+        while (true) {
+          LoggedOutputs.Change c = logged == null ? null : logged.firstChange(wl.key(), from, wl.accept());
+          if (c != null) {
+            marks.putIfAbsent(wl.what(), RobotController.getFPGATime());
+            System.out.printf(java.util.Locale.ROOT, "[course] %s: %s = %s logged at %.2f s%n", wl.what(), wl.key(),
+                c.value(), (c.timeUs() - enableUs) / 1e6);
+            break;
+          }
+          if (RobotController.getFPGATime() > end) {
+            marks.put(wl.what() + ":timeout", RobotController.getFPGATime());
+            break;
+          }
+          program.checkAlive();
+          Thread.sleep(5);
+        }
       } else if (s instanceof DsScript.WaitUntil wu) {
-        long end = RobotController.getFPGATime() + (long) (wu.timeoutS() * 1e6);
+        long end = Math.min(deadlineUs, RobotController.getFPGATime() + (long) (wu.timeoutS() * 1e6));
         while (!wu.condition().test(world)) {
           if (RobotController.getFPGATime() > end) {
             marks.put(wu.what() + ":timeout", RobotController.getFPGATime());
@@ -683,6 +735,12 @@ public final class ScenarioMain {
     }
   }
 
+  /** Stepped: whole 20 ms loops left before DsScript.deadline (a large number when there is none). */
+  private long loopsToDeadline() {
+    if (deadlineUs == Long.MAX_VALUE) return Integer.MAX_VALUE;
+    return Math.max(0, Math.round((deadlineUs - RobotController.getFPGATime()) / 20_000.0));
+  }
+
   private void stepLoops(int n) {
     for (int i = 0; i < n; i++) {
       world.step(0.02); // the robot is parked on its notifier: safe to move the world
@@ -695,9 +753,11 @@ public final class ScenarioMain {
     for (DsScript.Step s : script.steps()) {
       program.checkAlive();
       if (s instanceof DsScript.Wait w) {
-        stepLoops((int) Math.round(w.seconds() / 0.02));
+        stepLoops((int) Math.min(Math.round(w.seconds() / 0.02), loopsToDeadline()));
+      } else if (s instanceof DsScript.Deadline d) {
+        deadlineUs = RobotController.getFPGATime() + (long) (d.seconds() * 1e6);
       } else if (s instanceof DsScript.WaitUntil wu) {
-        int max = (int) Math.round(wu.timeoutS() / 0.02);
+        int max = (int) Math.min(Math.round(wu.timeoutS() / 0.02), loopsToDeadline());
         int i = 0;
         while (!wu.condition().test(world) && i++ < max) stepLoops(1);
         if (i > max) marks.put(wu.what() + ":timeout", RobotController.getFPGATime());
