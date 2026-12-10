@@ -48,6 +48,7 @@ checks:
     comparator: "<="
     limit: 0.1
     hidden: true
+    fidelity: {uses: [shooter], tol: 0.02}
     graph: {keys: [World/Shooter/VelocityRps, Shooter/GoalRpm]}
     whereToLook:
       en: "`World/Shooter/VelocityRps` (× 60 for rpm) after each shaded dip: how long until it's back within 1 % of 4200 rpm?"
@@ -73,6 +74,7 @@ checks:
     comparator: "<="
     limit: 1.5
     hidden: true
+    fidelity: {uses: [shooter, indexer, elevator], tol: 1.0}
     graph: {keys: [World/Shooter/VelocityRps, Shooter/Ready, World/GamePiece/Shots]}
     whereToLook:
       en: "The flywheel's true speed at each shot in the burst against the low shot's 3200 rpm: the shaded shot left the furthest below speed."
@@ -97,6 +99,7 @@ checks:
     comparator: ">="
     limit: 3
     hidden: true
+    fidelity: {uses: [shooter, indexer, elevator], tol: 0}
     graph: {keys: [World/Shooter/VelocityRps, World/GamePiece/Scored]}
     whereToLook:
       en: "The shot markers on the flywheel graph (low dot = missed): which ball missed, and what was the speed just before it?"

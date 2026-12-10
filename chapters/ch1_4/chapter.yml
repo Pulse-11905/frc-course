@@ -43,6 +43,7 @@ checks:
     comparator: "<="
     limit: 0.5
     hidden: true
+    fidelity: {uses: [arm], tol: 0.2}
     graph: {keys: [Arm/PositionDegrees, World/Arm/AngleDegrees]}
     whereToLook:
       en: "`Arm/PositionDegrees` against `World/Arm/AngleDegrees` in the first second after enable: the arm booted somewhere random."
@@ -66,6 +67,7 @@ checks:
     comparator: "<="
     limit: 0.5
     hidden: true
+    fidelity: {uses: [arm], tol: 0.2}
     graph: {keys: [Arm/PositionDegrees, World/Arm/AngleDegrees]}
     whereToLook:
       en: "The same boot as `1.4.2-boot-angle`, but the arm's first TalonFX configuration call doesn't reach the device: `Arm/PositionDegrees` against `World/Arm/AngleDegrees` in the first second."
@@ -89,6 +91,7 @@ checks:
     comparator: "<="
     limit: 25.0
     hidden: true
+    fidelity: {uses: [elevator], tol: 5.0}
     graph: {keys: [World/Elevator/LeaderCurrentAmps, World/Elevator/FollowerCurrentAmps]}
     whereToLook:
       en: "`World/Elevator/LeaderCurrentAmps` against `World/Elevator/FollowerCurrentAmps` around the shaded time: two motors on one drum should share the load."
@@ -113,6 +116,7 @@ checks:
     comparator: "<="
     limit: 0.02
     hidden: true
+    fidelity: {uses: [elevator], tol: 0.01}
     graph: {keys: [World/Elevator/HeightMeters, Elevator/HeightMeters, Elevator/Homed]}
     whereToLook:
       en: "`World/Elevator/HeightMeters` in the shaded part: \"high\" is pressed before the elevator has homed, and nothing should move."
@@ -135,6 +139,7 @@ checks:
     comparator: "<="
     limit: 0.01
     hidden: true
+    fidelity: {uses: [elevator], tol: 0.002}
     graph: {keys: [World/Elevator/HeightMeters, Elevator/HeightMeters, Elevator/Homed]}
     whereToLook:
       en: "`World/Elevator/HeightMeters` after homing and \"high\": the carriage should really be at 0.60 m. `Elevator/Homed` shows when your code thinks it's homed."
@@ -160,6 +165,7 @@ checks:
     comparator: "<="
     limit: 0.645
     hidden: true
+    fidelity: {uses: [elevator], tol: 0.005}
     graph: {keys: [World/Elevator/HeightMeters, Elevator/HeightMeters]}
     whereToLook:
       en: "`World/Elevator/HeightMeters` while the operator pushes the elevator up by hand (the shaded part): it should stop at the soft limit, 0.63 m, not at the hard stop at 0.66 m."
@@ -183,6 +189,7 @@ checks:
     comparator: "<="
     limit: 6.0
     hidden: true
+    fidelity: {uses: [elevator], tol: 0.1}
     graph: {keys: [Elevator/HomingFault, World/Elevator/HeightMeters, Elevator/Leader/VelocityRps]}
     whereToLook:
       en: "`Elevator/HomingFault` after X (home) is pressed with the carriage jammed (the belt slips, so the motors keep turning): it should go true."

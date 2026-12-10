@@ -192,7 +192,7 @@ def runnable(uses: list[str] | None, fid: dict | None) -> tuple[bool | None, str
         return None, "no device report (the scenario isn't real time, or the run failed early)"
     direct = fid.get("phoenixDirect") or {}
     sub = fid.get("substituted") or []
-    if uses:
+    if uses is not None:  # declared (an empty list: the check needs no simulated mechanism)
         hit = [u for u in uses if u in direct]
         if hit:
             return False, "Phoenix-direct: " + ", ".join(f"{u} {direct[u]}" for u in hit)
@@ -355,6 +355,11 @@ def cmd_report(args) -> int:
     (out / "fidelity.json").write_text(json.dumps({"meta": meta, "summary": summary, "rows": rows,
                                                    "alerts": [a["check"] for a in alerts]}, indent=1) + "\n",
                                        encoding="utf-8")
+    # tools/ci_prove.py --fidelity reads these two, like a prove run's
+    alert_line = "\nALERT: fast-tier checks drifted: " + ", ".join(a["check"] for a in alerts) + "\n" if alerts else ""
+    (out / "verdict.txt").write_text(md + alert_line, encoding="utf-8")
+    (out / "result.json").write_text(json.dumps({"ok": not alerts, "alerts": [a["check"] for a in alerts]}) + "\n",
+                                     encoding="utf-8")
     print(md)
     summ = os.environ.get("GITHUB_STEP_SUMMARY")
     if summ:

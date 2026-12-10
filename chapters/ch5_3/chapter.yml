@@ -73,6 +73,7 @@ checks:
     comparator: "<="
     limit: 0
     hidden: true
+    fidelity: {uses: [arm, elevator], tol: 0}
     graph: {keys: [PreMatch/NotHomed, PreMatch/LowBattery, PreMatch/NoAuto, PreMatch/Ready]}
     whereToLook:
       en: "`PreMatch/NotHomed`, `PreMatch/LowBattery` and `PreMatch/NoAuto` in the shaded window, while that problem is injected and the robot is disabled: the flag should come up within 2 s, and `PreMatch/Ready` go down."
@@ -100,6 +101,7 @@ checks:
     comparator: "<="
     limit: 0
     hidden: true
+    fidelity: {uses: [arm, elevator], tol: 0}
     graph: {keys: [PreMatch/Ready, PreMatch/NotHomed, PreMatch/LowBattery, PreMatch/NoAuto]}
     whereToLook:
       en: "`PreMatch/Ready` and the problem flags in the shaded window, 1.5 s after a problem was fixed: every flag should be down and Ready up."
@@ -124,6 +126,7 @@ checks:
     comparator: "<="
     limit: 0.02
     hidden: true
+    fidelity: {uses: [elevator, arm], tol: 0.005}
     graph: {keys: [World/Elevator/HeightMeters, Elevator/HeightMeters]}
     whereToLook:
       en: "`World/Elevator/HeightMeters` (true) against `Elevator/HeightMeters` (what the robot reads) from homing to the high shot."
@@ -148,6 +151,7 @@ checks:
     comparator: "<="
     limit: 3.0
     hidden: true
+    fidelity: {uses: [arm], tol: 0.5}
     graph: {keys: [World/Arm/AngleDegrees, Arm/PositionDegrees]}
     whereToLook:
       en: "`World/Arm/AngleDegrees` (true) against `Arm/PositionDegrees` from the deploy button to the end: does the reading move when the arm moves?"

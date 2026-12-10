@@ -47,6 +47,7 @@ checks:
     comparator: "<="
     limit: 1.0
     hidden: true
+    fidelity: {uses: [arm], tol: 0.3}
     graph: {keys: [World/Arm/AngleDegrees, Arm/PositionDegrees, Arm/SetpointDegrees]}
     whereToLook:
       en: "`World/Arm/AngleDegrees` against the goals on chapter 1.2's moves: the shaded move overshoots or doesn't arrive."

@@ -64,6 +64,7 @@ checks:
     comparator: ">="
     limit: 2
     hidden: true
+    fidelity: {uses: [shooter], tol: 0}
     graph: {keys: [LoggedRobot/UserCodeMS, LoopTrace/ShooterMs]}
     whereToLook:
       en: "The `LoopTrace/...` keys in the run's log while the robot is enabled: there should be at least two sections, one around each part of the loop you suspect."
@@ -87,6 +88,7 @@ checks:
     comparator: "<="
     limit: 0
     hidden: true
+    fidelity: {uses: [shooter], tol: 0}
     graph: {keys: [LoggedRobot/UserCodeMS, Course/Perf/ConfigApplies]}
     whereToLook:
       en: "`Course/Perf/ConfigApplies` (every configure() of a motor) after enable, next to `LoggedRobot/UserCodeMS`: each step up is a loop that waited for a device."
@@ -111,6 +113,7 @@ checks:
     comparator: "<="
     limit: 0
     hidden: true
+    fidelity: {uses: [], tol: 0}
     graph: {keys: [LoggedRobot/UserCodeMS, Course/Perf/ShotTableLoads]}
     whereToLook:
       en: "`Course/Perf/ShotTableLoads` (every ShotTable.load()) after enable, next to `LoggedRobot/UserCodeMS`."
@@ -135,6 +138,7 @@ checks:
     comparator: "<="
     limit: 1.5
     hidden: true
+    fidelity: {uses: [shooter], tol: 0.1}
     graph: {keys: [World/Shooter/VelocityRps, Shooter/VelocityRpm]}
     whereToLook:
       en: "`World/Shooter/VelocityRps` (true, ×60 = rpm) against the table's speed in the shaded shot: it should get within 3 % soon after the button."

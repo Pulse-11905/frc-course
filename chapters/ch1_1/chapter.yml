@@ -45,6 +45,7 @@ checks:
     comparator: "<="
     limit: 0.5
     hidden: true
+    fidelity: {uses: [arm], tol: 0.2}
     graph: {keys: [Arm/PositionDegrees, World/Arm/AngleDegrees]}
     whereToLook:
       en: "`Arm/PositionDegrees` against `World/Arm/AngleDegrees` through the deploy and stow moves."
@@ -70,6 +71,7 @@ checks:
     comparator: "<="
     limit: -7.2
     hidden: true
+    fidelity: {uses: [arm], tol: 2.0}
     graph: {keys: [World/Arm/AngleDegrees]}
     whereToLook:
       en: "`World/Arm/AngleDegrees` after A is pressed (the shaded part): it should end near the bumper stop at -8°."
@@ -91,6 +93,7 @@ checks:
     comparator: "<="
     limit: 62.0
     hidden: true
+    fidelity: {uses: [arm], tol: 5.0}
     graph: {keys: [Arm/StatorCurrentAmps, World/Arm/StatorCurrentAmps]}
     whereToLook:
       en: "`World/Arm/StatorCurrentAmps` while the arm pushes against the jam (the shaded part)."
@@ -114,6 +117,7 @@ checks:
     comparator: "<="
     limit: 40.0
     hidden: true
+    fidelity: {uses: [arm], tol: 5.0}
     graph: {keys: [World/Arm/AngleDegrees]}
     whereToLook:
       en: "`World/Arm/AngleDegrees` in the second after the robot is disabled (the shaded part)."
@@ -137,6 +141,7 @@ checks:
     comparator: "<="
     limit: 0
     hidden: true
+    fidelity: {uses: [arm], tol: 0}
     whereToLook:
       en: "`Course/Arm/SlowReads` counts every call to the given `ArmSlowReads` getters; it should stay flat while enabled."
       he: "`Course/Arm/SlowReads` סופר כל קריאה ל־getters של `ArmSlowReads`; הוא צריך להישאר קבוע בזמן שהרובוט פעיל."
@@ -158,6 +163,7 @@ checks:
     comparator: "<="
     limit: 0
     hidden: true
+    fidelity: {uses: [arm], tol: 0}
     whereToLook:
       en: "The graph counts, for every robot loop, how often the arm code called `refreshAll` and single refreshes."
       he: "הגרף סופר, לכל לולאה של הרובוט, כמה פעמים הקוד של הזרוע קרא ל־`refreshAll` ולרענון בודד."

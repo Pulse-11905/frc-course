@@ -44,6 +44,7 @@ checks:
     comparator: "<="
     limit: 6.0
     hidden: true
+    fidelity: {uses: [], tol: 0.001}
     graph: {keys: []}
     whereToLook:
       en: "`TunerConstants`' drive gains against what the drive feedforward run printed (`Characterization/DriveKS`, `Characterization/DriveKV`)."
@@ -68,6 +69,7 @@ checks:
     comparator: "<="
     limit: 6.0
     hidden: true
+    fidelity: {uses: [], tol: 0.001}
     graph: {keys: []}
     whereToLook:
       en: "`TunerConstants`' steer gains against what the steer feedforward run printed (`Characterization/SteerKS`, `Characterization/SteerKV`)."
@@ -92,6 +94,7 @@ checks:
     comparator: "<="
     limit: 0.3
     hidden: true
+    fidelity: {uses: [], tol: 0.001}
     graph: {keys: []}
     whereToLook:
       en: "`TunerConstants`' wheel radius against what the wheel radius run printed (`Characterization/WheelRadiusMeters`)."
@@ -115,6 +118,7 @@ checks:
     comparator: "<="
     limit: 0.15
     hidden: true
+    fidelity: {uses: [drive], tol: 0.02}
     graph: {keys: [World/Drive/MaxSlipMps, World/Drive/SpeedMps]}
     whereToLook:
       en: "`World/Drive/MaxSlipMps` while the launch test speeds up (its first second, before the stop): how much faster the fastest wheel turns than the ground moves under it."
@@ -139,6 +143,7 @@ checks:
     comparator: "<="
     limit: 0.12
     hidden: true
+    fidelity: {uses: [drive], tol: 0.02}
     graph: {keys: [Odometry/Robot, World/RobotPose3d, World/Drive/MaxSlipMps]}
     whereToLook:
       en: "The distance between `Odometry/Robot` and the true pose along the driven path: does it jump on the launch, or grow along the long drives?"

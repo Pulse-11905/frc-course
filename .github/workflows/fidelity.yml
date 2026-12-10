@@ -1,0 +1,194 @@
+# Two-tier grading's nightly fidelity harness (CI-SPEEDUP.md #10; tools/fidelity.py). For every
+# real-time scenario of the chapters asked for, grade the reference and each planted wrong solution
+# twice on the same code and seeds: on the real Phoenix 6 simulator (as students are graded) and
+# forced stepped on the course's own Talon model (the fast tier). The report says, per check,
+# whether the model's verdict matches Phoenix's for every state and seed and how far the values
+# drift (chapter.yml `fidelity.tol`); the run fails, and so alerts, when a check trusted for the
+# fast tier (`fidelity.fastTier: true`) drifts. Nothing is cached: every run grades both ways.
+#
+#   schedule          -> nightly on main: every chapter with a real-time check, except Phase 4
+#                        (still being integrated) and Pro
+#   workflow_dispatch -> any ref and chapter list (tools/ci_prove.py --fidelity)
+#   push ci/fidelity-* -> a smoke run of the harness on that commit (1.4's reference, public set)
+#
+#   plan   -> (chapter, state) pairs packed into at most `max_jobs` jobs
+#   run    -> per job, each pair: assemble, courseGrade real time + forced stepped (-PperSeed)
+#   report -> report.md / fidelity.json in the run summary and the `fidelity-result` artifact
+name: fidelity
+run-name: >-
+  fidelity ${{ inputs.chapters || (github.event_name == 'push' && 'smoke' || 'nightly') }} @ ${{ inputs.ref || github.ref_name }}${{ inputs.set == 'public' && ' (public)' || '' }} ${{ inputs.request_id }}
+
+on:
+  schedule:
+    - cron: "23 0 * * *"    # 02:23 Israel time, after the day's author runs
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: branch, tag or sha of this repo to measure
+        type: string
+        required: true
+        default: main
+      chapters:
+        description: comma list of chapter ids, or "nightly" (every chapter with a real-time check, not Phase 4 or Pro)
+        type: string
+        default: nightly
+      states:
+        description: "all = the reference and every wrong solution; reference = the reference only"
+        type: choice
+        options: [all, reference]
+        default: all
+      set:
+        description: "hidden = every calibration seed; public = seed 1"
+        type: choice
+        options: [hidden, public]
+        default: hidden
+      template_ref:
+        description: robot-template ref
+        type: string
+        default: main
+      max_jobs:
+        description: at most this many jobs (pairs are packed into them)
+        type: number
+        default: 24
+      request_id:
+        description: free text shown in the run name (tools/ci_prove.py finds its run by it)
+        type: string
+        default: ""
+  push:
+    branches: ["ci/fidelity-*"]
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+  REF: ${{ inputs.ref || github.sha }}
+  CHAPTERS: ${{ inputs.chapters || (github.event_name == 'push' && '1.4' || 'nightly') }}
+  STATES: ${{ inputs.states || (github.event_name == 'push' && 'reference' || 'all') }}
+  SET: ${{ inputs.set || (github.event_name == 'push' && 'public' || 'hidden') }}
+  TEMPLATE_REF: ${{ inputs.template_ref || 'main' }}
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+      plan: ${{ steps.plan.outputs.plan }}
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REF }}
+          path: course
+          persist-credentials: false
+      - id: sha
+        run: echo "sha=$(git -C course rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Toolchain versions (the ref's own)
+        run: cp course/.python-version .python-version && cp course/.java-version .java-version
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
+      - name: Plan
+        id: plan
+        env:
+          MAX_JOBS: ${{ inputs.max_jobs || 24 }}
+        run: python course/tools/fidelity.py plan --chapters "$CHAPTERS" --states "$STATES" --max-jobs "$MAX_JOBS"
+
+  run:
+    name: run ${{ matrix.key }}
+    needs: plan
+    if: needs.plan.outputs.jobs != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 8    # the org has ~20 concurrent jobs, shared by every author's runs
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          path: course
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/robot-template
+          ref: ${{ env.TEMPLATE_REF }}
+          path: template
+          persist-credentials: false
+      - name: Toolchain versions (the ref's own)
+        run: cp course/.python-version .python-version && cp course/.java-version .java-version
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true    # the prove jobs save the cache
+      - name: Grade both ways
+        env:
+          PAIRS: ${{ matrix.pairs }}
+          KEY: ${{ matrix.key }}
+        run: >-
+          python course/tools/fidelity.py run --pairs "$PAIRS" --set "$SET" --template "$GITHUB_WORKSPACE/template"
+          --work "$RUNNER_TEMP/fid" --out "out/fid-$KEY.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: res-fid-${{ matrix.key }}
+          path: out
+          retention-days: 7
+      - name: Upload results, graphs and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: work-fid-${{ matrix.key }}
+          path: |
+            ${{ runner.temp }}/fid
+            !${{ runner.temp }}/fid/repo-*
+          if-no-files-found: ignore
+          retention-days: 3
+
+  report:
+    name: report
+    needs: [plan, run]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          path: course
+          persist-credentials: false
+      - name: Toolchain versions (the ref's own)
+        run: cp course/.python-version .python-version && cp course/.java-version .java-version
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: res-fid-*
+          merge-multiple: true
+          path: in
+      - name: Report
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          mkdir -p in && python course/tools/fidelity.py report --inputs in --out result --run-url "$RUN_URL"
+          --ref "$REF" --template-ref "$TEMPLATE_REF"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fidelity-result
+          path: result
+          if-no-files-found: ignore
+          retention-days: 30
