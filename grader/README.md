@@ -69,6 +69,9 @@ desktop natives' `java.library.path`), then `GradeMain`:
    over 20 % of loops longer than 60 ms; `run.json` `loopPeriod`, `starved`) and is re-run instead
    of trusted; starved twice = `unsure`, with the reason. A scenario that slows the loop on
    purpose says `allowSlowLoop()`;
+   A scenario JVM that dies from a signal without a result (exit 134/139: the native sim libraries
+   crashing, seen in CI as `free(): invalid pointer` as Phoenix's CAN bus comes up) is launched
+   again, at most twice; the crashed attempt's output is kept as `console-crash<n>.log`;
 4. compares each value with its limit. A **real-time ✗ is re-run once**: both fail = `fail`, they
    disagree = `unsure` (the student isn't blocked; `runs` lists both values). A crash, a timeout or
    a metric exception = `error`, with the stack trace and the sim time;

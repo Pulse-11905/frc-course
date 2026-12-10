@@ -530,18 +530,34 @@ public final class GradeMain {
           env.put("DYLD_FALLBACK_LIBRARY_PATH", lib);
         }
       }
-      long t0 = System.nanoTime();
-      Process p = pb.start();
-      boolean done = p.waitFor((long) spec.timeoutS() + 30, TimeUnit.SECONDS);
-      if (!done) {
-        p.destroyForcibly();
-        p.waitFor(10, TimeUnit.SECONDS);
-      }
-      double secs = (System.nanoTime() - t0) / 1e9;
-      System.out.printf(Locale.ROOT, "[course] %s seed %d%s: %.1f s%n", t.scenario, t.seed,
-          t.attempt > 1 ? " (rerun)" : "", secs);
       Path rj = dir.resolve("run.json");
-      JsonNode json = Files.exists(rj) ? JSON.readTree(rj.toFile()) : null;
+      Process p;
+      boolean done;
+      JsonNode json;
+      for (int launch = 1; ; launch++) {
+        long t0 = System.nanoTime();
+        p = pb.start();
+        done = p.waitFor((long) spec.timeoutS() + 30, TimeUnit.SECONDS);
+        if (!done) {
+          p.destroyForcibly();
+          p.waitFor(10, TimeUnit.SECONDS);
+        }
+        double secs = (System.nanoTime() - t0) / 1e9;
+        System.out.printf(Locale.ROOT, "[course] %s seed %d%s: %.1f s%n", t.scenario, t.seed,
+            t.attempt > 1 ? " (rerun)" : "", secs);
+        json = Files.exists(rj) ? JSON.readTree(rj.toFile()) : null;
+        // ScenarioMain only exits with 0, 2 or 3; a signal exit (134 = abort, 139 = segfault; negative
+        // on Windows) without a result is the native sim libraries crashing, seen in CI as
+        // "free(): invalid pointer" right after Phoenix's CAN bus comes up. Launch it again: a crash
+        // the student's code causes every time still ends as an error, just a little later.
+        boolean nativeCrash = done && json == null && (p.exitValue() >= 128 || p.exitValue() < 0);
+        if (!nativeCrash || launch >= 3) break;
+        System.out.println("[course] " + t.scenario + " seed " + t.seed + ": the scenario JVM crashed natively (exit "
+            + p.exitValue() + "), launching it again. Last output:" + System.lineSeparator()
+            + tail(dir.resolve("console.log"), 5));
+        Files.copy(dir.resolve("console.log"), dir.resolve("console-crash" + launch + ".log"),
+            StandardCopyOption.REPLACE_EXISTING);
+      }
       if (json == null) {
         String tail = tail(dir.resolve("console.log"), 40);
         return new Run(t.scenario, t.seed, dir, null,
