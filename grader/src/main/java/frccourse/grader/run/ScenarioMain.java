@@ -241,7 +241,15 @@ public final class ScenarioMain {
       StudentHooks.setMotorIOFactory(
           id -> {
             SteppedTalon t = devices.talon(id);
-            if (t == null) throw new IllegalArgumentException("no motor with CAN ID " + id + " in the world");
+            if (t == null) {
+              // A CAN ID nothing in the world is wired to (5.3's event fix "the leader is now 33"
+              // graded on a robot without that failure): Phoenix's simulator answers for any ID,
+              // so real time gives the robot a Talon that moves nothing. Do the same: a Talon on
+              // its own, never stepped, its rotor still (followers find it by its ID).
+              System.out.println("[course] the robot asked for a motor with CAN ID " + id
+                  + ": nothing in the world is wired to it, so it moves nothing");
+              t = (SteppedTalon) devices.motor(id, false);
+            }
             return MotorIOBridge.create(iface, t);
           });
       program.construct();

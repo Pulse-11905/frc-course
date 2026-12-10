@@ -259,6 +259,10 @@ real Talon, through `configure(TalonFXConfiguration)`: `sim/TalonConfigs` transl
 the `SteppedTalon` models (ratio, inversion, neutral mode, stator limit, soft limits, Motion Magic,
 slots 0–2 with arm-cosine / elevator-static gravity); a `SteppedTalon.Config` is accepted too.
 
+A CAN ID that nothing in the world is wired to gets a Talon of its own that moves nothing (its
+rotor stays still), the way Phoenix's simulator answers for any ID in real time: 5.3's event fix
+"the elevator leader is now 33" graded on a robot without that failure.
+
 Stepped results are bit-identical per seed (calibration checks this).
 
 ## Host stalls (real-time runs)
