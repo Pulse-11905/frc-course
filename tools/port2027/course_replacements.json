@@ -208,6 +208,10 @@
         "to": "$1.getHID().$2("
       },
       {
+        "from": "SwerveChassisVelocities/",
+        "to": "SwerveChassisSpeeds/"
+      },
+      {
         "from": "DebounceType\\.kFalling\\b",
         "to": "DebounceType.FALLING"
       },

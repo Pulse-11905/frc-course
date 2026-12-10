@@ -27,7 +27,7 @@ import java.util.List;
  *       full stick, slow mode with a snap (POV up held), a full-stick step, a turn plateau. Checks 3.2.2-curve
  *       (requested speed vs {@code DriverProfile}'s curve), 3.2.2-accel (fastest change of the
  *       requested speed), 3.2.2-slow (requested speed in slow mode, alone and while snapping). These
- *       grade what the code <b>asks for</b> ({@code SwerveChassisVelocities/Setpoints}, logged by the
+ *       grade what the code <b>asks for</b> ({@code SwerveChassisSpeeds/Setpoints}, logged by the
  *       given {@code Drive}): a mapping from stick to request is the code's job, and the drive's
  *       tracking is chapter 3.3's.
  *   <li>{@code feedback}: a ball arrives (the world loads one, like a human player), stays, then
@@ -43,7 +43,7 @@ import java.util.List;
  * speed from its {@code TunerConstants}, so the checks follow the robot's own constants.
  */
 public final class Scenarios implements ChapterScenarios {
-  static final String SETPOINT = "SwerveChassisVelocities/Setpoints";
+  static final String SETPOINT = "SwerveChassisSpeeds/Setpoints";
   static final int HAS_PIECE_RGB = 0x00ff00, NO_PIECE_RGB = 0xff5000;
   static final String ARM = "Arm/AngleDegrees";
 
@@ -226,7 +226,7 @@ public final class Scenarios implements ChapterScenarios {
   }
 
   static Measurement noSetpoints() {
-    return Measurement.of(Double.POSITIVE_INFINITY).note("the drive's requested speeds (SwerveChassisVelocities/Setpoints) aren't in the log");
+    return Measurement.of(Double.POSITIVE_INFINITY).note("the drive's requested speeds (SwerveChassisSpeeds/Setpoints) aren't in the log");
   }
 
   /**
@@ -269,7 +269,7 @@ public final class Scenarios implements ChapterScenarios {
       }
       if (plateaus == 0) return Measurement.of(Double.POSITIVE_INFINITY).note("no stick plateaus in the run");
       Measurement m = Measurement.of(worst).window(win[0], win[1])
-          .graph(speedGraph(run, r[0], "Requested speed (SwerveChassisVelocities/Setpoints) at each stick position").limitLine(false))
+          .graph(speedGraph(run, r[0], "Requested speed (SwerveChassisSpeeds/Setpoints) at each stick position").limitLine(false))
           .note("worst plateau: " + worstName);
       if (worst > 0.05 && squaredLike) m.pattern("squared");
       return m;

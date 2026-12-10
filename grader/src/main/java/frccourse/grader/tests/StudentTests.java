@@ -144,7 +144,8 @@ public final class StudentTests {
       files = s.filter(f -> f.toString().endsWith(".java")).map(Path::toString).toList();
     }
     List<String> args = new ArrayList<>(List.of("-d", classes.toString(), "-cp", classpath, "-proc:none",
-        "-encoding", "UTF-8", "-nowarn", "--release", "17"));
+        // the robot project's Java (25 on WPILib 2027): the grader runs on the same JDK
+        "-encoding", "UTF-8", "-nowarn", "--release", String.valueOf(Runtime.version().feature())));
     args.addAll(files);
     java.io.ByteArrayOutputStream err = new java.io.ByteArrayOutputStream();
     int rc = javac.run(null, err, err, args.toArray(String[]::new));
