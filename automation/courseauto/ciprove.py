@@ -9,6 +9,7 @@ own loaders and runs the ref's own tools as subprocesses (`tools/prove_chapter.p
     plan       which chapters to prove, and the calibration shards (job matrix outputs)
     prove      run the ref's prove_chapter.py --hidden for one chapter; JSON of its verdict
     shard      grade one state (reference or wrong:<name>) for some of a chapter's calibration runs
+               (a wrong solution: only the checks its WRONG.yml names, ``-Pchecks``)
     aggregate  merge every job's JSON: calibration analysis (courseauto.calibrate.analyze),
                markdown summary, verdict text (what tools/ci_prove.py prints), result.json
 
@@ -268,8 +269,11 @@ def cmd_shard(args) -> int:
     repo = work / "repo"
     env = dict(os.environ, PYTHONPATH=str(course_root / "automation"), PYTHONUTF8="1")
     t0 = time.time()
+    # a wrong solution grades only the checks it should fail (their scenarios): calibration and
+    # variance read nothing else of it; prove_chapter.py checks it fails exactly those
+    targets = calibrate.wrong_targets(ch, wrong_fails(course, ch.id, name)) if kind == "wrong" else None
     report = {"chapter": args.chapter, "state": args.state, "total": args.total, "seeds": seeds, "runs": [],
-              "error": None}
+              "checks": targets, "error": None}
     cmd = [sys.executable, "-m", "courseauto.assemble", "--course-root", str(course_root), "--template",
            str(template), "--upto", args.chapter, "--stage", "reference" if kind == "reference" else "start",
            "--out", str(repo), "--force"] + (["--wrong", name] if kind == "wrong" else [])
@@ -282,7 +286,7 @@ def cmd_shard(args) -> int:
         for i in (int(x) for x in args.indices.split(",") if x.strip()):
             seed = plan[i]
             r0 = time.time()
-            res = runner(repo, ch.id, "hidden", seed, work / f"run{i}")
+            res = runner(repo, ch.id, "hidden", seed, work / f"run{i}", checks=targets)
             run = {"index": i, "seed": seed, "secs": round(time.time() - r0, 1), "build": _build(res),
                    "durationSec": res.get("durationSec"), "graderVersion": res.get("graderVersion"),
                    "hostStalls": res.get("hostStalls"), "checks": [_check(c) for c in res.get("checks") or []]}

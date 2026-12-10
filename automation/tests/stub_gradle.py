@@ -4,6 +4,7 @@ grader). It records its arguments and copies a recorded real grader output into 
 Environment:
   FAKE_GRADER_DIR   dir with one subdir per set (public/, hidden/, robot/), each a recorded -Pout
                     (tests/fixtures/graded/<case>); a missing set = "the build failed"
+  -Pchecks=a,b      the copied results.json keeps only those checks (as the grader would grade)
   FAKE_GRADER_LOG   JSON-lines file: one {"args", "cwd", "baseline_files"} per call
   FAKE_GRADER_RULES optional JSON list [{"file": path, "contains": text, "dir": dir}]: the first
                     rule whose file (relative to cwd) contains the text picks the recorded dir
@@ -53,10 +54,13 @@ def main(argv):
         return 1
     out.mkdir(parents=True, exist_ok=True)
     shutil.copytree(data, out, dirs_exist_ok=True)
-    if props.get("seed"):
+    if props.get("seed") or props.get("checks"):
         p = out / "results.json"
         res = json.loads(p.read_text(encoding="utf-8"))
-        for c in res.get("checks", []):
+        if props.get("checks"):     # -Pchecks: the grader grades only these
+            only = props["checks"].split(",")
+            res["checks"] = [c for c in res.get("checks", []) if c.get("id") in only]
+        for c in res.get("checks", []) if props.get("seed") else []:
             c["seed"] = int(props["seed"])
         p.write_text(json.dumps(res), encoding="utf-8")
     print("BUILD SUCCESSFUL")

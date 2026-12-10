@@ -8,6 +8,9 @@ set N times spread across the hidden seeds, then:
 - for each numeric check: propose a limit = reference extreme + margin (wider than the measured
   spread). For real-time checks the limit must separate *all* reference runs from *all* wrong
   runs; overlap is a calibration failure (plan 14's fallback: grade it against a stepped model);
+- a wrong solution's runs grade only the checks its ``WRONG.yml`` names (``-Pchecks``, so only
+  their scenarios run): calibration asks only "does it fail these on every run, and how far from
+  the reference"; ``tools/prove_chapter.py`` is what checks that it fails exactly those;
 - counts the real-time runs the grader discarded because the machine paused (``hostStalls``,
   DESIGN §4): those never give a value, and a check whose every run paused is ``unsure``
   ("host stalled"), which still counts against the reference here.
@@ -20,7 +23,7 @@ chapter.yml extension read here (optional)::
     calibration: {seeds: [101, 202, 303, 404, 505]}
 
 The grader is run as a subprocess (``gradlew -I <course>/gradle/course-init.gradle courseGrade
--Pchapter=<id> -Pset=hidden -Pseed=<seed> -Pout=<dir>``); tests inject a fake runner.
+-Pchapter=<id> -Pset=hidden -Pseed=<seed> -Pout=<dir> [-Pchecks=<ids>]``); tests inject a fake runner.
 """
 
 from __future__ import annotations
@@ -43,18 +46,23 @@ MARGIN_SPREAD = 0.5     # margin >= half the reference spread
 MARGIN_REL = 0.10       # ... and >= 10% of the reference extreme
 MARGIN_ABS = 1e-6
 
-Runner = Callable[[Path, str, str, "int | None", Path], dict]
+# (repo, chapter, set, seed, out, checks=None): ``checks`` = grade only these check ids
+Runner = Callable[..., dict]
 
 
 def gradle_runner(course_root: Path) -> Runner:
     init = (course_root / "gradle" / "course-init.gradle").resolve()
 
-    def run(repo: Path, chapter: str, set_: str, seed: int | None, out: Path) -> dict:
+    def run(repo: Path, chapter: str, set_: str, seed: int | None, out: Path,
+            checks: "list[str] | None" = None) -> dict:
         # absolute: on Windows a bare "gradlew.bat" is looked up next to python, not in cwd
         exe = str(Path(repo).resolve() / ("gradlew.bat" if os.name == "nt" else "gradlew"))
         cmd = [exe, "-I", str(init), "courseGrade", f"-Pchapter={chapter}", f"-Pset={set_}", f"-Pout={out}"]
         if seed is not None:
             cmd.append(f"-Pseed={seed}")
+        if checks:
+            # an older ref's init script doesn't forward it: then every check is graded, as before
+            cmd.append("-Pchecks=" + ",".join(checks))
         out.mkdir(parents=True, exist_ok=True)
         log = out / "gradle.log"
         with open(log, "w", encoding="utf-8") as f:
@@ -249,6 +257,13 @@ def machine_text(summaries: list[dict]) -> str:
     return "; runner: " + ", ".join(parts)
 
 
+def wrong_targets(chapter, fails: list[str]) -> list[str] | None:
+    """The checks a planted wrong solution's calibration runs grade: the ones its WRONG.yml says it
+    fails (and chapter.yml has). None = every check (it names none that exist: analyze reports that)."""
+    known = {c["id"] for c in chapter.checks}
+    return [f for f in fails if f in known] or None
+
+
 def seeds_for(chapter) -> list[int]:
     cal = chapter.data.get("calibration") or {}
     return list(cal.get("seeds") or DEFAULT_SEEDS)
@@ -277,9 +292,10 @@ def calibrate(course: Course, chapter_id: str, runner: Runner, work: Path, templ
     for name in assemble.wrong_names(course, chapter_id):
         meta = assemble.wrong_meta(course, chapter_id, name)
         wrong_fails[name] = [str(x) for x in meta.get("fails") or []]
+        targets = wrong_targets(chapter, wrong_fails[name])
         d = work / "wrong" / name / "repo"
         assembler(course, template, chapter_id, "start", d, name, False, True)
-        wrong_runs_by[name] = [runner(d, chapter_id, "hidden", seed, work / "wrong" / name / f"run{i}")
+        wrong_runs_by[name] = [runner(d, chapter_id, "hidden", seed, work / "wrong" / name / f"run{i}", checks=targets)
                                for i, seed in enumerate(plan_runs(seeds, wrong_runs))]
         log(f"wrong/{name}: {len(wrong_runs_by[name])} runs")
     report = analyze(chapter, ref_runs, wrong_runs_by, wrong_fails)

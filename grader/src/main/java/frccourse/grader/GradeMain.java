@@ -327,6 +327,7 @@ public final class GradeMain {
       if (c.kind().equals("pr")) continue;
       if (hidden && !c.hidden()) continue;
       if (onlyScenario != null && !onlyScenario.equals(c.scenario())) continue;
+      if (!requestedCheck(chapterId, c)) continue;
       todo.add(c);
     }
 
@@ -446,6 +447,17 @@ public final class GradeMain {
     List<String> order = cf.checks.stream().map(Check::id).toList();
     results.sort(Comparator.comparingInt(r -> order.indexOf((String) r.get("id"))));
     return results;
+  }
+
+  /**
+   * {@code --checks a,b} (calibration and variance of a planted wrong solution: only the checks its
+   * WRONG.yml says it fails): grade only those checks of the requested chapter, so only their
+   * scenarios run. Absent: every check. The regression line's milestone is never filtered.
+   */
+  boolean requestedCheck(String chapterId, Check c) {
+    String only = a.get("checks");
+    if (only == null || !chapterId.equals(ChapterYaml.normalizeId(req("chapter")))) return true;
+    return List.of(only.split(",")).contains(c.id());
   }
 
   /** The first run whose measurement of {@code c} the machine didn't pause (null: none). */

@@ -3,7 +3,7 @@
 //
 //   ./gradlew -I <course>/gradle/course-init.gradle courseGrade -Pchapter=1.1 -Pset=public|hidden|robot
 //             -Pout=<dir> [-Pseed=N] [-Pevent=<failureId>] [-Plog=<robot .wpilog>] [-Pbaseline=<dir>]
-//             [-Pparallel=N]
+//             [-Pparallel=N] [-Pchecks=<check ids>]
 //   ./gradlew -I <course>/gradle/course-init.gradle courseScenario -Pchapter=1.1 -Pscenario=deploy
 //             [-Pseed=1] [-Pset=public|hidden] [-Pout=build/course/scenario]       (one run, debugging)
 //   ./gradlew -I <course>/gradle/course-init.gradle courseArgfile
@@ -167,7 +167,8 @@ rootProject { p ->
                             '--project', shortPath(p.projectDir),
                             '--argfile', shortPath(argfile.get().asFile), '--nativeDir', lib,
                             '--agentJar', shortPath(agentJar())]
-                ['seed', 'event', 'parallel'].each { k ->
+                // checks=<ids>: grade only these checks (calibration of a wrong solution: its targets)
+                ['seed', 'event', 'parallel', 'checks'].each { k ->
                     if (prop(k)) {
                         args += ["--${k}", prop(k)]
                     }
