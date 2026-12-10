@@ -138,8 +138,8 @@ checks:
     hidden: true
     graph: {keys: [World/Arm/AngleDegrees, Arm/PositionDegrees, Arm/SetpointDegrees]}
     whereToLook:
-      en: "`World/Arm/AngleDegrees` on the shaded move, which starts just before a 100 ms stall of the main loop. The faded lines are the given main-controller PID on the same scenario."
-      he: "`World/Arm/AngleDegrees` בתנועה הצבועה, שמתחילה רגע לפני עצירה של `100 ms` בלולאה הראשית. הקווים הדהויים הם ה־PID שקיבלתם על הבקר הראשי, באותו תרחיש."
+      en: "`World/Arm/AngleDegrees` on the shaded move: a few degrees after it starts, the main loop stalls for 100 ms. The faded lines are the given main-controller PID on the same scenario."
+      he: "`World/Arm/AngleDegrees` בתנועה הצבועה: כמה מעלות אחרי שהיא מתחילה, הלולאה הראשית נעצרת ל־`100 ms`. הקווים הדהויים הם ה־PID שקיבלתם על הבקר הראשי, באותו תרחיש."
     hints:
       - en: "For 100 ms the robot loop doesn't run. Which part of your arm's control needs the robot loop to keep working?"
         he: "במשך `100 ms` הלולאה של הרובוט לא רצה. איזה חלק מהבקרה של הזרוע צריך את הלולאה של הרובוט כדי להמשיך לעבוד?"
