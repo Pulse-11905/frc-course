@@ -8,7 +8,8 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase;
 /** The indexer: one roller that moves a ball from the intake to the shooter. */
 public class Indexer extends SubsystemBase {
   private final TalonFX motor = new TalonFX(IndexerConstants.MOTOR_ID);
-  private final VoltageOut request = new VoltageOut(0);
+  // EnableFOC defaults to true, a Phoenix Pro feature: the core course drives without it
+  private final VoltageOut request = new VoltageOut(0).withEnableFOC(false);
 
   /** Runs the roller towards the shooter while scheduled, and stops it when it ends. */
   public Command run() {

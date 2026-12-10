@@ -69,6 +69,34 @@ class GraderApiTest {
   }
 
   @Test
+  void proScanFlagsRequestsThatLeaveFocOnByDefault() throws Exception {
+    Path f = tmp.resolve("src/main/java/frc/robot/C.java");
+    Files.createDirectories(f.getParent());
+    SourceTree src = new SourceTree(tmp);
+    // turned off in the expression, on the variable, or by an explicit (non-literal) choice: fine
+    Files.writeString(f, String.join("\n",
+        "class C {",
+        "  VoltageOut a = new VoltageOut(0).withEnableFOC(false);",
+        "  MotionMagicVoltage b =",
+        "      new MotionMagicVoltage(0).withSlot(0).withEnableFOC(false);",
+        "  PositionVoltage c = new PositionVoltage(0);",
+        "  C() { c.EnableFOC = false; }",
+        "  // VoltageOut d = new VoltageOut(0);",
+        "}"));
+    assertTrue(ProFeatures.scan(src).isEmpty(), ProFeatures.scan(src).toString());
+    // left at the default (true): flagged with its line
+    Files.writeString(f, String.join("\n",
+        "class C {",
+        "  VoltageOut a = new VoltageOut(0);",
+        "  void go() { motor.setControl(new DutyCycleOut(0.5)); }",
+        "}"));
+    List<String> hits = ProFeatures.scan(src);
+    assertEquals(List.of(
+        "FOC left on by default (src/main/java/frc/robot/C.java:2)",
+        "FOC left on by default (src/main/java/frc/robot/C.java:3)"), hits);
+  }
+
+  @Test
   void talonFxConfigurationReachesTheSteppedTalon() {
     var c = new com.ctre.phoenix6.configs.TalonFXConfiguration();
     c.Feedback.SensorToMechanismRatio = 63.66;

@@ -92,6 +92,9 @@ def main() -> int:
                 if bad:
                     print(f"   MISMATCH: the reference doesn't pass {bad}")
                     ok = False
+                if ch.id != "pro" and res.get("contract", {}).get("proFeatures"):
+                    print("   MISMATCH: the reference uses Pro features in a core chapter")
+                    ok = False
             elif kind == "start":
                 if not failed:
                     print("   MISMATCH: the start state passes every check (nothing for the student to do?)")

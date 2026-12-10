@@ -8,7 +8,8 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase;
 /** Planted mistake: run() sets the voltage once and nothing ever sets it back to zero. */
 public class Indexer extends SubsystemBase {
   private final TalonFX motor = new TalonFX(IndexerConstants.MOTOR_ID);
-  private final VoltageOut request = new VoltageOut(0);
+  // EnableFOC defaults to true, a Phoenix Pro feature: the core course drives without it
+  private final VoltageOut request = new VoltageOut(0).withEnableFOC(false);
 
   public Command run() {
     return run(() -> motor.setControl(request.withOutput(IndexerConstants.RUN_VOLTS)))
