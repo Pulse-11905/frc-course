@@ -17,6 +17,7 @@ import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.units.measure.Current;
 import edu.wpi.first.units.measure.Temperature;
 import edu.wpi.first.units.measure.Voltage;
+import frc.robot.util.PhoenixUtil;
 
 /**
  * The arm on its TalonFX: chapter 1.1's configuration and reads, chapter 1.2's closed loop, and
@@ -64,7 +65,7 @@ public class ArmIOTalonFX implements ArmIO {
     // The CANcoder reads the arm's absolute angle: with this robot's magnet offset, 0 = level
     CANcoderConfiguration cancoderConfig = new CANcoderConfiguration();
     cancoderConfig.MagnetSensor.MagnetOffset = ArmConstants.CANCODER_MAGNET_OFFSET_ROT;
-    cancoder.getConfigurator().apply(cancoderConfig);
+    PhoenixUtil.tryUntilOk(5, () -> cancoder.getConfigurator().apply(cancoderConfig, 0.25));
 
     TalonFXConfiguration config = new TalonFXConfiguration();
     // The Talon's position comes from the CANcoder on the axle (1 CANcoder turn = 1 arm turn),
@@ -91,7 +92,8 @@ public class ArmIOTalonFX implements ArmIO {
     config.Slot0.GravityType = GravityTypeValue.Arm_Cosine;
     config.MotionMagic.MotionMagicCruiseVelocity = CRUISE_RPS;
     config.MotionMagic.MotionMagicAcceleration = ACCEL_RPS2;
-    motor.getConfigurator().apply(config);
+    // Checked and retried: a device that doesn't answer at boot would silently keep its defaults
+    PhoenixUtil.tryUntilOk(5, () -> motor.getConfigurator().apply(config, 0.25));
 
     // Every signal the arm reads, at the loop's rate; nothing else on the bus
     BaseStatusSignal.setUpdateFrequencyForAll(

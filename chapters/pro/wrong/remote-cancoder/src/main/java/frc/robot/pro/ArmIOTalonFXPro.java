@@ -19,6 +19,7 @@ import edu.wpi.first.units.measure.Temperature;
 import edu.wpi.first.units.measure.Voltage;
 import frc.robot.subsystems.arm.ArmConstants;
 import frc.robot.subsystems.arm.ArmIO;
+import frc.robot.util.PhoenixUtil;
 
 /**
  * The arm with Phoenix Pro (optional Pro chapter): the same as ArmIOTalonFX, but the Talon fuses
@@ -67,7 +68,7 @@ public class ArmIOTalonFXPro implements ArmIO {
     // The CANcoder reads the arm's absolute angle: with this robot's magnet offset, 0 = level
     CANcoderConfiguration cancoderConfig = new CANcoderConfiguration();
     cancoderConfig.MagnetSensor.MagnetOffset = ArmConstants.CANCODER_MAGNET_OFFSET_ROT;
-    cancoder.getConfigurator().apply(cancoderConfig);
+    PhoenixUtil.tryUntilOk(5, () -> cancoder.getConfigurator().apply(cancoderConfig, 0.25));
 
     TalonFXConfiguration config = new TalonFXConfiguration();
     // Pro: the Talon fuses the CANcoder (absolute) with its rotor (fine, fast, no CAN delay);
@@ -94,7 +95,8 @@ public class ArmIOTalonFXPro implements ArmIO {
     config.Slot0.GravityType = GravityTypeValue.Arm_Cosine;
     config.MotionMagic.MotionMagicCruiseVelocity = CRUISE_RPS;
     config.MotionMagic.MotionMagicAcceleration = ACCEL_RPS2;
-    motor.getConfigurator().apply(config);
+    // Checked and retried: a device that doesn't answer at boot would silently keep its defaults
+    PhoenixUtil.tryUntilOk(5, () -> motor.getConfigurator().apply(config, 0.25));
 
     // Every signal the arm reads, at the loop's rate; nothing else on the bus
     BaseStatusSignal.setUpdateFrequencyForAll(
