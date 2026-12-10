@@ -1,13 +1,14 @@
 package frc.robot.subsystems.indexer;
 
 import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.hardware.CANrange;
-import edu.wpi.first.units.measure.Distance;
 import frc.robot.Constants;
 import frc.robot.CourseHooks;
 import frccourse.world.World;
 import org.littletonrobotics.junction.AutoLog;
+import org.wpilib.units.measure.Distance;
 
 /**
  * The indexer's ball sensor (a CANrange looking at where the ball sits), behind an IO layer like
@@ -51,7 +52,7 @@ public interface PieceSensorIO {
     private final StatusSignal<Distance> distance;
 
     CANrangeIO(int canId) {
-      CANrange range = new CANrange(canId);
+      CANrange range = new CANrange(canId, new CANBus());
       distance = range.getDistance();
       BaseStatusSignal.setUpdateFrequencyForAll(50.0, distance);
       range.optimizeBusUtilization();

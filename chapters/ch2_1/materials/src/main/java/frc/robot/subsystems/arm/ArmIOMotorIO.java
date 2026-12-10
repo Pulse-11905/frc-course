@@ -4,11 +4,11 @@ import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.signals.GravityTypeValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
-import edu.wpi.first.math.filter.Debouncer;
-import edu.wpi.first.math.filter.Debouncer.DebounceType;
-import edu.wpi.first.math.util.Units;
 import frc.robot.CourseHooks;
 import frc.robot.util.MotorIO;
+import org.wpilib.math.filter.Debouncer;
+import org.wpilib.math.filter.Debouncer.DebounceType;
+import org.wpilib.math.util.Units;
 
 /**
  * The arm on the generic {@link MotorIO}, for the course grader's <b>stepped</b> scenarios only.
@@ -21,7 +21,7 @@ import frc.robot.util.MotorIO;
  * where the stepped scenarios boot it. Like your {@link ArmIOTalonFX} it takes kP / kD and the
  * Motion Magic limits from your {@code Arm}'s tunables (chapter 1.5), drives a plain voltage for
  * SysId, and debounces its connected flag (chapter 1.6). On the real robot and in {@code
- * simulateJava} your {@link ArmIOTalonFX} stays in charge: pick it with {@link #steppedGrading()}
+ * ./gradlew run} your {@link ArmIOTalonFX} stays in charge: pick it with {@link #steppedGrading()}
  * (chapter 2.1 task 2).
  */
 public class ArmIOMotorIO implements ArmIO {
@@ -29,7 +29,7 @@ public class ArmIOMotorIO implements ArmIO {
   private final MotorIO.MotorIOInputs motorInputs = new MotorIO.MotorIOInputs();
   // Kept whole: MotorIO applies a full configuration, so a gain change re-sends all of it
   private final TalonFXConfiguration config = new TalonFXConfiguration();
-  private final Debouncer connectedDebounce = new Debouncer(0.2, DebounceType.kFalling);
+  private final Debouncer connectedDebounce = new Debouncer(0.2, DebounceType.FALLING);
   private double goalDegrees = ArmConstants.BOOT_ANGLE_DEG;
 
   /** True only while the course grader runs a stepped scenario. */

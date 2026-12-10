@@ -1,7 +1,5 @@
 package frc.robot.commands;
 
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
 import frc.robot.subsystems.arm.Arm;
 import frc.robot.subsystems.elevator.Elevator;
 import frc.robot.subsystems.elevator.ElevatorConstants;
@@ -9,6 +7,8 @@ import frc.robot.subsystems.indexer.Indexer;
 import frc.robot.subsystems.intake.IntakeRoller;
 import frc.robot.subsystems.shooter.Shooter;
 import frc.robot.subsystems.shooter.ShooterConstants;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
 
 /**
  * Scoring as commands made of the mechanisms' own commands (chapter 2.1). Each mechanism command
