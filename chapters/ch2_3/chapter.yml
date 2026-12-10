@@ -85,7 +85,7 @@ checks:
         he: "קראו בעמוד הפרק את החלק על מכונת המצבים."
         link: "chapters/ch2_3.md#state-machine"
     patterns:
-      no-normal-shot: {en: "The normal cycle (intake, then shoot) didn't score, so the faults can't be judged: is the state machine too careful to ever shoot?", he: "המחזור הרגיל (איסוף, ואז ירי) לא הבקיע, אז אי אפשר לשפוט את התקלות: האם מכונת המצבים זהירה מכדי לירות אי פעם?"}
+      no-normal-shot: {en: "The normal cycle (intake, then shoot) didn't score, so the faults can't be judged: did the shot stop early because one bad sensor reading looked like a drop (does the tracker debounce the raw sensor?), or is the state machine too careful to ever shoot?", he: "המחזור הרגיל (איסוף, ואז ירי) לא הבקיע, אז אי אפשר לשפוט את התקלות: האם הירי נעצר מוקדם כי קריאה שגויה אחת של החיישן נראתה כמו נפילה (האם ה־tracker עושה debounce לחיישן הגולמי?), או שמכונת המצבים זהירה מכדי לירות אי פעם?"}
       acts-without-ball: {en: "The shooter or the indexer kept working with no ball in the robot: the shoot command doesn't know, or doesn't ask, where the ball is.", he: "השוגר או ה־indexer המשיכו לעבוד בלי כדור ברובוט: פקודת הירי לא יודעת, או לא שואלת, איפה הכדור."}
   - id: "2.3.3-logged"
     task: 3

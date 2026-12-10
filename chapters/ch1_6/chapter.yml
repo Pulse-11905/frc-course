@@ -80,7 +80,7 @@ checks:
         he: "קראו בעמוד הפרק את החלק על debounce."
         link: "chapters/ch1_6.md#debounce"
     patterns:
-      no-debounce: {en: "An arm alert went up during a hiccup of a few loops: the connected flag isn't debounced.", he: "‏alert של הזרוע עלה בזמן שיהוק של כמה לולאות: דגל המחובר לא עובר debounce."}
+      no-debounce: {en: "An arm alert went up during a hiccup of a few loops: the connected flag went false without waiting. Is it debounced, and does the wait apply to connected → disconnected (a Debouncer's kRising/kFalling is seen from the boolean you feed it)?", he: "‏alert של הזרוע עלה בזמן שיהוק של כמה לולאות: דגל המחובר הפך ל־false בלי לחכות. האם הוא עובר debounce, והאם ההמתנה חלה על מחובר ← מנותק (ה־kRising/kFalling של Debouncer נקבע מנקודת המבט של הבוליאני שאתם נותנים לו)?"}
   - id: "1.6.3-no-jump"
     task: 3
     kind: realtime
