@@ -20,6 +20,7 @@ site_dir: site
 
 exclude_docs: |
   CHAPTER-PAGE-GUIDE.md
+  HE-GLOSSARY.md
   requirements.txt
 
 theme:
@@ -87,13 +88,20 @@ validation:
   anchors: warn
 
 nav:
-  - index.md
-  - course-map.md
-  - ai-use.md
-  - robot.md
-  - git-guide.md
-  - peer-review.md
-  - robot-side.md
+  - Start here:
+      - index.md
+      - setup.md
+      - how-it-works.md
+      - course-map.md
+  - Guides:
+      - ai-use.md
+      - git-guide.md
+      - peer-review.md
+      - robot-side.md
+  - Reference:
+      - robot.md
+      - glossary.md
+      - faq.md
   - Phase 0:
       - chapters/ch0_1.md
   - Phase 1:
@@ -152,6 +160,9 @@ plugins:
           build: true
           site_name: קורס קוד ייצור ל-FRC
           nav_translations:
+            Start here: מתחילים כאן
+            Guides: מדריכים
+            Reference: חומר עזר
             Phase 0: שלב 0
             Phase 1: שלב 1
             Phase 2: שלב 2
