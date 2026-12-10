@@ -179,6 +179,31 @@ For chapter N (folder `chX_Y`), on top of a 2027 foundation (this commit or late
 | 1.1 | PROVED, calibration OK | `1.1.3-current` (≤, A) | 48.5–49.5 → 54.5 | 42.1–51.5 → 56.6 | 55 → **60** |
 | | | `1.1.3-brake` (≤, °) | 18.7–21.3 → 23.4 | 18.8–22.2 (a proof run: 23.1) → 24.4 | 24 → **30** |
 | | | the other four | unchanged | unchanged | unchanged |
+| 1.2 | PROVED, calibration OK | `1.2.2-hold` (≤, °) | 0.14–0.27 → 0.33 | 0.33 → 0.36 | 1.0 → 1.0 |
+| | | `1.2.3-overshoot` (≤, °) | 0–0.004 → 0.006 | 0.31–0.36 → 0.39 | 1.0 → 1.0 |
+| | | `1.2.3-settle` (≤, s) | 0.80–0.95 → 1.05 | 0.77–0.93 → 1.02 | 1.2 → 1.2 |
+| | | `1.2.3-tracking` (≤, °) | 0.12–0.46 → 0.63 | 0.13–0.34 → 0.44 | 3.0 → 3.0 |
+| | | `1.2.4-stall` (≤, °) | 0.001–0.004 → 0.006 | 0.31–0.39 → 0.42 | 1.5 → 1.5 |
+| 1.3 | PROVED, calibration OK (log re-recorded) | `1.3.2-sim` (≤, °) | 0.24–0.29 → 0.32 | 0.33–0.34 → 0.37 | 1.0 → 1.0 |
+| | | `1.3.3-replay`, `1.3.4-fix` | 0 | 0 | 0 → 0 |
+| 1.4 | PROVED (5 random-boot seeds), calibration OK | `1.4.2-boot-angle` (≤, °) | 0.004–0.024 → 0.034 | 0.003–0.024 → 0.035 | 0.5 → 0.5 |
+| | | `1.4.3-fight` (≤, °) | 8.5–10.6 → 11.6 | 8.5–9.2 → 10.2 | 25 → 25 |
+| | | `1.4.4-home` (≤, m) | 0.00014 → 0.00016 | 0.00052 → 0.00057 | 0.01 → 0.01 |
+| | | `1.4.4-softlimit`, `-refuse`, `-fault` | unchanged | unchanged | unchanged |
+| Pro | PROVED, calibration OK | `pro.3-tracking` (≤, °) | 0.12–0.22 → 0.27 | 0.11–1.37 → 2.01 | 4.0 → 4.0 |
+| | | `pro.1-fused`, `pro.2-foc` | 0 | 0 | 0 → 0 |
+
+**Drive and vision smoke test** (`tools/devtest_drive_vision.py --runs 3`, 2027 template, all
+sanity bounds pass). Drive on the non-FOC drive model: odometry-vs-truth error 0.43–0.46 m
+(2026: 0.36–0.43), launch slip 0.30–0.32 m/s (2026: 0.39–0.41), final x 6.59–6.73 m, world tick
+1.06–1.07 ms (2026: 1.05–1.08). Vision: a 0.52 m teleport is pulled back to 2.0–3.6 cm within
+4 s (2026: 0.6–2.7 cm), 312–315 frames per run (2026: 313–330). About 11 s (drive) and 9.4 s
+(vision) wall per run.
+
+1.2–1.4 reference arms now use kG = 0.24 V (was 0.18): the same worked example (8.6 N·m on the
+arm, 7.4 A) on the non-FOC Kraken's winding. The arm still holds and moves slightly less tightly
+on the non-FOC model (overshoot and stall deviations of ~0.3° instead of ~0), well inside every
+limit, so no 1.2/1.3 limit changed.
 
 Why 1.1 moved: the arm's `VoltageOut` now runs FOC off (core code doesn't need Pro), and
 Phoenix 26.70 limits stator current differently without FOC (the limit is enforced on the
@@ -187,4 +212,32 @@ duty cycle: wider spread, higher peaks in the jam). The gaps to the wrong soluti
 
 ## 6. Doesn't work yet / open
 
-(filled in below)
+* **Everything is pre-release.** WPILib has no 2027 beta yet (alpha-8 is the newest, 2026-10-30);
+  Phoenix 6, AdvantageKit, PhotonLib and PathPlannerLib are alphas or dev builds, and maple-sim is
+  a community port that isn't merged (maple-sim#163). Re-check the SystemCoreTesting table and
+  each library at every WPILib release; bump the versions in §1 together.
+* **PhotonLib (4.1 onward, not built yet).** 2027's photonlib vendordep no longer brings
+  AprilTag, cscore or OpenCV: they are WPILib vendordeps now, so 4.1's materials must add
+  `AprilTag.json` and `CameraServer.json` (from the WPILib install's `vendordeps/`) next to
+  `photonlib.json`, as `tools/devtest/overlay/vendordeps/` does. The deployed
+  `course-field-tags.json` keeps 2026's AprilTagFieldLayout shape; robot code that loads it with
+  2027's `Field` needs it converted (the world builds its `Field` in code, `CourseField.tags()`).
+  PhotonLib's timestamps are nanoseconds (`captureTimestampNanos`); `getTimestampSeconds()` is
+  unchanged.
+* **PathPlannerLib 2027.0.0-alpha-4.1 is untested here** (4.4 isn't built): AUTHORING.md's
+  `AutoBuilder.configure` snippet uses 2026 names (`getChassisSpeeds`, `ChassisSpeeds`); on 2027
+  the template's method is `getChassisVelocities()` and PathPlannerLib's API may differ.
+* **Drive constants moved with the non-FOC drive model** (§2): `DriveTruth` (3.3's true kS/kV/kA,
+  top speed) and slip numbers differ from 2026. Phase 3–4 chapters built on 2026 must be
+  recalibrated on 2027 (the devtest's numbers below show the size of the change).
+* **Commands v3** ships with 2027 (`CommandsV3.json`, mutually exclusive with v2). The course
+  stays on v2 (spike §8); re-check at the 2027 release.
+* **GitHub runners**: not run from here (local commits only). What the runner needs:
+  `actions/setup-java` with Java 25, Ubuntu 24.04 (`ubuntu-latest`); no WPILib install
+  (GradleRIO comes from the Gradle plugin portal, WPILib from frcmaven, vendor libraries from
+  their own Maven repos; maple-sim is in the world jar).
+* Harmless noise in every run: at startup the world's config poll prints Phoenix "Error -1003:
+  CAN frame not received" stack traces until the device is up, and Phoenix 26.70's signal logger
+  auto-starts in simulation (`<run dir>/logs/*.hoot`).
+* The simulated monotonic clock starts at the OS's steady clock, not 0 (truth `fpgaUs` values
+  around 1e11 µs). Nothing depends on it starting at 0.
