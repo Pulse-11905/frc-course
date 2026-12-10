@@ -399,6 +399,7 @@ public final class ScenarioMain {
     Map<String, Object> o = new LinkedHashMap<>();
     o.put("title", g.title());
     o.put("yLabel", g.yLabel());
+    if (g.xLabel() != null) o.put("xLabel", g.xLabel());
     o.put("limitLine", g.limitLine());
     List<Map<String, Object>> series = new ArrayList<>();
     for (Graph.Series s : g.series()) {

@@ -674,6 +674,7 @@ public final class GradeMain {
     s.subtitle = "measured " + val + " (limit " + lim + ")  ·  scenario " + c.scenario() + ", seed " + o.seed
         + (o.run.variation() == null ? "" : "  ·  " + o.run.variation());
     s.yLabel = g.path("yLabel").asText("");
+    if (g.hasNonNull("xLabel")) s.xLabel = g.get("xLabel").asText();
     for (JsonNode sj : g.withArray("series")) s.lines.add(line(sj, false, ""));
     if (beforeCheck != null && beforeCheck.hasNonNull("graph")) {
       for (JsonNode sj : beforeCheck.get("graph").withArray("series")) s.lines.add(line(sj, true, "before: "));
