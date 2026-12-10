@@ -14,17 +14,18 @@ import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.auto.PathPlannerSeam;
 import frc.robot.commands.Burst;
+import frc.robot.commands.DriveCharacterization;
 import frc.robot.commands.DriveCommands;
 import frc.robot.commands.HighShot;
 import frc.robot.commands.Scoring;
 import frc.robot.commands.SelfTest;
 import frc.robot.commands.ShootFromAnywhere;
 import frc.robot.commands.ShotSweep;
+import frc.robot.commands.SquareTest;
 import frc.robot.commands.TimedAuto;
 import frc.robot.gamepiece.GamePieceTracker;
 import frc.robot.gamepiece.ShotSetpoint;
 import frc.robot.generated.TunerConstants;
-import frc.robot.standin.StandInAlliance;
 import frc.robot.subsystems.arm.Arm;
 import frc.robot.subsystems.arm.ArmIO;
 import frc.robot.subsystems.arm.ArmIOMotorIO;
@@ -36,6 +37,7 @@ import frc.robot.subsystems.drive.ModuleIO;
 import frc.robot.subsystems.drive.ModuleIOTalonFX;
 import frc.robot.subsystems.elevator.ElevatorConstants;
 import frc.robot.subsystems.indexer.Indexer;
+import frc.robot.subsystems.leds.Leds;
 import frc.robot.subsystems.shooter.ShooterConstants;
 import frc.robot.subsystems.vision.FieldTags;
 import frc.robot.subsystems.vision.Vision;
@@ -44,6 +46,8 @@ import frc.robot.subsystems.vision.VisionIO;
 import frc.robot.subsystems.vision.VisionIOPhotonVision;
 import frc.robot.superstructure.Superstructure;
 import frc.robot.superstructure.Superstructure.Goal;
+import frc.robot.util.AllianceFlip;
+import frc.robot.util.Automation;
 import frc.robot.util.Feedback;
 import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
@@ -54,7 +58,10 @@ import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
  * <p>Course controller layout (driver Xbox controller, port 0):
  *
  * <ul>
- *   <li>left stick: drive (field relative); right stick X: turn; Start: reset the heading;
+ *   <li>left stick: drive (from the driver's side of the field); right stick X: turn (let go and
+ *       the robot holds its heading); Start: reset the heading;
+ *   <li>POV up (held): snap to the nearest of {@link frc.robot.commands.SnapAngles} (chapter 3.1);
+ *       POV down: slow mode on / off (chapter 3.2);
  *   <li>right bumper (held): the indexer (chapter 0.1);
  *   <li>Back: the arm and elevator self-test (milestone M1);
  *   <li>left trigger: the intake command; right trigger: the shoot command (chapter 2.1);
@@ -66,8 +73,10 @@ import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
  * </ul>
  *
  * <p>Operator (port 1): Start = a burst from the magazine at the low shot's speed (chapter 2.5);
- * left stick click = milestone 2's whole cycle, intake, hold, shoot (click again to cancel it); POV
- * up = the shot sweep (chapter 4.3).
+ * left stick click = milestone 2's whole cycle, intake, hold, shoot (click again to cancel it).
+ * Since chapter 3.2: right stick click = automation off / on (the LEDs are purple while it's off);
+ * left stick Y = the arm by hand. The LEDs show whether a ball is in the robot. Since chapter 4.3:
+ * POV up = the shot sweep.
  */
 public class RobotContainer {
   private final CommandXboxController driver = new CommandXboxController(0);
@@ -81,6 +90,13 @@ public class RobotContainer {
   private final Command doNothing = Commands.none();
 
   private final Indexer indexer = new Indexer();
+  private final Leds leds = new Leds();
+
+  /** Slow mode (chapter 3.2): on or off, flipped by the driver's POV down. */
+  private boolean slow = false;
+
+  /** The operator's stick has to move this far before it takes the arm. */
+  private static final double MANUAL_DEADBAND = 0.15;
 
   /** Where the ball is (chapter 2.3): driven by the indexer's raw sensor, updated every loop. */
   private final GamePieceTracker tracker = new GamePieceTracker(indexer::hasPiece);
@@ -152,9 +168,9 @@ public class RobotContainer {
                 new ShotSetpoint(ShotSetpoint.HIGH.heightMeters(), rpm),
                 alsoReady);
 
-    // Chapter 4.4: autos. The drive goes to PathPlanner first; on red it flips the paths
-    // (STAND-IN until Phase 3 merges: StandInAlliance stands in for chapter 3.1's alliance helper)
-    PathPlannerSeam.configure(drive, StandInAlliance::isRed);
+    // Chapter 4.4: autos. The drive goes to PathPlanner first; on red it flips the paths, by the
+    // alliance helper's rule (chapter 3.1)
+    PathPlannerSeam.configure(drive, AllianceFlip::isRed);
 
     // What the names in autos and event markers mean: registered before any auto is built. An
     // auto gives up on a ball it can't find (2 s), so it can still drive home and finish, and it
@@ -182,23 +198,44 @@ public class RobotContainer {
               boolean nothing = autoChooser.get() == doNothing;
               Logger.recordOutput("Auto/NothingSelected", nothing);
             });
+    // Chapter 3.3: the characterization runs and the launch test (given)
+    DriveCharacterization.addTo(autoChooser, drive);
+    // Milestone M3: the square test (pick "Square Test", enable autonomous)
+    autoChooser.addOption(SquareTest.NAME, SquareTest.m3(drive));
 
     configureButtonBindings();
   }
 
   private void configureButtonBindings() {
+    // Slow mode is state, read by every drive command: POV down turns it on and off. (A plain
+    // field is right here: no command runs slow mode, so there's nothing it could disagree with.)
+    driver.povDown().onTrue(Commands.runOnce(() -> slow = !slow).ignoringDisable(true));
+    Trigger slowMode = new Trigger(() -> slow);
     drive.setDefaultCommand(
         DriveCommands.joystickDrive(
-            drive, () -> -driver.getLeftY(), () -> -driver.getLeftX(), () -> -driver.getRightX()));
+            drive,
+            () -> -driver.getLeftY(),
+            () -> -driver.getLeftX(),
+            () -> -driver.getRightX(),
+            slowMode));
 
-    // Start: the way the robot faces now becomes "forward"
+    // POV up (held): snap to the nearest set angle, still driving with the left stick
+    driver
+        .povUp()
+        .whileTrue(
+            DriveCommands.snapToNearest(
+                drive, () -> -driver.getLeftY(), () -> -driver.getLeftX(), slowMode));
+
+    // Start: the way the robot faces now becomes "forward", i.e. away from our own driver station
     driver
         .start()
         .onTrue(
             Commands.runOnce(
                     () ->
                         drive.setPose(
-                            new Pose2d(drive.getPose().getTranslation(), Rotation2d.kZero)),
+                            new Pose2d(
+                                drive.getPose().getTranslation(),
+                                AllianceFlip.apply(Rotation2d.kZero))),
                     drive)
                 .ignoringDisable(true));
 
@@ -232,6 +269,7 @@ public class RobotContainer {
             () -> {
               Logger.recordOutput("Triggers/HasPiece", hasPiece.getAsBoolean());
               Logger.recordOutput("Triggers/AtShotHeight", atShotHeight.getAsBoolean());
+              Logger.recordOutput("Triggers/SlowMode", slowMode.getAsBoolean());
             });
 
     // A ball arrives: tell the driver. Only in teleop: nothing starts by itself while disabled or
@@ -240,6 +278,25 @@ public class RobotContainer {
     hasPiece
         .and(RobotModeTriggers.teleop())
         .onTrue(Feedback.pieceArrived(driver).withName("PieceArrived"));
+
+    // The LEDs show whether a ball is in, to everyone (the same debounced state); purple while
+    // automation is off
+    Trigger automationOff = new Trigger(() -> !Automation.enabled());
+    leds.setDefaultCommand(leds.show(Leds.Color.NO_PIECE));
+    hasPiece.and(automationOff.negate()).whileTrue(leds.show(Leds.Color.HAS_PIECE));
+    automationOff.whileTrue(leds.show(Leds.Color.MANUAL));
+
+    // Overrides: the operator's right stick click turns the automatic features off (and on
+    // again); the operator's left stick moves the arm by hand, whatever it was doing. The
+    // interlock still has the last word on every step (an override isn't a way into the carriage)
+    operator.rightStick().onTrue(Commands.runOnce(Automation::toggle).ignoringDisable(true));
+    new Trigger(() -> Math.abs(operator.getLeftY()) > MANUAL_DEADBAND)
+        .whileTrue(
+            mechanisms
+                .arm()
+                .manual(
+                    () -> -operator.getLeftY(),
+                    degrees -> superstructure.checkArm(degrees).isEmpty()));
 
     // Left stick click: flywheel on, click again for off. The scheduler knows whether the
     // spin-up is running, so one that something else interrupted (a shot) is simply off, and

@@ -202,6 +202,13 @@ public class Drive extends SubsystemBase {
     }
   }
 
+  /** Course (3.3): spins every steer motor with the specified output (volts), drive motors off. */
+  public void runSteerCharacterization(double output) {
+    for (int i = 0; i < 4; i++) {
+      modules[i].runSteerCharacterization(output);
+    }
+  }
+
   /** Stops the drive. */
   public void stop() {
     runVelocity(new ChassisSpeeds());
@@ -274,6 +281,15 @@ public class Drive extends SubsystemBase {
     double output = 0.0;
     for (int i = 0; i < 4; i++) {
       output += modules[i].getFFCharacterizationVelocity() / 4.0;
+    }
+    return output;
+  }
+
+  /** Course (3.3): the average steer velocity in module rotations/sec (Phoenix native units). */
+  public double getSteerFFCharacterizationVelocity() {
+    double output = 0.0;
+    for (int i = 0; i < 4; i++) {
+      output += Math.abs(modules[i].getSteerFFCharacterizationVelocity()) / 4.0;
     }
     return output;
   }
