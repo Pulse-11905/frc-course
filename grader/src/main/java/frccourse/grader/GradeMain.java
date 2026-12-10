@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import frccourse.grader.ChapterYaml.Check;
 import frccourse.grader.api.Chapter;
+import frccourse.grader.api.Graph;
 import frccourse.grader.api.Measurement;
 import frccourse.grader.api.ScenarioSpec;
 import frccourse.grader.api.SourceTree;
@@ -180,7 +181,7 @@ public final class GradeMain {
     Map<String, List<Outcome>> outcomes = new LinkedHashMap<>();
     for (Check c : todo) {
       if (c.scenario() == null) {
-        results.add(contractOnly(c, java, cf));
+        results.add(contractOnly(c, java, cf, withArtifacts));
         continue;
       }
       if (!java.scenarios().containsKey(c.scenario())) {
@@ -352,8 +353,12 @@ public final class GradeMain {
     return e;
   }
 
-  Map<String, Object> contractOnly(Check c, Chapter java, ChapterYaml.ChapterFile cf) {
-    Chapter.ContractCheck cc = java.contracts().get(c.id());
+  Map<String, Object> contractOnly(Check c, Chapter java, ChapterYaml.ChapterFile cf, boolean artifacts) {
+    Chapter.ContractCheck plain = java.contracts().get(c.id());
+    Chapter.CourseContractCheck withCourse = java.courseContracts().get(c.id());
+    Path chapterDir = course.resolve("chapters").resolve(cf.entry.folder());
+    Chapter.ContractCheck cc =
+        plain != null ? plain : withCourse == null ? null : src -> withCourse.measure(src, chapterDir);
     if (cc == null) {
       return errorEntry(c, "no contract check registered for " + c.id() + " in frccourse.scenarios."
           + cf.entry.folder() + ".Scenarios", null, null);
@@ -370,6 +375,11 @@ public final class GradeMain {
       e.put("variation", null);
       e.put("runs", List.of(num(v)));
       e.put("graph", null);
+      if (artifacts && m.graph() != null) {
+        Path png = out.resolve("graphs").resolve(c.id() + ".png");
+        drawContractGraph(c, m, pass, png);
+        e.put("graph", "graphs/" + c.id() + ".png");
+      }
       e.put("log", null);
       e.put("pattern", pass || m.pattern() == null || !c.patterns().contains(m.pattern()) ? null : m.pattern());
       e.put("window", null);
@@ -595,6 +605,33 @@ public final class GradeMain {
     }
     JsonNode w = cj.get("window");
     if (w != null && w.isArray()) s.window = new double[] {w.get(0).asDouble(), w.get(1).asDouble()};
+    GraphRenderer.render(s, png);
+  }
+
+  /** A source-only contract check's graph (no run: the series come straight from the Measurement). */
+  void drawContractGraph(Check c, Measurement m, boolean pass, Path png) throws IOException {
+    Files.createDirectories(png.getParent());
+    GraphRenderer.Spec s = new GraphRenderer.Spec();
+    double v = m.value();
+    String val = Double.isFinite(v) ? fmt(v) + unit(c) : "no value";
+    String sym = switch (c.comparator()) {
+      case "<=" -> "≤";
+      case ">=" -> "≥";
+      default -> c.comparator();
+    };
+    String lim = sym + " " + (c.limit() instanceof Number n ? fmt(n.doubleValue()) + unit(c) : String.valueOf(c.limit()));
+    s.title = c.id() + "  " + c.title() + "  [" + (pass ? "PASS" : "FAIL") + "]";
+    s.subtitle = "measured " + val + " (limit " + lim + ")  ·  source-only check";
+    s.yLabel = m.graph().yLabel();
+    for (Graph.Series ser : m.graph().series()) {
+      s.lines.add(new GraphRenderer.Line(ser.label(), ser.style().name().toLowerCase(), ser.t(), ser.v(), false));
+    }
+    if (m.graph().limitLine() && c.limit() instanceof Number n) {
+      s.limit = n.doubleValue();
+      s.limitLabel = "limit " + lim;
+    }
+    double[] w = m.window();
+    if (w != null) s.window = w;
     GraphRenderer.render(s, png);
   }
 

@@ -141,8 +141,9 @@ shows a known mistake. Guidelines from 1.1:
   logs (1.3's `Course/Arm/PositionDegrees`).
 * Script moves so they don't trip given automation by accident (from 1.3 on, `ArmAutoStow` stows
   an arm left deployed for 2 s: move sets leave "deploy" out, `ArmMoves.NO_DEPLOY`).
-* Phoenix 6 requests default to `EnableFOC = true` and the simulator grants Pro: core code sends
-  `withEnableFOC(false)` (1.2 on); only the Pro chapter turns it on.
+* Phoenix 6 requests default to `EnableFOC = true` and the simulator grants Pro: core code (the
+  template's drive, 0.1 on) sends `withEnableFOC(false)`; only the Pro chapter turns it on. The Pro
+  scan flags a FOC-capable request that doesn't turn it off.
 
 Build: `cd course && ./gradlew build`.
 
@@ -171,7 +172,9 @@ cd $TMP/ref && ./gradlew -I <course>/gradle/course-init.gradle courseGrade -Pcha
 
 * **start**: your chapter's checks ✗ (that's where the student begins); earlier chapters' work
   intact.
-* **reference**: every check ✓, public and hidden.
+* **reference**: every check ✓, public and hidden, and no Pro features in a core chapter (the
+  scan flags Pro classes, an explicit `EnableFOC = true`, and FOC-capable requests that leave FOC at
+  its default).
 * **each wrong**: ✗ on exactly its `WRONG.yml` checks.
 * Render the checklist from the results and read it, in both languages (this is what the PR
   comment will say; `--pr-body` adds the pain-box, proof and AI-box lines from a PR description):
@@ -325,11 +328,11 @@ says otherwise, and update this table when you build the chapter).
 | `course.yml`, `.github/` (workflows, robot-run form, PR template) | template (setup_student fills it) | never | decided |
 | `scripts/check-setup.ps1`, `.sh`, `scripts/setup-advantagescope.cmd`, `assets/Robot_CourseBot/` | template | never | decided |
 | `Main.java`, `Robot.java` (AdvantageKit LoggedRobot, metadata RuntimeType/GitSHA/GitDirty, REAL/SIM/REPLAY) | template | never | decided |
-| `Constants.java` (mode) | template; replaced by 1.3 materials (`simMode` reads `-Dcourse.simMode`, so the grader can start REPLAY headless) | never | decided (1.3) |
+| `Constants.java` (mode) | template; replaced by 1.3 materials (`simMode` reads `-Dcourse.simMode`, so the grader can start REPLAY headless) and 1.5 materials (`tuningMode`) | 1.5 (only `tuningMode`; must be `false` in a PR) | decided (1.3, 1.5) |
 | `CourseHooks.java` (the only course hook) | template | never | decided |
 | `BuildConstants.java` | generated (gversion, git-ignored) | never | decided |
 | `RobotContainer.java` | template | 0.1 (indexer), 1.3 (builds the arm with its IO by mode, passes it to `MechanismBindings`), Pro (the Pro arm IO when `ProMode.enabled()`), then any chapter that binds its own commands (2.1, 2.2, 3.2, ...) | decided |
-| `MechanismBindings.java` (given mechanisms + their buttons) | template (empty) | never: replaced whole by materials of 1.1, 1.2, 1.3, 1.4, 2.1, ... | decided (template, 1.1–1.4) |
+| `MechanismBindings.java` (given mechanisms + their buttons) | template (empty) | never: replaced whole by materials of 1.1, 1.2, 1.3, 1.4, 1.5 (operator Back = `ArmSysId.all()`, found by reflection until the student's `Arm` has `runCharacterization(double)`), 2.1, ... | decided (template, 1.1–1.5) |
 | `subsystems/drive/*`, `commands/DriveCommands.java`, `generated/TunerConstants.java`, `util/PhoenixUtil.java` (CTRE swerve wrapped in a drive IO, AdvantageKit-style; basic field-relative stick drive) | template | 3.1 (drive command, alliance helper), 3.3 (characterization, limits) | decided |
 | `subsystems/indexer/IndexerConstants.java` | template | never | decided |
 | `subsystems/indexer/Indexer.java` (motor handle stub) | template | 0.1 | decided |
@@ -344,9 +347,14 @@ says otherwise, and update this table when you build the chapter).
 | `subsystems/elevator/ElevatorConstants.java`, `Elevator.java` on `MotorIO` (stub: config, moves, `manualUp()`, empty `home()`, logs `Elevator/HeightMeters`, `Elevator/Homed`, `Elevator/HomingFault`); `src/test/.../ElevatorSpecTest.java`; operator controller (port 1) bindings: A low, Y high, X home, right bumper manual up | 1.4 materials | 1.4 (follower, homing, soft limits, refusal, fault) | decided (1.4) |
 | `pro/ProMode.java` (Pro on only for the Pro chapter's scenarios, `-Dcourse.pro=true`, or a licensed real robot) | Pro materials | never | decided (Pro) |
 | `pro/ArmIOTalonFXPro.java` (FusedCANcoder + FOC; the core chapters' Pro scan skips `frc/robot/pro/`) | Pro reference (students write it) | Pro | decided (Pro) |
-| `util/LoggedTunableNumber.java`, SysId hookup | 1.5 materials | 1.5 | planned |
+| `util/LoggedTunableNumber.java` (6328-style; NT under `/Tuning/` only in tuning mode), `commands/ArmSysId.java` (the four tests in a safe 20°–100° range, `Arm/SysIdState`) | 1.5 materials | never | decided (1.5) |
+| arm code: `Arm.runCharacterization(double)`, tunable kP/kD/Motion Magic pushed on change, SysId-fitted Slot 0 (1.5); debounced `Arm/Connected` from `CanBus.status`, the disconnect `Alert`, hold-on-enable (1.6) | 1.5, 1.6 reference (students write it) | 1.5, 1.6 | decided (1.5, 1.6) |
+| `util/CanBus.java` (`status(canId, refreshStatus)`: unchanged on a robot, `RxTimeout` in sim while the world has the device unplugged; world/README.md "Faults") | 1.6 materials | never | decided (1.6) |
+| `robot-prep/quiz.md`, `robot-prep/quiz.he.md` (multiple choice, `<!-- qN:x -->` markers) | Robot prep materials | Robot prep | decided |
+| `commands/SelfTest.java` (`SelfTest/Step`: home, elevator, arm, moves, sysid, done) + its binding (driver Back) in `RobotContainer` | M1 reference (students write it) | M1 | decided (M1) |
+| `robot-logs/reference-robot-m1.wpilog` (perturbed-sim stand-in, `tools/make_robot_log.py`) + `robot-logs/README.md` | 1.7 materials | never | decided (1.7) |
 | `subsystems/leds/*` (CANdle; reports its colour to `World.leds()` in sim) | 3.2 materials | 3.2 | planned |
 | intake roller, indexer `feed()`/`hasPiece()`, shooter `spinUp()`, elevator `low()`/`high()` on `MotorIO` | 2.1 materials (replacing the student's 0.1 indexer by the given one) | 2.x coordination only | planned |
 | `vendordeps/photonlib.json` (v2026.3.4) + vision IO (`VisionIOPhotonVision` on cameras `front`/`back`, REAL = SIM), `src/main/deploy/course-field-tags.json` | 4.1 materials | 4.1, 4.2 | planned (seam decided: world/README.md) |
 | `vendordeps/PathplannerLib-2026.1.2.json`, `AutoBuilder.configure` in `Drive`, `src/main/deploy/pathplanner/` | 4.4 materials | 4.4 | planned (config above) |
-| `src/main/deploy/sim-config.json` (1.7's fitted parameters, read only by 1.7's checks) | 1.7 materials | 1.7 | planned |
+| `src/main/deploy/sim-config.json` (the arm's mass, centre of mass, friction, viscous drag, gearbox efficiency; read only by 1.7's check) | 1.7 materials | 1.7 | decided (1.7) |

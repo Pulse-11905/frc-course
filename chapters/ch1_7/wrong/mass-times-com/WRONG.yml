@@ -1,0 +1,2 @@
+fails: ["1.7.2-match"]
+pattern: too-fast
