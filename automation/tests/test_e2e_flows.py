@@ -21,7 +21,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from helpers import REAL_COURSE, REAL_TEMPLATE
+from helpers import REAL_COURSE, REAL_TEMPLATE, placeholder_roster_text
 
 from courseauto import (assemble, materials, mentor_page, prchecks, review, reviewers, robot_run, setup_student,
                         state as st, wpilog)
@@ -676,7 +676,7 @@ class SetupStudentTest(unittest.TestCase):
     def roster(self, d):
         root = Path(d) / "course"
         shutil.copytree(REAL_COURSE / "chapters", root / "chapters")
-        text = (REAL_COURSE / "roster.yml").read_text(encoding="utf-8")
+        text = placeholder_roster_text()
         text = text.replace("org: COURSE_ORG", "org: pulse-test").replace("courseRepo: COURSE_REPO", "courseRepo: frc-course")
         text = text.replace("appId: 0", f"appId: {E.APP_ID}")
         (root / "roster.yml").write_text(text, encoding="utf-8")
