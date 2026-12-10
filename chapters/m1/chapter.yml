@@ -1,0 +1,138 @@
+# Milestone M1: arm and elevator self-test. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A
+# HUMAN CHECK. A milestone's task is one self-test command (plan 04 "M1"): home the elevator,
+# stow/deploy the arm, the Motion Magic move set, the arm's SysId tests. Sim: required (the hidden
+# scenario runs it, from a random boot, on the as-built arm). Robot: optional, the "Robot run" issue
+# form; robot mode measures the same checks from the robot's own log (no truth), with robotLimit.
+# The self-test reports its progress as SelfTest/Step (fixed names, below): the checks use it to
+# find each part of the run. From chapter 1.7 on, every PR runs this milestone's public scenario as
+# its regression line.
+# Limits (courseauto.calibrate, 6 reference runs + 3 per wrong over seeds 1001-1003, random boots):
+# complete 30 s (reference 21.3-21.9 s), elevator 0.02 m (reference <= 0.009 m; mis-homed = no
+# move at all), arm 0.6° (reference <= 0.29°), sysid 4 tests. robotLimits are looser guesses until
+# a real robot run exists (no truth on a robot: the robot's own readings stand in).
+id: M1
+folder: m1
+title: {en: "Milestone 1: arm and elevator self-test", he: "אבן דרך 1: בדיקה עצמית של הזרוע והמעלית"}
+hours: 0.5
+phase: 1
+milestone: true
+allowedFiles:
+  - src/main/java/frc/robot/commands/SelfTest.java
+  - src/main/java/frc/robot/RobotContainer.java
+proofKeys: [SelfTest/Step, World/Elevator/HeightMeters, World/Arm/AngleDegrees, Arm/SetpointDegrees, Arm/SysIdState]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "The self-test command", he: "פקודת הבדיקה העצמית"}
+checks:
+  - id: "M1.1-complete"
+    task: 1
+    kind: realtime
+    scenario: selftest
+    title: {en: "The self-test runs to the end", he: "הבדיקה העצמית רצה עד הסוף"}
+    unit: s
+    comparator: "<="
+    limit: 30.0
+    robotLimit: 60.0
+    hidden: true
+    graph: {keys: [World/Elevator/HeightMeters, World/Arm/AngleDegrees, SelfTest/Step]}
+    whereToLook:
+      en: "`SelfTest/Step` from the moment Back is pressed: it should go through `home`, `elevator`, `arm`, `moves`, `sysid` and end at `done`."
+      he: "`SelfTest/Step` מהרגע שלוחצים על Back: הוא צריך לעבור דרך `home`, ‏`elevator`, ‏`arm`, ‏`moves`, ‏`sysid` ולהסתיים ב־`done`."
+    hints:
+      - en: "Which part of the self-test is the last one that started? What is it waiting for?"
+        he: "איזה חלק של הבדיקה העצמית הוא האחרון שהתחיל? למה הוא מחכה?"
+      - en: "A sequence moves on only when each command ends. A command that waits for something that never happens (a goal it can't reach, a refused move) holds up everything after it."
+        he: "רצף ממשיך רק כשכל פקודה מסתיימת. פקודה שמחכה למשהו שאף פעם לא קורה (יעד שאי אפשר להגיע אליו, תנועה שסורבה) עוצרת את כל מה שאחריה."
+      - en: "Read the milestone page's section on the self-test's steps."
+        he: "קראו בעמוד אבן הדרך את החלק על השלבים של הבדיקה העצמית."
+        link: "chapters/m1.md#steps"
+    patterns:
+      never-started: {en: "SelfTest/Step never appeared: is the self-test bound to the driver's Back button?", he: "‏`SelfTest/Step` אף פעם לא הופיע: האם הבדיקה העצמית מחוברת לכפתור Back של הנהג?"}
+      stuck: {en: "The self-test started but never reached done: one of its steps never ends.", he: "הבדיקה העצמית התחילה אבל אף פעם לא הגיעה ל־done: אחד השלבים שלה לא מסתיים."}
+  - id: "M1.1-elevator"
+    task: 1
+    kind: realtime
+    scenario: selftest
+    title: {en: "The elevator homes and reaches its heights", he: "המעלית עושה homing ומגיעה לגבהים שלה"}
+    unit: m
+    comparator: "<="
+    limit: 0.02
+    robotLimit: 0.03
+    hidden: true
+    graph: {keys: [World/Elevator/HeightMeters, Elevator/GoalMeters, Elevator/Homed]}
+    whereToLook:
+      en: "`World/Elevator/HeightMeters` against `Elevator/GoalMeters` at the end of the `elevator` step (the shaded part)."
+      he: "`World/Elevator/HeightMeters` מול `Elevator/GoalMeters` בסוף השלב `elevator` (החלק הצבוע)."
+    hints:
+      - en: "Before the elevator moves anywhere, what must it know, after a boot somewhere random?"
+        he: "לפני שהמעלית זזה לאן שהוא, מה היא חייבת לדעת, אחרי אתחול במקום אקראי?"
+      - en: "Home first, then the heights. Your elevator refuses moves until it's homed, so a self-test that skips homing gets nowhere."
+        he: "קודם homing, אחר כך הגבהים. המעלית שלכם מסרבת לתנועות עד שהיא עושה homing, אז בדיקה עצמית שמדלגת על homing לא מגיעה לשום מקום."
+      - en: "Read the milestone page's section on the self-test's steps."
+        he: "קראו בעמוד אבן הדרך את החלק על השלבים של הבדיקה העצמית."
+        link: "chapters/m1.md#steps"
+    patterns:
+      not-homed: {en: "The elevator never homed during the self-test.", he: "המעלית אף פעם לא עשתה homing בזמן הבדיקה העצמית."}
+  - id: "M1.1-arm"
+    task: 1
+    kind: realtime
+    scenario: selftest
+    title: {en: "The arm rides its profile on the move set", he: "הזרוע נוסעת על הפרופיל שלה בסט התנועות"}
+    unit: deg
+    comparator: "<="
+    limit: 0.6
+    robotLimit: 1.5
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, Arm/SetpointDegrees]}
+    whereToLook:
+      en: "`World/Arm/AngleDegrees` against `Arm/SetpointDegrees` during the `moves` step."
+      he: "`World/Arm/AngleDegrees` מול `Arm/SetpointDegrees` בשלב `moves`."
+    hints:
+      - en: "Is this the arm you tuned in 1.5, with the gains you measured?"
+        he: "האם זו הזרוע שכיווננתם ב־1.5, עם ה־gains שמדדתם?"
+      - en: "The move set should be the arm's own commands (stow, deploy, its goTo angles), one after the other, each finishing before the next."
+        he: "סט התנועות צריך להיות הפקודות של הזרוע עצמה (stow, ‏deploy, זוויות ה־goTo שלה), אחת אחרי השנייה, כל אחת מסתיימת לפני הבאה."
+      - en: "Read the milestone page's section on the self-test's steps."
+        he: "קראו בעמוד אבן הדרך את החלק על השלבים של הבדיקה העצמית."
+        link: "chapters/m1.md#steps"
+    patterns:
+      no-moves: {en: "There was no `moves` step, or the arm didn't move in it.", he: "לא היה שלב `moves`, או שהזרוע לא זזה בו."}
+  - id: "M1.1-sysid"
+    task: 1
+    kind: realtime
+    scenario: selftest
+    title: {en: "The self-test runs the four SysId tests", he: "הבדיקה העצמית מריצה את ארבע בדיקות ה־SysId"}
+    unit: tests
+    comparator: ">="
+    limit: 4
+    robotLimit: 4
+    hidden: true
+    graph: {keys: [World/Arm/MotorVolts, World/Arm/AngleDegrees, Arm/SysIdState]}
+    whereToLook:
+      en: "`Arm/SysIdState` during the `sysid` step: each of the four tests should appear and move the arm."
+      he: "`Arm/SysIdState` בשלב `sysid`: כל אחת מארבע הבדיקות צריכה להופיע ולהזיז את הזרוע."
+    hints:
+      - en: "Which four tests does SysId need, and does your self-test run all of them?"
+        he: "אילו ארבע בדיקות SysId צריך, והאם הבדיקה העצמית שלכם מריצה את כולן?"
+      - en: "Chapter 1.5 gave you the whole set as one command. A robot run records them in the log, and chapter 1.7 fits the sim to them."
+        he: "פרק 1.5 נתן לכם את כל הסט כפקודה אחת. הרצה על הרובוט שומרת אותן ב־log, ופרק 1.7 מתאים אליהן את הסימולציה."
+      - en: "Read the milestone page's section on the self-test's steps."
+        he: "קראו בעמוד אבן הדרך את החלק על השלבים של הבדיקה העצמית."
+        link: "chapters/m1.md#steps"
+    patterns:
+      no-sysid: {en: "No SysId test ran during the self-test.", he: "אף בדיקת SysId לא רצה בזמן הבדיקה העצמית."}
+proof:
+  task: 1
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show the whole self-test in sim: the elevator's true height, the arm's true angle and the steps? 2. Does the text say what each step proves about the robot, and what you would watch for on the real robot? 3. Is any difference left unexplained, for example between a step's goal and where the mechanism really ended up?"
+    he: "1. האם הגרף מראה את כל הבדיקה העצמית בסימולציה: הגובה האמיתי של המעלית, הזווית האמיתית של הזרוע והשלבים? 2. האם הטקסט אומר מה כל שלב מוכיח על הרובוט, ולמה הייתם שמים לב על הרובוט האמיתי? 3. האם נשאר הבדל לא מוסבר, למשל בין היעד של שלב למקום שבו המנגנון באמת הגיע?"
+summary:
+  en: "You proved one button tests the whole of Phase 1's robot: the elevator homes and reaches its heights, the arm rides its profile, and the SysId tests run, ready for the real robot."
+  he: "הוכחתם שכפתור אחד בודק את כל הרובוט של שלב 1: המעלית עושה homing ומגיעה לגבהים שלה, הזרוע נוסעת על הפרופיל שלה, ובדיקות ה־SysId רצות, מוכנות לרובוט האמיתי."
+reviewChecklist:
+  - {en: "Does each step say what it's doing (SelfTest/Step) before it does it?", he: "האם כל שלב אומר מה הוא עושה (`SelfTest/Step`) לפני שהוא עושה את זה?"}
+  - {en: "Does the self-test use the mechanisms' own commands, not new copies of them?", he: "האם הבדיקה העצמית משתמשת בפקודות של המנגנונים עצמם, ולא בעותקים חדשים שלהן?"}
+  - {en: "Can a disable stop it at any point, and is it safe to run again?", he: "האם disable יכול לעצור אותה בכל שלב, והאם בטוח להריץ אותה שוב?"}
+calibration: {seeds: [1001, 1002, 1003]}

@@ -1,0 +1,145 @@
+{
+  "chapter": "M1",
+  "checks": {
+    "M1.1-complete": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 60.0,
+      "proposedLimit": 24.1,
+      "reference": {
+        "n": 6,
+        "min": 21.2732,
+        "max": 21.893,
+        "mean": 21.504266666666666,
+        "std": 0.2223552537919644
+      },
+      "wrong": {
+        "not-bound": {
+          "n": 0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "M1.1-elevator": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0.01,
+      "proposedLimit": 0.0111,
+      "reference": {
+        "n": 6,
+        "min": 0.004113,
+        "max": 0.008796,
+        "mean": 0.006978333333333334,
+        "std": 0.0017315572631465455
+      },
+      "wrong": {
+        "no-homing": {
+          "n": 0,
+          "failedAll": true
+        },
+        "not-bound": {
+          "n": 0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "M1.1-arm": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 1.5,
+      "proposedLimit": 0.33,
+      "reference": {
+        "n": 6,
+        "min": 0.197501,
+        "max": 0.285983,
+        "mean": 0.24000066666666667,
+        "std": 0.029182830549638064
+      },
+      "wrong": {
+        "not-bound": {
+          "n": 0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "M1.1-sysid": {
+      "kind": "realtime",
+      "comparator": ">=",
+      "currentLimit": 4,
+      "proposedLimit": 3.6,
+      "reference": {
+        "n": 6,
+        "min": 4,
+        "max": 4,
+        "mean": 4.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "no-sysid": {
+          "n": 3,
+          "min": 0,
+          "max": 0,
+          "mean": 0.0,
+          "std": 0.0,
+          "failedAll": true
+        },
+        "not-bound": {
+          "n": 3,
+          "min": 0,
+          "max": 0,
+          "mean": 0.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "wrong": {
+    "no-homing": {
+      "fails": [
+        "M1.1-elevator"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "no-sysid": {
+      "fails": [
+        "M1.1-sysid"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "not-bound": {
+      "fails": [
+        "M1.1-complete",
+        "M1.1-elevator",
+        "M1.1-arm",
+        "M1.1-sysid"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ok": true,
+  "date": "2026-12-10T10:10:25Z",
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "graderVersion": "1.0.0"
+}
