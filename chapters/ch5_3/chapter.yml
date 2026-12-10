@@ -66,7 +66,7 @@ tasks:
 checks:
   - id: "5.3.1-alerts"
     task: 1
-    kind: realtime
+    kind: stepped
     scenario: precheck
     title: {en: "Each pre-match problem raises its alert", he: "כל בעיה לפני משחק מעלה את ההתראה שלה"}
     unit: problems missed
@@ -93,7 +93,7 @@ checks:
       ready-ignores: {en: "Each problem's flag came up, but PreMatch/Ready stayed true: Ready should be down whenever any problem is up.", he: "הדגל של כל בעיה עלה, אבל `PreMatch/Ready` נשאר `true`: Ready צריך לרדת בכל פעם שבעיה כלשהי למעלה."}
   - id: "5.3.1-quiet"
     task: 1
-    kind: realtime
+    kind: stepped
     scenario: precheck
     title: {en: "No false alarms, ready when all is well", he: "אין התראות שווא, מוכן כשהכול תקין"}
     unit: loops
