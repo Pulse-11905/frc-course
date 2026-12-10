@@ -115,7 +115,7 @@ checks:
       slow-is-a-command: {en: "Slow mode worked until the snap started, then the robot went fast: slow mode is a command, and the snap replaced it.", he: "המצב האיטי עבד עד שהקפיצה התחילה, ואז הרובוט נסע מהר: המצב האיטי הוא פקודה, והקפיצה החליפה אותה."}
   - id: "3.2.3-leds"
     task: 3
-    kind: realtime
+    kind: stepped
     scenario: feedback
     title: {en: "The LEDs show whether a ball is in", he: "הלדים מראים אם יש כדור"}
     unit: s
@@ -138,7 +138,7 @@ checks:
       leds-stuck: {en: "The LEDs didn't follow the ball: they never showed one of the two colours.", he: "הלדים לא עקבו אחרי הכדור: הם אף פעם לא הראו אחד משני הצבעים."}
   - id: "3.2.4-auto-off"
     task: 4
-    kind: realtime
+    kind: stepped
     scenario: overrides
     title: {en: "Automation off leaves the arm where the driver put it", he: "כשהאוטומציה כבויה, הזרוע נשארת איפה שהנהג שם אותה"}
     unit: deg
@@ -162,7 +162,7 @@ checks:
       stuck-off: {en: "Automation was switched back on, but the arm never stowed itself: does the switch only turn things off?", he: "האוטומציה הודלקה שוב, אבל הזרוע אף פעם לא עשתה stow בעצמה: האם המתג רק מכבה?"}
   - id: "3.2.4-manual-arm"
     task: 4
-    kind: realtime
+    kind: stepped
     scenario: overrides
     title: {en: "The operator can move the arm by hand", he: "המפעיל יכול להזיז את הזרוע ביד"}
     unit: deg

@@ -17,7 +17,14 @@ import java.util.List;
 
 /**
  * Chapter 3.2 (Driver controls): the driver profile (deadband, response curve, acceleration limit,
- * slow mode), feedback (the LEDs) and overrides (the automation switch, manual arm). Real time.
+ * slow mode), feedback (the LEDs) and overrides (the automation switch, manual arm). {@code sticks}
+ * runs in real time (the student's drive commands feed the template's drive, which talks to Phoenix
+ * directly, and the snap needs the drive to really turn); {@code feedback} and {@code overrides}
+ * run <b>stepped</b>: they grade logic (which colour the LEDs show for 2.2's debounced trigger,
+ * whether the automation switch reaches the auto-stow, whether the operator's stick moves the arm's
+ * goal) on top of mechanisms that are all on {@code MotorIO} / {@code PieceSensorIO} by now (the
+ * arm through 2.1's {@code ArmIOMotorIO}, the elevator, the indexer and its sensor), and the LEDs
+ * report their colour to the world in either mode. Stepped values are the same every run.
  * Driver (port 0): POV down = slow mode on / off, POV up (held) = 3.1's snap. Operator (port 1):
  * right stick click toggles automation, left stick Y moves the arm. (Drafted on the driver's
  * triggers and the operator's Back, which Phases 1-2 use: 2.1's intake / shoot, 1.5's SysId.)
@@ -47,8 +54,8 @@ public final class Scenarios implements ChapterScenarios {
   static final int HAS_PIECE_RGB = 0x00ff00, NO_PIECE_RGB = 0xff5000;
   static final String ARM = "Arm/AngleDegrees";
 
-  // Feedback timing, recorded by the harness thread while it waits (it polls every millisecond):
-  // FPGA µs of the LEDs first showing HAS_PIECE. 0 = not seen.
+  // Feedback timing, recorded by the harness while it waits (stepped: it polls after every robot
+  // loop): FPGA µs of the LEDs first showing HAS_PIECE. 0 = not seen.
   static volatile long ledHeldUs;
 
   static boolean pollFeedback(World w) {
@@ -130,7 +137,7 @@ public final class Scenarios implements ChapterScenarios {
         "feedback",
         (s, v) -> {
           double hold = v.uniform(1.5, 1.0, 2.5, "ball held %.1f s");
-          s.realtime()
+          s.stepped()
               .timeoutS(60)
               .world(w -> w.gamePieces(true).preloadPiece(false).startPose(new Pose2d(2.0, 3.0, Rotation2d.kZero)))
               .script(
@@ -149,7 +156,7 @@ public final class Scenarios implements ChapterScenarios {
         "overrides",
         (s, v) -> {
           double down = v.uniform(0.7, 0.5, 0.9, "operator stick %.2f");
-          s.realtime()
+          s.stepped()
               .timeoutS(60)
               .world(w -> w.gamePieces(false))
               .script(
