@@ -1,0 +1,2 @@
+fails: ["5.2.2-generic"]
+pattern: no-generic

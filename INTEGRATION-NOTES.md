@@ -122,3 +122,80 @@ limits unchanged) and the variance gate PASSED
 (recovery 0.035 s, gate 0 %, 3/3), burst-as-given gate 5.89-6.07 %, burst 1-2. One reference and
 one burst-as-given shard (5 runs each) didn't build: GradleRIO couldn't resolve gson from Maven on
 the runner, an infrastructure hiccup, which is why that run's calibration line says FAILED.
+
+## 5.1 and 5.2 on main (branch `integrate/phase5a`)
+
+Phase 5 lands before Phases 3 and 4. The files came from `draft/phase5`: 5.1 = 57620a5 + 8b98550
+(calibration), 5.2 = 820701f + c37aa8d. Not brought in: 7bd3ab7 / 97be3bf
+(`COURSE_SKIP_UNWRITTEN`, `chapters/SKIP-UNWRITTEN`).
+
+- **Temporary skip** (`automation/courseauto/assemble.py`, `TEMP_SKIP_UNWRITTEN`): the states of
+  5.1 and later need 3.1-M4, which aren't on main. The set lists exactly 3.1, 3.2, 3.3, M3,
+  4.1-4.5, M4; each is left out of a state while its `chapter.yml` is missing (with a warning on
+  stderr), a written one is layered in as usual, and the target chapter is never skipped. Nothing
+  else changes: any other missing chapter is still an error. So 5.1's states are the end of M2 +
+  5.1 today.
+- **5.1 on the real shooter**: the stand-in `Flywheel` (+ `FlywheelConstants`,
+  `FlywheelSpecTest`) is gone. 5.1's materials replace `Shooter.java` whole with a teammate's
+  version of 2.5's reference: the leader's configuration is a field applied in `periodic()` while
+  `goalRpm > 0` (hotspot 1, counted by `MotorIOTalonFX.configure()`), and `setGoalRpm(rpm)` is new
+  (`spinUp(rpm)` calls it). `PrepareShot(shooter, selector)` spins up for the operator's selected
+  shot (`ShotSelector`) at the shot table's speed and reads the table every `execute()` (hotspot 2,
+  counted by `ShotTable.load()`). The reference configures once in the constructor, loads the table
+  in `PrepareShot`'s constructor (the bindings build it at boot) and traces `Shooter` and
+  `PrepareShot`. The four wrongs are the same mistakes on these two files.
+- **5.1 materials `MotorIOTalonFX`** is 1.4's (config retries) + the `Course/Perf/ConfigApplies`
+  counter and the 15 ms simulated wait in `configure()`.
+- **5.1 materials `MechanismBindings`** is 2.4's (operator-Back SysId, interlock guards, free-arm
+  auto-stow gate, the javadoc) with one change: operator B (held) runs `PrepareShot` for the
+  selected shot instead of 2.1's `shooter.spinUp(HIGH_RPM)`. The robot boots with the high shot
+  selected, so B alone still spins up for the high shot. The stand-in's operator left bumper (low
+  shot) is gone: left bumper stays the intake roller. M1's `SelfTest` binding lives in the
+  student's `RobotContainer`, which 5.1 doesn't touch.
+- **5.1 scenario `shoot`**: before each shot it selects it with the operator's triggers
+  (`Phase2.select`), then holds B. Graphs read `Shooter/VelocityRpm`. It waits 2 s after enable
+  (was 1 s) and holds each shot 2.5-3.5 s (was 1.6-2.4 s).
+- **5.1 limit changed: `5.1.3-shot` 1.5 s -> 2 s.** Reference-like runs reach the table's speed
+  in 0.41-0.43 s, but on a starved CI runner the first spin-up of a run can start late: the robot
+  loop runs ~100 ms for most of a second, the Talon times out its request and its output drops to
+  0 V (`Shooter/Leader/AppliedVolts`). Seen at 1.10, 1.11, 1.27 and 1.29 s (the draft's stand-in
+  had it too: table-in-initialize 1.25 s). The check guards "move, don't delete" (config-removed
+  never spins up), so the limit sits well above that and below the shortest hold. Other limits
+  are unchanged (counts exact; 5.1.2-trace >= 2); 5.2's are unchanged.
+- **5.1 start state** failed `spotlessCheck` in the first CI run (the materials `PrepareShot`
+  javadoc); fixed.
+- **5.2** needed nothing but its base comment; its grader parts (`frccourse.grader.tests`,
+  `courseTestClasspath` in `course-init.gradle`, `GradeMain`'s system properties,
+  `junit-platform-launcher` compileOnly) applied cleanly. `studentTests:` is documented in
+  AUTHORING.md.
+- **Regression line**: the grader runs the latest *written* milestone before the chapter, so at
+  5.1 and 5.2 that is M2's public scenario today (M4 once it lands). At 5.1 it passes in every
+  graded state but config-removed (no shooter gains, so M2's cycle can't shoot: a real catch).
+
+### Proof
+
+- 5.1 on 11f2a8e: PROVED and calibrated
+  (https://github.com/Pulse-11905/frc-course/actions/runs/48624108841); variance gate, 20 runs
+  each, PASSED (https://github.com/Pulse-11905/frc-course/actions/runs/48624121979; 5.1.3-shot
+  reference 0.41-1.27 s). Earlier runs on cfd729d (48617023054: start didn't build) and ad92a27
+  (48619214682: PROVED, but reference up to 1.11 s) led to the fixes above.
+- 5.2 on 9c02a1b: PROVED and calibrated, limits unchanged
+  (https://github.com/Pulse-11905/frc-course/actions/runs/48617177881). Its states haven't changed
+  since: 5.1's later commits only touch 5.1's materials `PrepareShot` (overwritten by 5.1's
+  reference in 5.2's states), 5.1's scenario, chapter.yml and docs.
+- Spot check, 2.5 and M2 on dfda75b: PROVED
+  (https://github.com/Pulse-11905/frc-course/actions/runs/48618120497).
+- `check_docs.py` clean, strict MkDocs build OK, automation tests OK (152, 3 skipped).
+
+### To redo when Phases 3 and 4 land
+
+1. Delete `TEMP_SKIP_UNWRITTEN` and its use in `layers()` (assemble.py), and the "BASE" comments
+   at the top of `chapters/ch5_1/chapter.yml` and `chapters/ch5_2/chapter.yml`.
+2. Merge 5.1's `MechanismBindings` with the last 3.x-4.x version (whatever M4's or 4.3's materials
+   add: drive / vision / shooting bindings), and 5.1's materials `Shooter.java` with any 3.x-4.x
+   change to the shooter (4.3 "Shooting from anywhere" may touch it). If M4 rebinds the shot
+   buttons, move `PrepareShot` onto them and update the 5.1 scenario and pages.
+3. If a Phase 3-4 chapter ships its own `MotorIOTalonFX`, carry 5.1's counter and simulated wait
+   into the newest copy.
+4. Re-prove and recalibrate 5.1 and 5.2 on the end of M4 (`ci_prove.py --chapters 5.1,5.2
+   --calibrate`), and check the regression line (M4's public scenario) in their graded states.
