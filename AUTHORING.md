@@ -226,7 +226,11 @@ python tools/ci_prove.py --variance 50 --chapters 1.2     # plan 14's real-time 
 It pushes your **committed** HEAD to `ci/<branch>-<sha>` (scratch branches, force-pushed), runs
 `.github/workflows/prove.yml` (or `variance.yml`) from main against that ref, waits, and prints the
 same lines `prove_chapter.py` prints, then the calibration lines (measured min … max per state,
-proposed limit). Exit code 0 only if every chapter is PROVED (and calibrated). The run's summary
+proposed limit). Exit code 0 only if every chapter is PROVED (and calibrated); 1 = not proved;
+3 = the result couldn't be read (GitHub API trouble; says nothing about the chapters): collect it
+later with `python tools/ci_prove.py --fetch <run id>`. Every agent shares one token's 5000 API
+calls an hour, so it polls the run once every 60-90 s and sleeps when the budget runs low; don't
+add your own `gh run watch` loops. The run's summary
 page has the tables; its `prove-result` artifact has `result.json`, and `work-prove-<chapter>` has
 each state's results, graphs and logs. `--no-wait` just dispatches. The JDK follows what the ref's and the template's `build.gradle`
 declare (17 on the 2026 stack, 25 on the 2027 port; `--java N` overrides), so the port proves the
