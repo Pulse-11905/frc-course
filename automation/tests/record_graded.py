@@ -92,9 +92,11 @@ class Grader:
             text = log.read_text(encoding="utf-8", errors="replace")
             if (out / "results.json").exists() or not re.search(
                     r"insufficient memory|daemon has disappeared|OutOfMemory|paging file|JAVA_HOME is not set"
-                    r"|Could not reserve|Error occurred during initialization of VM", text):
+                    r"|Could not reserve|Error occurred during initialization of VM"
+                    r"|daemon has been stopped|stop command received", text):
                 return out
-            print(f"   out of memory on the machine (attempt {attempt + 1}); waiting and retrying", flush=True)
+            print(f"   the JVM died (memory, or another user's `gradlew --stop`; attempt {attempt + 1}); retrying",
+                  flush=True)
             time.sleep(60)
         return out
 
@@ -168,32 +170,36 @@ def main() -> int:
     g = Grader(args.lock)
     only = set(args.only.split(",")) if args.only else None
 
-    def want(name):
-        return only is None or name in only
+    def want(name, *sets):
+        if only is not None and name not in only:
+            return False
+        # resume: a case whose sets are all recorded already is skipped (delete it to re-record)
+        return not (sets and all((OUT / name / st / "results.json").exists() for st in sets))
 
     def state(name, upto, stage, wrong=None):
         repo = work / name
         assemble.assemble(course, template, upto, stage, repo, wrong, False, True)
         return repo
 
-    if want("ch0_1-reference"):
+    if want("ch0_1-reference", "public", "hidden"):
         print("== ch0_1-reference")
         repo = state("ch0_1-reference", "0.1", "reference")
         for s in ("public", "hidden"):
-            keep(g.grade(repo, "0.1", s, work / "out" / f"ch0_1-reference-{s}"), OUT / "ch0_1-reference" / s)
+            if not (OUT / "ch0_1-reference" / s / "results.json").exists():
+                keep(g.grade(repo, "0.1", s, work / "out" / f"ch0_1-reference-{s}"), OUT / "ch0_1-reference" / s)
 
-    if want("ch0_1-no-stop"):
+    if want("ch0_1-no-stop", "public"):
         print("== ch0_1-no-stop")
         repo = state("ch0_1-no-stop", "0.1", "start", "no-stop")
         keep(g.grade(repo, "0.1", "public", work / "out" / "ch0_1-no-stop-public"), OUT / "ch0_1-no-stop" / "public")
 
-    if want("ch1_1-missing-inversion") or want("ch1_1-robot-simlog"):
+    if want("ch1_1-missing-inversion", "public", "hidden") or want("ch1_1-robot-simlog", "robot"):
         print("== ch1_1-missing-inversion")
         repo = state("ch1_1-missing-inversion", "1.1", "start", "missing-inversion")
         for s in ("public", "hidden"):
             keep(g.grade(repo, "1.1", s, work / "out" / f"ch1_1-missing-inversion-{s}"),
                  OUT / "ch1_1-missing-inversion" / s)
-        if want("ch1_1-robot-simlog"):
+        if want("ch1_1-robot-simlog", "robot"):
             print("== ch1_1-robot-simlog")
             log = next((work / "out" / "ch1_1-missing-inversion-public" / "logs").glob("deploy-*.wpilog"))
             simlog = work / "simlog.wpilog"
@@ -212,7 +218,7 @@ def main() -> int:
                     w.append(name, src.last(name), ts=0)
             (dest / "simlog-metadata.wpilog").write_bytes(w.bytes())
 
-    if want("ch1_2-baseline"):
+    if want("ch1_2-baseline", "public"):
         print("== ch1_2-baseline")
         start = state("ch1_2-start", "1.2", "start")
         repo = state("ch1_2-reference", "1.2", "reference")
@@ -221,7 +227,7 @@ def main() -> int:
         runs = sorted(p.name for p in (repo / "build" / "course" / "runs" / "ch1_2-baseline").glob("*"))
         (OUT / "ch1_2-baseline" / "baseline-runs.json").write_text(json.dumps(runs) + "\n", encoding="utf-8")
 
-    if want("ch1_1-regressed"):
+    if want("ch1_1-regressed", "public"):
         print("== ch1_1-regressed")
         repo = state("ch1_1-regressed", "1.1", "reference")
         assemble.overlay(course.chapter("0.1").path / "wrong" / "no-stop", repo, assemble.WRONG_META)
