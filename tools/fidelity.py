@@ -239,12 +239,26 @@ def compare_pair(course: Course, pair: dict) -> list[dict]:
                 "realtime": {"status": r.get("status"), "value": rv, "reason": r.get("reason"), "error": r.get("error")},
                 "stepped": {"status": s.get("status"), "value": sv, "error": s.get("error")},
                 "delta": delta, "tol": tol,
-                "withinTol": None if delta is None or tol is None else abs(delta) <= float(tol),
+                "withinTol": within_tol(rv, sv, tol, rc.get("limit"), rvd is not None and rvd == svd),
                 "agree": None if rvd is None or svd is None else rvd == svd,
                 "runnable": ok, "why": why, "variation": r.get("variation"),
                 "fastTier": bool(cfg.get("fastTier")), "uses": cfg.get("uses"),
             })
     return rows
+
+
+FAR = 5  # a drift can't matter when both values sit this many tolerances from the limit, same side
+
+
+def within_tol(rv, sv, tol, limit, agree: bool) -> bool | None:
+    """|stepped - real time| <= tol, or both values far (FAR x tol) from the limit on the same side."""
+    if not isinstance(rv, (int, float)) or not isinstance(sv, (int, float)) or tol is None:
+        return None
+    if abs(sv - rv) <= float(tol):
+        return True
+    if agree and isinstance(limit, (int, float)):
+        return min(abs(rv - limit), abs(sv - limit)) > FAR * float(tol)
+    return False
 
 
 def summarize(rows: list[dict]) -> list[dict]:
@@ -265,6 +279,8 @@ def summarize(rows: list[dict]) -> list[dict]:
             status = "not runnable"
         elif not judged:
             status = "no verdicts"
+        elif agree == len(judged) and within and sum(within) < len(within):
+            status = "agrees, values drift past tol"
         elif agree == len(judged) and len(judged) == len(rs):
             status = "agrees"
         elif agree == len(judged):
