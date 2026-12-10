@@ -1,0 +1,270 @@
+{
+  "chapter": "2.4",
+  "checks": {
+    "2.4.2-reachable": {
+      "kind": "stepped",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {},
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "2.4.3-routes": {
+      "kind": "stepped",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "no-interlock": {
+          "n": 3,
+          "min": 1,
+          "max": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "failedAll": true
+        },
+        "parallel-routes": {
+          "n": 3,
+          "min": 2,
+          "max": 2,
+          "mean": 2.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "2.4.4-interlock": {
+      "kind": "stepped",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "no-interlock": {
+          "n": 3,
+          "min": 6,
+          "max": 6,
+          "mean": 6.0,
+          "std": 0.0,
+          "failedAll": true
+        },
+        "parallel-routes": {
+          "n": 3,
+          "min": 1,
+          "max": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "failedAll": true
+        },
+        "position-only": {
+          "n": 3,
+          "min": 3,
+          "max": 3,
+          "mean": 3.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "2.4.5-random": {
+      "kind": "stepped",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "no-interlock": {
+          "n": 3,
+          "min": 1,
+          "max": 2,
+          "mean": 1.6666666666666667,
+          "std": 0.4714045207910317,
+          "failedAll": true
+        },
+        "parallel-routes": {
+          "n": 3,
+          "min": 1,
+          "max": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "wrong": {
+    "no-interlock": {
+      "fails": [
+        "2.4.3-routes",
+        "2.4.4-interlock",
+        "2.4.5-random"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "parallel-routes": {
+      "fails": [
+        "2.4.3-routes",
+        "2.4.4-interlock",
+        "2.4.5-random"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "position-only": {
+      "fails": [
+        "2.4.4-interlock"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ok": true,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "graderVersion": "1.0.0",
+  "shardSecsMax": 67.8,
+  "shardSecsSum": 296.1,
+  "runSecsMean": 19.7,
+  "wrongFails": {
+    "no-interlock": [
+      "2.4.3-routes",
+      "2.4.4-interlock",
+      "2.4.5-random"
+    ],
+    "parallel-routes": [
+      "2.4.3-routes",
+      "2.4.4-interlock",
+      "2.4.5-random"
+    ],
+    "position-only": [
+      "2.4.4-interlock"
+    ]
+  },
+  "attempts": {
+    "2.4.2-reachable": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {}
+    },
+    "2.4.3-routes": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "no-interlock": [
+          1,
+          1,
+          1
+        ],
+        "parallel-routes": [
+          2,
+          2,
+          2
+        ]
+      }
+    },
+    "2.4.4-interlock": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "no-interlock": [
+          6,
+          6,
+          6
+        ],
+        "parallel-routes": [
+          1,
+          1,
+          1
+        ],
+        "position-only": [
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    "2.4.5-random": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "no-interlock": [
+          2,
+          2,
+          1
+        ],
+        "parallel-routes": [
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  }
+}
