@@ -1,19 +1,20 @@
 package frc.robot.commands;
 
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
 import frc.robot.subsystems.indexer.Indexer;
 import frc.robot.subsystems.shooter.Shooter;
 import frc.robot.subsystems.shooter.ShooterConstants;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
 
 /**
  * Chapter 2.5: a burst, several balls shot one after the other from a full magazine at the low
  * shot's speed. Given as the robot shoots it today: wait once until the flywheel is at speed, then
  * keep the indexer feeding, so each ball follows the previous one at once.
  *
- * <p>Task 1: bind {@link #low} to the operator's Start button in {@code RobotContainer}, with the
- * superstructure at SHOOT_LOW. Task 3: make every ball wait for your "ready" gate. Keep the class,
- * the method and the name "Burst" (the grader presses Start and reads the shots).
+ * <p>Task 1: bind {@link #low} to the operator's Menu button (the old Start) in {@code
+ * RobotContainer}, with the superstructure at SHOOT_LOW. Task 3: make every ball wait for your
+ * "ready" gate. Keep the class, the method and the name "Burst" (the grader presses Menu and reads
+ * the shots).
  */
 public final class Burst {
   private Burst() {}

@@ -86,7 +86,7 @@ checks:
         he: "קראו בעמוד הפרק את החלק על שער ה'מוכן'."
         link: "chapters/ch2_5.md#ready-gate"
     patterns:
-      no-shot: {en: "No ball left in the burst: is Burst bound to the operator's Start, and does the gate ever open?", he: "אף כדור לא יצא בצרור: האם `Burst` מחובר ל־Start של המפעיל, והאם השער נפתח אי פעם?"}
+      no-shot: {en: "No ball left in the burst: is Burst bound to the operator's Menu (the old Start), and does the gate ever open?", he: "אף כדור לא יצא בצרור: האם `Burst` מחובר ל־Menu של המפעיל (לשעבר Start), והאם השער נפתח אי פעם?"}
       fed-below-speed: {en: "A ball was fed while the flywheel was still below speed.", he: "כדור הוזן בזמן שגלגל התנופה עדיין היה מתחת למהירות."}
   - id: "2.5.4-burst"
     task: 4
