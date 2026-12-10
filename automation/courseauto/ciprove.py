@@ -6,7 +6,9 @@ checked out in `.ci/`) never imports the ref's Python: it reads the ref's chapte
 own loaders and runs the ref's own tools as subprocesses (`tools/prove_chapter.py`,
 `python -m courseauto.assemble`, `gradlew -I <ref>/gradle/course-init.gradle courseGrade`).
 
-    plan       which chapters to prove, and the calibration shards (job matrix outputs)
+    plan       which chapters to prove, and the calibration shards (job matrix outputs); skipped when
+               tools/ci_prove.py planned client-side (prove.yml's ``plan`` input, ``plan_for``)
+    java       the JDK major version a ref + template build with (a job that had no plan job)
     prove      run the ref's prove_chapter.py --hidden for one chapter; JSON of its verdict
     shard      grade one state (reference or wrong:<name>) for some of a chapter's calibration runs
     aggregate  merge every job's JSON: calibration analysis (courseauto.calibrate.analyze),
@@ -153,6 +155,31 @@ def java_version(*build_files: Path) -> int:
     return max(found, default=DEFAULT_JAVA)
 
 
+def plan_for(course: Course, chapters: list[str], mode: str, calibrate: bool, runs: int, wrong_runs: int,
+             shard_size: int) -> dict:
+    """Pure: the jobs for resolved chapters: ``prove`` (one job per chapter) and calibration
+    ``shards``. Also what tools/ci_prove.py sends as prove.yml's ``plan`` input (no plan job)."""
+    if mode == "variance":
+        if len(chapters) != 1:
+            raise CourseError("variance: give exactly one chapter")
+        return {"prove": [], "shards": plan_shards(course, chapters, runs, runs, shard_size)}
+    return {"prove": list(chapters),
+            "shards": plan_shards(course, chapters, runs, wrong_runs, shard_size) if calibrate else []}
+
+
+def cmd_java(args) -> int:
+    """Print the JDK major version for a job that had no plan job (prove.yml's ``plan`` input)."""
+    if str(args.java or "auto").strip() not in ("", "auto"):
+        java = int(args.java)
+    else:
+        course_root, template = Path(args.course_root), Path(args.template)
+        java = java_version(course_root / ".java-version", course_root / "build.gradle", template / "build.gradle")
+    if args.out:
+        write_text(args.out, f"{java}" + chr(10))
+    print(java)
+    return 0
+
+
 def cmd_plan(args) -> int:
     course_root = Path(args.course_root)
     course = Course(course_root)
@@ -167,14 +194,8 @@ def cmd_plan(args) -> int:
             template_changed = _git(t, "rev-parse", "HEAD") != _git(t, "rev-parse", args.template_base)
     chapters = resolve_chapters(course, args.chapters, files, template_changed)
     calib = str(args.calibrate).lower() in ("true", "1", "yes")
-    if args.mode == "variance":
-        if len(chapters) != 1:
-            raise CourseError("variance: give exactly one chapter")
-        shards = plan_shards(course, chapters, args.runs, args.runs, args.shard_size)
-        prove = []
-    else:
-        shards = plan_shards(course, chapters, args.runs, args.wrong_runs, args.shard_size) if calib else []
-        prove = chapters
+    planned = plan_for(course, chapters, args.mode, calib, args.runs, args.wrong_runs, args.shard_size)
+    shards, prove = planned["shards"], planned["prove"]
     sha = _git(course_root, "rev-parse", "HEAD")
     tsha = _git(Path(args.template), "rev-parse", "HEAD") if args.template else ""
     if str(args.java or "auto").strip() in ("", "auto"):
@@ -600,6 +621,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--wrong-runs", type=int, default=3)
     p.add_argument("--shard-size", type=int, default=3)
     p.add_argument("--java", default="auto", help="JDK major version, or auto (from the build scripts)")
+    p = sub.add_parser("java")
+    p.add_argument("--course-root", required=True)
+    p.add_argument("--template", required=True)
+    p.add_argument("--java", default="auto", help="a version (kept), or auto")
+    p.add_argument("--out", default=None, help="also write it to this file (.java-version)")
     p = sub.add_parser("prove")
     p.add_argument("--course-root", required=True)
     p.add_argument("--template", required=True)
@@ -625,7 +651,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--template-ref", default="")
     p.add_argument("--run-url", default="")
     args = ap.parse_args(argv)
-    return {"plan": cmd_plan, "prove": cmd_prove, "shard": cmd_shard, "aggregate": cmd_aggregate}[args.cmd](args)
+    return {"plan": cmd_plan, "java": cmd_java, "prove": cmd_prove, "shard": cmd_shard, "aggregate": cmd_aggregate}[args.cmd](args)
 
 
 if __name__ == "__main__":

@@ -12,6 +12,11 @@
 #   report     -> summary table in the run summary + one artifact `prove-result`
 #                 (result.json, summary.md, verdict.txt); fails unless everything is proved
 #                 (and calibrated, when asked).
+#
+# tools/ci_prove.py usually plans client-side and passes the jobs as the `plan` input: then the plan
+# and report jobs are skipped (one queue wait instead of three in a row), every prove/calibrate job
+# puts the plan next to its result (res-* artifacts, plan.json), and ci_prove.py aggregates those
+# itself. `group` (ci_prove.py: branch label + chapters + calibrate) cancels a superseded run.
 name: prove
 run-name: >-
   prove ${{ inputs.chapters }} @ ${{ inputs.ref }}${{ inputs.template_ref != 'main' && format(' (template {0})', inputs.template_ref) || '' }}${{ inputs.calibrate && ' +calibrate' || '' }} ${{ inputs.request_id }}
@@ -57,6 +62,18 @@ on:
         description: free text shown in the run name (tools/ci_prove.py finds its run by it)
         type: string
         default: ""
+      plan:
+        description: "tools/ci_prove.py's client-side plan (JSON: prove, shards, sha, templateSha, ...); empty = plan here"
+        type: string
+        default: ""
+      group:
+        description: a newer run with the same group cancels this one (empty = never)
+        type: string
+        default: ""
+
+concurrency:
+  group: prove-${{ inputs.group != '' && inputs.group || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -67,6 +84,7 @@ env:
 jobs:
   plan:
     name: plan
+    if: inputs.plan == ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -122,14 +140,16 @@ jobs:
   prove:
     name: prove ${{ matrix.chapter }}
     needs: plan
-    if: needs.plan.outputs.chapters != '[]'
+    if: >-
+      !cancelled() && (inputs.plan != '' || needs.plan.result == 'success') &&
+      (inputs.plan != '' && toJSON(fromJSON(inputs.plan).prove) || needs.plan.outputs.chapters) != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
       max-parallel: 6    # the org has ~20 concurrent jobs, shared by every author's runs
       matrix:
-        chapter: ${{ fromJSON(needs.plan.outputs.chapters) }}
+        chapter: ${{ fromJSON(inputs.plan != '' && toJSON(fromJSON(inputs.plan).prove) || needs.plan.outputs.chapters) }}
     env:
       PYTHONPATH: .ci/automation
     steps:
@@ -139,23 +159,29 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.plan.outputs.sha }}
+          ref: ${{ inputs.plan != '' && fromJSON(inputs.plan).sha || needs.plan.outputs.sha }}
           path: course
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/robot-template
-          ref: ${{ needs.plan.outputs.template_sha }}
+          ref: ${{ inputs.plan != '' && fromJSON(inputs.plan).templateSha || needs.plan.outputs.template_sha }}
           path: template
           persist-credentials: false
-      - name: Toolchain versions (Python of the tooling; the JDK the ref under test builds with)
-        env:
-          JAVA: ${{ needs.plan.outputs.java }}
-        run: cp .ci/.python-version .python-version && echo "$JAVA" > .java-version
+      - name: Toolchain versions (Python of the tooling)
+        run: cp .ci/.python-version .python-version
       - uses: actions/setup-python@v5
         with:
           python-version-file: .python-version
       - run: python -m pip install --quiet "PyYAML>=6,<7"
+      - name: The JDK the ref under test builds with (the plan job's, or worked out here)
+        env:
+          JAVA: ${{ needs.plan.outputs.java || inputs.java }}
+          PLAN: ${{ inputs.plan }}
+        run: |
+          python -m courseauto.ciprove java --course-root course --template template --java "$JAVA" --out .java-version && cat .java-version
+          mkdir -p out
+          if [ -n "$PLAN" ]; then printf '%s' "$PLAN" > out/plan.json; fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -188,14 +214,16 @@ jobs:
   calibrate:
     name: calibrate ${{ matrix.key }}
     needs: plan
-    if: needs.plan.outputs.shards != '[]'
+    if: >-
+      !cancelled() && (inputs.plan != '' || needs.plan.result == 'success') &&
+      (inputs.plan != '' && toJSON(fromJSON(inputs.plan).shards) || needs.plan.outputs.shards) != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
       max-parallel: 6    # the org has ~20 concurrent jobs, shared by every author's runs
       matrix:
-        include: ${{ fromJSON(needs.plan.outputs.shards) }}
+        include: ${{ fromJSON(inputs.plan != '' && toJSON(fromJSON(inputs.plan).shards) || needs.plan.outputs.shards) }}
     env:
       PYTHONPATH: .ci/automation
     steps:
@@ -205,23 +233,29 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.plan.outputs.sha }}
+          ref: ${{ inputs.plan != '' && fromJSON(inputs.plan).sha || needs.plan.outputs.sha }}
           path: course
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/robot-template
-          ref: ${{ needs.plan.outputs.template_sha }}
+          ref: ${{ inputs.plan != '' && fromJSON(inputs.plan).templateSha || needs.plan.outputs.template_sha }}
           path: template
           persist-credentials: false
-      - name: Toolchain versions (Python of the tooling; the JDK the ref under test builds with)
-        env:
-          JAVA: ${{ needs.plan.outputs.java }}
-        run: cp .ci/.python-version .python-version && echo "$JAVA" > .java-version
+      - name: Toolchain versions (Python of the tooling)
+        run: cp .ci/.python-version .python-version
       - uses: actions/setup-python@v5
         with:
           python-version-file: .python-version
       - run: python -m pip install --quiet "PyYAML>=6,<7"
+      - name: The JDK the ref under test builds with (the plan job's, or worked out here)
+        env:
+          JAVA: ${{ needs.plan.outputs.java || inputs.java }}
+          PLAN: ${{ inputs.plan }}
+        run: |
+          python -m courseauto.ciprove java --course-root course --template template --java "$JAVA" --out .java-version && cat .java-version
+          mkdir -p out
+          if [ -n "$PLAN" ]; then printf '%s' "$PLAN" > out/plan.json; fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

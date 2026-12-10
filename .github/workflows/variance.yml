@@ -40,6 +40,18 @@ on:
         description: free text shown in the run name (tools/ci_prove.py finds its run by it)
         type: string
         default: ""
+      parallel:
+        description: scenario JVMs at once per grade (-Pparallel); empty = the grader's default
+        type: string
+        default: ""
+      group:
+        description: a newer run with the same group cancels this one (empty = never)
+        type: string
+        default: ""
+
+concurrency:
+  group: variance-${{ inputs.group != '' && inputs.group || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -144,6 +156,7 @@ jobs:
           TOTAL: ${{ matrix.total }}
           INDICES: ${{ matrix.indices }}
           KEY: ${{ matrix.key }}
+          ORG_GRADLE_PROJECT_parallel: ${{ inputs.parallel }}
         run: >-
           python -m courseauto.ciprove shard --course-root course --template template
           --chapter "$CHAPTER" --state "$STATE" --total "$TOTAL" --indices "$INDICES"
