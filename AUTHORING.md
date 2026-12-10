@@ -140,7 +140,10 @@ shows a known mistake. Guidelines from 1.1:
   grade what the code *does* with it: an output it computes, or a `Course/...` value given code
   logs (1.3's `Course/Arm/PositionDegrees`).
 * Script moves so they don't trip given automation by accident (from 1.3 on, `ArmAutoStow` stows
-  an arm left deployed for 2 s: move sets leave "deploy" out, `ArmMoves.NO_DEPLOY`).
+  an arm left deployed for 2 s: move sets leave "deploy" out, `ArmMoves.NO_DEPLOY`; from 2.1 on it
+  stows only an arm no command owns, so a command that holds the arm down isn't cancelled).
+  Phase 2 scenarios wait on the world's state, not fixed times (`Phase2.home`, `start`,
+  `startSafe`).
 * Phoenix 6 requests default to `EnableFOC = true` and the simulator grants Pro: core code (the
   template's drive, 0.1 on) sends `withEnableFOC(false)`; only the Pro chapter turns it on. The Pro
   scan flags a FOC-capable request that doesn't turn it off.
@@ -337,9 +340,15 @@ absolute end positions, or end with the robot stopped by its own logic (drive-to
   `Arm/PositionDegrees`, `Arm/VelocityDegPerSec`, `Arm/StatorCurrentAmps`, `Arm/SupplyCurrentAmps`,
   `Arm/AppliedVolts`, `Arm/TempCelsius` (1.1). World truth in the robot log: `World/...`. Course
   instrumentation: `Course/...`.
-* **Controller layout** (driver, port 0): left stick drive, right stick X turn, Start reset
-  heading, right bumper (held) indexer (0.1), A arm deploy, Y arm stow (1.1). Later chapters pick
-  free buttons and document them in `MechanismBindings`' javadoc and on their page.
+* **Controller layout**. Driver (port 0): left stick drive, right stick X turn, Start reset
+  heading, right bumper (held) indexer (0.1), A arm deploy, Y arm stow (1.1), B / X / left bumper
+  arm to 45° / 20° / 75° (1.2), Back the M1 self-test (M1, the student's binding), left trigger
+  intake and right trigger shoot (2.1, the student's), left stick click flywheel toggle (2.2, the
+  student's). Operator (port 1): A / Y elevator low / high, X home, right bumper (held) manual up
+  (1.4), Back the arm's SysId tests (1.5), left bumper (held) intake roller, B (held) shooter
+  spin-up, left / right trigger select the low / high shot (2.1). Free so far: driver right stick
+  click, POV; operator Start, stick clicks, POV. Later chapters pick free buttons and document them
+  in `MechanismBindings`' javadoc and on their page.
 * **CAN IDs and every constant** come from `robot-spec.yml`; a spec test pins each given constants
   class to it.
 * **Real time vs stepped**: if a check grades the Talon's onboard control, it's real time. If it
@@ -360,17 +369,17 @@ says otherwise, and update this table when you build the chapter).
 | `Constants.java` (mode) | template; replaced by 1.3 materials (`simMode` reads `-Dcourse.simMode`, so the grader can start REPLAY headless) and 1.5 materials (`tuningMode`) | 1.5 (only `tuningMode`; must be `false` in a PR) | decided (1.3, 1.5) |
 | `CourseHooks.java` (the only course hook) | template | never | decided |
 | `BuildConstants.java` | generated (gversion, git-ignored) | never | decided |
-| `RobotContainer.java` | template | 0.1 (indexer), 1.3 (builds the arm with its IO by mode, passes it to `MechanismBindings`), Pro (the Pro arm IO when `ProMode.enabled()`), then any chapter that binds its own commands (2.1, 2.2, 3.2, ...) | decided |
-| `MechanismBindings.java` (given mechanisms + their buttons) | template (empty) | never: replaced whole by materials of 1.1, 1.2, 1.3, 1.4, 1.5 (operator Back = `ArmSysId.all()`, found by reflection until the student's `Arm` has `runCharacterization(double)`), 2.1, ... | decided (template, 1.1–1.5) |
+| `RobotContainer.java` | template | 0.1 (indexer), 1.3 (builds the arm with its IO by mode, passes it to `MechanismBindings`), Pro (the Pro arm IO when `ProMode.enabled()`; core references can't name `ProMode`, so a Pro student keeps that line by hand), M1 (driver Back = `SelfTest.m1`; every later reference keeps it: M1 is the regression line), 2.1 (driver triggers = `Scoring`; `ArmIOMotorIO` in SIM when `steppedGrading()`), 2.2 (sensor triggers, the arrival action, left stick click `toggleOnTrue`), 2.3 (the `GamePieceTracker`), then 2.4, 3.2, ... | decided (through 2.3) |
+| `MechanismBindings.java` (given mechanisms + their buttons) | template (empty) | never: replaced whole by materials of 1.1, 1.2, 1.3, 1.4, 1.5 (operator Back = `ArmSysId.all()`, found by reflection until the student's `Arm` has `runCharacterization(double)`), 2.1 (keeps everything before it; adds the intake roller, shooter and `ShotSelector`, operator left bumper / B / triggers, and starts `CommandTimeline`), ... | decided (template, 1.1–1.5, 2.1) |
 | `subsystems/drive/*`, `commands/DriveCommands.java`, `generated/TunerConstants.java`, `util/PhoenixUtil.java` (CTRE swerve wrapped in a drive IO, AdvantageKit-style; basic field-relative stick drive) | template | 3.1 (drive command, alliance helper), 3.3 (characterization, limits) | decided |
-| `subsystems/indexer/IndexerConstants.java` | template | never | decided |
-| `subsystems/indexer/Indexer.java` (motor handle stub) | template | 0.1 | decided |
+| `subsystems/indexer/IndexerConstants.java` | template; replaced by 2.1 materials (+ the CANrange) | never | decided |
+| `subsystems/indexer/Indexer.java` (motor handle stub) | template; replaced by 2.1 materials (the given indexer on `MotorIO` + `PieceSensorIO`: same `run()` / `stop()`, plus `feed()`, `hasPiece()`, `velocityRps()`) | 0.1 | decided |
 | `src/test/java/frc/robot/RobotSpecTest.java` | template | never | decided |
 | `subsystems/arm/ArmConstants.java`, `ArmSlowReads.java` (instrumented), `src/test/.../ArmSpecTest.java` | 1.1 materials | never | decided |
 | `subsystems/arm/Arm.java` (raw TalonFX stub, given `deploy()`/`stow()`) | 1.1 materials | 1.1 (config, signals), 1.2 (control: `public Command goTo(double)`, `deploy()`, `stow()` on Motion Magic; logs `Arm/SetpointDegrees`), 1.3 (split into IO: `Arm(ArmIO)`) | decided |
 | `subsystems/arm/ArmConstants.java` | 1.1 materials | never: replaced by 1.2 (target angles 45°/20°/75°) and 1.4 (CANcoder magnet offset, ratio) materials | decided |
 | `subsystems/arm/ArmPidOnRio.java` (main-controller PID pain variant). 1.2's `MechanismBindings` runs it for every arm button until the student's `Arm` has a `goTo(double)` (a reflection check, so the start state builds); B/X/left bumper = 45°/20°/75° | 1.2 materials | never | decided (1.2) |
-| `replay/arm-autostow.wpilog` (the misbehaving log, made by `tools/make_replay_log.py`) + `commands/ArmAutoStow.java` (bound by 1.3's `MechanismBindings`; logs `ArmAutoStow/Stow`) | 1.3 materials | 1.3 task 4 (the fix) | decided (1.3) |
+| `replay/arm-autostow.wpilog` (the misbehaving log, made by `tools/make_replay_log.py`) + `commands/ArmAutoStow.java` (bound by 1.3's `MechanismBindings`; logs `ArmAutoStow/Stow`; from 2.1's `MechanismBindings` on the binding fires only while no command owns the arm, so a scoring command waiting at the floor isn't cancelled) | 1.3 materials | 1.3 task 4 (the fix) | decided (1.3; gate 2.1) |
 | `subsystems/arm/ArmIO.java` (+ `@AutoLog ArmIOInputs` with fixed fields `connected, positionDegrees, velocityDegPerSec, appliedVolts, statorCurrentAmps, supplyCurrentAmps, tempCelsius, setpointDegrees`), `ArmIOTalonFX.java`, the replay IO (`new ArmIO() {}`) | 1.3 reference (students write them) | 1.4 (`ArmIOTalonFX`: CANcoder) | decided (1.3) |
 | `util/MotorIO.java` (+ `@AutoLog MotorIOInputs`, `MotorIO.create(canId)` by mode), `util/MotorIOTalonFX.java` (generic, method names per `grader/README.md` "Stepped mode") | 1.4 materials (handed over after 1.3, not 1.3's reference) | never | decided (1.4) |
 | `subsystems/elevator/ElevatorConstants.java`, `Elevator.java` on `MotorIO` (stub: config, moves, `manualUp()`, empty `home()`, logs `Elevator/HeightMeters`, `Elevator/Homed`, `Elevator/HomingFault`); `src/test/.../ElevatorSpecTest.java`; operator controller (port 1) bindings: A low, Y high, X home, right bumper manual up | 1.4 materials | 1.4 (follower, homing, soft limits, refusal, fault) | decided (1.4) |
@@ -383,7 +392,14 @@ says otherwise, and update this table when you build the chapter).
 | `commands/SelfTest.java` (`SelfTest/Step`: home, elevator, arm, moves, sysid, done) + its binding (driver Back) in `RobotContainer` | M1 reference (students write it) | M1 | decided (M1) |
 | `robot-logs/reference-robot-m1.wpilog` (perturbed-sim stand-in, `tools/make_robot_log.py`) + `robot-logs/README.md` | 1.7 materials | never | decided (1.7) |
 | `subsystems/leds/*` (CANdle; reports its colour to `World.leds()` in sim) | 3.2 materials | 3.2 | planned |
-| intake roller, indexer `feed()`/`hasPiece()`, shooter `spinUp()`, elevator `low()`/`high()` on `MotorIO` | 2.1 materials (replacing the student's 0.1 indexer by the given one) | 2.x coordination only | planned |
+| `subsystems/arm/ArmIOMotorIO.java` (the arm on `MotorIO` for the grader's stepped runs, `steppedGrading()`; implements 1.5's `setVoltage` / `setPid` / `setMotionMagic`) | 2.1 materials | never | decided (2.1) |
+| `subsystems/intake/*` (`IntakeRoller`, `IntakeConstants`), `subsystems/indexer/PieceSensorIO.java` (the CANrange behind an IO; the world's sensor in stepped runs) | 2.1 materials | never | decided (2.1) |
+| `subsystems/shooter/*` (`Shooter`: two Krakens, open-loop `spinUp(rpm)`, `atSpeed()`; `ShooterConstants`) | 2.1 materials | 2.5 (`Shooter.java`: velocity control on the Talon) | decided (2.1) |
+| `commands/ShotSelector.java` (operator triggers, `ShotSelector/High`), `util/CommandTimeline.java` (`Commands/<name>`, `CommandStarts/<name>`), `src/test/java/frc/robot/Phase2SpecTest.java` | 2.1 materials | never | decided (2.1) |
+| `commands/Scoring.java` (stub: `intake`, `shoot`, `shootSelected`) | 2.1 materials | 2.1, 2.3 (asks the tracker), later Phase 2 chapters | decided (2.1, 2.3) |
+| `commands/FlywheelToggle.java` (the boolean-field toggle pain), `util/Feedback.java` (`pieceArrived`: rumble + `Feedback/PieceArrivals`) | 2.2 materials | never | decided (2.2) |
+| `src/test/java/frc/robot/SimTime.java` (simulated time for unit tests), `teammate/GamePieceTracker.java.txt` (a teammate's breaking change, task 5) | 2.3 materials | never | decided (2.3) |
+| `gamepiece/*` (`GamePiece` enum, `ShotSetpoint` record, `GamePieceTracker`) + `src/test/java/frc/robot/gamepiece/*` (4+ tests on `SimTime`) | 2.3 reference (students write them) | 2.3 | decided (2.3) |
 | `vendordeps/photonlib.json` (v2026.3.4) + vision IO (`VisionIOPhotonVision` on cameras `front`/`back`, REAL = SIM), `src/main/deploy/course-field-tags.json` | 4.1 materials | 4.1, 4.2 | planned (seam decided: world/README.md) |
 | `vendordeps/PathplannerLib-2026.1.2.json`, `AutoBuilder.configure` in `Drive`, `src/main/deploy/pathplanner/` | 4.4 materials | 4.4 | planned (config above) |
 | `src/main/deploy/sim-config.json` (the arm's mass, centre of mass, friction, viscous drag, gearbox efficiency; read only by 1.7's check) | 1.7 materials | 1.7 | decided (1.7) |

@@ -1,0 +1,225 @@
+{
+  "chapter": "2.3",
+  "checks": {
+    "2.3.2-types": {
+      "kind": "contract",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {},
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "2.3.3-safe": {
+      "kind": "stepped",
+      "comparator": "<=",
+      "currentLimit": 0.2,
+      "proposedLimit": 0.132,
+      "reference": {
+        "n": 6,
+        "min": 0.1,
+        "max": 0.12,
+        "mean": 0.11333333333333333,
+        "std": 0.00942809041582063
+      },
+      "wrong": {
+        "no-drop-detect": {
+          "n": 3,
+          "min": 0.94,
+          "max": 1.2,
+          "mean": 1.0666666666666667,
+          "std": 0.10624918300339485,
+          "failedAll": true
+        },
+        "shoot-ignores-state": {
+          "n": 3,
+          "min": 0.94,
+          "max": 1.2,
+          "mean": 1.0666666666666667,
+          "std": 0.10624918300339485,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "2.3.3-logged": {
+      "kind": "stepped",
+      "comparator": "<=",
+      "currentLimit": 0.2,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "no-drop-detect": {
+          "n": 3,
+          "min": 1.24,
+          "max": 1.72,
+          "mean": 1.46,
+          "std": 0.1979898987322333,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "2.3.4-tests": {
+      "kind": "contract",
+      "comparator": ">=",
+      "currentLimit": 4,
+      "proposedLimit": 4.5,
+      "reference": {
+        "n": 6,
+        "min": 5,
+        "max": 5,
+        "mean": 5.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "few-tests": {
+          "n": 3,
+          "min": 2,
+          "max": 2,
+          "mean": 2.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "wrong": {
+    "few-tests": {
+      "fails": [
+        "2.3.4-tests"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "no-drop-detect": {
+      "fails": [
+        "2.3.3-safe",
+        "2.3.3-logged"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "shoot-ignores-state": {
+      "fails": [
+        "2.3.3-safe"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ok": true,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "graderVersion": "1.0.0",
+  "shardSecsMax": 179.1,
+  "shardSecsSum": 863.6,
+  "runSecsMean": 57.4,
+  "wrongFails": {
+    "few-tests": [
+      "2.3.4-tests"
+    ],
+    "no-drop-detect": [
+      "2.3.3-safe",
+      "2.3.3-logged"
+    ],
+    "shoot-ignores-state": [
+      "2.3.3-safe"
+    ]
+  },
+  "attempts": {
+    "2.3.2-types": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {}
+    },
+    "2.3.3-safe": {
+      "reference": [
+        0.12,
+        0.12,
+        0.1,
+        0.12,
+        0.12,
+        0.1
+      ],
+      "wrong": {
+        "no-drop-detect": [
+          0.94,
+          1.2,
+          1.06
+        ],
+        "shoot-ignores-state": [
+          0.94,
+          1.2,
+          1.06
+        ]
+      }
+    },
+    "2.3.3-logged": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "no-drop-detect": [
+          1.42,
+          1.72,
+          1.24
+        ]
+      }
+    },
+    "2.3.4-tests": {
+      "reference": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "wrong": {
+        "few-tests": [
+          2,
+          2,
+          2
+        ]
+      }
+    }
+  }
+}

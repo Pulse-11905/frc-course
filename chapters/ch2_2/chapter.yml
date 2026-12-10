@@ -1,0 +1,118 @@
+# Chapter 2.2: Triggers as state. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# Every check is stepped (deterministic). The noisy CANrange (world feature noisySensor: 0.01 m
+# gaussian noise and a 5 % chance per reading of a false "empty") starts in task 3's scenario, where
+# debounce is taught; task 2's scenario keeps the sensor clean. Limits: counts, exact (0); calibration
+# (GitHub run 48537391733) agrees: reference 0 on every seed, every wrong >= 2.
+id: "2.2"
+folder: ch2_2
+title: {en: "Triggers as state", he: "טריגרים כמצב"}
+hours: 1
+phase: 2
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/RobotContainer.java
+proofKeys: [Feedback/PieceArrivals, Triggers/HasPiece, Indexer/HasPiece, World/GamePiece/State, World/Shooter/VelocityRps]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "Feel it: a toggle that lies", he: "להרגיש: toggle שמשקר"}
+    pain: true
+    painCheckboxes:
+      - {id: after-shot, en: "after a shot, one left-stick click did nothing (the flag said on, the flywheel was off)", he: "אחרי ירי, לחיצה אחת על הסטיק השמאלי לא עשתה כלום (הדגל אמר פועל, גלגל התנופה היה כבוי)", required: true}
+      - {id: disabled, en: "clicking the left stick while disabled flipped the flag although nothing could spin", he: "לחיצה על הסטיק השמאלי כשהרובוט ב־disable הפכה את הדגל למרות ששום דבר לא יכול היה להסתובב", required: true}
+      - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
+  - n: 2
+    title: {en: "Triggers as state", he: "טריגרים כמצב"}
+  - n: 3
+    title: {en: "A noisy sensor, mode triggers and a real toggle", he: "חיישן רועש, טריגרים של מצב רובוט ו־toggle אמיתי"}
+checks:
+  - id: "2.2.2-once"
+    task: 2
+    kind: stepped
+    scenario: arrivals
+    title: {en: "The arrival action fires once per ball", he: "הפעולה של הגעת כדור קורית פעם אחת לכל כדור"}
+    unit: mismatches
+    comparator: "<="
+    limit: 0
+    hidden: true
+    graph: {keys: [Feedback/PieceArrivals, World/GamePiece/State, World/Arm/AngleDegrees]}
+    whereToLook:
+      en: "`Feedback/PieceArrivals` against the balls that really arrived (`World/GamePiece/State` reaching 2), and `World/Arm/AngleDegrees` going up after each one."
+      he: "`Feedback/PieceArrivals` מול הכדורים שהגיעו באמת (`World/GamePiece/State` מגיע ל־2), ו־`World/Arm/AngleDegrees` עולה אחרי כל אחד."
+    hints:
+      - en: "\"A ball is here\" is true for seconds. \"A ball just arrived\" is true for one instant. Which one should start the rumble?"
+        he: "\"יש כאן כדור\" נכון במשך שניות. \"כדור הגיע עכשיו\" נכון לרגע אחד. איזה מהם צריך להפעיל את הרטט?"
+      - en: "Make the sensor a trigger and bind to its change from false to true, not to its value."
+        he: "הפכו את החיישן לטריגר וחברו לשינוי שלו מ־false ל־true, לא לערך שלו."
+      - en: "Read the chapter page's section on triggers."
+        he: "קראו בעמוד הפרק את החלק על טריגרים."
+        link: "chapters/ch2_2.md#triggers"
+    patterns:
+      never-fires: {en: "Feedback/PieceArrivals never counted: is Feedback.pieceArrived bound to the ball sensor's trigger, in teleop?", he: "‏`Feedback/PieceArrivals` אף פעם לא ספר: האם `Feedback.pieceArrived` מחובר לטריגר של חיישן הכדור, ב־teleop?"}
+      fires-again: {en: "Your code counted more arrivals than balls: the action starts again while the same ball is still there.", he: "הקוד שלכם ספר יותר הגעות מכדורים: הפעולה מתחילה שוב כשאותו כדור עדיין שם."}
+      missed: {en: "Your code counted fewer arrivals than balls.", he: "הקוד שלכם ספר פחות הגעות מכדורים."}
+      no-stow: {en: "The arrivals were counted, but the arm didn't go up after a ball arrived.", he: "ההגעות נספרו, אבל הזרוע לא עלתה אחרי שכדור הגיע."}
+  - id: "2.2.3-noisy"
+    task: 3
+    kind: stepped
+    scenario: arrivals-noisy
+    title: {en: "Once per ball, on the noisy sensor", he: "פעם אחת לכל כדור, גם על החיישן הרועש"}
+    unit: mismatches
+    comparator: "<="
+    limit: 0
+    hidden: true
+    graph: {keys: [Feedback/PieceArrivals, Indexer/HasPiece, Triggers/HasPiece, World/GamePiece/State]}
+    whereToLook:
+      en: "`Indexer/HasPiece` (the raw reading) blinks to false for a loop now and then while the ball sits still (`World/GamePiece/State` = 2). Each blink must not count as a new ball in `Feedback/PieceArrivals`."
+      he: "`Indexer/HasPiece` (הקריאה הגולמית) מהבהב ל־false ללולאה אחת מדי פעם כשהכדור יושב במקום (`World/GamePiece/State` = 2). אף הבהוב לא אמור להיספר ככדור חדש ב־`Feedback/PieceArrivals`."
+    hints:
+      - en: "How long does one bad reading last, and how long does a real arrival last?"
+        he: "כמה זמן נמשכת קריאה שגויה אחת, וכמה זמן נמשכת הגעה אמיתית?"
+      - en: "Let a change count only after the reading has stayed changed for a while, and think about which changes that applies to: arriving, leaving, or both."
+        he: "תנו לשינוי להיחשב רק אחרי שהקריאה נשארה שונה זמן מה, ותחשבו על אילו שינויים זה חל: הגעה, עזיבה, או שניהם."
+      - en: "Read the chapter page's section on debounce."
+        he: "קראו בעמוד הפרק את החלק על debounce."
+        link: "chapters/ch2_2.md#debounce"
+    patterns:
+      never-fires: {en: "Feedback/PieceArrivals never counted: is Feedback.pieceArrived bound to the ball sensor's trigger, in teleop?", he: "‏`Feedback/PieceArrivals` אף פעם לא ספר: האם `Feedback.pieceArrived` מחובר לטריגר של חיישן הכדור, ב־teleop?"}
+      fires-again: {en: "Your code counted more arrivals than balls: a moment of a false 'empty' reading looks like the ball leaving and coming back.", he: "הקוד שלכם ספר יותר הגעות מכדורים: רגע של קריאה שגויה 'ריק' נראה כמו כדור שיוצא וחוזר."}
+      missed: {en: "Your code counted fewer arrivals than balls: is the wait before a change counts longer than a ball stays?", he: "הקוד שלכם ספר פחות הגעות מכדורים: האם ההמתנה עד ששינוי נחשב ארוכה יותר מהזמן שכדור נשאר?"}
+      no-stow: {en: "The arrivals were counted, but the arm didn't go up after a ball arrived.", he: "ההגעות נספרו, אבל הזרוע לא עלתה אחרי שכדור הגיע."}
+  - id: "2.2.3-toggle"
+    task: 3
+    kind: stepped
+    scenario: toggle
+    title: {en: "The flywheel toggle stays in step", he: "ה־toggle של גלגל התנופה נשאר מתואם"}
+    unit: wrong states
+    comparator: "<="
+    limit: 0
+    hidden: true
+    graph: {keys: [World/Shooter/VelocityRps]}
+    whereToLook:
+      en: "`World/Shooter/VelocityRps` after each left-stick click: on, off, on, then a shot (which takes the flywheel over and stops it), then on and off again. The shaded part is the first step where it went the other way."
+      he: "`World/Shooter/VelocityRps` אחרי כל לחיצה על הסטיק השמאלי: פועל, כבוי, פועל, ואז ירי (שלוקח את גלגל התנופה ועוצר אותו), ואז שוב פועל וכבוי. החלק הצבוע הוא השלב הראשון שבו זה הלך לכיוון השני."
+    hints:
+      - en: "After the shot, who knows best whether the flywheel's command is running: your flag, or the scheduler?"
+        he: "אחרי הירי, מי יודע הכי טוב אם הפקודה של גלגל התנופה רצה: הדגל שלכם, או ה־scheduler?"
+      - en: "A button can start a command if it isn't running and cancel it if it is, asking the scheduler each time instead of keeping its own copy of the answer."
+        he: "כפתור יכול להפעיל פקודה אם היא לא רצה ולבטל אותה אם היא רצה, ולשאול את ה־scheduler כל פעם במקום לשמור עותק משלו של התשובה."
+      - en: "Read the chapter page's section on toggles."
+        he: "קראו בעמוד הפרק את החלק על toggles."
+        link: "chapters/ch2_2.md#toggles"
+    patterns:
+      not-bound: {en: "The flywheel never spun: is the driver's left stick click bound?", he: "גלגל התנופה אף פעם לא הסתובב: האם הלחיצה על הסטיק השמאלי של הנהג מחוברת?"}
+      out-of-step: {en: "A left-stick click left the flywheel in the other state than expected: the toggle's idea of on/off isn't the flywheel's.", he: "לחיצה על הסטיק השמאלי השאירה את גלגל התנופה במצב ההפוך מהצפוי: מה שה־toggle חושב על פועל/כבוי הוא לא מה שקורה בגלגל התנופה."}
+proof:
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show the raw sensor (`Indexer/HasPiece`), your trigger and the arrival count against the true ball state on the noisy run? 2. Does the text say why a value and a change are different things, and what the debounce does to each edge (the cause, not just 'it works')? 3. Is anything left unexplained, for example the delay between the ball arriving and the rumble?"
+    he: "1. האם הגרף מראה את החיישן הגולמי (`Indexer/HasPiece`), את הטריגר שלכם ואת ספירת ההגעות מול המצב האמיתי של הכדור בריצה הרועשת? 2. האם הטקסט אומר למה ערך ושינוי הם דברים שונים, ומה ה־debounce עושה לכל קצה (הסיבה, לא רק 'זה עובד')? 3. האם נשאר משהו לא מוסבר, למשל ההשהיה בין הגעת הכדור לרטט?"
+summary:
+  en: "You proved the robot reacts once to each ball, even when the sensor lies for a moment, and that the flywheel toggle always does what the driver expects, even after something else took the flywheel."
+  he: "הוכחתם שהרובוט מגיב פעם אחת לכל כדור, גם כשהחיישן משקר לרגע, ושה־toggle של גלגל התנופה תמיד עושה מה שהנהג מצפה, גם אחרי שמשהו אחר לקח את גלגל התנופה."
+reviewChecklist:
+  - {en: "Is each automatic action bound to a change (onTrue / onFalse), not polled every loop?", he: "האם כל פעולה אוטומטית מחוברת לשינוי (`onTrue` / `onFalse`), ולא נבדקת בכל לולאה?"}
+  - {en: "Does the debounce time have a name, a unit and a reason next to it?", he: "האם לזמן ה־debounce יש שם, יחידה וסיבה לידו?"}
+  - {en: "Can anything start by itself while the robot is disabled?", he: "האם משהו יכול להתחיל לבד כשהרובוט ב־disable?"}
+  - {en: "Is there any boolean field that copies what the scheduler already knows?", he: "האם יש משתנה בוליאני שמעתיק משהו שה־scheduler כבר יודע?"}
+calibration: {seeds: [1001, 1002, 1003]}

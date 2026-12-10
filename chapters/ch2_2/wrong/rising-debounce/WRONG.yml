@@ -1,0 +1,4 @@
+# Debounced on the rising edge only (the default): a one-loop false "empty" still drops the trigger
+# at once, and 0.1 s later it rises again: a second arrival.
+fails: ["2.2.3-noisy"]
+pattern: fires-again
