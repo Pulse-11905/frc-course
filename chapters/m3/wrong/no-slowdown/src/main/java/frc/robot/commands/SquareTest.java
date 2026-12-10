@@ -1,16 +1,15 @@
 package frc.robot.commands;
 
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Transform2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
 import frc.robot.subsystems.drive.Drive;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Transform2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
 
 /**
  * Milestone M3: the square test. One command that drives the robot around a {@value #SIDE_M} m
@@ -55,7 +54,7 @@ public final class SquareTest {
   /** The whole test: the four sides, then stop. Add it to the auto chooser as {@link #NAME}. */
   public static Command m3(Drive drive) {
     // Where the test starts: the square's first corner, and the heading to hold
-    Pose2d[] start = {Pose2d.kZero};
+    Pose2d[] start = {Pose2d.ZERO};
     return Commands.sequence(
             done(false),
             Commands.runOnce(() -> start[0] = drive.getPose()),
@@ -77,7 +76,7 @@ public final class SquareTest {
    * its left, in the frame the robot had when the test started.
    */
   private static Translation2d corner(Pose2d start, double forwardM, double leftM) {
-    return start.transformBy(new Transform2d(forwardM, leftM, Rotation2d.kZero)).getTranslation();
+    return start.transformBy(new Transform2d(forwardM, leftM, Rotation2d.ZERO)).getTranslation();
   }
 
   /**
@@ -95,17 +94,17 @@ public final class SquareTest {
               double speed = Math.min(MAX_SPEED_MPS, lastSpeed[0] + MAX_ACCEL_MPS2 * LOOP_S);
               lastSpeed[0] = speed;
               Translation2d velocity =
-                  distance > 1e-6 ? toGo.times(speed / distance) : Translation2d.kZero;
+                  distance > 1e-6 ? toGo.times(speed / distance) : Translation2d.ZERO;
               double omega =
-                  MathUtil.clamp(
+                  Math.clamp(
                       HEADING_KP * heading.get().minus(pose.getRotation()).getRadians(),
                       -MAX_TURN_RAD_PER_S,
                       MAX_TURN_RAD_PER_S);
               Logger.recordOutput("SquareTest/Target", new Pose2d(target.get(), heading.get()));
               Logger.recordOutput("SquareTest/DistanceLeftMeters", distance);
               drive.runVelocity(
-                  ChassisSpeeds.fromFieldRelativeSpeeds(
-                      velocity.getX(), velocity.getY(), omega, pose.getRotation()));
+                  new ChassisVelocities(velocity.getX(), velocity.getY(), omega)
+                      .toRobotRelative(pose.getRotation()));
             },
             drive)
         .beforeStarting(() -> lastSpeed[0] = 0.0)

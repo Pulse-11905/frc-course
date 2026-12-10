@@ -3,6 +3,7 @@ package frccourse.scenarios.m3;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.networktables.NetworkTableInstance;
+import frccourse.grader.api.AutoChooser;
 import frccourse.grader.api.Chapter;
 import frccourse.grader.api.ChapterScenarios;
 import frccourse.grader.api.DriveMetrics;
@@ -74,7 +75,7 @@ public final class Scenarios implements ChapterScenarios {
                         "auto chooser: " + AUTO,
                         w ->
                             NetworkTableInstance.getDefault()
-                                .getEntry("/SmartDashboard/Auto Choices/selected")
+                                .getEntry(AutoChooser.SELECT)
                                 .setString(AUTO));
                     ds.waitS(0.5).enableAutonomous().mark("go");
                     ds.waitUntil("drove the square", w -> w.mapleDrive().distanceM() >= 4 * SIDE_M - 0.3, 30);
