@@ -140,10 +140,14 @@ DEFAULT_JAVA = 17
 
 def java_version(*build_files: Path) -> int:
     """The JDK the ref's builds ask for (2026 stack: 17; the 2027 port: 25): the highest version any
-    of these build scripts declares, else 17."""
+    of these files declares (a ``.java-version`` file or a build script), else 17."""
     found = []
     for f in build_files:
-        if f.is_file():
+        if f.is_file() and f.name == ".java-version":
+            v = f.read_text(encoding="utf-8").strip()
+            if v.isdigit():
+                found.append(int(v))
+        elif f.is_file():
             for m in JAVA_DECL.finditer(f.read_text(encoding="utf-8", errors="replace")):
                 found.append(int(next(g for g in m.groups() if g)))
     return max(found, default=DEFAULT_JAVA)
@@ -174,7 +178,7 @@ def cmd_plan(args) -> int:
     sha = _git(course_root, "rev-parse", "HEAD")
     tsha = _git(Path(args.template), "rev-parse", "HEAD") if args.template else ""
     if str(args.java or "auto").strip() in ("", "auto"):
-        java = java_version(course_root / "build.gradle",
+        java = java_version(course_root / ".java-version", course_root / "build.gradle",
                             *([Path(args.template) / "build.gradle"] if args.template else []))
     else:
         java = int(args.java)

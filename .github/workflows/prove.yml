@@ -99,9 +99,11 @@ jobs:
           path: template
           fetch-depth: 0
           persist-credentials: false
+      - name: Toolchain versions (Python of the tooling)
+        run: cp .ci/.python-version .python-version
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
       - run: python -m pip install --quiet "PyYAML>=6,<7"
       - name: Plan
         id: plan
@@ -145,14 +147,18 @@ jobs:
           ref: ${{ needs.plan.outputs.template_sha }}
           path: template
           persist-credentials: false
+      - name: Toolchain versions (Python of the tooling; the JDK the ref under test builds with)
+        env:
+          JAVA: ${{ needs.plan.outputs.java }}
+        run: cp .ci/.python-version .python-version && echo "$JAVA" > .java-version
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
       - run: python -m pip install --quiet "PyYAML>=6,<7"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: ${{ needs.plan.outputs.java }}
+          java-version-file: .java-version
       - name: Set up Gradle (caches ~/.gradle, wrapper, WPILib and vendor deps)
         uses: gradle/actions/setup-gradle@v4
       - name: Prove
@@ -206,14 +212,18 @@ jobs:
           ref: ${{ needs.plan.outputs.template_sha }}
           path: template
           persist-credentials: false
+      - name: Toolchain versions (Python of the tooling; the JDK the ref under test builds with)
+        env:
+          JAVA: ${{ needs.plan.outputs.java }}
+        run: cp .ci/.python-version .python-version && echo "$JAVA" > .java-version
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
       - run: python -m pip install --quiet "PyYAML>=6,<7"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: ${{ needs.plan.outputs.java }}
+          java-version-file: .java-version
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: true    # the prove jobs save the cache; dozens of shards needn't
@@ -232,6 +242,14 @@ jobs:
         with:
           name: res-shard-${{ matrix.key }}
           path: out
+          retention-days: 3
+      - name: Upload each run's results, graphs and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: work-shard-${{ matrix.key }}
+          path: ${{ runner.temp }}/shard/run*
+          if-no-files-found: ignore
           retention-days: 3
 
   report:
@@ -252,9 +270,11 @@ jobs:
           ref: ${{ needs.plan.outputs.sha }}
           path: course
           persist-credentials: false
+      - name: Toolchain versions (Python of the tooling)
+        run: cp .ci/.python-version .python-version
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
       - run: python -m pip install --quiet "PyYAML>=6,<7"
       - name: Download every job's result
         uses: actions/download-artifact@v4
