@@ -1,0 +1,4 @@
+# The selector is read once, when RobotContainer builds the command at boot (high), not when the
+# trigger is pulled.
+fails: ["2.1.4-select"]
+pattern: boot-choice

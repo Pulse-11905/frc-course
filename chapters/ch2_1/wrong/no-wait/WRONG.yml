@@ -1,0 +1,4 @@
+# The feed starts with the spin-up and the elevator move, without waiting for either: the ball
+# leaves a slow flywheel from the bottom.
+fails: ["2.1.3-shot", "2.1.4-select"]
+pattern: fed-early
