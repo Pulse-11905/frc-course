@@ -14,7 +14,6 @@ import frccourse.grader.api.RunContext.TimeSeries;
 import frccourse.grader.api.ScenarioSpec;
 import frccourse.grader.api.Variation;
 import frccourse.grader.log.WpilogData;
-import frccourse.scenarios.ch2_1.Phase2;
 import frccourse.scenarios.ch4_1.PoseChecks;
 import frccourse.world.Fault;
 import frccourse.world.WorldEvent;
@@ -94,10 +93,10 @@ public final class Scenarios implements ChapterScenarios {
               ds.world("choose " + AUTO, w -> choose(AUTO));
               if (kind != null) ds.fault(new Fault.VisionBadFrames(kind, null, 0.2));
               // Before the match, as the pre-match routine would: arm down, the elevator homed
-              // (operator X), stowed (Phase2.startSafe): the superstructure refuses to move an
+              // (operator X), stowed (3.2's hardened startSafe): the superstructure refuses to move an
               // elevator that isn't homed, and the interlock refuses homing under a raised arm
               ds.waitS(0.5);
-              Phase2.startSafe(ds);
+              frccourse.scenarios.ch3_2.Scenarios.startSafe(ds);
               ds.disable().waitS(1.0).enableAutonomous().mark("auto").waitS(AUTO_S).mark("end").disable().waitS(0.3);
             });
   }

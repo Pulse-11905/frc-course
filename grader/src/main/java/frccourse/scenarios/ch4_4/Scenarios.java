@@ -17,7 +17,6 @@ import frccourse.grader.api.RunContext.TimeSeries;
 import frccourse.grader.api.ScenarioSpec;
 import frccourse.grader.api.Variation;
 import frccourse.grader.log.WpilogData;
-import frccourse.scenarios.ch2_1.Phase2;
 import frccourse.scenarios.ch4_1.PoseChecks;
 import frccourse.world.WorldEvent;
 import java.util.ArrayList;
@@ -30,7 +29,7 @@ import java.util.Set;
  * Chapter 4.4 (Autonomous): PathPlanner autos, named commands, a safe default with an alert, the
  * alliance flip. Real time, vision on, the robot placed off its intended start pose ({@code
  * startPoseNoise}, from this chapter on), the pickup zone real ({@code inPickupZone(null)}). Every
- * run first homes the elevator in teleop ({@link Phase2#startSafe}: arm down, home, stow), then
+ * run first homes the elevator in teleop ({@link frccourse.scenarios.ch3_2.Scenarios#startSafe}: arm down, home, stow), then
  * disables: the pre-match routine.
  *
  * <ul>
@@ -107,7 +106,7 @@ public final class Scenarios implements ChapterScenarios {
     // first: the interlock refuses homing under a raised arm), then stowed. The autos' intake and
     // shots move it through the student's superstructure, which refuses an un-homed elevator.
     ds.waitS(0.5);
-    Phase2.startSafe(ds);
+    frccourse.scenarios.ch3_2.Scenarios.startSafe(ds);
     ds.disable().waitS(0.5);
     // disabled with nothing chosen, as the robot sits on the field before the match
     ds.waitS(1.0).world("read the alerts", w -> alertsWithNothing = alerts());

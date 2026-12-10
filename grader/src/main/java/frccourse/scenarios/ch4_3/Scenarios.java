@@ -10,7 +10,6 @@ import frccourse.grader.api.Graph;
 import frccourse.grader.api.Measurement;
 import frccourse.grader.api.RunContext;
 import frccourse.grader.api.Xbox;
-import frccourse.scenarios.ch2_1.Phase2;
 import frccourse.scenarios.ch4_1.PoseChecks;
 import frccourse.world.RobotSpec;
 import frccourse.world.WorldEvent;
@@ -48,7 +47,7 @@ import java.util.regex.Pattern;
  * Hidden variations: the five distances and bearings, which way and how far the robot is turned.
  *
  * <p>The shots are Phase 2's: the student's intake (driver left trigger) and {@code Scoring} shot
- * through the superstructure, so every run starts as Phase 2's do ({@link Phase2#startSafe}: arm
+ * through the superstructure, so every run starts as Phase 2's do ({@link frccourse.scenarios.ch3_2.Scenarios#startSafe}: arm
  * down, home the elevator, stow): an elevator that isn't homed refuses to move and the shot would
  * leave from the bottom, and the interlock refuses homing while the arm is up.
  */
@@ -121,7 +120,7 @@ public final class Scenarios implements ChapterScenarios {
               .script(
                   ds -> {
                     PoseChecks.blue(ds);
-                    Phase2.startSafe(ds);
+                    frccourse.scenarios.ch3_2.Scenarios.startSafe(ds);
                     ds.waitS(0.5);
                     for (int i = 0; i < SHOTS; i++) {
                       final int n = i;
@@ -172,7 +171,7 @@ public final class Scenarios implements ChapterScenarios {
               .script(
                   ds -> {
                     PoseChecks.blue(ds);
-                    Phase2.startSafe(ds);
+                    frccourse.scenarios.ch3_2.Scenarios.startSafe(ds);
                     sweep(ds.mark("sweep"))
                         .waitUntil(SWEEP_SHOTS + " shots", w -> w.pieces().shots() >= SWEEP_SHOTS, 120)
                         .waitS(0.5)
@@ -197,7 +196,7 @@ public final class Scenarios implements ChapterScenarios {
               .script(
                   ds -> {
                     PoseChecks.blue(ds);
-                    Phase2.startSafe(ds);
+                    frccourse.scenarios.ch3_2.Scenarios.startSafe(ds);
                     for (int i = 0; i < SWEEP_DISTANCES; i++) {
                       final double x = SWEEP_FIRST_M + i * SWEEP_STEP_M;
                       if (i > 0) {

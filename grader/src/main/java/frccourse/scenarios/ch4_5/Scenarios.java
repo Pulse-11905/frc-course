@@ -11,7 +11,6 @@ import frccourse.grader.api.RunContext.TimeSeries;
 import frccourse.grader.api.ScenarioSpec;
 import frccourse.grader.api.Variation;
 import frccourse.grader.api.Xbox;
-import frccourse.scenarios.ch2_1.Phase2;
 import frccourse.world.Fault;
 import frccourse.world.World;
 import frccourse.world.WorldEvent;
@@ -21,7 +20,7 @@ import java.util.List;
  * Chapter 4.5 (Auto-align): drive-to-pose and a readiness-gated shot. Real time, vision on, the
  * robot starts with one ball, the pickup zone follows the true pose ({@code inPickupZone(null)}:
  * the robot drives). Driver POV right (held) = align and shoot; the operator's X homes the elevator at
- * enable (as a real robot would before a match; {@link Phase2#startSafe}: arm down, home, stow).
+ * enable (as a real robot would before a match; {@link frccourse.scenarios.ch3_2.Scenarios#startSafe}: arm down, home, stow).
  *
  * <p>Every number is measured against the world's truth of the same run: the true pose at the
  * moment the ball leaves (or when POV right is released, if it never leaves), the time from the "press"
@@ -106,7 +105,7 @@ public final class Scenarios implements ChapterScenarios {
     world(s, startPose(r, bearing, heading))
         .script(
             ds -> {
-              Phase2.startSafe(ds);
+              frccourse.scenarios.ch3_2.Scenarios.startSafe(ds);
               ds.mark("press").pov(Xbox.DRIVER, Xbox.POV_RIGHT);
               ds.waitUntil("the shot", w -> w.pieces().shots() > 0, 8.0)
                   .waitS(0.3)
@@ -124,7 +123,7 @@ public final class Scenarios implements ChapterScenarios {
     world(s, startPose(r, bearing, heading))
         .script(
             ds -> {
-              Phase2.startSafe(ds);
+              frccourse.scenarios.ch3_2.Scenarios.startSafe(ds);
               ds.mark("press").pov(Xbox.DRIVER, Xbox.POV_RIGHT);
               ds.waitUntil("near the pose", Scenarios::nearThePose, 6.0)
                   .fault(new Fault.CameraDead("front"))
