@@ -2,7 +2,11 @@
  * Chapter 5.2 (Find the bug): three short excerpts of real robot code from FRC 6328 Mechanical
  * Advantage, each pinned to the public commit where it had a bug that the team later fixed. The
  * code is kept as written; only what doesn't matter for the bug was cut (other fields, logging,
- * hardware), and the team's inputs were turned into parameters so it runs on a laptop.
+ * hardware), and the team's inputs were turned into parameters so it runs on a laptop. The course
+ * runs on WPILib 2027, so the excerpts use its names ({@code org.wpilib.*}, and in RobotState
+ * {@code b.minus(a).log()} / {@code pose.plus(twist.exp())} for 2026's {@code a.log(b)} / {@code
+ * pose.exp(twist)}, and in TurnLimit {@code MathUtil.lerp(a, b, Math.clamp(t, 0.0, 1.0))} for
+ * 2026's clamping {@code MathUtil.interpolate(a, b, t)}); the logic, and the bug, are the team's.
  *
  * <ul>
  *   <li>{@link frc.robot.bugs.HopperDepth}: <a

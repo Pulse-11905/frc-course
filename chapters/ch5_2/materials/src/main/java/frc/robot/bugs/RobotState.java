@@ -4,9 +4,9 @@
 
 package frc.robot.bugs;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Twist2d;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Twist2d;
 
 /**
  * Where the robot thinks it is. Two poses: {@code odometryPose} from the wheels and the gyro only,
@@ -51,8 +51,8 @@ public class RobotState {
     Rotation2d angle = gyroAngle.plus(gyroOffset);
     odometryPose = new Pose2d(odometryPose.getTranslation(), angle);
     // Calculate diff from last odometry pose and add onto pose estimate
-    Twist2d finalTwist = lastOdometryPose.log(odometryPose);
-    estimatedPose = estimatedPose.exp(finalTwist);
+    Twist2d finalTwist = odometryPose.minus(lastOdometryPose).log();
+    estimatedPose = estimatedPose.plus(finalTwist.exp());
   }
 
   /** A vision measurement (simplified): the estimate moves to where the cameras say. */

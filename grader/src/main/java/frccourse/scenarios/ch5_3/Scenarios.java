@@ -3,6 +3,7 @@ package frccourse.scenarios.ch5_3;
 import org.wpilib.networktables.NetworkTableInstance;
 import org.wpilib.networktables.StringPublisher;
 import org.wpilib.simulation.RoboRioSim;
+import frccourse.grader.api.AutoChooser;
 import frccourse.grader.api.Chapter;
 import frccourse.grader.api.ChapterScenarios;
 import frccourse.grader.api.DsScript;
@@ -53,8 +54,8 @@ import java.util.Set;
  * checklist.
  */
 public final class Scenarios implements ChapterScenarios {
-  static final String CHOOSER = "/SmartDashboard/Auto Choices/selected";
-  static final String OPTIONS = "/SmartDashboard/Auto Choices/options";
+  static final String CHOOSER = AutoChooser.SELECT;
+  static final String OPTIONS = AutoChooser.OPTIONS;
   /** Selected only if the chooser offers nothing but "Do nothing" (then it stays "no auto"). */
   static final String GOOD_AUTO = "any auto";
   static final String NO_AUTO = "Do nothing";

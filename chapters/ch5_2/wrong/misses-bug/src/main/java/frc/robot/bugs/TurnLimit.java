@@ -4,9 +4,9 @@
 
 package frc.robot.bugs;
 
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.math.util.Units;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.util.MathUtil;
+import org.wpilib.math.util.Units;
 
 /**
  * The drive command's speed limits while the arm is out. 6328's 2023 robot had a long arm: the
@@ -36,31 +36,33 @@ public final class TurnLimit {
    * @param armExtensionPercent how far the arm is out, 0 to 1
    * @param maxAngularSpeedRadPerSec the drive's top turning speed
    */
-  public static ChassisSpeeds limit(
-      ChassisSpeeds speeds,
-      ChassisSpeeds lastSpeeds,
+  public static ChassisVelocities limit(
+      ChassisVelocities speeds,
+      ChassisVelocities lastSpeeds,
       double armExtensionPercent,
       double maxAngularSpeedRadPerSec) {
     // Apply acceleration and velocity limits based on arm extension
     double maxLinearAcceleration =
-        MathUtil.interpolate(
+        MathUtil.lerp(
             minExtensionMaxLinearAcceleration,
             fullExtensionMaxLinearAcceleration,
-            armExtensionPercent);
+            Math.clamp(armExtensionPercent, 0.0, 1.0));
     double maxAngularVelocity =
-        MathUtil.interpolate(
-            maxAngularSpeedRadPerSec, fullExtensionMaxAngularVelocity, armExtensionPercent);
+        MathUtil.lerp(
+            maxAngularSpeedRadPerSec,
+            fullExtensionMaxAngularVelocity,
+            Math.clamp(armExtensionPercent, 0.0, 1.0));
     speeds =
-        new ChassisSpeeds(
-            MathUtil.clamp(
-                speeds.vxMetersPerSecond,
-                lastSpeeds.vxMetersPerSecond - maxLinearAcceleration * loopPeriodSecs,
-                lastSpeeds.vxMetersPerSecond + maxLinearAcceleration * loopPeriodSecs),
-            MathUtil.clamp(
-                speeds.vyMetersPerSecond,
-                lastSpeeds.vyMetersPerSecond - maxLinearAcceleration * loopPeriodSecs,
-                lastSpeeds.vyMetersPerSecond + maxLinearAcceleration * loopPeriodSecs),
-            MathUtil.clamp(speeds.omegaRadiansPerSecond, -maxAngularVelocity, maxAngularVelocity));
+        new ChassisVelocities(
+            Math.clamp(
+                speeds.vx,
+                lastSpeeds.vx - maxLinearAcceleration * loopPeriodSecs,
+                lastSpeeds.vx + maxLinearAcceleration * loopPeriodSecs),
+            Math.clamp(
+                speeds.vy,
+                lastSpeeds.vy - maxLinearAcceleration * loopPeriodSecs,
+                lastSpeeds.vy + maxLinearAcceleration * loopPeriodSecs),
+            Math.clamp(speeds.omega, -maxAngularVelocity, maxAngularVelocity));
     return speeds;
   }
 }

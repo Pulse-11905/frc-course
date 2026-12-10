@@ -109,8 +109,8 @@ checks:
         he: "כשהזרוע בפנים לגמרי, כמה מהר מותר לרובוט להסתובב? וכשהיא בחוץ לגמרי?"
       - en: "Test the two ends of the range, where the answer is obvious, before the middle. Ask for more than the robot can do, so the limit is what you measure."
         he: "בדקו קודם את שני קצוות הטווח, שם התשובה ברורה, ורק אחר כך את האמצע. בקשו יותר ממה שהרובוט יכול, כדי שמה שתמדדו יהיה המגבלה."
-      - en: "Read the chapter page's section on tests that catch bugs, and WPILib's MathUtil.interpolate documentation."
-        he: "קראו בעמוד הפרק את החלק על בדיקות שתופסות באגים, ואת התיעוד של `MathUtil.interpolate` ב־WPILib."
+      - en: "Read the chapter page's section on tests that catch bugs, and WPILib's MathUtil.lerp documentation (what the clamp around its fraction does)."
+        he: "קראו בעמוד הפרק את החלק על בדיקות שתופסות באגים, ואת התיעוד של `MathUtil.lerp` ב־WPILib (מה עושה ה־clamp סביב השבר שלו)."
         link: "chapters/ch5_2.md#task-3"
     patterns: *testpatterns
   - id: "5.2.3-state"

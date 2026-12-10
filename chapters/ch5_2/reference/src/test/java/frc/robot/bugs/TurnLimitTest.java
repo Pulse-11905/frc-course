@@ -1,8 +1,8 @@
 package frc.robot.bugs;
 
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.math.util.Units;
 import org.junit.jupiter.api.Test;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.util.Units;
 
 /** Tests for {@link TurnLimit}: the turning limit against the arm's extension. */
 class TurnLimitTest {
@@ -11,9 +11,8 @@ class TurnLimitTest {
 
   /** The turning speed allowed when the driver asks for far more than the robot can do. */
   static double allowedTurn(double armExtension) {
-    ChassisSpeeds asked = new ChassisSpeeds(0, 0, 100.0);
-    return TurnLimit.limit(asked, new ChassisSpeeds(), armExtension, MAX_TURN)
-        .omegaRadiansPerSecond;
+    ChassisVelocities asked = new ChassisVelocities(0, 0, 100.0);
+    return TurnLimit.limit(asked, new ChassisVelocities(), armExtension, MAX_TURN).omega;
   }
 
   @Test
