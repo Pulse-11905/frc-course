@@ -14,6 +14,10 @@ milestone: false
 allowedFiles:
   - src/main/java/frc/robot/commands/Scoring.java
   - src/main/java/frc/robot/RobotContainer.java
+# The given ArmIOMotorIO implements ArmIO's setVoltage / setPid / setMotionMagic (1.5's names, which
+# 1.5.3-io-names checks from now on): a student whose 1.5 ArmIO named them otherwise fixes it there.
+ownFiles:
+  - src/main/java/frc/robot/subsystems/arm/ArmIO.java
 proofKeys: [Commands/Shoot, Commands/Intake, World/Elevator/HeightMeters, World/Shooter/VelocityRps, World/Indexer/VelocityRps, World/GamePiece/State]
 baselineGraphs: true
 tasks:

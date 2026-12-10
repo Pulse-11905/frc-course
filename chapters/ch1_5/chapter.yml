@@ -123,6 +123,29 @@ checks:
         he: "קראו בעמוד הפרק את החלק על כיוונון בזמן ריצה."
         link: "chapters/ch1_5.md#tuning"
     patterns: {}
+  # Source only. Chapter 2.1 gives ArmIOMotorIO, which implements (@Override) these three by name;
+  # a student whose names differ would only find out there, as a compile error in a given file.
+  - id: "1.5.3-io-names"
+    task: 3
+    kind: contract
+    title: {en: "Your ArmIO uses the course's method names", he: "ה־ArmIO שלכם משתמש בשמות המתודות של הקורס"}
+    unit: methods
+    comparator: "<="
+    limit: 0
+    hidden: true
+    whereToLook:
+      en: "`src/main/java/frc/robot/subsystems/arm/ArmIO.java`: `void setVoltage(double volts)`, `void setPid(double kP, double kD)` and `void setMotionMagic(double cruiseRotPerSec, double accelRotPerSec2)`, by these names, each taking only `double`s."
+      he: "`src/main/java/frc/robot/subsystems/arm/ArmIO.java`: ‏`void setVoltage(double volts)`, ‏`void setPid(double kP, double kD)` ו־`void setMotionMagic(double cruiseRotPerSec, double accelRotPerSec2)`, בשמות האלה בדיוק, וכל אחת מקבלת רק `double`."
+    hints:
+      - en: "In chapter 2.1 the course gives the arm a second IO, written against your interface. How does it know what your methods are called?"
+        he: "בפרק 2.1 הקורס נותן לזרוע IO שני, שנכתב מול הממשק שלכם. איך הוא יודע איך קוראים למתודות שלכם?"
+      - en: "Use the exact names and parameters the chapter page gives for the voltage path and for the two tuning calls. Another name works today, and breaks the given code in the next phase."
+        he: "השתמשו בשמות ובפרמטרים המדויקים שעמוד הפרק נותן למסלול המתח ולשתי קריאות הכיוונון. שם אחר עובד היום, ושובר את הקוד הנתון בשלב הבא."
+      - en: "Read the chapter page's section on the SysId hookup, and the one on live tuning."
+        he: "קראו בעמוד הפרק את החלק על חיבור ה־SysId, ואת החלק על כיוונון בזמן ריצה."
+        link: "chapters/ch1_5.md#sysid-hookup"
+    patterns:
+      io-names: {en: "Your ArmIO doesn't declare setVoltage(double), setPid(double, double) and setMotionMagic(double, double) by these names (the console says which): chapter 2.1's given arm IO implements exactly these. See the page's \"The SysId hookup\" and \"Live tuning\".", he: "ה־ArmIO שלכם לא מצהיר על `setVoltage(double)`, ‏`setPid(double, double)` ו־`setMotionMagic(double, double)` בשמות האלה (הקונסול אומר איזו חסרה): ה־IO של הזרוע שפרק 2.1 נותן מממש בדיוק אותן. ראו בעמוד את \"חיבור ה־SysId\" ואת \"כיוונון בזמן ריצה\"."}
 proof:
   task: 2
   needsGraph: true
