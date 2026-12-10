@@ -1,0 +1,3 @@
+# The cycle always takes the high shot: the operator selected the low one.
+fails: ["M2.1-cycle"]
+pattern: wrong-goal

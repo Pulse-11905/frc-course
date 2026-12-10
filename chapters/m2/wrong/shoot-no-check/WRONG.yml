@@ -1,0 +1,4 @@
+# The cycle's hold and shot don't ask the tracker: after a drop they spin up and move to the shot
+# for a ball that isn't there.
+fails: ["M2.1-drop"]
+pattern: acts-without-ball

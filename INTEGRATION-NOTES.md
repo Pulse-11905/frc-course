@@ -77,3 +77,48 @@ All three branches still contain `f613b19` (the stand-ins) and were built on the
   what a crashed or timed-out run looks like. It didn't happen again.)
 - M1 and 1.7 on `8b71c02`: PROVED (https://github.com/Pulse-11905/frc-course/actions/runs/48552950750).
   The later commits don't touch anything that assembles into them.
+
+## 2.4, 2.5 and M2 on main (branch `integrate/phase2b`)
+
+Their own files came from `chapter/ch2_4` (235ec52, plus the calibration of 15e3ef4),
+`chapter/ch2_5` (c62066b) and `chapter/m2` (580e9b2), without `f613b19`. What changed under them:
+
+- **2.4 materials `MechanismBindings`** is 2.1's file plus 2.4's guards: operator-Back SysId,
+  the driver-Back javadoc and the free-arm auto-stow gate are back. The superstructure's routes
+  require the arm (and the elevator), so the gate didn't need widening; the auto-stow also asks the
+  interlock, as in 2.4. Operator Back (SysId) stays unguarded; the javadoc and the 2.4 page say to
+  run it with the carriage up.
+- **Every `RobotContainer`** of 2.4, 2.5 and M2 (references and wrongs) has M1's `SelfTest`
+  import and driver-Back binding. The flywheel toggle was already on the driver's left stick click
+  everywhere; M2's cycle is on the operator's left stick click. The reference chain needed nothing
+  else: 2.5 = 2.4 + `Burst` / `shooter.ready()`, M2 = 2.5 + `Scoring.cycle` / `HOLD_S` + the
+  operator binding.
+- **Phase2.java** is main's. 2.4's own `startSafe` edit is superseded by main's state-based one.
+  M2's `startHomed` is gone: its scenario calls `Phase2.startSafe`.
+- **World**: 2.5's `WheelPhysics.loseEnergyFromAnyThread` and its `PhysicsTest` case (additive).
+- **2.4 page (EN/HE)**: a table of the buttons 2.4 moves (driver X / B / left bumper from 1.2's
+  test angles to the superstructure, right stick click = SHOOT_HIGH), the gated auto-stow, and a
+  homing note: a superstructure request while the elevator homes interrupts the homing and leaves
+  it un-homed (the interlock then refuses arm-up moves). The random hidden scenario can do this
+  (operator X, then a request 0.3-2.0 s later); it only checks collisions, so it doesn't fail a
+  correct solution, it just tests fewer arm moves after it.
+
+Proof: 2.4, 2.5, M2 PROVED and calibrated on 110fc99
+(https://github.com/Pulse-11905/frc-course/actions/runs/48570039646), limits unchanged, M1's
+regression line passing in all 20 graded states; 2.3 and M1 re-proved
+(https://github.com/Pulse-11905/frc-course/actions/runs/48570107073).
+
+### 2.5's variance gate
+
+`--variance 50` on 3d810bf (https://github.com/Pulse-11905/frc-course/actions/runs/48573867313)
+failed on two real-time effects that predate the integration (2.5 had no variance run before):
+2/50 reference runs read their own ball's dip as `2.5.3-gate` 6.17 % (unsure; the ball left at
+3201 rpm, but event time and truth samples can be a few ms apart), and `burst-as-given` scored 3/3
+in 1/50 runs (its 4-6 % slow balls sometimes score with the world's 1 % shot spread). 14ad6a6:
+the gate takes the highest truth in the 25 ms before each shot, and the burst scenario sets
+`shotNoise(0)`. Re-proved and calibrated (https://github.com/Pulse-11905/frc-course/actions/runs/48597922581,
+limits unchanged) and the variance gate PASSED
+(https://github.com/Pulse-11905/frc-course/actions/runs/48598032883): reference 45/45 flat
+(recovery 0.035 s, gate 0 %, 3/3), burst-as-given gate 5.89-6.07 %, burst 1-2. One reference and
+one burst-as-given shard (5 runs each) didn't build: GradleRIO couldn't resolve gson from Maven on
+the runner, an infrastructure hiccup, which is why that run's calibration line says FAILED.

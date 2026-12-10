@@ -1,0 +1,235 @@
+{
+  "chapter": "M2",
+  "checks": {
+    "M2.1-cycle": {
+      "kind": "stepped",
+      "comparator": ">=",
+      "currentLimit": 1,
+      "proposedLimit": 0.9,
+      "reference": {
+        "n": 6,
+        "min": 1,
+        "max": 1,
+        "mean": 1.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "fixed-shot": {
+          "n": 3,
+          "min": 0,
+          "max": 0,
+          "mean": 0.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "M2.1-cancel": {
+      "kind": "stepped",
+      "comparator": "<=",
+      "currentLimit": 0.1,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "no-cancel": {
+          "n": 3,
+          "min": 1.36,
+          "max": 1.66,
+          "mean": 1.5,
+          "std": 0.12328828005937946,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "M2.1-drop": {
+      "kind": "stepped",
+      "comparator": "<=",
+      "currentLimit": 0.1,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "shoot-no-check": {
+          "n": 3,
+          "min": 0.36,
+          "max": 0.39,
+          "mean": 0.38000000000000006,
+          "std": 0.014142135623730963,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "M2.1-jam": {
+      "kind": "stepped",
+      "comparator": "<=",
+      "currentLimit": 0.1,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "no-feed-timeout": {
+          "n": 3,
+          "min": 4.8,
+          "max": 4.82,
+          "mean": 4.8133333333333335,
+          "std": 0.009428090415820852,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "wrong": {
+    "fixed-shot": {
+      "fails": [
+        "M2.1-cycle"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "no-cancel": {
+      "fails": [
+        "M2.1-cancel"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "no-feed-timeout": {
+      "fails": [
+        "M2.1-jam"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "shoot-no-check": {
+      "fails": [
+        "M2.1-drop"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ok": true,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "graderVersion": "1.0.0",
+  "shardSecsMax": 181.1,
+  "shardSecsSum": 1038.9,
+  "runSecsMean": 57.6,
+  "wrongFails": {
+    "fixed-shot": [
+      "M2.1-cycle"
+    ],
+    "no-cancel": [
+      "M2.1-cancel"
+    ],
+    "no-feed-timeout": [
+      "M2.1-jam"
+    ],
+    "shoot-no-check": [
+      "M2.1-drop"
+    ]
+  },
+  "attempts": {
+    "M2.1-cycle": {
+      "reference": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "wrong": {
+        "fixed-shot": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "M2.1-cancel": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "no-cancel": [
+          1.36,
+          1.66,
+          1.48
+        ]
+      }
+    },
+    "M2.1-drop": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "shoot-no-check": [
+          0.39,
+          0.36,
+          0.39
+        ]
+      }
+    },
+    "M2.1-jam": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "no-feed-timeout": [
+          4.8,
+          4.82,
+          4.82
+        ]
+      }
+    }
+  }
+}

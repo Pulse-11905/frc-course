@@ -24,6 +24,9 @@ public final class WheelPhysics {
   private double loadNm;
   private final double[] amps;
   private final double[] volts;
+  /** Speed factors queued from other threads, applied at the start of the next step. */
+  private final java.util.concurrent.atomic.AtomicReference<Double> pendingFactor =
+      new java.util.concurrent.atomic.AtomicReference<>(1.0);
 
   public WheelPhysics(Params params) {
     this.p = params;
@@ -36,6 +39,10 @@ public final class WheelPhysics {
       return;
     }
     System.arraycopy(motorVolts, 0, volts, 0, p.motorCount);
+    double queued = pendingFactor.getAndSet(1.0);
+    if (queued != 1.0) {
+      vel *= queued;
+    }
     int n = Math.max(1, (int) Math.ceil(dt / MAX_SUBSTEP_S - 1e-9));
     double h = dt / n;
     for (int s = 0; s < n; s++) {
@@ -63,6 +70,15 @@ public final class WheelPhysics {
   /** Multiply the kinetic energy by {@code (1 - fraction)} at once (a ball took it). */
   public void loseEnergy(double fraction) {
     vel *= Math.sqrt(Math.max(0, 1 - fraction));
+  }
+
+  /**
+   * {@link #loseEnergy} from any thread (a scenario script in real time): applied by the physics
+   * thread at the start of its next step, so it can't be lost to a step that is running now.
+   */
+  public void loseEnergyFromAnyThread(double fraction) {
+    double k = Math.sqrt(Math.max(0, 1 - fraction));
+    pendingFactor.accumulateAndGet(k, (a, b) -> a * b);
   }
 
   public void setJammed(boolean jammed) {

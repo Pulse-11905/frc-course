@@ -1,0 +1,4 @@
+# Velocity control right, ready() right, but Burst never waits for it: the first ball goes while
+# the flywheel is still spinning up.
+fails: ["2.5.3-gate", "2.5.4-burst"]
+pattern: fed-below-speed
