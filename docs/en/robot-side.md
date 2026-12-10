@@ -65,7 +65,8 @@ runs from device to device, like a chain.
   green.
 - **The chain needs a 120 Ω terminator at each end.** The roboRIO has one built in, at its end.
   The far end needs one too: often the PDH (check its termination setting), or a separate
-  terminator.
+  terminator. **Author to confirm:** where the course robot's far-end termination is, and how the
+  PDH's is set.
 - **A break in the chain hides every device after it.** If a group of devices disappears at once,
   look at the connection just before the first one that's missing. Loose crimps and connectors
   pulled by a moving mechanism are the usual causes.
@@ -121,10 +122,12 @@ Station for the motor to move.
 ## Breakers and the PDH {#power}
 
 Power goes from the battery, through the **main breaker** (120 A; it's also the robot's on/off
-switch), to the **PDH** (REV's Power Distribution Hub). The PDH splits it into channels, each
+switch), to the **PDH** (REV's Power Distribution Hub). **Author to confirm** the course robot's
+power hardware (main breaker rating, PDH rather than another distribution board). The PDH splits it into channels, each
 protected by its own breaker or fuse.
 
-- **Each motor controller has its own channel and breaker:** 40 A for each Kraken.
+- **Each motor controller has its own channel and breaker:** 40 A for each Kraken. **Author to
+  confirm** against the course robot's wiring.
 - **Small devices** (CANcoders, the Pigeon 2, the CANrange, the CANdle, the radio and the camera
   coprocessor) are powered from smaller breakers or fuses, as your robot's wiring diagram shows.
 - **Breakers reset themselves** after they cool down. A breaker that keeps tripping is telling
@@ -155,7 +158,9 @@ branch or with local changes won't count.
 
 ### 2. Deploy and run {#run-deploy}
 
-1. Plug a USB stick into the roboRIO. AdvantageKit writes the log there.
+1. Plug a USB stick into the roboRIO. AdvantageKit writes the log there. **Author to confirm**
+   where the course robot's code writes its logs (the template's `Robot` sets the REAL-mode log
+   folder).
 2. Connect to the robot and deploy: `Ctrl+Shift+P` → **WPILib: Deploy Robot Code**.
 3. Set the robot up as the milestone's page describes (on blocks, on carpet, or on the course
    field), and go through the [safety checklist](#before-enable).
