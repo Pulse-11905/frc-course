@@ -73,6 +73,18 @@ def main() -> int:
             extra = [f"-Pbaseline={start_repo}"]
         for set_ in sets:
             res, secs = grade(repo, ch.id, set_, work / f"{st.replace(':', '-')}-{set_}", extra if set_ == "public" else None)
+            # a check the grader left unsure because the machine paused in every attempt measured
+            # nothing: grade that state again (twice at most) rather than call the chapter wrong
+            for again in range(2):
+                stalled = [c["id"] for c in res.get("checks") or []
+                           if c.get("status") == "unsure" and c.get("reason") == "host stalled"]
+                if not stalled:
+                    break
+                print(f"== {ch.id} {st} {set_}: {', '.join(stalled)} measured nothing (the machine paused in every "
+                      f"attempt); grading again")
+                res, more = grade(repo, ch.id, set_, work / f"{st.replace(':', '-')}-{set_}",
+                                  extra if set_ == "public" else None)
+                secs += more
             print(f"== {ch.id} {st} {set_}: {secs:.0f} s (grader {res.get('durationSec')} s)")
             if not (res.get("build") or {}).get("ok", True):
                 print("   BUILD FAILED:\n" + str(res["build"].get("message"))[:2000])
