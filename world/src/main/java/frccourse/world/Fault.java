@@ -8,7 +8,11 @@ public sealed interface Fault {
   /** Something blocks the arm at {@code atDeg} (a ball stuck under it, a cable): it stalls there. */
   record ArmJam(double atDeg) implements Fault {}
 
-  /** A motor controller drops off the bus: no torque, its readings freeze. */
+  /**
+   * A motor controller drops off the bus (chapter 1.6): no power, the world stops writing its
+   * rotor. Phoenix's simulator keeps its status OK; robot code sees it through the given {@code
+   * CanBus.status}, which asks {@link World#motorDisconnected(int)} (world/README.md "Faults").
+   */
   record MotorDisconnect(int canId) implements Fault {}
 
   /** A sensor stops measuring (CANcoder frozen, CANrange reads nothing). */

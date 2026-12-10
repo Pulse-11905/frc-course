@@ -112,6 +112,14 @@ public final class PhoenixTalonPort implements MotorPort {
     }
   }
 
+  /**
+   * Fault injection: the motor gets no power (its output is open) and the world stops writing its
+   * rotor. Phoenix's simulator can't take a device off its bus: the robot's status signals keep
+   * arriving with an OK status (a 0 Hz update frequency set through another handle doesn't stop
+   * them either, tried 2026-12). Robot code learns about it the way chapter 1.6 teaches, through
+   * the given {@code CanBus.status(canId, refreshStatus)}, which asks {@link
+   * frccourse.world.World#motorDisconnected(int)} in the simulator.
+   */
   @Override
   public void setDisconnected(boolean d) {
     disconnected = d;

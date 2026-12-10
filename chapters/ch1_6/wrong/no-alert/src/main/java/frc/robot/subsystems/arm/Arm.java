@@ -1,0 +1,109 @@
+package frc.robot.subsystems.arm;
+
+import edu.wpi.first.wpilibj.Alert;
+import edu.wpi.first.wpilibj.Alert.AlertType;
+import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.Commands;
+import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import frc.robot.util.LoggedTunableNumber;
+import org.littletonrobotics.junction.Logger;
+
+/**
+ * The intake arm. It decides where the arm goes; its {@link ArmIO} talks to the hardware (a TalonFX
+ * in SIM and on the robot, nothing in replay, where the inputs come from the log).
+ */
+public class Arm extends SubsystemBase {
+  /** "Arrived" for commands that wait for the arm. */
+  private static final double AT_GOAL_TOLERANCE_DEG = 1.5;
+
+  // Chapter 1.5: the closed-loop gain and the Motion Magic limits, live-tunable in tuning mode
+  // (Constants.tuningMode) under /Tuning/Arm/..., in the Talon's units. The defaults are the values
+  // tuned in the sim on the moves scenario.
+  /** Volts per arm rotation of error. */
+  private final LoggedTunableNumber kP = new LoggedTunableNumber("Arm/kP", 60.0);
+  /** Volts per arm rotation per second of error change. */
+  private final LoggedTunableNumber kD = new LoggedTunableNumber("Arm/kD", 2.0);
+  /** Motion Magic cruise velocity, arm rotations per second (0.5 = 180°/s). */
+  private final LoggedTunableNumber cruise = new LoggedTunableNumber("Arm/CruiseRotPerSec", 0.5);
+  /** Motion Magic acceleration, arm rotations per second squared. */
+  private final LoggedTunableNumber accel = new LoggedTunableNumber("Arm/AccelRotPerSec2", 1.5);
+
+  // Chapter 1.6: what the drive team sees on the dashboard when the arm's motor drops off the bus
+  private final Alert disconnectedAlert =
+      new Alert("Arm motor disconnected (CAN ID " + ArmConstants.MOTOR_ID + ")", AlertType.kError);
+
+  private final ArmIO io;
+  private final ArmIOInputsAutoLogged inputs = new ArmIOInputsAutoLogged();
+  private double goalDegrees = ArmConstants.BOOT_ANGLE_DEG;
+  /** False until a goal has been sent since the robot was last disabled. */
+  private boolean holding = false;
+
+  public Arm(ArmIO io) {
+    this.io = io;
+  }
+
+  @Override
+  public void periodic() {
+    io.updateInputs(inputs);
+    // Logged as inputs (Arm/PositionDegrees, ...): replay feeds them back from the log
+    Logger.processInputs("Arm", inputs);
+
+    // Chapter 1.6: while disabled, forget the old goal and aim at where the arm is now (the Talon
+    // keeps the last request through a disable). Enabled before anyone asked for a move (also the
+    // first enable after boot), hold where it is: never finish a move nobody wants any more, and
+    // never go limp
+    if (DriverStation.isDisabled() || !holding) {
+      goalDegrees = inputs.positionDegrees;
+      io.setGoal(goalDegrees);
+      holding = DriverStation.isEnabled();
+    }
+    Logger.recordOutput("Arm/GoalDegrees", goalDegrees);
+
+    // Push gains to the Talon only when one changed (always once, on the first loop): a config
+    // write is slow on a real CAN bus, so never every loop
+    LoggedTunableNumber.ifChanged(hashCode(), v -> io.setPid(v[0], v[1]), kP, kD);
+    LoggedTunableNumber.ifChanged(hashCode(), v -> io.setMotionMagic(v[0], v[1]), cruise, accel);
+  }
+
+  /** The arm's angle as the robot reads it, in degrees (positive = up). */
+  public double positionDegrees() {
+    return inputs.positionDegrees;
+  }
+
+  private boolean atGoal() {
+    return Math.abs(inputs.positionDegrees - goalDegrees) < AT_GOAL_TOLERANCE_DEG;
+  }
+
+  /**
+   * Move to an angle (degrees, positive = up) along a Motion Magic profile, and finish when it's
+   * there. The Talon keeps holding the angle afterwards.
+   */
+  public Command goTo(double angleDegrees) {
+    return runOnce(
+            () -> {
+              goalDegrees = angleDegrees;
+              io.setGoal(angleDegrees);
+            })
+        .andThen(Commands.waitUntil(this::atGoal))
+        .withName("Arm.goTo(" + angleDegrees + ")");
+  }
+
+  /** Swing down onto the bumper. */
+  public Command deploy() {
+    return goTo(ArmConstants.DEPLOYED_DEG).withName("Arm.deploy");
+  }
+
+  /** Swing up to stowed. */
+  public Command stow() {
+    return goTo(ArmConstants.STOWED_DEG).withName("Arm.stow");
+  }
+
+  /**
+   * Chapter 1.5: SysId drives the arm through this, the plain voltage (positive = up) with no
+   * closed loop and no feedforward on top, so the log shows how the arm itself answers a voltage.
+   */
+  public void runCharacterization(double volts) {
+    io.setVoltage(volts);
+  }
+}

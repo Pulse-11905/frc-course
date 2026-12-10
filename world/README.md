@@ -56,6 +56,7 @@ World w = World.builder()            // RobotSpec.course() by default
     .mode(World.Mode.REALTIME)       // or STEPPED (+ .startUs(fpgaNow))
     .seed(1001)                      // every random draw comes from this seed
     .randomBoot(true)                // 1.4+: arm and elevator boot at random positions
+    .asBuiltArm(true)                // 1.5+: the arm as built (robot-spec arm.asBuilt), not CAD
     .measurementDelayMs(5)           // CAN latency on arm/elevator rotor feedback
     .noisySensor(0.01, 0.02)         // 2.2 task 3+: CANrange noise (m) + false "empty" flickers
     .collisions(true)                // 2.4+: arm/elevator interlock enforced + logged
@@ -76,6 +77,8 @@ w.start();                           // real time; stepped: w.step(0.02)
 |---|---|---|
 | default boot (arm on its stowed stop at 112°, elevator on its bottom stop) | 1.1 | on |
 | `randomBoot` (its own seeded stream, mixed from the seed: nearby seeds boot far apart) | 1.4 | off |
+| `asBuiltArm` (robot-spec `arm.asBuilt`; see "The arm's truth" below) | 1.5 | off (the spec's CAD numbers) |
+| `armTruth(ArmTruth)` (any other arm: 1.7's stand-in reference robot) | 1.7 (its given log only) | off |
 | `measurementDelayMs` | any (realism) | 0 |
 | faults (`Fault.*`) | per chapter (1.1 `ArmJam`, 1.4 elevator jam, 1.6 `MotorDisconnect`, 2.3 `PieceDrop`/`PieceJam`, 5.3 `SensorDead`, `canIdRemap`) | none |
 | `gamePieces` | 2.1 | on (scenarios before Phase 2 turn it off) |
@@ -104,6 +107,20 @@ windings (coast neutral, no current); `0` = shorted (brake neutral, back-EMF bra
 | `WheelMechanism` "Indexer" | TalonFX 41, CANrange 42 | roller, friction | CANrange: 0.03 m with a ball, 0.45 m without |
 | `WheelMechanism` "Shooter" | TalonFX 51, 52 (opposed) | flywheel `flywheelMoiKgM2` | loses `shotEnergyLossFraction` of its energy per shot |
 | `Leds` | CANdle 61 | — | Phoenix's CANdle sim doesn't expose LED colours: the robot side reports them with `World.current().leds().report(r, g, b)` |
+
+### The arm's truth (1.5 on)
+
+`ArmTruth` (mass, centre of mass, Coulomb and viscous friction, gearbox efficiency) is what the
+world simulates; the robot never knows it exactly. `ArmTruth.nominal(spec)` is the spec's CAD
+numbers, the world's arm until 1.5: gains worked out from the spec in 1.2 match it.
+`ArmTruth.asBuilt(spec)` is robot-spec `arm.asBuilt` (the roller, its motor and the cable chain
+went on after CAD: 5.6 kg with its centre of mass at 0.27 m, 1.2 N·m Coulomb, 0.25 N·m·s/rad
+viscous), turned on by `asBuiltArm(true)` from 1.5 on; `SimulateJava` turns it on when the robot
+project has 1.5's `LoggedTunableNumber`. The robot docs' page doesn't show it: SysId measures it.
+The moment of inertia is `m · L² / 3` in every case; the efficiency scales the motor's torque at the
+arm. In the Talon's units (per arm rotation, `Arm_Cosine`) the nominal arm needs kS 0.0128 V, kV
+7.438 V·s/rot, kA 0.036 V·s²/rot, kG 0.184 V; the as-built arm kS 0.0256, kV 7.451, kA 0.051, kG
+0.317 (`frccourse.scenarios.ch1_5.ArmFeedforward` has the formulas).
 
 ### Truth channels (`TruthLog`, 1 kHz) and the robot-log keys
 
@@ -150,8 +167,7 @@ goal. Calibrated so the spec's shots (low 0.20 m / 3200 rpm, high 0.60 m / 4200 
 ## Faults
 
 `World.apply(Fault)` / `World.clear(Fault)`, from a scenario's `DsScript.fault(...)`:
-`ArmJam(atDeg)`, `MotorDisconnect(canId)` (no torque, frozen readings; Phoenix sim can't take a
-device off the bus, so signal status stays OK; 1.6 should detect it from the readings),
+`ArmJam(atDeg)`, `MotorDisconnect(canId)` (see below),
 `SensorDead(canId)` (CANcoder 22 or CANrange 42), `RangeNoise(stdM, flicker)`, `PieceDrop()`,
 `PieceJam()`, `IndexerJam()`, `ArmDisturbance(torqueNm, seconds)`, `Bump(speedMps, directionDeg,
 spinDegPerSec)` (drive), `VisionBadFrames(kind, camera, fraction)`, `CameraDead(camera)` (vision;
@@ -160,6 +176,21 @@ see the v3/v4 sections). Wiring faults (5.3) are a builder option: `canIdRemap(r
 `:world:test` extracts WPILib's, OpenCV's and photontargeting's desktop natives
 (`extractTestNatives`) like GradleRIO's test task does: maple-sim touches NetworkTables and the
 vision tests run the real PhotonLib.
+
+**`MotorDisconnect(canId)` and what the robot sees (1.6).** On a real robot a motor controller that
+drops off the CAN bus stops sending status frames: refreshing its signals returns an error status
+(`RxTimeout`) and the values stop changing; with no power the mechanism coasts. Phoenix's simulator
+can't take a device off its bus: its signals keep arriving with an OK status, whatever the world
+does. (Turning every status signal of the device to 0 Hz through the world's own handle doesn't
+stop them either: tried while building 1.6.) So the world does what it can honestly do itself (the
+motor gets no power: its output is open, and the world stops writing its rotor) and reports the
+fault through `World.motorDisconnected(canId)`. Chapter 1.6's materials give robot code
+`frc.robot.util.CanBus.status(canId, refreshStatus)`: on a robot it returns the refresh status
+unchanged; in sim it returns `RxTimeout` while the world has the device unplugged, which is what a
+real refresh would return. Students build their connected flag from that status, exactly as on a
+robot. What the shim can't imitate: the values don't freeze in sim (the arm's position comes from
+its CANcoder, which is still on the bus, so it keeps following the falling arm), so 1.6's checks
+grade the status path and the alert, never frozen values.
 
 Chapter 1.4's elevator jam is a mechanism-level fault, set from a scenario with
 `ds.world("the elevator jams", w -> w.elevator().setJammed(true))`: the carriage stays where it is

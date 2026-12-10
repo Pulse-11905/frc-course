@@ -1,0 +1,2 @@
+fails: ["1.6.2-alert"]
+pattern: no-alert
