@@ -1,0 +1,61 @@
+// Shared setup for world/ and grader/. Versions match the template (GradleRIO 2026.2.1).
+//
+// WPILib, Phoenix 6 and AdvantageKit are compileOnly: at run time they come from the robot
+// project's own runtime classpath (the grader runs inside the student's robot build), so there is
+// exactly one copy of each. Tests get them through testImplementation.
+ext {
+    courseVersion = '1.0.0'          // = frccourse.grader.GraderVersion.VERSION
+    wpilibVersion = '2026.2.1'
+    phoenixVersion = '26.3.1'
+    akitVersion = '26.0.2'
+}
+
+subprojects {
+    apply plugin: 'java-library'
+    group = 'frccourse'
+    version = rootProject.courseVersion
+
+    java {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        withSourcesJar()
+    }
+
+    repositories {
+        def localWpilib = new File(System.getenv('PUBLIC') ?: 'C:/Users/Public', 'wpilib/2026/maven')
+        if (!localWpilib.exists()) {
+            localWpilib = new File(System.getProperty('user.home'), 'wpilib/2026/maven')
+        }
+        if (localWpilib.exists()) {
+            maven { name 'wpilibLocal'; url localWpilib.toURI() }
+        }
+        maven { name 'wpilib'; url 'https://frcmaven.wpi.edu/artifactory/release/' }
+        maven { name 'ctre'; url 'https://maven.ctr-electronics.com/release/' }
+        maven { name 'akit'; url 'https://frcmaven.wpi.edu/artifactory/littletonrobotics-mvn-release/' }
+        mavenCentral()
+    }
+
+    def wpi = { String group, String name -> "edu.wpi.first.${group}:${name}-java:${rootProject.wpilibVersion}" }
+    ext.wpilibJava = [
+        wpi('wpiutil', 'wpiutil'), wpi('wpimath', 'wpimath'), wpi('wpiunits', 'wpiunits'),
+        wpi('hal', 'hal'), wpi('ntcore', 'ntcore'), wpi('wpilibj', 'wpilibj'), wpi('wpinet', 'wpinet'),
+        'org.ejml:ejml-simple:0.44.0', 'us.hebi.quickbuf:quickbuf-runtime:1.4',
+        'com.fasterxml.jackson.core:jackson-databind:2.19.2',
+    ]
+    ext.phoenixJava = "com.ctre.phoenix6:wpiapi-java:${rootProject.phoenixVersion}"
+
+    dependencies {
+        testImplementation 'org.junit.jupiter:junit-jupiter:5.10.1'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = 17
+    }
+    tasks.withType(Javadoc).configureEach { options.encoding = 'UTF-8'; failOnError = false }
+    test {
+        useJUnitPlatform()
+        testLogging { events 'failed'; exceptionFormat 'full' }
+    }
+}

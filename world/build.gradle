@@ -1,0 +1,56 @@
+// frccourse:world: the course simulator (see world/README.md).
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath 'org.yaml:snakeyaml:2.2' }
+}
+
+apply plugin: 'maven-publish'
+
+dependencies {
+    compileOnly wpilibJava
+    compileOnly phoenixJava
+    testImplementation wpilibJava
+    testImplementation phoenixJava
+}
+
+// robot-spec.yml (course root) is the single source of truth. It is converted to JSON at build
+// time and packed into the jar as frccourse/world/robot-spec.json; the same JSON is exported to
+// build/robot-spec.json for the docs (tools/render_robot_spec.py --spec world/build/robot-spec.json).
+def specYml = rootProject.file('robot-spec.yml')
+def specResDir = layout.buildDirectory.dir('generated/spec')
+def exportRobotSpec = tasks.register('exportRobotSpec') {
+    group = 'course'
+    description = 'Converts robot-spec.yml to robot-spec.json (jar resource + build/robot-spec.json).'
+    inputs.file specYml
+    outputs.dir specResDir
+    outputs.file layout.buildDirectory.file('robot-spec.json')
+    doLast {
+        def data = new org.yaml.snakeyaml.Yaml().load(specYml.getText('UTF-8'))
+        def json = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(data))
+        def res = specResDir.get().file('frccourse/world/robot-spec.json').asFile
+        res.parentFile.mkdirs()
+        res.setText(json + '\n', 'UTF-8')
+        layout.buildDirectory.file('robot-spec.json').get().asFile.setText(json + '\n', 'UTF-8')
+    }
+}
+sourceSets.main.resources.srcDir(specResDir)
+tasks.named('processResources') { dependsOn exportRobotSpec }
+tasks.named('sourcesJar') { dependsOn exportRobotSpec }
+
+publishing {
+    publications {
+        world(MavenPublication) {
+            artifactId = 'world'
+            from components.java
+            pom {
+                name = 'frccourse world'
+                description = 'The FRC course simulator: course robot mechanisms on Phoenix 6 sim, game-piece rules.'
+            }
+        }
+    }
+    repositories {
+        if (project.hasProperty('mavenRepoDir')) {
+            maven { name 'courseRepo'; url project.file(project.property('mavenRepoDir')).toURI() }
+        }
+    }
+}
