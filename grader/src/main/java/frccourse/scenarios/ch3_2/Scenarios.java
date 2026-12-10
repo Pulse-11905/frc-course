@@ -33,7 +33,7 @@ import java.util.List;
  *   <li>{@code feedback}: a ball arrives (the world loads one, like a human player), stays, then
  *       drops out. Check 3.2.3-leds (time for the LEDs to show each change). The arrival rumble is
  *       chapter 2.2's (given {@code Feedback.pieceArrived}), so 3.2 no longer grades it.
- *   <li>{@code overrides}: home and stow first ({@link Phase2#startSafe}: since 2.4 the auto-stow
+ *   <li>{@code overrides}: home and stow first (like {@link Phase2#startSafe}: since 2.4 the auto-stow
  *       asks the interlock, which wants a homed elevator with the carriage up), then automation
  *       off, deploy the arm and wait past the auto-stow time, automation on, then the operator moves
  *       the arm down by hand. Checks 3.2.4-auto-off, 3.2.4-manual-arm.
@@ -57,14 +57,39 @@ public final class Scenarios implements ChapterScenarios {
     return ledHeldUs != 0;
   }
 
-  /** Press the driver's POV in one direction for 0.1 s (slow mode on / off: POV down). */
+  /**
+   * Press the driver's POV in one direction (slow mode on / off: POV down). Every button in this
+   * chapter is held {@value #PRESS_S} s: the bindings act on the press, and on a loaded machine one
+   * robot loop can stall longer than a short tap, which the robot would then never see.
+   */
   static DsScript tapPov(DsScript ds, int degrees) {
-    return ds.pov(Xbox.DRIVER, degrees).waitS(0.1).pov(Xbox.DRIVER, Xbox.POV_CENTER);
+    return ds.pov(Xbox.DRIVER, degrees).waitS(PRESS_S).pov(Xbox.DRIVER, Xbox.POV_CENTER);
   }
+
+  static final double PRESS_S = 0.3;
+
+  /** The acceleration check's window (s): six robot loops. */
+  static final double ACCEL_WINDOW_S = 0.12;
 
   /** The automation switch: the operator's right stick click. */
   static DsScript automationSwitch(DsScript ds) {
-    return ds.hold(Xbox.OPERATOR, Xbox.RIGHT_STICK).waitS(0.2).release(Xbox.OPERATOR, Xbox.RIGHT_STICK);
+    return ds.hold(Xbox.OPERATOR, Xbox.RIGHT_STICK).waitS(PRESS_S).release(Xbox.OPERATOR, Xbox.RIGHT_STICK);
+  }
+
+  /**
+   * {@link Phase2#startSafe} with every button held until the robot has acted on it: enable, deploy
+   * the arm (driver A), home the elevator (operator X), STOW through the student's superstructure
+   * (driver X), mark "ready". (Phase2's 0.1 s presses were missed on a loaded runner: the first
+   * enabled loops are slow.)
+   */
+  static DsScript startSafe(DsScript ds) {
+    ds.enable().waitS(1.0).hold(Xbox.A);
+    ds.waitUntil("arm down", w -> w.arm().angleDeg() < 0, 3.0).release(Xbox.A).waitS(0.2);
+    ds.hold(Xbox.OPERATOR, Xbox.X).waitS(0.4);
+    ds.waitUntil("carriage on its bottom stop", w -> w.elevator().heightM() < 0.005, 5.0);
+    ds.release(Xbox.OPERATOR, Xbox.X).waitS(0.6).hold(Xbox.X);
+    ds.waitUntil("stowed", w -> w.arm().angleDeg() > 100, 5.0).release(Xbox.X).waitS(0.5);
+    return ds.mark("ready");
   }
 
   static void plateau(DsScript ds, String name, int axis, double value, double seconds) {
@@ -129,9 +154,9 @@ public final class Scenarios implements ChapterScenarios {
               .world(w -> w.gamePieces(false))
               .script(
                   ds -> {
-                    Phase2.startSafe(ds).waitS(0.5);
+                    startSafe(ds).waitS(0.5);
                     automationSwitch(ds.mark("off")).waitS(0.4);
-                    ds.mark("deploy").press(Xbox.A).waitS(4.5).mark("kept");
+                    ds.mark("deploy").hold(Xbox.A).waitS(PRESS_S).release(Xbox.A).waitS(4.5 - PRESS_S).mark("kept");
                     automationSwitch(ds).mark("on");
                     ds.waitS(3.5).mark("stowed");
                     ds.mark("manual").axis(Xbox.OPERATOR, Xbox.LEFT_Y, down).waitS(1.0);
@@ -256,8 +281,11 @@ public final class Scenarios implements ChapterScenarios {
   /**
    * The fastest change of the requested translation (m/s per s) over the run: the robot-relative
    * request turned into the field frame with the robot's own heading ({@code Odometry/Robot}), so a
-   * robot turning while it drives isn't counted as accelerating, and measured over two loops, so
-   * loop-timing jitter doesn't count either.
+   * robot turning while it drives isn't counted as accelerating, and measured over {@value
+   * #ACCEL_WINDOW_S} s (six loops), so loop-timing jitter doesn't count either: the code runs at a
+   * different point of each loop than the log's timestamp, and with Phase 2's subsystems ahead of
+   * it one loop's change can look 20-40 % steeper than it was. The log holds a value until it
+   * changes, so the request {@value #ACCEL_WINDOW_S} s earlier is the last one logged by then.
    */
   static Measurement accel(RunContext run) {
     TimeSeries vx = run.logged(SETPOINT + "/vx"), vy = run.logged(SETPOINT + "/vy");
@@ -272,10 +300,11 @@ public final class Scenarios implements ChapterScenarios {
       fx[i] = vx.v()[i] * Math.cos(th) - vy.v()[i] * Math.sin(th);
       fy[i] = vx.v()[i] * Math.sin(th) + vy.v()[i] * Math.cos(th);
     }
-    for (int i = 2; i < n; i++) {
-      double dt = vx.t()[i] - vx.t()[i - 2];
-      if (vx.t()[i] < 0.5 || dt < 0.03 || dt > 0.2) continue;
-      double a = Math.hypot(fx[i] - fx[i - 2], fy[i] - fy[i - 2]) / dt;
+    for (int i = 1, j = 0; i < n; i++) {
+      double from = vx.t()[i] - ACCEL_WINDOW_S;
+      while (j + 1 < i && vx.t()[j + 1] <= from) j++;
+      if (vx.t()[i] < 0.5 || vx.t()[j] > from) continue;
+      double a = Math.hypot(fx[i] - fx[j], fy[i] - fy[j]) / ACCEL_WINDOW_S;
       if (a > worst) {
         worst = a;
         at = vx.t()[i];
