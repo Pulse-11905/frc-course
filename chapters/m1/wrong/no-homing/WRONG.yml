@@ -1,2 +1,5 @@
-fails: ["M1.1-elevator"]
+# The reference without elevator.home(): every elevator move is refused. The carriage, never homed
+# and never held, sinks from where it booted (the motors in brake only slow it), and the arm's
+# later moves above 30° find it below the line: M1.1-safe fails too.
+fails: ["M1.1-elevator", "M1.1-safe"]
 pattern: not-homed

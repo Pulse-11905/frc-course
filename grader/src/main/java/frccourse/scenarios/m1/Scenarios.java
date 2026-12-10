@@ -10,6 +10,7 @@ import frccourse.grader.api.Xbox;
 import frccourse.grader.log.WpilogData;
 import frccourse.scenarios.ch1_2.ArmMoves;
 import frccourse.scenarios.ch1_2.ArmMoves.Segment;
+import frccourse.world.RobotSpec;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,6 +33,10 @@ import java.util.List;
  *       (chapter 1.2's tracking metric, moves found from {@code Arm/GoalDegrees}).
  *   <li>M1.1-sysid: in the {@code sysid} step, how many of the four SysId tests drove the arm
  *       (chapter 1.5's metric).
+ *   <li>M1.1-safe: seconds after the press with the carriage below robot-spec's line (0.25 m)
+ *       while the arm is above 30°: the collision rule of chapter 2.4's world, measured on the
+ *       truth (not enforced: see {@link #safe}). A safe order deploys the arm (below 30°) before
+ *       the carriage goes below the line or homes, and stows it only with the carriage high.
  * </ul>
  *
  * Robot mode ({@code -Pset=robot}, the "Robot run" issue): the same four from the robot's own log,
@@ -56,11 +61,13 @@ public final class Scenarios implements ChapterScenarios {
     c.metric("M1.1-elevator", Scenarios::elevator);
     c.metric("M1.1-arm", Scenarios::arm);
     c.metric("M1.1-sysid", Scenarios::sysid);
+    c.metric("M1.1-safe", Scenarios::safe);
 
     c.robotLog("M1.1-complete", Scenarios::robotComplete);
     c.robotLog("M1.1-elevator", Scenarios::robotElevator);
     c.robotLog("M1.1-arm", Scenarios::robotArm);
     c.robotLog("M1.1-sysid", Scenarios::robotSysid);
+    c.robotLog("M1.1-safe", Scenarios::robotSafe);
   }
 
   // ---------------------------------------------------------------- steps
@@ -198,6 +205,62 @@ public final class Scenarios implements ChapterScenarios {
     return Measurement.of(e[0]).graph(g).window(Math.max(w.fromS(), e[1] - 0.6), e[1] + 0.6);
   }
 
+  // ---------------------------------------------------------------- superstructure safety
+
+  /** Truth is checked this often (seconds); also the weight of each unsafe sample. */
+  static final double SAFE_DT = 0.005;
+
+  /** The world's collision rule (robot-spec superstructure): the carriage low with the arm up. */
+  static boolean unsafe(RobotSpec.Superstructure ss, double heightM, double armDeg) {
+    return heightM < ss.elevatorMinHeightWithArmStowedM() - 1e-3 && armDeg >= ss.armDeployedBelowDeg() - 1e-6;
+  }
+
+  /** The self-test step running at {@code t}, or "-" before the first. */
+  static String stepAt(List<RunContext.Text> steps, double t) {
+    String at = "-";
+    for (RunContext.Text st : steps) if (st.t() <= t) at = st.value();
+    return at;
+  }
+
+  /**
+   * Seconds after the press in which the carriage was below the line (robot-spec superstructure:
+   * 0.25 m) while the arm was above 30°, on the truth: on the real robot they collide there, and
+   * homing with the arm up drives the carriage down onto the arm. The rule is the world's own
+   * ({@code collisions}, chapter 2.4), measured here instead of enforced: enforced, one unsafe step
+   * stalls the homing or the next stow, and every later check would depend on where the random boot
+   * left the carriage. The M1 seeds all boot the carriage above the line.
+   */
+  static Measurement safe(RunContext run) {
+    RobotSpec.Superstructure ss = run.world().spec().superstructure();
+    double start = run.markS("start"), end = run.markS("end");
+    TimeSeries h = run.truth(HEIGHT, start, end, SAFE_DT), a = run.truth(ArmMoves.ANGLE, start, end, SAFE_DT);
+    double line = ss.elevatorMinHeightWithArmStowedM();
+    Graph g =
+        new Graph("The self-test: the carriage against the line, the arm against 30°", "height (m), angle (deg / 100)")
+            .add(h.map("World/Elevator/HeightMeters", x -> x), Graph.Style.TRUTH)
+            .add(a.map("World/Arm/AngleDegrees / 100", x -> x / 100), Graph.Style.MEASURED)
+            .add(new TimeSeries("the carriage's line (m)", new double[] {start, end}, new double[] {line, line}), Graph.Style.SETPOINT)
+            .add(new TimeSeries("the arm's 30° / 100", new double[] {start, end}, new double[] {ss.armDeployedBelowDeg() / 100, ss.armDeployedBelowDeg() / 100}), Graph.Style.OTHER);
+    double total = 0, first = Double.NaN, firstH = 0, firstA = 0;
+    int n = Math.min(h.t().length, a.t().length);
+    for (int i = 0; i < n; i++) {
+      if (!unsafe(ss, h.v()[i], a.v()[i])) continue;
+      total += SAFE_DT;
+      if (Double.isNaN(first)) {
+        first = h.t()[i];
+        firstH = h.v()[i];
+        firstA = a.v()[i];
+      }
+    }
+    Measurement m = Measurement.of(total).graph(g);
+    if (Double.isNaN(first)) return m.window(start, end);
+    return m.window(first - 1.0, first + 1.0)
+        .pattern("unsafe-order")
+        .note(String.format(java.util.Locale.ROOT,
+            "at %.2f s (step %s) the carriage was at %.2f m with the arm at %.0f°", first,
+            stepAt(steps(run), first), firstH, firstA));
+  }
+
   static Measurement sysid(RunContext run) {
     Window w = step(steps(run), "sysid", run.endS());
     Graph g = overview(run, "The self-test: steps, the elevator's true height, the arm's true angle");
@@ -295,6 +358,32 @@ public final class Scenarios implements ChapterScenarios {
       if (!Double.isNaN(e)) worst = Math.max(worst, e);
     }
     return Measurement.of(worst);
+  }
+
+  /**
+   * Robot mode: seconds (robot loops) in which the robot's own readings broke the rule: homed, the
+   * carriage below the line with the arm above 30°; or not homed yet, driving the carriage down
+   * (homing) with the arm above 30° (it stalls on the arm, and homes at the wrong height).
+   */
+  static Measurement robotSafe(WpilogData log) {
+    RobotSpec.Superstructure ss = RobotSpec.course().superstructure();
+    WpilogData.Series h = series(log, HEIGHT), arm = series(log, "Arm/PositionDegrees"),
+        homed = series(log, "Elevator/Homed"), volts = series(log, "Elevator/Leader/AppliedVolts");
+    List<RobotStep> steps = robotSteps(log);
+    if (h == null || arm == null || homed == null || steps.isEmpty()) return Measurement.of(Double.POSITIVE_INFINITY);
+    List<Long> loops = log.loopTimes();
+    double total = 0;
+    for (int i = 1; i < loops.size(); i++) {
+      long t = loops.get(i);
+      if (t < steps.get(0).fromUs()) continue;
+      double a = arm.at(t);
+      if (Double.isNaN(a) || a < ss.armDeployedBelowDeg()) continue;
+      boolean isHomed = homed.at(t) > 0.5;
+      boolean bad = isHomed ? unsafe(ss, h.at(t), a) : volts != null && volts.at(t) < -0.3;
+      if (bad) total += (t - loops.get(i - 1)) / 1e6;
+    }
+    Measurement m = Measurement.of(total);
+    return total > 0 ? m.pattern("unsafe-order") : m;
   }
 
   static Measurement robotSysid(WpilogData log) {

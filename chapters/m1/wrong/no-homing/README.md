@@ -1,1 +1,1 @@
-The self-test starts with the elevator moves, without homing it first: the elevator refuses every move.
+The self-test never homes the elevator: it refuses every move, and the carriage, never held, sinks below the line while the arm moves above 30°.
