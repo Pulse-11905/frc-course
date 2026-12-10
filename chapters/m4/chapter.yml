@@ -1,0 +1,125 @@
+# Milestone 4: two-piece auto with vision. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A
+# HUMAN CHECK. A milestone's task is one self-test (as M1's): here the match auto itself. The student
+# composes "Two Piece Vision" from Phase 4's own parts: 4.4's paths and named commands, with 4.5's
+# gated shot registered as the named command "AlignAndShoot", so both shots wait for the scoring
+# pose and fresh vision. Sim: required (the hidden scenario places the robot by hand, off the start
+# the auto assumes, and on some seeds sends 4.2's bad frames). Robot: optional, the "Robot run"
+# issue form on the course field; robot mode measures M4.1-tracking from the robot's own log (no
+# truth: its estimate against PathPlanner's setpoint), with robotLimit.
+# Limits (calibrated on GitHub's runners, 6 reference runs + 3 per wrong over seeds 1001-1003, see
+# calibration.json): M4.1-scored is a count, its limit stays 0. M4.1-gated 0.06 m (reference
+# 0.01-0.03 m; shoot-from-anywhere 0.20-0.27 m; the 4.5 pose gate is 0.05 m on the estimate).
+# M4.1-tracking stays 0.15 m, the same metric and paths as 4.4.2-path (calibration proposed
+# 0.06-0.08 m from a reference at 0.04-0.07 m, but one proving run's hidden seed reached 0.096 m,
+# and shoot-from-anywhere lands at 0.10-0.11 m on it: a limit near there would make that wrong fail
+# tracking on some runs and not others).
+# Built before Phases 1.5-3 existed; now on main's end of Phase 2 (+ 4.1-4.5): AutoAlign and the
+# Intake/Shoot named commands are Phase 2's real intake and the student's HighShot (4.3). Still
+# uses 4.4's STAND-IN alliance helper (StandInAlliance) until Phase 3 lands (chapters/.skip-unwritten
+# leaves out 3.1-M3 until then). The limits above were calibrated on the stand-ins: recalibrate after
+# the Phase 3 rebase, and re-prove after any change to the 4.4/4.5 references (the reference
+# RobotContainer is 4.5's plus two lines: "AlignAndShoot" registered through PathPlannerSeam, and
+# the "Two Piece Vision" option).
+id: M4
+folder: m4
+title: {en: "Milestone 4: two-piece auto with vision", he: "אבן דרך 4: אוטונומי של שני פריטים עם ראייה"}
+hours: 0.5
+phase: 4
+milestone: true
+allowedFiles:
+  - src/main/deploy/pathplanner/**
+  - src/main/java/frc/robot/RobotContainer.java
+proofKeys: [Odometry/Trajectory, Odometry/TrajectorySetpoint, Odometry/Robot, World/RobotPose3d, AutoAlign/Ready, World/GamePiece/Scored]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "The match auto: two balls, vision on", he: "האוטונומי למשחק: שני כדורים, ראייה דולקת"}
+checks:
+  - id: "M4.1-scored"
+    task: 1
+    kind: realtime
+    scenario: two-piece
+    title: {en: "Both balls score in autonomous", he: "שני הכדורים נכנסים באוטונומי"}
+    unit: balls
+    comparator: "<="
+    limit: 0
+    hidden: true
+    graph: {keys: [World/GamePiece/Scored, World/GamePiece/Shots, World/GamePiece/State]}
+    whereToLook:
+      en: "The `shot` events during autonomous: each says high, low or a miss, the RPM and the true distance. `World/GamePiece/State` shows when the second ball was picked up."
+      he: "אירועי ה־`shot` במהלך האוטונומי: כל אחד אומר high, ‏low או החטאה, את ה־RPM ואת המרחק האמיתי. `World/GamePiece/State` מראה מתי הכדור השני נאסף."
+    hints:
+      - en: "Which ball didn't score, the preloaded one or the one from the pickup zone? Did it miss, or was it never shot?"
+        he: "איזה כדור לא נכנס, הטעון או זה מאזור האיסוף? הוא החטיא, או שהוא אף פעם לא נורה?"
+      - en: "Fifteen seconds hold two gated shots, two paths and a pickup only if every step ends when it should: a path the robot can't finish in time, or a pickup outside the zone, leaves the second ball in the robot."
+        he: "חמש־עשרה שניות מספיקות לשתי זריקות עם שערים, שני מסלולים ואיסוף רק אם כל שלב נגמר כשהוא צריך: מסלול שהרובוט לא מסיים בזמן, או איסוף מחוץ לאזור, משאירים את הכדור השני ברובוט."
+      - en: "Read the milestone page's section on the match auto."
+        he: "קראו בעמוד אבן הדרך את החלק על האוטונומי למשחק."
+        link: "chapters/m4.md#the-auto"
+    patterns:
+      no-shot: {en: "Nothing was shot in autonomous: is \"Two Piece Vision\" in the chooser, under that name, and are its named commands registered?", he: "שום דבר לא נורה באוטונומי: האם \"Two Piece Vision\" נמצא בבורר, בשם הזה, והאם הפקודות בשם שלו רשומות?"}
+      one-shot: {en: "Only one ball was shot: the auto ran out of time, or the second ball was never picked up.", he: "רק כדור אחד נורה: לאוטונומי נגמר הזמן, או שהכדור השני אף פעם לא נאסף."}
+      missed: {en: "Both balls were shot, but not both scored high.", he: "שני הכדורים נורו, אבל לא שניהם נכנסו גבוה."}
+  - id: "M4.1-gated"
+    task: 1
+    kind: realtime
+    scenario: two-piece
+    title: {en: "Both shots are taken from the scoring pose", he: "שתי הזריקות נעשות ממיקום הקליעה"}
+    unit: m
+    comparator: "<="
+    limit: 0.06
+    hidden: true
+    graph: {keys: [World/RobotPose3d, AutoAlign/Ready]}
+    whereToLook:
+      en: "The robot's true distance from the scoring pose at each shot in autonomous, and `AutoAlign/Ready` (all three gates) just before it."
+      he: "המרחק האמיתי של הרובוט ממיקום הקליעה בכל זריקה באוטונומי, ו־`AutoAlign/Ready` (שלושת השערים) רגע לפניה."
+    hints:
+      - en: "Where does the auto assume the robot starts, and where was it really placed? Which shot was taken from where the robot only thought it was?"
+        he: "איפה האוטונומי מניח שהרובוט מתחיל, ואיפה הוא באמת הונח? איזו זריקה נעשתה מהמקום שבו הרובוט רק חשב שהוא נמצא?"
+      - en: "The auto resets the estimate to the path's start, wherever the robot really is. Vision pulls it back, and the 4.5 gates wait for that: a shot through them is taken from the true scoring pose with fresh vision."
+        he: "האוטונומי מאפס את ההערכה לתחילת המסלול, איפה שהרובוט לא יהיה באמת. הראייה מושכת אותה בחזרה, והשערים של 4.5 מחכים לזה: זריקה שעוברת דרכם נעשית ממיקום הקליעה האמיתית עם ראייה טרייה."
+      - en: "Read the milestone page's section on the match auto."
+        he: "קראו בעמוד אבן הדרך את החלק על האוטונומי למשחק."
+        link: "chapters/m4.md#the-auto"
+    patterns:
+      no-shot: {en: "Nothing was shot in autonomous, so no shot could be checked.", he: "שום דבר לא נורה באוטונומי, אז אין זריקה לבדוק."}
+      off-pose: {en: "A shot was taken away from the scoring pose: is every shot in the auto the gated one?", he: "זריקה נעשתה רחוק ממיקום הקליעה: האם כל זריקה באוטונומי היא הזריקה עם השערים?"}
+  - id: "M4.1-tracking"
+    task: 1
+    kind: realtime
+    scenario: two-piece
+    title: {en: "The robot follows its paths", he: "הרובוט עוקב אחרי המסלולים שלו"}
+    unit: m
+    comparator: "<="
+    limit: 0.15
+    robotLimit: 0.30
+    hidden: true
+    graph: {keys: [Odometry/TrajectorySetpoint, World/RobotPose3d, Odometry/Robot]}
+    whereToLook:
+      en: "As in `4.4.2-path`: the true pose against PathPlanner's setpoint (`Odometry/TrajectorySetpoint`) while a path runs; the value is the worst half-second average. On a robot run: the robot's estimate (`Odometry/Robot`) against the setpoint."
+      he: "כמו ב־`4.4.2-path`: המיקום האמיתי מול ה־setpoint של PathPlanner ‏(`Odometry/TrajectorySetpoint`) בזמן שמסלול רץ; הערך הוא הממוצע הגרוע ביותר על פני חצי שנייה. בהרצה על הרובוט: ההערכה של הרובוט (`Odometry/Robot`) מול ה־setpoint."
+    hints:
+      - en: "Where on the paths does the robot stray most: at the start of a path, in the turns, at the end?"
+        he: "איפה במסלולים הרובוט סוטה הכי הרבה: בתחילת מסלול, בפניות, בסוף?"
+      - en: "A path starts at its first waypoint, not where the robot is. If the robot isn't there when the path starts, the follower spends the first part of the path catching up."
+        he: "מסלול מתחיל בנקודת הדרך הראשונה שלו, לא איפה שהרובוט נמצא. אם הרובוט לא שם כשהמסלול מתחיל, העוקב מבלה את החלק הראשון של המסלול בלהשלים פער."
+      - en: "Read chapter 4.4's section on paths."
+        he: "קראו בפרק 4.4 את החלק על מסלולים."
+        link: "chapters/ch4_4.md#paths"
+    patterns:
+      no-path: {en: "No path ran: is \"Two Piece Vision\" in the chooser, under that name?", he: "שום מסלול לא רץ: האם \"Two Piece Vision\" נמצא בבורר, בשם הזה?"}
+proof:
+  task: 1
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show the robot's true path against the planned one, both shots, and where vision pulled the estimate back after the start? 2. Does the text say what each Phase 4 chapter contributes to this auto (the cause of each step working, not just that it did)? 3. Is anything left unexplained, for example the closest call in the run?"
+    he: "1. האם הגרף מראה את המסלול האמיתי של הרובוט מול המתוכנן, את שתי הזריקות, ואיפה הראייה משכה את ההערכה בחזרה אחרי ההתחלה? 2. האם הטקסט אומר מה כל פרק בשלב 4 תורם לאוטונומי הזה (הסיבה שכל שלב עובד, לא רק שהוא עבד)? 3. האם נשאר משהו לא מוסבר, למשל הרגע הכי קרוב לכישלון בריצה?"
+summary:
+  en: "You proved your robot scores two balls in autonomous from a start placed by hand, finding its way with vision and its paths, and shooting only from where it knows it is."
+  he: "הוכחתם שהרובוט שלכם קולע שני כדורים באוטונומי מנקודת התחלה שהונחה ביד, מוצא את הדרך עם הראייה והמסלולים שלו, ויורה רק ממקום שהוא יודע שהוא נמצא בו."
+reviewChecklist:
+  - {en: "Is the auto on the dashboard, under the name the drive team will look for?", he: "האם האוטונומי נמצא בדשבורד, בשם שצוות הנהיגה יחפש?"}
+  - {en: "Are all the auto's named commands registered before any auto is built?", he: "האם כל הפקודות בשם של האוטונומי רשומות לפני שאוטונומי כלשהו נבנה?"}
+  - {en: "Does the log show every vision rejection with its reason during the auto?", he: "האם הלוג מראה כל דחייה של הראייה עם הסיבה שלה במהלך האוטונומי?"}
+  - {en: "Is anything left in the code that only works in simulation?", he: "האם נשאר בקוד משהו שעובד רק בסימולציה?"}
+calibration: {seeds: [1001, 1002, 1003]}
