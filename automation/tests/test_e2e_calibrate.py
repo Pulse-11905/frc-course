@@ -95,7 +95,8 @@ class CalibrateWorkflowTest(unittest.TestCase):
         self.assertEqual({k: job.uploads[0][k] for k in ("name", "files")}, {"name": "calibration-0.1", "files": ["calibration.json"]})
 
     def test_nightly_schedule_runs_100(self):
-        """The cron path: no inputs, so 100 reference runs and 50 per wrong solution."""
+        """The cron path: no inputs, so 100 reference runs and up to 50 per wrong solution: both wrong
+        solutions are far from the reference and the limit on their first 10 runs, so they stop there."""
         act = self.actions()
         run = act.workflow("calibrate", "schedule", {"schedule": "0 2 * * *"})
         self.assertEqual(run.jobs["chapters"].outputs["list"], '["0.1"]')
@@ -104,10 +105,13 @@ class CalibrateWorkflowTest(unittest.TestCase):
         step = job.step("Calibrate")
         self.assertEqual((step.env["RUNS"], step.env["WRONG_RUNS"]), ("100", "50"))
         calls = act.grader_calls()
-        self.assertEqual(len(calls), 100 + 50 + 50)
+        self.assertEqual(len(calls), 100 + 10 + 10)
         rep = json.loads((self.ws / "build/calibration/0.1/calibration.json").read_text(encoding="utf-8"))
         self.assertEqual(rep["checks"]["0.1.2-spins"]["reference"]["n"], 100)
         self.assertTrue(rep["ok"])
+        self.assertTrue(rep["wrong"]["no-stop"]["earlyStop"]["stop"])
+        self.assertEqual(rep["wrong"]["no-stop"]["runs"], 10)
+        self.assertIn("wrong/no-stop: stopped early at 10 of 50 runs", job.log())
 
     def test_a_failing_calibration_fails_the_job(self):
         act = self.actions()

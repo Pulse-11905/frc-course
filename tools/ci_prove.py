@@ -22,7 +22,7 @@ scopes repo + workflow). Stdlib only.
     python tools/ci_prove.py --chapters 2.1 --calibrate          # + calibration (6 ref / 3 per wrong)
     python tools/ci_prove.py --chapters all-changed              # what this branch changed vs main
     python tools/ci_prove.py --chapters 2.1 --template-dir ../template   # with a template commit
-    python tools/ci_prove.py --variance 50 --chapters 1.2        # plan 14's real-time gate
+    python tools/ci_prove.py --variance 50 --chapters 1.2        # plan 14's real-time gate (nightly/release)
     python tools/ci_prove.py --fetch 48534229022                 # wait for / read an existing run
     python tools/ci_prove.py --chapters 1.2 --workflow-ref pushed # the workflow + tooling of this branch too
 """
@@ -239,6 +239,9 @@ def main() -> int:
     ap.add_argument("--runs", type=int, default=None, help="calibration: reference runs (default 6)")
     ap.add_argument("--wrong-runs", type=int, default=3, help="calibration runs per wrong solution")
     ap.add_argument("--shard-size", type=int, default=None, help="runs per CI job (prove 3, variance 5)")
+    ap.add_argument("--stop-after", type=int, default=None, metavar="N",
+                    help="variance: each wrong solution's runs before the stopping rule (workflow default 10; "
+                         "0 = every wrong runs N times)")
     ap.add_argument("--variance", type=int, metavar="N", default=None,
                     help="run variance.yml instead: the reference and each wrong N times (one chapter)")
     ap.add_argument("--fetch", metavar="RUN_ID", default=None, help="just wait for / read an existing run's verdict")
@@ -274,6 +277,8 @@ def main() -> int:
             fields = {"ref": ref, "chapter": args.chapters, "template_ref": template_ref,
                       "runs": str(args.variance), "shard_size": str(args.shard_size or 5), "java": args.java,
                       "request_id": rid}
+            if args.stop_after is not None:
+                fields["stop_after"] = str(args.stop_after)
         else:
             workflow = "prove.yml"
             fields = {"ref": ref, "chapters": args.chapters, "template_ref": template_ref,

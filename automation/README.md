@@ -226,8 +226,8 @@ DESIGN §3 states. A missing chapter is a clear error naming the missing file.
 
 ### `calibrate` (calibrate.yml)
 ```
-python -m courseauto.calibrate --chapter 1.2 [--runs 100] [--wrong-runs 50] [--course-root .]
-        [--template ../template] [--work build/calibrate] [--out FILE]
+python -m courseauto.calibrate --chapter 1.2 [--runs 100] [--wrong-runs 50] [--stop-after 10]
+        [--course-root .] [--template ../template] [--work build/calibrate] [--out FILE]
 ```
 Assembles the reference and every `wrong/<name>`, runs `gradlew -I gradle/course-init.gradle
 courseGrade -Pchapter=<id> -Pset=hidden -Pseed=<seed> -Pout=<dir>` across the hidden seeds
@@ -237,6 +237,17 @@ proposed limit = reference extreme + max(½ spread, 10 %), squeezed to the midpo
 cross a wrong run; **overlap between reference and wrong runs is a calibration failure** (for
 real-time checks the report points at the stepped-model fallback). Writes
 `chapters/<folder>/calibration.json`; exit 1 on failure.
+
+Cheaper without measuring less: a wrong solution grades only the checks its `WRONG.yml` names
+(`-Pchecks`, so only their scenarios run; `prove_chapter.py` is what checks it fails exactly
+those), and **sequential stopping** (`early_stop`): the reference runs its full count first; a
+wrong solution runs `--stop-after` runs (at least one per seed), then stops only if every check it
+targets is clear on every attempt so far (each run a clean `fail`, no attempt inside the limit, gap
+to the reference's extreme ≥ 5× the reference's spread, and past the limit by ≥ 3× the wrong's own
+median-to-nearest spread; or a ✗ with no value on every attempt, which fails whatever the
+limit). Otherwise it runs the rest of `--wrong-runs`, grading only the checks
+that weren't clear. Nothing is reused from earlier runs. `report.wrong.<name>.earlyStop` records
+each decision and its numbers.
 
 ### Libraries (no CLI)
 `chapters` (order.yml/chapter.yml, tolerates unwritten chapters), `results` (results.json),

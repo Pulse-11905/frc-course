@@ -11,12 +11,17 @@ set N times spread across the hidden seeds, then:
 - a wrong solution's runs grade only the checks its ``WRONG.yml`` names (``-Pchecks``, so only
   their scenarios run): calibration asks only "does it fail these on every run, and how far from
   the reference"; ``tools/prove_chapter.py`` is what checks that it fails exactly those;
+- sequential stopping (``early_stop``): after its first ``--stop-after`` runs (default 10) a wrong
+  solution stops if every check it targets is far from the reference and from the limit on every
+  attempt so far (the rule is in ``early_stop``'s docstring); otherwise, a marginal pair, it runs
+  all ``--wrong-runs``. The reference always runs its full count, before any wrong solution;
 - counts the real-time runs the grader discarded because the machine paused (``hostStalls``,
   DESIGN §4): those never give a value, and a check whose every run paused is ``unsure``
   ("host stalled"), which still counts against the reference here.
 Writes ``chapters/<folder>/calibration.json``.
 
-    python -m courseauto.calibrate --chapter 1.2 [--runs 100] [--wrong-runs 50] [--work build/calib]
+    python -m courseauto.calibrate --chapter 1.2 [--runs 100] [--wrong-runs 50] [--stop-after 10]
+        [--work build/calib]
 
 chapter.yml extension read here (optional)::
 
@@ -39,12 +44,17 @@ from typing import Callable
 
 from . import assemble, results
 from .chapters import Course
-from .common import DEFAULT_TEMPLATE_ROOT, CourseError, iso, run_cli, utcnow, write_json
+from .common import DEFAULT_TEMPLATE_ROOT, CourseError, compare, iso, run_cli, utcnow, write_json
 
 DEFAULT_SEEDS = [1001, 1002, 1003, 1004, 1005]
 MARGIN_SPREAD = 0.5     # margin >= half the reference spread
 MARGIN_REL = 0.10       # ... and >= 10% of the reference extreme
 MARGIN_ABS = 1e-6
+# Sequential stopping of a wrong solution (early_stop): its first STOP_AFTER runs, then stop only if
+# every targeted check is clear by both factors below; else it runs its full count.
+STOP_AFTER = 10
+STOP_REF_SPREADS = 5.0    # gap to the reference's extreme >= 5x the reference's whole spread
+STOP_NEAR_SPREADS = 3.0   # past the limit by >= 3x the wrong's own near-side half-spread
 
 # (repo, chapter, set, seed, out, checks=None): ``checks`` = grade only these check ids
 Runner = Callable[..., dict]
@@ -217,7 +227,7 @@ def analyze(chapter, ref_runs: list[dict], wrong_runs: dict[str, list[dict]], wr
                                              + sum(w["discardedRuns"] for w in report["hostStalls"]["wrong"].values()))
     for name, fails in wrong_fails.items():
         missing = [f for f in fails if f not in report["checks"]]
-        report["wrong"][name] = {"fails": fails,
+        report["wrong"][name] = {"fails": fails, "runs": len(wrong_runs.get(name) or []),
                                  "ok": all(report["checks"].get(f, {}).get("wrong", {}).get(name, {}).get("failedAll")
                                            for f in fails) and not missing,
                                  "unknownChecks": missing}
@@ -264,6 +274,130 @@ def wrong_targets(chapter, fails: list[str]) -> list[str] | None:
     return [f for f in fails if f in known] or None
 
 
+def attempt_values(runs: list[dict], cid: str) -> list[float]:
+    """Every measured value of ``cid`` over grader results, the grader's rerun of a real-time ✗
+    included (``runs``: the reported value is only the first attempt)."""
+    out: list[float] = []
+    for r in runs:
+        for c in r.get("checks") or []:
+            if c.get("id") == cid:
+                out += [v for v in (c.get("runs") or [c.get("value")])
+                        if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    return out
+
+
+def _has_value(run: dict, cid: str, missing: bool = False) -> bool:
+    """Does an attempt of ``cid`` in this grader result have a number (``missing``: lack one)?"""
+    for c in run.get("checks") or []:
+        if c.get("id") == cid:
+            for v in (c.get("runs") or [c.get("value")]):
+                num = isinstance(v, (int, float)) and not isinstance(v, bool)
+                if num != missing:
+                    return True
+    return False
+
+
+def early_stop(chapter, ref_runs: list[dict], wrong_runs: list[dict], fails: list[str],
+               ref_complete: bool = True) -> dict:
+    """Pure: may a wrong solution stop after the runs it has made (its first STOP_AFTER), or is it
+    a marginal pair that needs its full count? Each check it targets must be **clear**:
+
+    - every one of its runs reported the check as ``fail`` (no pass, unsure, error or missing run),
+      and every attempt's value (reruns included) is on the failing side of chapter.yml's limit;
+    - with R = every attempt of the reference (its full count, from this same calibration) and
+      W = the wrong's attempts, for a ``<=`` check (mirrored for ``>=``):
+      gap = min(W) - max(R) > 0 and gap >= STOP_REF_SPREADS x (max(R) - min(R)): the wrong's
+      closest value is far outside the reference's whole range;
+      beyond = min(W) - limit > 0 and beyond >= STOP_NEAR_SPREADS x (median(W) - min(W)): the
+      wrong's own near tail would have to stretch 3x past what its runs so far show to reach the
+      limit (for normal noise, 10 runs' median - min is about 1.5 sigma, so the limit is >= 4.5
+      sigma past the closest run so far; 40 more runs reach about 0.7 sigma further);
+    - the check has a numeric limit and a <=, <, >=, > comparator, and the reference passed it on
+      every run;
+    - or: no attempt of any of its runs had a value at all (a ✗ the grader couldn't measure, e.g. a
+      fault that never happens: it fails whatever the limit). A mix of values and no-values is
+      never clear.
+
+    ``ref_complete``: the reference ran its full count (a missing reference shard: never stop).
+    Returns {"stop", "n", "checks": {id: {"clear", "why", ...numbers}}}."""
+    meta = {c["id"]: c for c in chapter.checks}
+    targets = wrong_targets(chapter, fails) or []
+    checks: dict[str, dict] = {}
+    for cid in targets:
+        m = meta[cid]
+        comp, limit = m.get("comparator"), m.get("limit")
+        row: dict = {"clear": False}
+        checks[cid] = row
+        if comp not in ("<=", "<", ">=", ">") or not isinstance(limit, (int, float)) or isinstance(limit, bool):
+            row["why"] = "no numeric limit"
+            continue
+        statuses = [c.get("status") for r in wrong_runs for c in r.get("checks") or [] if c.get("id") == cid]
+        if len(statuses) < len(wrong_runs) or any(st != "fail" for st in statuses):
+            row["why"] = f"not a clean fail on every run ({len(statuses)}/{len(wrong_runs)} reported: " \
+                         f"{sorted(set(map(str, statuses)))})"
+            continue
+        ref_status = [c.get("status") for r in ref_runs for c in r.get("checks") or [] if c.get("id") == cid]
+        if not ref_status or any(st != "pass" for st in ref_status):
+            row["why"] = "the reference didn't pass it on every run"
+            continue
+        ref, w = attempt_values(ref_runs, cid), attempt_values(wrong_runs, cid)
+        if not w and not any(_has_value(r, cid) for r in wrong_runs):
+            # every attempt a ✗ with no value (the grader couldn't measure it: the thing the check
+            # times never happened). It fails whatever the limit; one measured run would undo this.
+            row["clear"] = True
+            row["why"] = f"no value on any attempt of {len(wrong_runs)} runs (unmeasurable: fails whatever the limit)"
+            continue
+        if not ref or not w or any(_has_value(r, cid, missing=True) for r in wrong_runs):
+            row["why"] = "no values" if not ref or not w else "some attempts had no value, some did"
+            continue
+        if any(compare(v, comp, limit) for v in w):
+            row["why"] = "an attempt passed the limit"
+            continue
+        upper = comp in ("<=", "<")
+        sign = 1.0 if upper else -1.0
+        r_edge = max(ref) if upper else min(ref)
+        w_near = min(w) if upper else max(w)
+        ref_spread = max(ref) - min(ref)
+        near_half = abs(statistics.median(w) - w_near)
+        gap = sign * (w_near - r_edge)
+        beyond = sign * (w_near - limit)
+        row.update({"gap": gap, "refSpread": ref_spread, "beyondLimit": beyond, "nearHalfSpread": near_half})
+        if gap <= 0 or gap < STOP_REF_SPREADS * ref_spread:
+            row["why"] = f"gap {gap:.3g} to the reference < {STOP_REF_SPREADS:g} x its spread {ref_spread:.3g}"
+        elif beyond <= 0 or beyond < STOP_NEAR_SPREADS * near_half:
+            row["why"] = f"{beyond:.3g} past the limit < {STOP_NEAR_SPREADS:g} x its near half-spread {near_half:.3g}"
+        else:
+            row["clear"] = True
+            row["why"] = (f"gap {gap:.3g} >= {STOP_REF_SPREADS:g} x reference spread {ref_spread:.3g}; "
+                          f"{beyond:.3g} past the limit >= {STOP_NEAR_SPREADS:g} x near half-spread {near_half:.3g}")
+    stop = bool(targets) and bool(wrong_runs) and ref_complete and all(c["clear"] for c in checks.values())
+    why = None if stop else ("the reference didn't run its full count" if not ref_complete else
+                             "no targeted check" if not targets else None)
+    return {"stop": stop, "n": len(wrong_runs), "checks": checks, **({"why": why} if why else {})}
+
+
+def still_open(dec: dict) -> list[str] | None:
+    """The targeted checks that weren't clear (the rest of the runs grade only these: a clear check
+    stops at the first runs, a marginal one gets the full count). None: grade every target (also when
+    the decision couldn't be made: the reference incomplete, no targets)."""
+    if dec.get("why"):
+        return None
+    return [k for k, c in (dec.get("checks") or {}).items() if not c.get("clear")] or None
+
+
+def stop_text(name: str, dec: dict | None, total: int) -> str:
+    """'wrong/x: stopped early at 10 of 50 runs (...)' or 'wrong/x: all 50 runs (marginal: ...)'."""
+    if not dec:
+        return f"wrong/{name}: all {total} runs"
+    if dec.get("stop"):
+        return (f"wrong/{name}: stopped early at {dec['n']} of {total} runs (every targeted check clear: "
+                + "; ".join(f"{k}: {c['why']}" for k, c in dec["checks"].items()) + ")")
+    why = dec.get("why") or "; ".join(f"{k}: {c['why']}" for k, c in dec["checks"].items() if not c["clear"])
+    clear = [k for k, c in dec["checks"].items() if c["clear"]]
+    return (f"wrong/{name}: all {total} runs (marginal after {dec['n']}: {why})"
+            + (f"; {', '.join(clear)} clear, so graded on the first {dec['n']} only" if clear and not dec.get("why") else ""))
+
+
 def seeds_for(chapter) -> list[int]:
     cal = chapter.data.get("calibration") or {}
     return list(cal.get("seeds") or DEFAULT_SEEDS)
@@ -275,7 +409,7 @@ def plan_runs(seeds: list[int], total: int) -> list[int]:
 
 
 def calibrate(course: Course, chapter_id: str, runner: Runner, work: Path, template: Path,
-              runs: int = 100, wrong_runs: int = 50, assembler=None, log=print) -> dict:
+              runs: int = 100, wrong_runs: int = 50, assembler=None, log=print, stop_after: int = STOP_AFTER) -> dict:
     chapter = course.chapter(chapter_id)
     if not chapter.exists:
         raise CourseError(f"chapter {chapter_id} isn't written yet")
@@ -288,19 +422,30 @@ def calibrate(course: Course, chapter_id: str, runner: Runner, work: Path, templ
     for i, seed in enumerate(plan_runs(seeds, runs)):
         ref_runs.append(runner(ref_dir, chapter_id, "hidden", seed, work / "reference" / f"run{i}"))
     log(f"reference: {len(ref_runs)} runs")
-    wrong_runs_by, wrong_fails = {}, {}
+    wrong_runs_by, wrong_fails, stops = {}, {}, {}
+    n0 = max(stop_after, len(seeds)) if stop_after > 0 else 0     # every seed before deciding
     for name in assemble.wrong_names(course, chapter_id):
         meta = assemble.wrong_meta(course, chapter_id, name)
         wrong_fails[name] = [str(x) for x in meta.get("fails") or []]
         targets = wrong_targets(chapter, wrong_fails[name])
         d = work / "wrong" / name / "repo"
         assembler(course, template, chapter_id, "start", d, name, False, True)
-        wrong_runs_by[name] = [runner(d, chapter_id, "hidden", seed, work / "wrong" / name / f"run{i}", checks=targets)
-                               for i, seed in enumerate(plan_runs(seeds, wrong_runs))]
-        log(f"wrong/{name}: {len(wrong_runs_by[name])} runs")
+        plan = plan_runs(seeds, wrong_runs)
+        got: list[dict] = []
+        for i, seed in enumerate(plan):
+            got.append(runner(d, chapter_id, "hidden", seed, work / "wrong" / name / f"run{i}", checks=targets))
+            if n0 and len(got) == n0 < len(plan):
+                stops[name] = early_stop(chapter, ref_runs, got, wrong_fails[name])
+                if stops[name]["stop"]:
+                    break
+                targets = still_open(stops[name]) or targets
+        wrong_runs_by[name] = got
+        log(stop_text(name, stops.get(name), len(plan)))
     report = analyze(chapter, ref_runs, wrong_runs_by, wrong_fails)
+    for name, dec in stops.items():
+        report["wrong"][name]["earlyStop"] = dec
     versions = sorted({str(r.get("graderVersion")) for r in ref_runs if r.get("graderVersion")})
-    report.update({"date": iso(utcnow()), "seeds": seeds, "runs": runs, "wrongRuns": wrong_runs,
+    report.update({"date": iso(utcnow()), "seeds": seeds, "runs": runs, "wrongRuns": wrong_runs, "stopAfter": n0,
                    "graderVersion": versions[-1] if versions else None})
     return report
 
@@ -312,16 +457,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--template", default=str(DEFAULT_TEMPLATE_ROOT))
     ap.add_argument("--runs", type=int, default=100)
     ap.add_argument("--wrong-runs", type=int, default=50)
+    ap.add_argument("--stop-after", type=int, default=STOP_AFTER,
+                    help="a wrong solution's runs before the stopping rule (0 = always --wrong-runs)")
     ap.add_argument("--work", default="build/calibrate")
     ap.add_argument("--out", default=None, help="default chapters/<folder>/calibration.json")
     args = ap.parse_args(argv)
     course = Course(args.course_root)
     report = calibrate(course, args.chapter, gradle_runner(course.root), Path(args.work) / args.chapter,
-                       Path(args.template), args.runs, args.wrong_runs)
+                       Path(args.template), args.runs, args.wrong_runs, stop_after=args.stop_after)
     out = Path(args.out) if args.out else course.chapter(args.chapter).path / "calibration.json"
     write_json(out, report)
     print(f"wrote {out}: {'OK' if report['ok'] else 'CALIBRATION FAILED'}")
     print("  " + stall_line(report))
+    for name, w in report["wrong"].items():
+        print("  " + stop_text(name, w.get("earlyStop"), args.wrong_runs if w.get("earlyStop") else w["runs"]))
     for cid, c in report["checks"].items():
         print(f"  {cid}: limit {c['currentLimit']} -> proposed {c['proposedLimit']}  " +
               ("; ".join(c["problems"]) if c["problems"] else "ok"))
