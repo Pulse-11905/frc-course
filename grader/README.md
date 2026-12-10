@@ -58,8 +58,12 @@ desktop natives' `java.library.path`), then `GradeMain`:
    `build/course/runs/<folder>-<set>/<scenario>-s<seed>/` (Phoenix keeps device config in
    `<cwd>/ctre_sim`), `-Pparallel` at a time (default: cores / 4, 1 to 4);
 4. compares each value with its limit. A **real-time ✗ is re-run once**: both fail = `fail`, they
-   disagree = `unsure` (the student isn't blocked; `runs` lists both values). A crash, a timeout or
-   a metric exception = `error`, with the stack trace and the sim time;
+   disagree = `unsure` (`reason: "runs disagree"`; the student isn't blocked; `runs` lists both
+   values). A crash, a timeout or a metric exception = `error`, with the stack trace and the sim time.
+   **Host stalls** come first: a real-time run in which the machine paused inside a check's graded
+   window is discarded for that check and the scenario runs again, up to 3 runs in all (and the same
+   for the ✗ rerun); a check with no run left is `unsure` with `reason: "host stalled"`, never pass
+   or fail (see "Host stalls" below);
 5. source-only contract checks, and `contract.proFeatures` (Pro-only classes and flags in
    `src/main/java` outside the Pro chapter's package `frc/robot/pro/`, including FOC-capable
    control requests that leave `EnableFOC` at its default `true`; the whole scan is skipped for
@@ -171,7 +175,8 @@ their own words ("arm booted at 37°"). Draw in a fixed order. `v.event()` is 5.
 ### `Measurement` and `Graph`
 
 `Measurement.of(value)` (`+∞`/NaN = "couldn't measure" → fail) `.window(a, b)` `.pattern(id)`
-`.graph(g)` `.note(text)` (console only). A graph is series against sim time with a style:
+`.graph(g)` `.note(text)` (console only) `.graded(a, b)` (optional: the span the value depends on;
+a host stall outside it doesn't discard the run; default the whole enabled run). A graph is series against sim time with a style:
 `MEASURED` (solid blue: what the robot reports), `TRUTH` (black dashed), `SETPOINT` (green
 dashed), `OTHER`. `limitLine(true)` draws the check's limit (only when the y axis is the measured
 quantity). The grader titles it with the check id, PASS/FAIL, value vs limit, seed and variation,
@@ -230,6 +235,32 @@ the `SteppedTalon` models (ratio, inversion, neutral mode, stator limit, soft li
 slots 0–2 with arm-cosine / elevator-static gravity); a `SteppedTalon.Config` is accepted too.
 
 Stepped results are bit-identical per seed (calibration checks this).
+
+## Host stalls (real-time runs)
+
+GitHub's standard runners sometimes pause the whole machine for 100–350 ms. A real-time run that
+paused measured the pause, not the student's code, so the grader throws that measurement away and
+runs the scenario again (`run/HostStalls`, `GradeMain.runClean`):
+
+* **Detection** (every real-time run, in `run.json` `hostStall`, per check and for the run): the
+  world's 1 kHz physics thread records every tick that came ≥ 20 ms late (`World.tickGaps()`, plus
+  the wall time it never simulated, `worldLostMs`); the loop hook records robot-loop gaps ≥ 40 ms.
+  A **host stall** is a physics gap more than **60 ms** over its 1 ms period that overlaps the
+  check's graded window (`Measurement.graded`, else enable → end). The physics thread runs apart
+  from the robot, so a slow or blocking robot loop is never a host stall: it stays the student's ✗.
+  Robot-loop gaps over 80 ms are reported (`loopWorstGapMs`) as the detail of what a pause did.
+* **Explained gaps**: stalls the scenario injects on purpose (`DsScript.stallOnce/stallEvery`; the
+  loop hook marks the window around its own sleep, `run.json` `injectedStalls`) never count, and
+  neither do robot-loop gaps in the first 0.5 s after an enable (the first loop is slow, spike
+  pitfall 6). 1.2's `stall` scenario grades exactly as before.
+* **Policy** (`GradeMain`): each check takes its first run without a host stall; while a check has
+  none, the scenario runs again, up to 3 runs in all. The ✗ rerun follows the same rule. If every
+  run paused: `unsure`, `reason: "host stalled"`, no value. A crash or timeout in a run that paused
+  is discarded the same way. Stepped and replay runs are never affected.
+* **Reported**: per check `hostStall` (a run of it was discarded), `stall` (`discardedRuns`,
+  `worstGapMs`, `gapsOver`, `loopWorstGapMs`, `thresholdMs`), `reason`; `hostStalls` for the whole
+  grade (DESIGN §4). The PR checklist says "re-run: the machine paused"; calibration and the CI
+  prove/variance summaries count the discarded runs.
 
 ## Replay mode (chapter 1.3)
 
