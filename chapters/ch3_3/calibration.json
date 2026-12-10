@@ -83,57 +83,53 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.15,
-      "proposedLimit": 0.121,
+      "proposedLimit": 0.0104,
       "reference": {
-        "n": 4,
-        "min": 0.009369,
-        "max": 0.083755,
-        "mean": 0.035402499999999996,
-        "std": 0.030439924527665963
+        "n": 6,
+        "min": 0.009295,
+        "max": 0.009412,
+        "mean": 0.009358166666666666,
+        "std": 4.219564221838823e-05
       },
       "wrong": {
         "slip-120": {
           "n": 3,
-          "min": 0.352967,
-          "max": 0.421411,
-          "mean": 0.3964566666666667,
-          "std": 0.030863292331758066,
+          "min": 0.33125,
+          "max": 0.33544,
+          "mean": 0.333259,
+          "std": 0.0017148786157237784,
           "failedAll": true
         }
       },
       "notes": [],
-      "problems": [
-        "reference not all-pass: 2/6 runs were ['unsure']"
-      ],
-      "ok": false
+      "problems": [],
+      "ok": true
     },
     "3.3.5-ghost": {
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.12,
-      "proposedLimit": 0.0981,
+      "proposedLimit": 0.0481,
       "reference": {
-        "n": 5,
-        "min": 0.042225,
-        "max": 0.079473,
-        "mean": 0.054296599999999993,
-        "std": 0.015063370706452126
+        "n": 6,
+        "min": 0.041571,
+        "max": 0.04377,
+        "mean": 0.0425225,
+        "std": 0.0007648971063700899
       },
       "wrong": {
         "nominal-radius": {
           "n": 3,
-          "min": 0.173189,
-          "max": 0.173742,
-          "mean": 0.1735,
-          "std": 0.00023097330293058967,
+          "min": 0.172598,
+          "max": 0.185561,
+          "mean": 0.177584,
+          "std": 0.005699087821748321,
           "failedAll": true
         }
       },
       "notes": [],
-      "problems": [
-        "reference not all-pass: 1/6 runs were ['fail']"
-      ],
-      "ok": false
+      "problems": [],
+      "ok": true
     }
   },
   "wrong": {
@@ -167,7 +163,7 @@
       "unknownChecks": []
     }
   },
-  "ok": false,
+  "ok": true,
   "seeds": [
     1001,
     1002,
@@ -176,9 +172,9 @@
   "runs": 6,
   "wrongRuns": 3,
   "graderVersion": "1.0.0",
-  "shardSecsMax": 146.4,
-  "shardSecsSum": 692.5,
-  "runSecsMean": 38.4,
+  "shardSecsMax": 174.4,
+  "shardSecsSum": 794.5,
+  "runSecsMean": 44.0,
   "wrongFails": {
     "catalog-drive-ff": [
       "3.3.2-drive-ff"
@@ -248,46 +244,43 @@
     },
     "3.3.4-slip": {
       "reference": [
-        0.009391,
-        0.009384,
-        0.00941,
-        0.009369,
-        0.039102,
-        0.083755
+        0.009323,
+        0.009295,
+        0.009338,
+        0.009412,
+        0.009396,
+        0.009385
       ],
       "wrong": {
         "slip-120": [
-          0.414992,
-          0.332533,
-          0.421411,
-          0.352967,
-          0.494736
+          0.333087,
+          0.339265,
+          0.33544,
+          0.344089,
+          0.33125,
+          0.343197
         ]
       }
     },
     "3.3.5-ghost": {
       "reference": [
-        0.079473,
-        0.043332,
-        0.064007,
-        0.042446,
-        0.042225
+        0.04377,
+        0.041571,
+        0.042144,
+        0.041829,
+        0.042662,
+        0.043159
       ],
       "wrong": {
         "nominal-radius": [
-          0.173569,
-          0.173157,
-          0.173189,
-          0.174249,
-          0.173742,
-          0.175057
+          0.174593,
+          0.170975,
+          0.185561,
+          0.192988,
+          0.172598,
+          0.171202
         ]
       }
     }
-  },
-  "source": {
-    "run": "https://github.com/Pulse-11905/frc-course/actions/runs/48580021200",
-    "sha": "d588058cfe03153a0ca188dbfac7ea3b4c2e6a3f",
-    "note": "GitHub runners; the reference non-passes are no-launch runs (drive Talons going neutral or stuck on a busy runner: the launch test never reaches 2 m/s, no dropped physics time, no robot-loop overrun). Every value the reference did measure is inside its limit."
   }
 }
