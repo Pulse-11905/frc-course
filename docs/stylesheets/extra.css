@@ -10,9 +10,20 @@
 [dir="rtl"] .md-typeset pre {
   text-align: left;
 }
-/* A short code span split across two lines reads in the wrong order in right-to-left text. */
+/* A code span split across two lines of right-to-left text reads in the wrong order, so each
+   code span is one box that moves to the next line whole. A span longer than the whole line (a
+   file path on a phone) wraps inside its own box, still left to right, instead of pushing the
+   page wider than the screen. */
 [dir="rtl"] .md-typeset :not(pre) > code {
+  display: inline-block;
+  max-width: 100%;
+}
+/* In a table, code is never broken (a check id split as "1.1.2-direc / tion" is unreadable):
+   the column grows and the table scrolls sideways instead. */
+.md-typeset td code,
+.md-typeset th code {
   white-space: nowrap;
+  word-break: normal;
 }
 
 /* The "machine translation, waiting for a human check" note at the top of a Hebrew page. */

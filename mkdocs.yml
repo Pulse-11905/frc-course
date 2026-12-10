@@ -121,7 +121,10 @@ nav:
       - mentor-guide/index.md
 
 plugins:
-  - search
+  - search:
+      # Material's recommended separator (splits paths and CamelCase log keys), plus the Hebrew
+      # maqaf and the bidi marks, so "indexer" also finds "ה־indexer" on a Hebrew page.
+      separator: '[\s\u200b\u200e\u200f\u05be\-_,:!=\[\]()"`/]+|\.(?!\d)|&[lg]t;|(?!\b)(?=[A-Z][a-z])'
   - i18n:
       docs_structure: folder
       fallback_to_default: true
