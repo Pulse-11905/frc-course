@@ -172,8 +172,8 @@ rootProject { p ->
                 // rerun=false, noRerun=<ids>, failFast=true: prove-only (tools/prove_chapter.py), see
                 // the grader README
                 // forceMode=stepped, perSeed=true: the two-tier fidelity harness (tools/fidelity.py)
-                ['seed', 'event', 'parallel', 'regression', 'rerun', 'noRerun', 'failFast', 'forceMode',
-                 'perSeed'].each { k ->
+                ['seed', 'event', 'parallel', 'regression', 'rerun', 'noRerun', 'failFast', 'startBarrier',
+                 'forceMode', 'perSeed'].each { k ->
                     if (prop(k)) {
                         args += ["--${k}", prop(k)]
                     }

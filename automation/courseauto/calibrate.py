@@ -28,9 +28,11 @@ from __future__ import annotations
 import argparse
 import math
 import os
+import random
 import statistics
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Callable
 
@@ -44,6 +46,10 @@ MARGIN_REL = 0.10       # ... and >= 10% of the reference extreme
 MARGIN_ABS = 1e-6
 
 Runner = Callable[[Path, str, str, "int | None", Path], dict]
+
+# A build that died downloading dependencies (HTTP 429 / 5xx) is built again after these pauses.
+RESOLUTION_TRIES = 4
+RESOLUTION_BACKOFF_S = (30, 90, 180)
 
 
 def gradle_runner(course_root: Path) -> Runner:
@@ -59,9 +65,18 @@ def gradle_runner(course_root: Path) -> Runner:
             cmd.append(f"-Pseed={seed}")
         out.mkdir(parents=True, exist_ok=True)
         log = out / "gradle.log"
-        with open(log, "w", encoding="utf-8") as f:
-            subprocess.run(cmd, cwd=repo, stdout=f, stderr=subprocess.STDOUT, check=False)
-        return results.load_or_build_failure(out, chapter, set_, str(log))
+        for attempt in range(RESOLUTION_TRIES):
+            with open(log, "w", encoding="utf-8") as f:
+                subprocess.run(cmd, cwd=repo, stdout=f, stderr=subprocess.STDOUT, check=False)
+            res = results.load_or_build_failure(out, chapter, set_, str(log))
+            if attempt + 1 == RESOLUTION_TRIES or not results.transient_resolution_failure(
+                    res, log.read_text(encoding="utf-8", errors="replace")):
+                return res
+            pause = RESOLUTION_BACKOFF_S[attempt] * random.uniform(1, 1.5)
+            print(f"[calibrate] the build failed downloading dependencies (rate limit or server error); "
+                  f"building again in {pause:.0f} s", flush=True)
+            time.sleep(pause)
+        return res
     return run
 
 

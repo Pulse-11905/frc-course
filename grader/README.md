@@ -57,7 +57,10 @@ desktop natives' `java.library.path`), then `GradeMain`:
    check reports its worst seed;
 3. one JVM per (scenario, seed), each in a fresh working directory
    `build/course/runs/<folder>-<set>/<scenario>-s<seed>/` (Phoenix keeps device config in
-   `<cwd>/ctre_sim`), `-Pparallel` at a time (default: cores / 4, 1 to 4);
+   `<cwd>/ctre_sim`), `-Pparallel` at a time (default: cores / 4, 1 to 4). Side by side (`-Pparallel` above 1) they run
+   in waves with synchronized starts (`run/StartBarrier`: each real-time JVM waits, world and Phoenix
+   up and robot constructed, until the whole wave is ready, so no run is graded while another JVM
+   starts up; `-PstartBarrier=false`: a plain pool);
    A real-time run brings the world and the Phoenix sim up first and waits until the devices
    answer, then constructs the robot (whose constructor configures its devices: Phoenix's
    `apply` waits only 0.1 s by default, and on a cold CI runner a sim that wasn't up yet made it
@@ -160,7 +163,13 @@ Calibration rewrites limits in chapter.yml without recompiling.
 timeoutS)` (on timeout the mark `"<what>:timeout"` is set and the script goes on), `press(button)`
 (held 0.1 s), `hold(button)`, `release(button)`, `hold(port, button)`, `axis(port, axis, value)`,
 `pov(port, degrees)` (the d-pad: `Xbox.POV_UP`, ..., `Xbox.POV_CENTER` to let go; from 3.1), `mark(name)`, `stallOnce(ms)`, `stallEvery(periodS, ms)` (main-loop stalls, real time),
-`fault(Fault)`, `clearFault(Fault)`, `world(what, world -> ...)`. Buttons and axes: `Xbox.*`
+`fault(Fault)`, `clearFault(Fault)`, `world(what, world -> ...)`,
+`waitUntilLogged(what, key, value -> bool, notBeforeS, timeoutS)` (real time only: until the
+robot's AdvantageKit output `key` changes to an accepted value at least `notBeforeS` after the step
+starts; the harness adds its own `LogDataReceiver` before the robot is constructed,
+`run/LoggedOutputs`; M1 ends its self-test run on `SelfTest/Step` = `done`), `deadline(s)` (no later
+wait goes past `s` from now: a run that ends early on a condition still ends no later than the old
+fixed wait). Buttons and axes: `Xbox.*`
 (driver = port 0, operator = port 1). The controller layout is fixed by the course (template
 `RobotContainer` javadoc, `MechanismBindings`).
 
