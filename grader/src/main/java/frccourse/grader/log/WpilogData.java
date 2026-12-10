@@ -62,6 +62,19 @@ public final class WpilogData {
           d.strings.put(e[0], r.getString());
           continue;
         }
+        case "struct:Pose2d" -> {
+          // AdvantageKit Pose2d (x, y, rotation rad as 3 little-endian doubles): three series
+          // "<name>/x", "<name>/y", "<name>/rotation" (drive chapters read Odometry/Robot/x ...)
+          var b = java.nio.ByteBuffer.wrap(r.getRaw()).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+          if (b.remaining() < 24) continue;
+          String[] parts = {"/x", "/y", "/rotation"};
+          for (String part : parts) {
+            Series s = d.series.computeIfAbsent(e[0] + part, k -> new Series());
+            s.t.add(r.getTimestamp());
+            s.v.add(b.getDouble());
+          }
+          continue;
+        }
         default -> {
           continue;
         }

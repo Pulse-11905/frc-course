@@ -17,7 +17,8 @@ import frccourse.world.physics.Motor;
 import frccourse.world.physics.WheelPhysics;
 
 /**
- * Placeholder drive world (until v3 / maple-sim): four swerve modules on the course robot's Phoenix
+ * The simple drive world (the placeholder before v3; the default is now {@link MapleSimDrive}): four
+ * swerve modules on the course robot's Phoenix
  * devices, each module's drive wheel and steer axis a {@link WheelPhysics}, the chassis moved by the
  * least-squares fit of the module velocities (ideal grip, no slip, no coupling ratio). Writes the
  * Pigeon 2's yaw. Good enough to drive around in sim; not good enough to grade odometry (3.3 needs

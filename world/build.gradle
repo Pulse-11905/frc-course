@@ -6,11 +6,68 @@ buildscript {
 
 apply plugin: 'maven-publish'
 
+// v3 drivetrain: maple-sim 0.4.0-beta (its 2026 release, built against WPILib 2026.2.1) + dyn4j.
+// They are real runtime dependencies of the world (students never call them): they reach the robot
+// through the composite build / the published POM. The template's vendordeps/maple-sim.json adds
+// the same versions and maple-sim's Maven repo.
+ext.mapleSimVersion = '0.4.0-beta'
+// v4 vision: PhotonLib is compileOnly. It needs its JNI (photontargeting) and OpenCV, which only a
+// robot project with the photonlib vendordep has (chapter 4.1's materials). The world only touches
+// PhotonLib classes when a scenario turns vision on (World.Builder.vision).
+ext.photonVersion = 'v2026.3.4'
+def wpi2 = { String group, String name -> "edu.wpi.first.${group}:${name}-java:${rootProject.wpilibVersion}" }
+def visionJava = [
+    "org.photonvision:photonlib-java:${photonVersion}", "org.photonvision:photontargeting-java:${photonVersion}",
+    wpi2('apriltag', 'apriltag'), wpi2('cscore', 'cscore'), wpi2('cameraserver', 'cameraserver'),
+    'edu.wpi.first.thirdparty.frc2025.opencv:opencv-java:4.10.0-3',
+]
+
 dependencies {
     compileOnly wpilibJava
     compileOnly phoenixJava
+    compileOnly visionJava
+    implementation "org.ironmaple:maplesim-java:${mapleSimVersion}"
+    implementation 'org.dyn4j:dyn4j:5.0.2'
     testImplementation wpilibJava
     testImplementation phoenixJava
+    testImplementation visionJava
+}
+
+// Tests of the drive and vision worlds need WPILib's desktop natives (maple-sim touches
+// NetworkTables, PhotonLib needs ntcore/cscore/OpenCV/photontargeting). Extract them like
+// GradleRIO's test task does; on a platform without them those tests are skipped (assumptions).
+def osName = System.getProperty('os.name').toLowerCase()
+def arch = System.getProperty('os.arch')
+def nativeClassifier = osName.contains('win') ? 'windowsx86-64'
+        : osName.contains('mac') ? 'osxuniversal'
+        : (arch == 'aarch64' ? 'linuxarm64' : 'linuxx86-64')
+configurations { testNatives { canBeConsumed = false; transitive = false } }
+dependencies {
+    ['wpiutil', 'wpinet', 'ntcore', 'hal', 'wpimath', 'cscore', 'apriltag'].each { n ->
+        testNatives "edu.wpi.first.${n}:${n}-cpp:${rootProject.wpilibVersion}:${nativeClassifier}@zip"
+    }
+    testNatives "edu.wpi.first.thirdparty.frc2025.opencv:opencv-cpp:4.10.0-3:${nativeClassifier}@zip"
+    testNatives "org.photonvision:photontargeting-cpp:${photonVersion}:${nativeClassifier}@zip"
+}
+def testNativeDir = layout.buildDirectory.dir('testNatives')
+def extractTestNatives = tasks.register('extractTestNatives', Sync) {
+    from { configurations.testNatives.collect { zipTree(it) } }
+    include '**/shared/*.dll', '**/shared/*.so*', '**/shared/*.dylib'
+    exclude '**/*debug*'
+    eachFile { it.path = it.name }   // flatten
+    includeEmptyDirs = false
+    into testNativeDir
+}
+tasks.named('test') {
+    dependsOn extractTestNatives
+    doFirst {
+        def dir = testNativeDir.get().asFile.absolutePath
+        systemProperty 'java.library.path', dir
+        environment 'PATH', dir + File.pathSeparator + (System.getenv('PATH') ?: '')
+        environment 'LD_LIBRARY_PATH', dir
+        environment 'DYLD_LIBRARY_PATH', dir
+    }
+    systemProperty 'java.awt.headless', 'true'
 }
 
 // robot-spec.yml (course root) is the single source of truth. It is converted to JSON at build

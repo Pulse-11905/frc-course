@@ -13,7 +13,13 @@ public final class SimulateJava {
   public static synchronized World startIfSimulating() {
     if (World.current() != null) return World.current();
     if (System.getProperty("course.harness") != null) return null;
-    World w = World.builder().mode(World.Mode.REALTIME).seed(System.nanoTime()).recordSeconds(5, 50).build();
+    World w =
+        World.builder()
+            .mode(World.Mode.REALTIME)
+            .seed(System.nanoTime())
+            .recordSeconds(5, 50)
+            .vision(frccourse.world.vision.VisionWorlds.photonLibPresent()) // from chapter 4.1
+            .build();
     w.makeCurrent();
     w.start();
     return w;

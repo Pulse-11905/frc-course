@@ -145,6 +145,10 @@ their own words ("arm booted at 37°"). Draw in a fixed order. `v.event()` is 5.
   (per-loop `refreshAllCalls`, `refreshCalls`, `enabled`), `run.world()` (the world after the run),
   `run.variation()`.
 * `TimeSeries`: `max()`, `min()`, `maxAbs()`, `mean()`, `at(t)`, `window(a, b)`, `map(label, f)`.
+* `DriveMetrics` (Phases 3–4): `poseError(run, "Odometry/Robot", maxLagS)`, `maxPoseError(...)`,
+  `poseErrorAt(...)`: a logged Pose2d vs the true pose. The log reader decodes AdvantageKit's
+  `struct:Pose2d` into `<key>/x`, `/y`, `/rotation` (rad), so `run.logged("Odometry/Robot/x")`
+  works. Worked example: `scenarios/devtest` (world/README.md, "Smoke test").
 * `Metrics`: `maxLaggedError(run, measured, channel, maxLagS, from, to)` (reported vs truth,
   allowing latency), `sustainedPeakAbs(run, channel, from, to, averageS)`, `peakAbs(...)`,
   `slope(x, y)` (pattern recognition: ±1 = right units, −1 = inverted, ≈ gear ratio = rotor units).

@@ -32,6 +32,9 @@ subprojects {
         maven { name 'wpilib'; url 'https://frcmaven.wpi.edu/artifactory/release/' }
         maven { name 'ctre'; url 'https://maven.ctr-electronics.com/release/' }
         maven { name 'akit'; url 'https://frcmaven.wpi.edu/artifactory/littletonrobotics-mvn-release/' }
+        // world v3 (maple-sim) and v4 (PhotonLib): see world/build.gradle
+        maven { name 'maplesim'; url 'https://shenzhen-robotics-alliance.github.io/maple-sim/vendordep/repos/releases' }
+        maven { name 'photon'; url 'https://maven.photonvision.org/repository/internal' }
         mavenCentral()
     }
 

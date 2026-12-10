@@ -30,9 +30,16 @@ drivetrain:
   driveGearRatio: 6.75
   steerGearRatio: 21.428571     # 150/7
   couplingRatio: 3.571428       # 25/7
-  wheelRadiusM: 0.0508          # true value in the world; 3.3 measures it
+  wheelRadiusM: 0.0508          # nominal (2 in): what the template's TunerConstants uses
   wheelCoefFriction: 1.2
   maxSpeedMps: 4.6
+  sim:                          # the world's truth (maple-sim); the robot code doesn't know these
+    wheelRadiusM: 0.0521        # new tread is bigger than nominal; 3.3 measures it
+    driveFrictionVolts: 0.18    # drive kS at the motor (V)
+    steerFrictionVolts: 0.25    # steer kS (V)
+    steerMoiKgM2: 0.012         # steer mechanism inertia at the module
+    rollingDragPerS: 1.4        # chassis linear/angular damping (maple-sim default)
+    gyroDriftDegPerMin: 0.0     # Pigeon 2 yaw drift while still (a builder option raises it)
 
 arm:                            # the intake arm
   motorId: 21
@@ -97,6 +104,8 @@ leds:
 
 vision:
   coprocessor: PhotonVision
+  # Camera mounts are robot-relative (x forward, y left, z up). Angles are WPILib Rotation3d
+  # (roll, pitch, yaw): a negative pitch tilts the camera up. robotToCamera = Transform3d of these.
   cameras:
     front: {name: front, xM: 0.25, yM: 0.0, zM: 0.30, rollDeg: 0, pitchDeg: -20, yawDeg: 0,
             fovDeg: 70, widthPx: 1280, heightPx: 800, fps: 30, latencyMs: 35}
@@ -108,4 +117,6 @@ field:                          # the course field: a carpet area, not any seaso
   widthM: 6.0
   pickupZone: {xM: 6.5, yM: 1.0, widthM: 1.5, heightM: 1.5}
   goal: {xM: 0.0, yM: 3.0, lowHeightM: 1.2, highHeightM: 2.1}
-  aprilTags: course-field-tags.json   # 8 printed tags, poses in the world resources
+  aprilTags: course-field-tags.json   # 8 printed tags (36h11, 6.5 in): world resources
+                                      # frccourse/world/course-field-tags.json (WPILib layout JSON)
+  tagSizeM: 0.1651

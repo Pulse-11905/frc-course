@@ -11,9 +11,9 @@ import frccourse.world.TruthSink;
  * TalonFX, 4 × CANcoder, the Pigeon 2: IDs in robot-spec {@code drivetrain}) through the world's
  * {@link frccourse.world.io.Ports}, so the robot's own drive code runs unchanged in REAL and SIM.
  *
- * <p>Today: {@link SimpleSwerveDrive} (ideal wheels, no slip; a placeholder). v3 replaces it with
- * maple-sim in this package, behind this same interface: register it with {@code
- * World.Builder.drive(...)}.
+ * <p>The default is {@link MapleSimDrive} (v3, maple-sim: tire grip and slip, walls, true wheel
+ * radius). {@link SimpleSwerveDrive} (ideal wheels, no slip) stays available as {@code
+ * World.Builder.drive(SimpleSwerveDrive::new)}; {@code drive(null)} = a robot that never moves.
  */
 public interface DriveWorld extends RobotPoseProvider {
   /** Step {@code dt} seconds: read the drive controllers, move the robot, write the sensors. */
@@ -25,6 +25,11 @@ public interface DriveWorld extends RobotPoseProvider {
 
   /** Teleport (scenario setup). */
   void resetPose(Pose2d pose);
+
+  /** Where the robot was placed at boot (true pose, including any start-pose noise). */
+  default Pose2d startPose() {
+    return pose();
+  }
 
   default void registerChannels(TruthLog truth) {}
 

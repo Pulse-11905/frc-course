@@ -221,6 +221,73 @@ python tools/render_robot_spec.py && python tools/check_docs.py && mkdocs build 
 5. Recorded in `STATUS.md`. "Played as a student" and "Hebrew checked by a person" stay open for
    the author.
 
+## Phase 3–4 authoring notes (drive and vision)
+
+The worlds: `world/README.md`, "Drivetrain (v3)" and "Vision (v4)". The working example of drive and
+vision checks: `grader/.../scenarios/devtest` (+ `tools/devtest_drive_vision.py`, which also shows
+how to run a scenario N times and read the spread).
+
+**Given in the template** (students start Phase 3 with it): the CTRE swerve wrapped in AdvantageKit's
+TalonFX-template IO (`Drive`, `Module`, `ModuleIOTalonFX`, `GyroIOPigeon2`, `PhoenixOdometryThread`),
+the same code in REAL and SIM (the world drives the Phoenix devices); `DriveCommands.joystickDrive`
+(field-relative from the robot's own heading, **no alliance flip**); `TunerConstants` with the
+**nominal** values (wheel radius 0.0508 m, slip current 120 A, drive kV 0.81 / kP 0.2: catalog
+guesses); `Drive.sysIdQuasistatic/Dynamic`, `getWheelRadiusCharacterizationPositions()`,
+`getFFCharacterizationVelocity()`, `addVisionMeasurement(...)`; `vendordeps/maple-sim.json` (the
+world's simulator; robot code never imports it); odometry starts at the scenario's intended start
+pose in SIM (`CourseHooks.simStartPose()`). Logged: `Odometry/Robot` (the ghost),
+`SwerveStates/*`, `Drive/Module<i>/*`, `Drive/Gyro/*`; truth `World/RobotPose3d`, `World/Drive/*`.
+
+| Chapter | Materials add | Student writes | World features | Check against |
+|---|---|---|---|---|
+| 3.1 | the angle set for snap-to-angle; the pain variant | drive command with heading hold + snap, the alliance helper (all flipping lives here) | default drive | `Drive/HeadingDegrees` truth while strafing; red/blue: `DriverStationSim` alliance + mirrored truth |
+| 3.2 | CANdle wrapper, the timed driver course | control layer (curves, slow mode, rumble, LEDs, overrides) | default | stick→speed from `Drive/VxMps`…, `World.leds()` |
+| 3.3 | the characterization commands (AdvantageKit template's `feedforwardCharacterization` / `wheelRadiusCharacterization`, trimmed from the template), slip logging | gains, wheel radius, slip current limit in `TunerConstants` | default (`bumps` off) | `DriveTruth.of(spec)` (kS/kV/kA, wheel radius, slip current), `Drive/MaxSlipMps` on a launch, `DriveMetrics.maxPoseError(run, "Odometry/Robot", …)` |
+| M3 | — | — | default | a 3 m square: odometry vs truth, end point |
+| 4.1 | `vendordeps/photonlib.json` (v2026.3.4), AdvantageKit's `VisionIO`/`VisionIOPhotonVision`, `src/main/deploy/course-field-tags.json` | camera transforms, the measurement pipeline | `vision(true)`, `driveOptions(o -> o.bumps(...))` for a 2:30 drift run | `DriveMetrics.poseError` over the run, with vs without vision |
+| 4.2 | — | std-dev rules, rejection rules with logged reasons | `Fault.VisionBadFrames` (each kind), `CameraDead` | `world.vision().frames()` (every bad frame and when) vs the robot's logged rejections; no jump in `Odometry/Robot` |
+| 4.3 | the shot script | the lookup table | default; `inPickupZone(null)` if it drives | `shot` events (the shot model already uses the true pose) |
+| 4.4 | `vendordeps/PathplannerLib-2026.1.2.json`, `AutoBuilder.configure` in `Drive` (below), `src/main/deploy/pathplanner/` | autos, named commands, chooser | `startPoseNoise(...)`, `vision(true)` | truth path vs the path file; N runs on both alliances |
+| 4.5 | — | drive-to-pose + gated shot | `vision(true)` | time-to-score from marks and `shot` events |
+
+**True values for checks** (no simulation needed): `DriveTruth.of(RobotSpec.course())` (wheel
+radius, drive/steer kS kV kA in the template's units, slip current, top speed), `CourseField.tags()`,
+`CourseField.cameras(spec)` (`robotToCamera`), `VisionGeometry.visibleTags(...)`. During a run:
+`run.world().mapleDrive()` (`trueValues()`, `distanceM()`, `maxSlipMps()`, `gyroYawDeg()`),
+`run.world().nominalStartPose()`, `run.world().drive().startPose()` (the real, noisy one),
+`run.world().vision().frames()`. The robot's logged Pose2d keys are readable as `<key>/x`, `/y`,
+`/rotation` (the grader decodes `struct:Pose2d`); `DriveMetrics` compares them with truth, allowing
+the one-loop lag.
+
+**PathPlannerLib 2026.1.2** builds against the template (checked). 4.4's materials add to `Drive`
+(as AdvantageKit's TalonFX template does; `getChassisSpeeds()` must become non-private):
+
+```java
+private static final double ROBOT_MASS_KG = 52.0;   // robot-spec robot.massKg
+private static final double ROBOT_MOI = 6.41;       // m·(L²+W²)/12 for the 0.86 m bumpers (= the world's body)
+private static final double WHEEL_COF = 1.2;        // robot-spec drivetrain.wheelCoefFriction
+private static final RobotConfig PP_CONFIG =
+    new RobotConfig(ROBOT_MASS_KG, ROBOT_MOI,
+        new ModuleConfig(TunerConstants.FrontLeft.WheelRadius,
+            TunerConstants.kSpeedAt12Volts.in(MetersPerSecond), WHEEL_COF,
+            DCMotor.getKrakenX60Foc(1).withReduction(TunerConstants.FrontLeft.DriveMotorGearRatio),
+            TunerConstants.FrontLeft.SlipCurrent, 1),
+        getModuleTranslations());
+// in the constructor:
+FlippingUtil.fieldSizeX = 8.0;                      // the course field, not the season's
+FlippingUtil.fieldSizeY = 6.0;                      // (+ symmetryType to match 3.1's helper)
+AutoBuilder.configure(this::getPose, this::setPose, this::getChassisSpeeds, this::runVelocity,
+    new PPHolonomicDriveController(new PIDConstants(5.0, 0.0, 0.0), new PIDConstants(5.0, 0.0, 0.0)),
+    PP_CONFIG, () -> /* 3.1's alliance helper */ false, this);
+```
+
+**Real time, drive**: script inputs (sticks) land at a random phase of the 20 ms robot loop, so a
+metric that depends on *when* the robot started or stopped moving varies by up to one loop's travel
+(≈ 9 cm at 4.3 m/s; the smoke test's final-x spread is 5.7 cm over 10 runs). Grade errors relative
+to the truth of the same run (odometry vs truth, path-following error, heading error) rather than
+absolute end positions, or end with the robot stopped by its own logic (drive-to-pose). Leave
+≥ 0.5 s after enable before the first input.
+
 ## Conventions (keep the course consistent)
 
 * **Units in names**: `PositionDegrees`, `VelocityDegPerSec`, `StatorCurrentAmps`, `HeightMeters`.
@@ -245,7 +312,7 @@ says otherwise, and update this table when you build the chapter).
 
 | File (under `src/main/java/frc/robot/` unless shown) | Introduced by | Edited by students in | Status |
 |---|---|---|---|
-| `build.gradle`, `settings.gradle`, `gradle/`, `gradlew*`, `vendordeps/` (Phoenix 6, AdvantageKit, commands v2), `.wpilib/`, `.gitignore`, `AdvantageKit-License.md` | template | 5.4 (upgrade) | decided |
+| `build.gradle`, `settings.gradle`, `gradle/`, `gradlew*`, `vendordeps/` (Phoenix 6, AdvantageKit, commands v2, maple-sim for the world), `.wpilib/`, `.gitignore`, `AdvantageKit-License.md` | template | 5.4 (upgrade) | decided |
 | `course.yml`, `.github/` (workflows, robot-run form, PR template) | template (setup_student fills it) | never | decided |
 | `scripts/check-setup.ps1`, `.sh`, `scripts/setup-advantagescope.cmd`, `assets/Robot_CourseBot/` | template | never | decided |
 | `Main.java`, `Robot.java` (AdvantageKit LoggedRobot, metadata RuntimeType/GitSHA/GitDirty, REAL/SIM/REPLAY) | template | never | decided |
@@ -268,6 +335,6 @@ says otherwise, and update this table when you build the chapter).
 | `util/LoggedTunableNumber.java`, SysId hookup | 1.5 materials | 1.5 | planned |
 | `subsystems/leds/*` (CANdle; reports its colour to `World.leds()` in sim) | 3.2 materials | 3.2 | planned |
 | intake roller, indexer `feed()`/`hasPiece()`, shooter `spinUp()`, elevator `low()`/`high()` on `MotorIO` | 2.1 materials (replacing the student's 0.1 indexer by the given one) | 2.x coordination only | planned |
-| `vendordeps/photonlib.json` + vision IO | 4.1 materials | 4.1, 4.2 | planned |
-| `vendordeps/PathplannerLib.json`, `src/main/deploy/pathplanner/` | 4.4 materials | 4.4 | planned |
+| `vendordeps/photonlib.json` (v2026.3.4) + vision IO (`VisionIOPhotonVision` on cameras `front`/`back`, REAL = SIM), `src/main/deploy/course-field-tags.json` | 4.1 materials | 4.1, 4.2 | planned (seam decided: world/README.md) |
+| `vendordeps/PathplannerLib-2026.1.2.json`, `AutoBuilder.configure` in `Drive`, `src/main/deploy/pathplanner/` | 4.4 materials | 4.4 | planned (config above) |
 | `src/main/deploy/sim-config.json` (1.7's fitted parameters, read only by 1.7's checks) | 1.7 materials | 1.7 | planned |

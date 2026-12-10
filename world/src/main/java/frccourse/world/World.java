@@ -6,6 +6,7 @@ import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.RobotController;
 import frccourse.world.drive.DriveWorld;
+import frccourse.world.drive.MapleSimDrive;
 import frccourse.world.drive.SimpleSwerveDrive;
 import frccourse.world.io.MotorPort;
 import frccourse.world.io.Ports;
@@ -17,6 +18,8 @@ import frccourse.world.mech.Leds;
 import frccourse.world.mech.WheelMechanism;
 import frccourse.world.pieces.GamePieces;
 import frccourse.world.pieces.ShotModel;
+import frccourse.world.vision.VisionWorld;
+import frccourse.world.vision.VisionWorlds;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +27,7 @@ import java.util.Random;
 import java.util.TreeMap;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 /**
@@ -75,6 +79,8 @@ public final class World implements AutoCloseable {
   private final Leds leds = new Leds();
   private final GamePieces pieces;
   private final DriveWorld drive;
+  private final Pose2d nominalStartPose;
+  private final VisionWorld vision;
   private final LongSupplier clock;
   private final BooleanSupplier enabled;
   private final List<String> bootNotes = new ArrayList<>();
@@ -88,6 +94,7 @@ public final class World implements AutoCloseable {
 
   private Thread physicsThread;
   private Thread slowThread;
+  private Thread visionThread;
   private volatile boolean running;
   private long ticks;
   private long sumDtNanos;
@@ -147,9 +154,29 @@ public final class World implements AutoCloseable {
             sh.gearRatio(), sh.flywheelMoiKgM2(), sh.frictionNm(), 0.00005, b.busVolts);
     shooter.registerChannels(truth);
     pieceSensor = ports.range(ix.sensorId());
+    nominalStartPose = b.startPose;
     Pose2d start = b.startPose;
-    drive = b.drive != null ? b.drive.create(spec, ports, start) : DriveWorld.none(start);
+    if (b.startNoiseXyM > 0 || b.startNoiseDeg > 0) {
+      // 4.4+: the robot is never placed exactly where the auto assumes
+      double dx = random.nextGaussian() * b.startNoiseXyM;
+      double dy = random.nextGaussian() * b.startNoiseXyM;
+      double dh = random.nextGaussian() * b.startNoiseDeg;
+      start = new Pose2d(start.getX() + dx, start.getY() + dy, start.getRotation().plus(Rotation2d.fromDegrees(dh)));
+      bootNotes.add(String.format("robot placed %.2f m, %.1f° off its start pose", Math.hypot(dx, dy), dh));
+    }
+    if (b.drive == MAPLE_SIM) {
+      drive = new MapleSimDrive(spec, ports, start, b.driveOptions.seeded(b.seed, clock));
+    } else {
+      drive = b.drive != null ? b.drive.create(spec, ports, start) : DriveWorld.none(start);
+    }
     drive.registerChannels(truth);
+    if (b.vision) {
+      vision = VisionWorlds.photon(spec, b.seed);
+      vision.attach(drive);
+      vision.registerChannels(truth);
+    } else {
+      vision = null;
+    }
     pieces =
         new GamePieces(
             spec, arm, intakeRoller, indexer, shooter, elevator, pieceSensor, truth, clock, random,
@@ -244,6 +271,7 @@ public final class World implements AutoCloseable {
     shooter.record(truth);
     pieces.record(truth);
     drive.record(truth);
+    if (vision != null) vision.record(truth);
     truth.set(cCollision, colliding ? 1 : 0);
     truth.commit(now);
   }
@@ -326,6 +354,24 @@ public final class World implements AutoCloseable {
             "course-world-poll");
     slowThread.setDaemon(true);
     slowThread.start();
+    if (vision != null) {
+      // the coprocessor: its own thread, so a stalled robot loop doesn't stall the cameras
+      visionThread =
+          new Thread(
+              () -> {
+                while (running) {
+                  try {
+                    vision.periodic();
+                  } catch (RuntimeException e) {
+                    e.printStackTrace();
+                  }
+                  LockSupport.parkNanos(5_000_000L);
+                }
+              },
+              "course-world-vision");
+      visionThread.setDaemon(true);
+      visionThread.start();
+    }
   }
 
   /**
@@ -343,7 +389,7 @@ public final class World implements AutoCloseable {
 
   public synchronized void stop() {
     running = false;
-    for (Thread t : new Thread[] {physicsThread, slowThread}) {
+    for (Thread t : new Thread[] {physicsThread, slowThread, visionThread}) {
       if (t != null) {
         try {
           t.join(1000);
@@ -370,6 +416,7 @@ public final class World implements AutoCloseable {
       steppedTimeUs += 1000;
       tick(TICK_S);
     }
+    if (vision != null) vision.periodic();
   }
 
   // ---------------------------------------------------------------- faults
@@ -393,6 +440,12 @@ public final class World implements AutoCloseable {
     } else if (f instanceof Fault.ArmDisturbance d) {
       arm.physics().setDisturbanceNm(d.torqueNm());
       disturbanceEndUs = now + (long) (d.seconds() * 1e6);
+    } else if (f instanceof Fault.Bump bump) {
+      if (!(drive instanceof MapleSimDrive md)) throw new IllegalStateException("Bump needs the maple-sim drive");
+      md.bump(bump.speedMps(), bump.directionDeg(), bump.spinDegPerSec());
+    } else if (f instanceof Fault.VisionBadFrames || f instanceof Fault.CameraDead) {
+      if (vision == null) throw new IllegalStateException(f + " needs vision: World.Builder.vision(true)");
+      vision.apply(f);
     }
     truth.event(new WorldEvent(now, "fault", f.toString(), Double.NaN));
   }
@@ -410,6 +463,8 @@ public final class World implements AutoCloseable {
       indexer.physics().setJammed(false);
     } else if (f instanceof Fault.ArmDisturbance) {
       arm.physics().setDisturbanceNm(0);
+    } else if (vision != null && (f instanceof Fault.VisionBadFrames || f instanceof Fault.CameraDead)) {
+      vision.clear(f);
     }
     truth.event(new WorldEvent(clock.getAsLong(), "fault-cleared", f.toString(), Double.NaN));
   }
@@ -439,6 +494,7 @@ public final class World implements AutoCloseable {
     indexer.publish(sink);
     shooter.publish(sink);
     drive.publish(sink);
+    if (vision != null) vision.publish(sink);
     Pose2d robot = drive.pose();
     sink.put("World/RobotPose3d", new Pose3d(robot));
     Pose3d elev = elevator.componentPose();
@@ -513,6 +569,24 @@ public final class World implements AutoCloseable {
     return drive;
   }
 
+  /** The maple-sim drive (v3), or null when a scenario chose another drive world. */
+  public MapleSimDrive mapleDrive() {
+    return drive instanceof MapleSimDrive m ? m : null;
+  }
+
+  /**
+   * Where the scenario meant to place the robot (the builder's {@code startPose}, without {@code
+   * startPoseNoise}). The template's Drive starts its odometry here in SIM (CourseHooks).
+   */
+  public Pose2d nominalStartPose() {
+    return nominalStartPose;
+  }
+
+  /** The vision world (v4), or null when the scenario didn't turn vision on. */
+  public VisionWorld vision() {
+    return vision;
+  }
+
   /** Stepped mode only: the fake devices by CAN ID (for the grader's MotorIO bridge). */
   public SteppedDevices steppedDevices() {
     if (stepped == null) throw new IllegalStateException("not a stepped world");
@@ -543,11 +617,14 @@ public final class World implements AutoCloseable {
 
   // ---------------------------------------------------------------- builder
 
-  /** Makes a drive world for the builder (v3 plugs maple-sim in here). */
+  /** Makes a drive world for the builder. */
   @FunctionalInterface
   public interface DriveFactory {
     DriveWorld create(RobotSpec spec, Ports ports, Pose2d start);
   }
+
+  /** The default drive world (v3): maple-sim, configured by {@link Builder#driveOptions}. */
+  public static final DriveFactory MAPLE_SIM = MapleSimDrive::new;
 
   /** Feature flags: enable only what the course has taught so far (plan 07). */
   public static final class Builder {
@@ -568,7 +645,11 @@ public final class World implements AutoCloseable {
     private boolean collisions;
     private Pose2d startPose =
         new Pose2d(ShotModel.NOMINAL_DISTANCE_M, 3.0, Rotation2d.k180deg); // facing the goal
-    private DriveFactory drive = SimpleSwerveDrive::new;
+    private DriveFactory drive = MAPLE_SIM;
+    private final MapleSimDrive.Options driveOptions = new MapleSimDrive.Options();
+    private double startNoiseXyM;
+    private double startNoiseDeg;
+    private boolean vision;
     private double recordSeconds = 60;
     private int decimate = 1;
     private BooleanSupplier enabled;
@@ -658,9 +739,41 @@ public final class World implements AutoCloseable {
       return this;
     }
 
-    /** The drive world (default {@link SimpleSwerveDrive}); {@code null} = none (fixed pose). */
+    /**
+     * The drive world: default {@link #MAPLE_SIM} (v3, maple-sim); {@code SimpleSwerveDrive::new}
+     * (ideal wheels, no slip); {@code null} = none (the robot stays at its start pose).
+     */
     public Builder drive(DriveFactory f) {
       drive = f;
+      return this;
+    }
+
+    /**
+     * maple-sim drive options: {@code o -> o.bumps(4, 0.5)} (seeded shoves, 4.1's drift), {@code
+     * o.gyroDriftDegPerMin(0.5)}, {@code o.wheelRadiusM(r)}, {@code o.coupling(true)}, {@code
+     * o.walls(false)}. See {@link MapleSimDrive.Options}.
+     */
+    public Builder driveOptions(Consumer<MapleSimDrive.Options> configure) {
+      configure.accept(driveOptions);
+      return this;
+    }
+
+    /**
+     * 4.4+: the robot is placed off its start pose by seeded gaussian noise (std dev in m and
+     * degrees); {@link World#nominalStartPose()} stays the intended one. Adds a boot note.
+     */
+    public Builder startPoseNoise(double xyStdM, double headingStdDeg) {
+      startNoiseXyM = xyStdM;
+      startNoiseDeg = headingStdDeg;
+      return this;
+    }
+
+    /**
+     * 4.1+: the cameras (PhotonLib's simulation, robot-spec {@code vision.cameras}, the course
+     * field's tags). Needs the photonlib vendordep in the robot project. Default off.
+     */
+    public Builder vision(boolean on) {
+      vision = on;
       return this;
     }
 
