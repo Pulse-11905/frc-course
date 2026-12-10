@@ -1,6 +1,7 @@
 package frc.robot.subsystems.arm;
 
 import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.MotionMagicVoltage;
@@ -8,16 +9,16 @@ import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.GravityTypeValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
-import edu.wpi.first.math.util.Units;
-import edu.wpi.first.units.measure.Angle;
-import edu.wpi.first.units.measure.AngularVelocity;
-import edu.wpi.first.units.measure.Current;
-import edu.wpi.first.units.measure.Temperature;
-import edu.wpi.first.units.measure.Voltage;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.command2.SubsystemBase;
+import org.wpilib.math.util.Units;
+import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.units.measure.Current;
+import org.wpilib.units.measure.Temperature;
+import org.wpilib.units.measure.Voltage;
 
 /**
  * The intake arm. Chapter 1.1: its TalonFX configuration and signal reads. Chapter 1.2: the loop
@@ -30,29 +31,36 @@ public class Arm extends SubsystemBase {
   // Slot 0, in Phoenix's units for an arm measured in arm rotations (after the gear ratio).
   /** Volts per arm rotation of error (45 V/rot = 1 V for every 8 degrees). */
   private static final double KP = 45.0;
+
   /** Volts per arm rotation per second of error change: damps the approach. */
   private static final double KD = 2.0;
+
   /** Volts to overcome friction, in the direction of motion. */
   private static final double KS = 0.013;
+
   /** Volts per arm rotation per second: 12 V / (96.7 rotor rps free speed / 60) = 7.4. */
   private static final double KV = 7.4;
+
   /** Volts per arm rotation per second squared. */
   private static final double KA = 0.05;
+
   /**
    * Volts that hold the arm level against gravity (scaled by the cosine of the angle): 4 kg at 0.22
-   * m is 8.6 N·m on the arm, 0.144 N·m on the rotor, 7.4 A, 0.18 V.
+   * m is 8.6 N·m on the arm, 0.144 N·m on the rotor, 7.4 A, 0.24 V (the
+   * non-FOC Kraken X60 the requests run on: 7.09 N·m and 366 A at stall).
    */
-  private static final double KG = 0.18;
+  private static final double KG = 0.24;
 
   /** Motion Magic: the arm's fastest speed (arm rotations per second; 0.5 = 180°/s). */
   private static final double CRUISE_RPS = 0.5;
+
   /** Motion Magic: how hard it speeds up and slows down (arm rotations per second squared). */
   private static final double ACCEL_RPS2 = 1.5;
 
   /** "Arrived" for commands that wait for the arm. */
   private static final double AT_GOAL_TOLERANCE_DEG = 1.5;
 
-  private final TalonFX motor = new TalonFX(ArmConstants.MOTOR_ID);
+  private final TalonFX motor = new TalonFX(ArmConstants.MOTOR_ID, new CANBus());
   // EnableFOC defaults to true, a Phoenix Pro feature: the core course drives without it
   private final MotionMagicVoltage motionRequest =
       new MotionMagicVoltage(0).withSlot(0).withEnableFOC(false);

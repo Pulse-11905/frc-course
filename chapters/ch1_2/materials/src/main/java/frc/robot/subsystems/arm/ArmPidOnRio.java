@@ -1,11 +1,11 @@
 package frc.robot.subsystems.arm;
 
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.wpilibj2.command.Command;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.math.controller.PIDController;
 
 /**
  * The arm controlled the way you did it in basicsim26: a {@link PIDController} on the main
@@ -30,7 +30,7 @@ public final class ArmPidOnRio {
 
   private final Arm arm;
   // A second handle to the arm's motor: the PID sends its voltage through it.
-  private final TalonFX motor = new TalonFX(ArmConstants.MOTOR_ID);
+  private final TalonFX motor = new TalonFX(ArmConstants.MOTOR_ID, new CANBus());
   private final VoltageOut request = new VoltageOut(0).withEnableFOC(false);
 
   public ArmPidOnRio(Arm arm) {
@@ -43,7 +43,7 @@ public final class ArmPidOnRio {
     return arm.run(
             () -> {
               double volts =
-                  MathUtil.clamp(
+                  Math.clamp(
                       pid.calculate(arm.positionDegrees(), angleDegrees), -MAX_VOLTS, MAX_VOLTS);
               motor.setControl(request.withOutput(volts));
               Logger.recordOutput("Arm/SetpointDegrees", angleDegrees);

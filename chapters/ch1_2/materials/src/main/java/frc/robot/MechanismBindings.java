@@ -1,10 +1,10 @@
 package frc.robot;
 
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import frc.robot.subsystems.arm.Arm;
 import frc.robot.subsystems.arm.ArmConstants;
 import frc.robot.subsystems.arm.ArmPidOnRio;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.button.CommandXboxController;
 
 /**
  * The course robot's mechanisms that chapters hand you, bound to the course controller layout.
