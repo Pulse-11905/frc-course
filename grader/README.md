@@ -187,7 +187,9 @@ their own words ("arm booted at 37°"). Draw in a fixed order. `v.event()` is 5.
 ### `Measurement` and `Graph`
 
 `Measurement.of(value)` (`+∞`/NaN = "couldn't measure" → fail) `.window(a, b)` `.pattern(id)`
-`.graph(g)` `.note(text)` (console only). A graph is series against sim time with a style:
+`.graph(g)` `.note(text)` (what this run did, in a few words: which step, which question, which
+collision; on a ✗ it becomes the check's results.json `message`, printed under the console line and
+shown in the PR checklist, so write it for the student). A graph is series against sim time with a style:
 `MEASURED` (solid blue: what the robot reports), `TRUTH` (black dashed), `SETPOINT` (green
 dashed), `OTHER`. `limitLine(true)` draws the check's limit (only when the y axis is the measured
 quantity). The grader titles it with the check id, PASS/FAIL, value vs limit, seed and variation,

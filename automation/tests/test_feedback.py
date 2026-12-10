@@ -67,6 +67,15 @@ class ChecklistTest(unittest.TestCase):
         self.assertIn("**All checks pass.**", body)
         self.assertFalse(results.job_failed(v))
 
+    def test_failed_check_shows_the_graders_note(self):
+        """A ✗'s metric note (results.json message, e.g. robot prep's wrong question) is on its line."""
+        ch = course().chapter("1.2")
+        v = results.merge(load_results("public"), None)
+        v["checks"][0].update(status="fail", value=1.7, message="last step: arm")
+        v["prChecks"] = []
+        body = checklist.render(v, st.new_state("1.2"), ch, "en")
+        self.assertIn("— `1.7 deg` (limit `≤ 1.0 deg`) · last step: arm", body)
+
     def test_hint_status_levels(self):
         ch, v = full_view()
         s = st.new_state("1.2")
