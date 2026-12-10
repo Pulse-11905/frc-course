@@ -1,10 +1,14 @@
 # Chapter 3.2: Driver controls. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
 # Limits: calibrated on GitHub (calibration.json: 6 reference runs + 3 per wrong over 3 seeds, run
-# 48548651031 on the draft; recalibrated on main, run 48632325642, limits unchanged). Kept at the driver profile's / the course's numbers where calibration proposed
+# 48548651031 on the draft; recalibrated on main, run 48632325642, limits unchanged; again with
+# the LED and override checks stepped, run 48662108113, limits unchanged). Kept at the driver profile's / the course's numbers where calibration proposed
 # tighter ones, every wrong far outside: curve 0.10 m/s (ref <= 0.03, squared >= 0.68), accel
 # 6.5 m/s² (= MAX_ACCEL_MPS2 + loop jitter, over 0.2 s; ref <= 6.19, no limit 23), slow 0.10 m/s (ref 0,
-# slow-command 3.22), LEDs 0.25 s (ref 0.12-0.15 s on 2.2's 0.1 s debounce), auto-off 15° (ref -5°, the deployed
-# angle; auto-still-on ~105°), manual arm >= 15° (ref 35-51°, no-manual 0). Docs' tables repeat them.
+# slow-command 3.22), LEDs 0.25 s (stepped: ref 0.12-0.14 s on 2.2's 0.1 s debounce, start never),
+# auto-off 15° (stepped: ref -5.0°, the deployed angle; start ~105°), manual arm >= 15° (stepped: ref
+# 35-51° over the operator's stick, start 0). Docs' tables repeat them.
+# Mode: sticks is real time (the template's drive talks to Phoenix directly; the snap needs a drive
+# that turns); feedback and overrides are stepped (logic on MotorIO / PieceSensorIO mechanisms).
 # Drafted in parallel with Phase 2 on template + 0.1–1.4 + 3.1; restacked on M2's reference
 # (integrate/phase3). What changed with Phase 2 under it: the LEDs follow 2.2's debounced
 # hasPiece trigger on the indexer (the draft's GamePieceSensor is gone); the arrival rumble is 2.2's

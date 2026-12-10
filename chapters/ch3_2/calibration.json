@@ -31,13 +31,13 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 6.5,
-      "proposedLimit": 6.81,
+      "proposedLimit": 6.61,
       "reference": {
         "n": 6,
-        "min": 6.0031,
-        "max": 6.1901,
-        "mean": 6.046733333333333,
-        "std": 0.06843572816072684
+        "min": 6.0032,
+        "max": 6.0073,
+        "mean": 6.005,
+        "std": 0.001226104943849972
       },
       "wrong": {
         "no-accel-limit": {
@@ -80,16 +80,16 @@
       "ok": true
     },
     "3.2.3-leds": {
-      "kind": "realtime",
+      "kind": "stepped",
       "comparator": "<=",
       "currentLimit": 0.25,
-      "proposedLimit": 0.172,
+      "proposedLimit": 0.154,
       "reference": {
         "n": 6,
-        "min": 0.118068,
-        "max": 0.154232,
-        "mean": 0.12772350000000002,
-        "std": 0.01304107752130424
+        "min": 0.12,
+        "max": 0.14,
+        "mean": 0.12666666666666668,
+        "std": 0.009428090415820642
       },
       "wrong": {},
       "notes": [],
@@ -97,16 +97,16 @@
       "ok": true
     },
     "3.2.4-auto-off": {
-      "kind": "realtime",
+      "kind": "stepped",
       "comparator": "<=",
       "currentLimit": 15.0,
-      "proposedLimit": -3.79,
+      "proposedLimit": -4.5,
       "reference": {
         "n": 6,
-        "min": -4.218,
-        "max": -4.2062,
-        "mean": -4.213283333333333,
-        "std": 0.004593624809329712
+        "min": -5.0001,
+        "max": -5.0001,
+        "mean": -5.0001,
+        "std": 0.0
       },
       "wrong": {},
       "notes": [],
@@ -114,16 +114,16 @@
       "ok": true
     },
     "3.2.4-manual-arm": {
-      "kind": "realtime",
+      "kind": "stepped",
       "comparator": ">=",
       "currentLimit": 15.0,
-      "proposedLimit": 27.6,
+      "proposedLimit": 27.4,
       "reference": {
         "n": 6,
-        "min": 35.3725,
-        "max": 50.9826,
-        "mean": 43.18643333333333,
-        "std": 6.36525168333682
+        "min": 35.3349,
+        "max": 51.1346,
+        "mean": 43.241166666666665,
+        "std": 6.450206898145896
       },
       "wrong": {},
       "notes": [],
@@ -155,6 +155,55 @@
     }
   },
   "ok": true,
+  "hostStalls": {
+    "reference": {
+      "results": 6,
+      "realtimeRuns": 9,
+      "discardedRuns": 3,
+      "worstGapMs": 170.5,
+      "unsureHostStalled": 0,
+      "cpus": 4,
+      "cpuMax": 0.489,
+      "cpuMean": 0.126,
+      "loadMax": 1.994
+    },
+    "wrong": {
+      "no-accel-limit": {
+        "results": 3,
+        "realtimeRuns": 6,
+        "discardedRuns": 0,
+        "worstGapMs": 0.0,
+        "unsureHostStalled": 0,
+        "cpus": 4,
+        "cpuMax": 0.592,
+        "cpuMean": 0.185,
+        "loadMax": 2.15
+      },
+      "slow-command": {
+        "results": 3,
+        "realtimeRuns": 7,
+        "discardedRuns": 1,
+        "worstGapMs": 165.2,
+        "unsureHostStalled": 0,
+        "cpus": 4,
+        "cpuMax": 0.5,
+        "cpuMean": 0.147,
+        "loadMax": 1.581
+      },
+      "squared-curve": {
+        "results": 3,
+        "realtimeRuns": 7,
+        "discardedRuns": 1,
+        "worstGapMs": 211.4,
+        "unsureHostStalled": 0,
+        "cpus": 4,
+        "cpuMax": 0.459,
+        "cpuMean": 0.183,
+        "loadMax": 1.693
+      }
+    },
+    "discardedRuns": 5
+  },
   "seeds": [
     1001,
     1002,
@@ -163,9 +212,9 @@
   "runs": 6,
   "wrongRuns": 3,
   "graderVersion": "1.0.0",
-  "shardSecsMax": 253.9,
-  "shardSecsSum": 1117.1,
-  "runSecsMean": 74.3,
+  "shardSecsMax": 180.9,
+  "shardSecsSum": 822.0,
+  "runSecsMean": 54.7,
   "wrongFails": {
     "no-accel-limit": [
       "3.2.2-accel"
@@ -190,7 +239,7 @@
       "wrong": {
         "squared-curve": [
           0.708229,
-          0.708229,
+          0.700212,
           0.681481,
           0.681481,
           0.681481,
@@ -200,12 +249,12 @@
     },
     "3.2.2-accel": {
       "reference": [
-        6.0077,
-        6.0031,
-        6.0042,
-        6.1901,
-        6.0704,
-        6.0049
+        6.0044,
+        6.005,
+        6.0048,
+        6.0032,
+        6.0053,
+        6.0073
       ],
       "wrong": {
         "no-accel-limit": [
@@ -240,34 +289,34 @@
     },
     "3.2.3-leds": {
       "reference": [
-        0.118281,
-        0.121121,
-        0.13408,
-        0.118068,
-        0.120559,
-        0.154232
+        0.14,
+        0.12,
+        0.12,
+        0.14,
+        0.12,
+        0.12
       ],
       "wrong": {}
     },
     "3.2.4-auto-off": {
       "reference": [
-        -4.218,
-        -4.2112,
-        -4.2173,
-        -4.2176,
-        -4.2094,
-        -4.2062
+        -5.0001,
+        -5.0001,
+        -5.0001,
+        -5.0001,
+        -5.0001,
+        -5.0001
       ],
       "wrong": {}
     },
     "3.2.4-manual-arm": {
       "reference": [
-        50.9765,
-        35.3725,
-        43.1925,
-        50.9826,
-        35.4034,
-        43.1911
+        51.1346,
+        35.3349,
+        43.254,
+        51.1346,
+        35.3349,
+        43.254
       ],
       "wrong": {}
     }

@@ -28,6 +28,11 @@
 # redo on the end of M4; 6 reference / 3 per wrong runs on seeds 1001-1003): counts stay 0. 5.3.2-elevator stays 0.02 m and 5.3.2-arm 3.0 deg on purpose (the
 # proposals, 0.00016 m and 0.13 deg, would grade the student's own 1.4 elevator and arm tuning
 # here): they separate "the mechanism did its job" from the event failures (0.31 m, 113 deg).
+# Recalibrated with precheck stepped and match's settle-then-0.35 s waits (run 48662108113, the end of
+# M3 + 5.1 + 5.2): limits unchanged; counts 0 (no-battery-check 1, ready-ignores 2, latched-alerts
+# 510-561 loops), elevator ref 0.00024-0.0003 m, arm ref 0.76-0.81 deg (the deployed arm's
+# steady-state 0.8 deg, as before). precheck is stepped (its checks are logic); match stays real time
+# (the event fixes go into the student's ArmIOTalonFX).
 #
 # What the grader can't check (reviewer and mentor, docs page #not-graded): a "devices
 # connected" check (the simulator's devices always answer), the alerts' wording, the written event
