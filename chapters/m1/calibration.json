@@ -5,13 +5,13 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 30.0,
-      "proposedLimit": 24.0,
+      "proposedLimit": 23.9,
       "reference": {
         "n": 6,
-        "min": 21.2896,
-        "max": 21.787,
-        "mean": 21.50746666666667,
-        "std": 0.16075795124624082
+        "min": 21.2426,
+        "max": 21.7345,
+        "mean": 21.523983333333334,
+        "std": 0.16842421061777976
       },
       "wrong": {
         "not-bound": {
@@ -27,13 +27,13 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.02,
-      "proposedLimit": 0.00996,
+      "proposedLimit": 0.0117,
       "reference": {
         "n": 6,
-        "min": 0.005539,
-        "max": 0.008487,
-        "mean": 0.006903166666666666,
-        "std": 0.0010967666747712975
+        "min": 0.00224,
+        "max": 0.008571,
+        "mean": 0.006097166666666667,
+        "std": 0.002034541833490337
       },
       "wrong": {
         "no-homing": {
@@ -53,13 +53,13 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.6,
-      "proposedLimit": 0.439,
+      "proposedLimit": 0.226,
       "reference": {
         "n": 6,
-        "min": 0.157177,
-        "max": 0.345361,
-        "mean": 0.21152016666666665,
-        "std": 0.06929986016199616
+        "min": 0.167523,
+        "max": 0.205419,
+        "mean": 0.17753233333333332,
+        "std": 0.012768542982223493
       },
       "wrong": {
         "not-bound": {
@@ -106,6 +106,16 @@
       "ok": true
     }
   },
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48620823646",
+  "date": "2026-12-10T21:08:28Z",
+  "graderVersion": "1.0.0",
+  "ok": true,
+  "runs": 6,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
   "wrong": {
     "no-homing": {
       "fails": [
@@ -132,15 +142,5 @@
       "unknownChecks": []
     }
   },
-  "ok": true,
-  "date": "2026-12-10T15:48:21Z",
-  "seeds": [
-    1001,
-    1002,
-    1003
-  ],
-  "runs": 6,
-  "wrongRuns": 3,
-  "graderVersion": "1.0.0",
-  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48571458196"
+  "wrongRuns": 3
 }

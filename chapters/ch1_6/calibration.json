@@ -5,13 +5,13 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.4,
-      "proposedLimit": 0.232,
+      "proposedLimit": 0.231,
       "reference": {
         "n": 6,
-        "min": 0.181647,
-        "max": 0.211308,
-        "mean": 0.19803133333333334,
-        "std": 0.010609478728424354
+        "min": 0.18755,
+        "max": 0.210164,
+        "mean": 0.20113216666666667,
+        "std": 0.0076502308116959605
       },
       "wrong": {
         "no-alert": {
@@ -20,10 +20,10 @@
         },
         "slow-debounce": {
           "n": 3,
-          "min": 0.496922,
-          "max": 0.510633,
-          "mean": 0.502482,
-          "std": 0.0058896995395917116,
+          "min": 0.489365,
+          "max": 0.493519,
+          "mean": 0.49090966666666663,
+          "std": 0.0018554541821942736,
           "failedAll": true
         }
       },
@@ -61,21 +61,21 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 2.0,
-      "proposedLimit": 1.26,
+      "proposedLimit": 1.35,
       "reference": {
         "n": 6,
-        "min": 0.010374,
-        "max": 0.842904,
-        "mean": 0.3508868333333333,
-        "std": 0.35413316541211665
+        "min": 0.022729,
+        "max": 0.906911,
+        "mean": 0.3846935,
+        "std": 0.35525245135525335
       },
       "wrong": {
         "resumes-move": {
           "n": 3,
-          "min": 12.0279,
-          "max": 57.4884,
-          "mean": 33.0293,
-          "std": 18.71952691763336,
+          "min": 8.0075,
+          "max": 62.7242,
+          "mean": 32.48023333333334,
+          "std": 22.707703030224984,
           "failedAll": true
         }
       },
@@ -84,6 +84,16 @@
       "ok": true
     }
   },
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48620823646",
+  "date": "2026-12-10T21:08:28Z",
+  "graderVersion": "1.0.0",
+  "ok": true,
+  "runs": 6,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
   "wrong": {
     "no-alert": {
       "fails": [
@@ -114,15 +124,5 @@
       "unknownChecks": []
     }
   },
-  "ok": true,
-  "date": "2026-12-10T15:48:21Z",
-  "seeds": [
-    1001,
-    1002,
-    1003
-  ],
-  "runs": 6,
-  "wrongRuns": 3,
-  "graderVersion": "1.0.0",
-  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48571458196"
+  "wrongRuns": 3
 }
