@@ -65,6 +65,18 @@ here; the compiler finds most of it, but some changes compile silently.
   (`Motor.krakenX60()` has both); the drive world uses the non-FOC Kraken (`DriveTruth.motor()`),
   because the given swerve runs FOC off. Checks on currents and drive constants shift with it
   (§5).
+  **Anything derived from the motor's constants follows too**: a gain worked out from the motor
+  (1.2's kG 0.18 → 0.24 V, 1.5's as-built kG 0.317 → 0.413 V: ×1.32 on resistance; kV a little
+  lower: 100 rps free speed instead of 96.7), and grader code that computes a feedforward or
+  replays the physics for a core (non-FOC) request must use `Motor.krakenX60(false)` and its
+  `resistance()`/`kv()`/`kt()` (1.5's `ArmFeedforward`, 1.7's replay). The public
+  `resistanceOhms`/`ktNmPerAmp`/`kvRadPerSecPerVolt` fields are the **FOC** set. Docs quote the
+  non-FOC numbers (7.09 N·m, 366 A, 6000 rpm: the robot page's).
+* **Log record times are nanoseconds.** `DataLogRecord.getTimestamp()` returns ns on 2027;
+  `WpilogData` divides every record time by 1000 (the course works in µs). Any new reader of
+  record times must too: main's `Text`/`TextArray` readers (SysId states, alerts) didn't, and
+  every text-based check saw its events ~1e8 s late (1.5.2-sysid read 0 tests on a working
+  routine). `grep -n getTimestamp grader/src` after a merge.
 * `TalonFX`/`CANcoder`/`Pigeon2` have no bus-less constructor: `new TalonFX(id, new CANBus())`.
   The world's devices and the robot's must be on the **same** bus object kind: everything uses
   the default `new CANBus()` (the template's `TunerConstants.kCANBus` too; 2026's `"rio"` name is
@@ -86,7 +98,9 @@ Packages `edu.wpi.first.*` → `org.wpilib.*` (WPILib's own importer list), `wpi
 `s.toRobotRelative(a)`, constants `kZero` → `ZERO`, `k180deg` → `PI`, `DCMotor` fields
 (`KtNMPerAmp` → `Kt`, `freeSpeedRadPerSec` → `freeSpeed`, ...), `Alert(…, AlertType.kError)` →
 `Level.HIGH`, `AprilTagFieldLayout`/`AprilTag` → `org.wpilib.fields.Field`/`FieldTag`,
-`HAL.initialize(500, 0)` → `HAL.initialize()`, `SwerveModulePosition.distanceMeters` →
+`HAL.initialize(500, 0)` → `HAL.initialize()`, SysId's `Direction.kForward`/`kReverse` →
+`FORWARD`/`REVERSE` and `SysIdRoutineLog.State.k*` → `QUASISTATIC_FORWARD`, ... (the logged
+state strings are unchanged: "quasistatic-forward", ...), `SwerveModulePosition.distanceMeters` →
 `distance` (only on a receiver whose name contains `position`, so other classes' `distanceMeters`
 fields are left alone), a two-argument `new Alert(text, level)` → `new Alert(text, text, level)`
 (2027 alerts take an id; the text doubles as it, across lines and `+` concatenations), `LoggedDashboardChooser` → `LoggedNetworkChooser`
@@ -147,25 +161,75 @@ maple-sim ships one.
 
 ## 4. Porting a chapter: the checklist
 
-For chapter N (folder `chX_Y`), on top of a 2027 foundation (this commit or later):
+This is how 1.5, 1.6, Robot prep, M1 and 1.7 were ported (2026-12-10), step for step. Chapters 2.1
+onward go the same way.
 
-1. `python tools/port2027.py chapters/chX_Y grader/src/main/java/frccourse/scenarios/chX_Y`
-   (and any world/grader file the chapter added). It is idempotent: run it again after merging.
-2. Fix what the compiler reports (§2 "By hand"). Check each **silent** item in §2 against the
-   chapter's code: µs vs ns, Xbox numbers written as literals instead of `Xbox.*`, FOC vs non-FOC
-   motor constants (kG, kV derived from the motor), wrapped `Rotation2d` angles,
-   `RobotContainer`'s four deadband lines.
-3. Given/stub files that construct Phoenix devices: `new TalonFX(id, new CANBus())`; never a
-   named bus.
-4. Materials, references and wrongs must be **Spotless-formatted** again (the renames change
-   import order, and Spotless 8.6 / google-java-format 1.28 format switch arrows differently from
-   the 2026 template's): `./gradlew spotlessApply` in the course repo formats every
-   `chapters/**/*.java` with the students' exact Spotless setup.
-5. A chapter that ships a WPILOG (replay) regenerates it on 2027 (AdvantageKit 27 rejects µs
-   logs).
-6. Prove and calibrate exactly as AUTHORING.md §7–8 say, with `JAVA_HOME` = a JDK 25 (the WPILib
-   install's). Compare the new `proposedLimit`s with the 2026 ones and record both (§5 table).
-7. Docs: `simulateJava` → `run`; Start/Back buttons → Menu/View; any 2026 version number.
+**Setup (once per worktree).** A course worktree of the port branch, and a worktree of the
+template's port branch **beside it named `<course worktree>-template`** (e.g. `wt/portmain` and
+`wt/portmain-template`): `tools/port_rebase.py`, the automation tests (`REAL_TEMPLATE`) and this
+checklist find it there (else set `COURSE_TEMPLATE_DIR`). `JAVA_HOME` = a JDK 25 (the WPILib
+install's, `C:/Users/Public/wpilib/2027_alpha7/jdk`). On the shared laptop every Gradle/JVM command
+goes through `python <pulse-course>/gradelock.py <who> -- <cmd>`; on Windows give `gradlew.bat` by
+its absolute path.
+
+**Order matters.** `port_rebase.py` replays chapter N's 2026 files on the port's version of what
+the layers *below* N look like, read from the working tree: chapter N−1's port (materials and
+reference) must already be in the branch. Several agents can work at once only on chapters whose
+predecessors are ported (merge those first), or on independent parts (grader scenarios, docs).
+
+1. **Bring the 2026 work in.** `git merge main` (or the 2026 branch the chapter was finished on)
+   into the port branch; in the template too (`git merge main` in the template worktree). Conflicts
+   in a chapter's Java files: take the 2026 side (`git checkout --theirs` or per hunk) and let the
+   steps below redo the port; conflicts in `calibration.json`: keep the port's (the CI
+   calibration rewrites it); conflicts in `chapter.yml` limits: take the 2026 limit, revisit after
+   calibration; workflows: take main's (they read `.java-version`, which says 25 here).
+2. **Replay the chapter on the port:**
+   `python tools/port_rebase.py --chapter N --parts materials,reference`, fix the conflicts it
+   lists, then `python tools/port_rebase.py --chapter N --parts wrong` (wrongs are diffed against
+   the reference, so do them after it). Conflicts are nearly always lines the port renamed that the
+   chapter also edited (imports, device constructors): take the 2026 side (`>>>>>>> 2026`) and
+   keep any port-only value in it (a re-derived gain); step 3 redoes the renames. Without this
+   step the plain port tool silently drops what the port changed in files the chapter overwrites
+   (seen: RobotContainer's four deadband lines in M1 and 1.3, 1.2's kG in new wrongs).
+3. **Mechanical renames:** `python tools/port2027.py chapters/chX_Y
+   grader/src/main/java/frccourse/scenarios/chX_Y` (and any world/grader file the chapter added).
+   Idempotent.
+4. **Format and compile the course:** `gradlew spotlessApply compileJava compileTestJava` in the
+   course repo (Spotless formats every `chapters/**/*.java` with the students' setup: the renames
+   change import order).
+5. **Compile every state** of the chapter (start, reference, each wrong):
+   `PYTHONPATH=automation python -m courseauto.assemble --upto N --stage start [--wrong W] --out D
+   --template <template worktree> --force`, then in D
+   `gradlew -q -I <course>/gradle/course-init.gradle compileJava spotlessCheck`. Fix what the
+   compiler reports (§2 "By hand"; an enum or method the tool doesn't know: read the upstream
+   source at the tag, e.g. `gh api repos/wpilibsuite/allwpilib/contents/<path>?ref=v2027.0.0-alpha-8`,
+   and add the rename to `tools/port2027/course_replacements.json` when it's mechanical).
+6. **The silent list** (§2), as greps over the chapter's code and scenarios:
+   `getFPGATime|getTimestamp|Timer\.|Logger.getTimestamp` (µs vs ns; in the grader every record
+   time is µs), `\.back\(\)|\.start\(\)|Button\.k|getRawButton|getRawAxis` and literal button or
+   axis numbers (2027 numbering; scenarios use `Xbox.*`), `krakenX60\(\)` / `resistanceOhms` /
+   `ktNmPerAmp` in grader code (non-FOC: `Motor.krakenX60(false)`), any gain or number derived from
+   the motor (kG, kV, stall current: ×366/483 resistance), `getDegrees|getRadians` past ±180°,
+   `getAngle\(\)` on `Translation2d`, `new Alert(`, and `RobotContainer`'s four `set*Deadband(0.0)`
+   lines in every RobotContainer the chapter ships.
+7. **Given Phoenix devices** are built `new TalonFX(id, new CANBus())`, never on a named bus.
+8. **Logs and stated numbers.** A chapter that ships a WPILOG regenerates it on 2027 (replay logs:
+   `tools/make_replay_log.py`; 1.7's robot log: `tools/make_robot_log.py`): AdvantageKit 27 rejects
+   µs logs. Gains a reference states as "SysId's fit" are refitted on a 2027 log:
+   `gradlew courseScenario -Pchapter=N -Pscenario=sysid -Pout=D` in the assembled reference, then
+   `python tools/fit_arm_sysid.py D/logs/sysid-s1.wpilog` (SysId's own OLS; it says when kA isn't
+   identifiable at 20 ms).
+9. **Docs** (en and he, page and chapter.yml text, READMEs, Java comments): `simulateJava` →
+   `./gradlew run`; Start/Back → Menu/View ("View (the old Back)"); roboRIO → "the robot
+   controller" (SystemCore); FOC motor numbers (9.37 N·m, 483 A) → the non-FOC ones; versions only
+   through `{{ stack.* }}` (mkdocs.yml `extra.stack`). Then `python tools/check_docs.py` and a
+   strict `mkdocs build`.
+10. **Prove and calibrate on GitHub:** `python tools/ci_prove.py --chapters <ids> --calibrate
+    --template-dir <template worktree>` (chapter **ids** as in order.yml: `robot-prep`, `M1`, `pro`;
+    it detects JDK 25 from `.java-version`; exit 3 = the result couldn't be read: `--fetch <run>`).
+    Copy the proposed limits you accept into chapter.yml and the docs' grader-checks tables, and
+    record old → new in §5.
+11. **Commit per chapter**, then `python -m unittest discover -s tests` in `automation/`.
 
 ## 5. Re-proved chapters and recalibrated limits
 
@@ -226,12 +290,53 @@ evenly in the jam (wider spread, a higher sustained peak in some seeds). The gap
   unchanged.
 * **PathPlannerLib 2027.0.0-alpha-4.1 is untested here** (4.4 isn't built): AUTHORING.md's
   `AutoBuilder.configure` snippet uses 2026 names (`getChassisSpeeds`, `ChassisSpeeds`); on 2027
-  the template's method is `getChassisVelocities()` and PathPlannerLib's API may differ.
+  the template's method is `getChassisVelocities()`. PathPlannerLib's `2027` branch (read
+  2026-12-10, `pathplannerlib/.../auto/AutoBuilder.java`) keeps the 2026 shape of `configure`
+  with `Supplier<ChassisVelocities>` and `BiConsumer<ChassisVelocities, DriveFeedforwards>`, so
+  the port tool's `ChassisSpeeds` → `ChassisVelocities` rename should cover a 2026 call; it
+  depends on `CommandsV2.json`. Prove 4.4 before trusting it.
 * **Drive constants moved with the non-FOC drive model** (§2): `DriveTruth` (3.3's true kS/kV/kA,
   top speed) and slip numbers differ from 2026. Phase 3–4 chapters built on 2026 must be
   recalibrated on 2027 (§5's devtest numbers show the size of the change).
 * **Commands v3** ships with 2027 (`CommandsV3.json`, mutually exclusive with v2). The course
   stays on v2 (spike §8); re-check at the 2027 release.
+
+### What to expect in 2.1–5.4 (not ported yet)
+
+Foreseen from the 2026 plans and what 0.1–1.7 needed; check each when its chapter comes:
+
+* **2.1–2.4 (commands, triggers, tests, superstructure).** Mostly renames. 2.3's JUnit tests:
+  `HAL.initialize(500, 0)` → `HAL.initialize()` (tool), `DriverStationSim.setEnabled/
+  setAutonomous` → `setRobotMode(RobotMode.*)` + enable (by hand), `SimHooks` stepping in **µs**
+  arguments still (check), and `CommandScheduler` tests unchanged. Triggers on `back()`/`start()`
+  become `view()`/`menu()` (tool), but bindings described in docs and chapter.yml need the
+  View/Menu wording (step 9). A superstructure that compares angles with `Rotation2d.getDegrees()`
+  past ±180° breaks silently.
+* **2.5 Shooter.** The flywheel world follows the Talon's FOC flag (`WheelMechanism`): a
+  velocity kV or a "volts for 4000 rpm" worked example from the FOC motor is ~3 % off, a kS/kA
+  ~32 % (resistance). Re-derive and recalibrate.
+* **3.1–3.3, M3 (drive).** `ChassisSpeeds` → `ChassisVelocities`, module states → velocities,
+  immutable `optimize()`/`desaturateWheelVelocities()` (build error if the result is dropped),
+  Xbox axes renumbered (triggers are axes 4/5 now; sticks 0–3) and the 0.1 built-in deadband
+  (3.2's deadband/slew lessons: the four `set*Deadband(0.0)` lines must stay), the non-FOC drive
+  model (`DriveTruth`: 3.3's true kS/kV/kA and top speed differ; SysId's `Direction` rename),
+  odometry error and slip bounds (§5 devtest numbers).
+* **4.1–4.3 (vision).** PhotonLib's dev vendordep (§1) plus WPILib's `AprilTag.json` and
+  `CameraServer.json` vendordeps in the materials; `captureTimestampNanos` (ns) vs
+  `getTimestampSeconds()`; `Field`/`FieldTag` getters instead of `AprilTagFieldLayout`
+  (`getTagPose` → check), the deployed `course-field-tags.json` in 2026's shape.
+  `addVisionMeasurement` timestamps are seconds on both stacks.
+* **4.4 (autonomous).** PathPlannerLib above; `.path`/`.auto` files are unchanged.
+* **4.5, M4.** `Translation2d.getAngle()` is `Optional` (aim-at-target code), wrapped
+  `Rotation2d` angles in heading control.
+* **5.1 (performance).** Loop timing: `Logger.getTimestamp()`/`RobotController.getTime()` are
+  **ns** now; a "loop took N µs" lesson must divide by 1000; AdvantageKit 27's
+  `/RealOutputs/LoggedRobot/*` keys and units — check before writing a check on them.
+* **5.3 (event day).** `DriverStation` match data → `MatchState`/`RobotState` (tool); FMS-based
+  scenarios use `DriverStationSim.setRobotMode`.
+* **5.4 (season upgrade).** On the 2027 course this chapter's premise flips: the student
+  upgrades 2027 → 2028 (or alpha → release), and the 2026 → 2027 REHEARSAL kit
+  (`kits/2027/REHEARSAL.md`) is history. Rewrite it at the port rather than porting text.
 * **GitHub runners**: not run from here (local commits only). What the runner needs:
   `actions/setup-java` with Java 25, Ubuntu 24.04 (`ubuntu-latest`); no WPILib install
   (GradleRIO comes from the Gradle plugin portal, WPILib from frcmaven, vendor libraries from
