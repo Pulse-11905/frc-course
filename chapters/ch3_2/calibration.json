@@ -1,0 +1,275 @@
+{
+  "chapter": "3.2",
+  "checks": {
+    "3.2.2-curve": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0.1,
+      "proposedLimit": 0.0333,
+      "reference": {
+        "n": 6,
+        "min": 0.01764,
+        "max": 0.028109,
+        "mean": 0.021546333333333334,
+        "std": 0.004668480861646061
+      },
+      "wrong": {
+        "squared-curve": {
+          "n": 3,
+          "min": 0.681481,
+          "max": 0.708229,
+          "mean": 0.6903969999999999,
+          "std": 0.012609128122118512,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "3.2.2-accel": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 6.5,
+      "proposedLimit": 6.81,
+      "reference": {
+        "n": 6,
+        "min": 6.0031,
+        "max": 6.1901,
+        "mean": 6.046733333333333,
+        "std": 0.06843572816072684
+      },
+      "wrong": {
+        "no-accel-limit": {
+          "n": 3,
+          "min": 23.0,
+          "max": 23.0,
+          "mean": 23.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "3.2.2-slow": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0.1,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "slow-command": {
+          "n": 3,
+          "min": 3.22,
+          "max": 3.22,
+          "mean": 3.22,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "3.2.3-leds": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0.25,
+      "proposedLimit": 0.172,
+      "reference": {
+        "n": 6,
+        "min": 0.118068,
+        "max": 0.154232,
+        "mean": 0.12772350000000002,
+        "std": 0.01304107752130424
+      },
+      "wrong": {},
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "3.2.4-auto-off": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 15.0,
+      "proposedLimit": -3.79,
+      "reference": {
+        "n": 6,
+        "min": -4.218,
+        "max": -4.2062,
+        "mean": -4.213283333333333,
+        "std": 0.004593624809329712
+      },
+      "wrong": {},
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "3.2.4-manual-arm": {
+      "kind": "realtime",
+      "comparator": ">=",
+      "currentLimit": 15.0,
+      "proposedLimit": 27.6,
+      "reference": {
+        "n": 6,
+        "min": 35.3725,
+        "max": 50.9826,
+        "mean": 43.18643333333333,
+        "std": 6.36525168333682
+      },
+      "wrong": {},
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "wrong": {
+    "no-accel-limit": {
+      "fails": [
+        "3.2.2-accel"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "slow-command": {
+      "fails": [
+        "3.2.2-slow"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "squared-curve": {
+      "fails": [
+        "3.2.2-curve"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ok": true,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "graderVersion": "1.0.0",
+  "shardSecsMax": 253.9,
+  "shardSecsSum": 1117.1,
+  "runSecsMean": 74.3,
+  "wrongFails": {
+    "no-accel-limit": [
+      "3.2.2-accel"
+    ],
+    "slow-command": [
+      "3.2.2-slow"
+    ],
+    "squared-curve": [
+      "3.2.2-curve"
+    ]
+  },
+  "attempts": {
+    "3.2.2-curve": {
+      "reference": [
+        0.028109,
+        0.01889,
+        0.01764,
+        0.028109,
+        0.01889,
+        0.01764
+      ],
+      "wrong": {
+        "squared-curve": [
+          0.708229,
+          0.708229,
+          0.681481,
+          0.681481,
+          0.681481,
+          0.681481
+        ]
+      }
+    },
+    "3.2.2-accel": {
+      "reference": [
+        6.0077,
+        6.0031,
+        6.0042,
+        6.1901,
+        6.0704,
+        6.0049
+      ],
+      "wrong": {
+        "no-accel-limit": [
+          23.0,
+          23.0,
+          23.0,
+          23.0,
+          23.0,
+          23.0
+        ]
+      }
+    },
+    "3.2.2-slow": {
+      "reference": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wrong": {
+        "slow-command": [
+          3.22,
+          3.22,
+          3.22,
+          3.22,
+          3.22,
+          3.22
+        ]
+      }
+    },
+    "3.2.3-leds": {
+      "reference": [
+        0.118281,
+        0.121121,
+        0.13408,
+        0.118068,
+        0.120559,
+        0.154232
+      ],
+      "wrong": {}
+    },
+    "3.2.4-auto-off": {
+      "reference": [
+        -4.218,
+        -4.2112,
+        -4.2173,
+        -4.2176,
+        -4.2094,
+        -4.2062
+      ],
+      "wrong": {}
+    },
+    "3.2.4-manual-arm": {
+      "reference": [
+        50.9765,
+        35.3725,
+        43.1925,
+        50.9826,
+        35.4034,
+        43.1911
+      ],
+      "wrong": {}
+    }
+  }
+}

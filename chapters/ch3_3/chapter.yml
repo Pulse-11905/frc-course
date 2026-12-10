@@ -1,0 +1,171 @@
+# Chapter 3.3: Characterize and odometry. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# The constants checks (kind contract, evaluated in the launch run) read the robot's TunerConstants
+# by reflection and compare with DriveTruth.of(RobotSpec.course()): the world's true values, which
+# the robot can't know. The feedforward checks compare the volts kS + kV*speed over the motors'
+# speed range (a slow-ramp fit trades a little kS for kV and still gives the right volts). They
+# can't vary per seed (they're constants in the student's code).
+# Drafted on template + 0.1-1.4 + 3.1 + 3.2 (drafts); restacked on M2 + 3.1 + 3.2
+# (integrate/phase3): the RobotContainers are 3.2's plus DriveCharacterization.addTo.
+id: "3.3"
+folder: ch3_3
+title: {en: "Characterize and odometry", he: "אפיון ואודומטריה"}
+hours: 2
+phase: 3
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/generated/TunerConstants.java
+  - src/main/java/frc/robot/RobotContainer.java
+proofKeys: [Odometry/Robot, World/RobotPose3d, World/Drive/MaxSlipMps]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "Feel it: the ghost is back", he: "להרגיש: רוח הרפאים חזרה"}
+    pain: true
+    painCheckboxes:
+      - {id: launch, en: "on the Launch Test (full speed from standing), the ghost runs ahead of the robot", he: "במבחן הזינוק (מהירות מלאה מעמידה), רוח הרפאים רצה לפני הרובוט", required: true}
+      - {id: distance, en: "over a long drive, the ghost comes up short of the robot", he: "בנסיעה ארוכה, רוח הרפאים נשארת מאחורי הרובוט", required: true}
+      - {id: slip, en: "the wheels slip at the start of the launch (World/Drive/MaxSlipMps)", he: "הגלגלים מחליקים בתחילת הזינוק (`World/Drive/MaxSlipMps`)", required: true}
+      - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
+  - n: 2
+    title: {en: "Drive and steer feedforward", he: "feedforward של ההנעה וההיגוי"}
+  - n: 3
+    title: {en: "The wheel radius", he: "רדיוס הגלגל"}
+  - n: 4
+    title: {en: "The slip current", he: "זרם ההחלקה"}
+  - n: 5
+    title: {en: "Proof: the ghost stays with the robot", he: "הוכחה: רוח הרפאים נשארת עם הרובוט"}
+checks:
+  - id: "3.3.2-drive-ff"
+    task: 2
+    kind: contract
+    scenario: launch
+    title: {en: "The drive feedforward matches the drivetrain", he: "ה־feedforward של ההנעה מתאים למערכת ההנעה"}
+    unit: "%"
+    comparator: "<="
+    limit: 6.0
+    hidden: true
+    graph: {keys: []}
+    whereToLook:
+      en: "`TunerConstants`' drive gains against what the drive feedforward run printed (`Characterization/DriveKS`, `Characterization/DriveKV`)."
+      he: "ה־gains של ההנעה ב־`TunerConstants` מול מה שריצת ה־feedforward של ההנעה הדפיסה (`Characterization/DriveKS`, `Characterization/DriveKV`)."
+    hints:
+      - en: "How many volts does it take to just start the wheels turning, and how many more for each extra rotation per second? Where in the code do those two numbers live?"
+        he: "כמה וולט צריך כדי שהגלגלים רק יתחילו להסתובב, וכמה עוד לכל סיבוב נוסף לשנייה? איפה בקוד שני המספרים האלה גרים?"
+      - en: "Run the drive feedforward characterization, let it ramp for about 16 s (stop before it reaches the wall), read the fitted kS and kV, and put them in the drive gains. The units already match: volts, and volts per wheel rotation per second."
+        he: "הריצו את אפיון ה־feedforward של ההנעה, תנו לו לעלות בערך `16 s` (עצרו לפני שהוא מגיע לקיר), קראו את ה־kS וה־kV שהותאמו, ושימו אותם ב־gains של ההנעה. היחידות כבר מתאימות: וולט, ו־וולט לסיבוב גלגל לשנייה."
+      - en: "Read the chapter page's section on the feedforward runs."
+        he: "קראו בעמוד הפרק את החלק על ריצות ה־feedforward."
+        link: "chapters/ch3_3.md#feedforward"
+    patterns:
+      no-ks: {en: "kS is still 0: the drive gains are the catalog guess.", he: "‏kS עדיין 0: ה־gains של ההנעה הם הניחוש מהקטלוג."}
+      kv-off: {en: "kV is off: was it copied from the run's output into the right gains, in the right units?", he: "‏kV לא נכון: האם הוא הועתק מהפלט של הריצה ל־gains הנכונים, ביחידות הנכונות?"}
+  - id: "3.3.2-steer-ff"
+    task: 2
+    kind: contract
+    scenario: launch
+    title: {en: "The steer feedforward matches the modules", he: "ה־feedforward של ההיגוי מתאים למודולים"}
+    unit: "%"
+    comparator: "<="
+    limit: 6.0
+    hidden: true
+    graph: {keys: []}
+    whereToLook:
+      en: "`TunerConstants`' steer gains against what the steer feedforward run printed (`Characterization/SteerKS`, `Characterization/SteerKV`)."
+      he: "ה־gains של ההיגוי ב־`TunerConstants` מול מה שריצת ה־feedforward של ההיגוי הדפיסה (`Characterization/SteerKS`, `Characterization/SteerKV`)."
+    hints:
+      - en: "The steer motors have their own friction and back-EMF. Which gains tell the steer Talons about them?"
+        he: "למנועי ההיגוי יש חיכוך ו־back-EMF משלהם. אילו gains מספרים עליהם ל־Talon של ההיגוי?"
+      - en: "Run the steer feedforward characterization (the robot stays put, the modules spin), read kS and kV, and put them in the steer gains (volts, and volts per module rotation per second)."
+        he: "הריצו את אפיון ה־feedforward של ההיגוי (הרובוט נשאר במקום, המודולים מסתובבים), קראו kS ו־kV, ושימו אותם ב־gains של ההיגוי (וולט, ו־וולט לסיבוב מודול לשנייה)."
+      - en: "Read the chapter page's section on the feedforward runs."
+        he: "קראו בעמוד הפרק את החלק על ריצות ה־feedforward."
+        link: "chapters/ch3_3.md#feedforward"
+    patterns:
+      defaults: {en: "The steer gains are still the swerve generator's defaults (kS 0.1, kV 1.91).", he: "ה־gains של ההיגוי הם עדיין ברירת המחדל של מחולל הסוורב (`kS 0.1`, `kV 1.91`)."}
+      kv-off: {en: "kV is off: was it copied from the steer run, not the drive run?", he: "‏kV לא נכון: האם הוא הועתק מריצת ההיגוי, ולא מריצת ההנעה?"}
+  - id: "3.3.3-radius"
+    task: 3
+    kind: contract
+    scenario: launch
+    title: {en: "The wheel radius is the measured one", he: "רדיוס הגלגל הוא הרדיוס שנמדד"}
+    unit: mm
+    comparator: "<="
+    limit: 0.3
+    hidden: true
+    graph: {keys: []}
+    whereToLook:
+      en: "`TunerConstants`' wheel radius against what the wheel radius run printed (`Characterization/WheelRadiusMeters`)."
+      he: "רדיוס הגלגל ב־`TunerConstants` מול מה שריצת רדיוס הגלגל הדפיסה (`Characterization/WheelRadiusMeters`)."
+    hints:
+      - en: "The catalog says 2 inches. Is that what the tread on this robot really is? (Measure it after the drive gains are set: the run turns slowly under velocity control.)"
+        he: "הקטלוג אומר 2 אינץ'. האם זה מה שהסוליה ברובוט הזה באמת? (מדדו אותו אחרי שה־gains של ההנעה נקבעו: הריצה מסתובבת לאט בבקרת מהירות.)"
+      - en: "Turning in place, every wheel rolls along a circle you know (the drive base radius) for an angle the gyro measures. The radius that makes the wheels' turns cover that distance is the true one."
+        he: "כשמסתובבים במקום, כל גלגל מתגלגל לאורך מעגל שאתם מכירים (רדיוס בסיס ההנעה) בזווית שהג'ירו מודד. הרדיוס שגורם לסיבובים של הגלגלים לכסות את המרחק הזה הוא הרדיוס האמיתי."
+      - en: "Read the chapter page's section on the wheel radius."
+        he: "קראו בעמוד הפרק את החלק על רדיוס הגלגל."
+        link: "chapters/ch3_3.md#wheel-radius"
+    patterns:
+      nominal-radius: {en: "The wheel radius is still the catalog's 2 inches (0.0508 m).", he: "רדיוס הגלגל הוא עדיין ה־2 אינץ' של הקטלוג (`0.0508 m`)."}
+  - id: "3.3.4-slip"
+    task: 4
+    kind: realtime
+    scenario: launch
+    title: {en: "No wheel slip on a full-speed launch", he: "אין החלקת גלגלים בזינוק במהירות מלאה"}
+    unit: m/s
+    comparator: "<="
+    limit: 0.15
+    hidden: true
+    graph: {keys: [World/Drive/MaxSlipMps, World/Drive/SpeedMps]}
+    whereToLook:
+      en: "`World/Drive/MaxSlipMps` while the launch test speeds up (its first second, before the stop): how much faster the fastest wheel turns than the ground moves under it."
+      he: "‏`World/Drive/MaxSlipMps` בזמן שמבחן הזינוק מאיץ (השנייה הראשונה שלו, לפני העצירה): כמה הגלגל המהיר ביותר מסתובב מהר יותר מהקרקע שזזה מתחתיו."
+    hints:
+      - en: "A tire grips until it's pushed harder than friction allows. What sets how hard the drive motors push at the start of a launch?"
+        he: "צמיג אוחז עד שדוחפים אותו חזק יותר ממה שהחיכוך מרשה. מה קובע כמה חזק מנועי ההנעה דוחפים בתחילת זינוק?"
+      - en: "The drive Talons limit their stator current to the slip current. Find the current where the wheels start to slip (raise it until the launch slips, or work it out from the robot's weight and the wheels' grip) and set the limit a little below it."
+        he: "ה־Talon של ההנעה מגביל את זרם ה־stator שלו לזרם ההחלקה. מצאו את הזרם שבו הגלגלים מתחילים להחליק (העלו אותו עד שהזינוק מחליק, או חשבו אותו ממשקל הרובוט והאחיזה של הגלגלים) וקבעו את המגבלה קצת מתחתיו."
+      - en: "Read the chapter page's section on the slip current."
+        he: "קראו בעמוד הפרק את החלק על זרם ההחלקה."
+        link: "chapters/ch3_3.md#slip-current"
+    patterns:
+      no-launch: {en: "The robot never launched: is \"Launch Test\" in the auto chooser (DriveCharacterization.addTo)?", he: "הרובוט לא זינק: האם \"Launch Test\" נמצא ב־auto chooser ‏(`DriveCharacterization.addTo`)?"}
+      current-above-grip: {en: "The wheels slipped while the drive motors pulled more current than the tires can turn into grip: the slip current is too high.", he: "הגלגלים החליקו בזמן שמנועי ההנעה משכו יותר זרם ממה שהצמיגים יכולים להפוך לאחיזה: זרם ההחלקה גבוה מדי."}
+  - id: "3.3.5-ghost"
+    task: 5
+    kind: realtime
+    scenario: path
+    title: {en: "The ghost stays with the robot", he: "רוח הרפאים נשארת עם הרובוט"}
+    unit: m
+    comparator: "<="
+    limit: 0.12
+    hidden: true
+    graph: {keys: [Odometry/Robot, World/RobotPose3d, World/Drive/MaxSlipMps]}
+    whereToLook:
+      en: "The distance between `Odometry/Robot` and the true pose along the driven path: does it jump on the launch, or grow along the long drives?"
+      he: "המרחק בין `Odometry/Robot` למיקום האמיתי לאורך המסלול: האם הוא קופץ בזינוק, או גדל לאורך הנסיעות הארוכות?"
+    hints:
+      - en: "Odometry is wheel turns times wheel radius. When is either of those two wrong?"
+        he: "אודומטריה היא סיבובי גלגל כפול רדיוס הגלגל. מתי אחד מהשניים האלה שגוי?"
+      - en: "An error that grows with distance is the radius; a jump at the launch is slip. Tasks 3 and 4 fix one each."
+        he: "שגיאה שגדלה עם המרחק היא הרדיוס; קפיצה בזינוק היא החלקה. משימות 3 ו־4 מתקנות כל אחת אחד מהם."
+      - en: "Read the chapter page's section on reading the ghost."
+        he: "קראו בעמוד הפרק את החלק על קריאת רוח הרפאים."
+        link: "chapters/ch3_3.md#ghost"
+    patterns:
+      no-launch: {en: "The robot never launched: is \"Launch Test\" in the auto chooser (DriveCharacterization.addTo)?", he: "הרובוט לא זינק: האם \"Launch Test\" נמצא ב־auto chooser ‏(`DriveCharacterization.addTo`)?"}
+      radius: {en: "The odometry error grows along the long drives: the wheel radius is off.", he: "שגיאת האודומטריה גדלה לאורך הנסיעות הארוכות: רדיוס הגלגל לא נכון."}
+      slip: {en: "Most of the odometry error comes from the launch, while the wheels slip.", he: "רוב שגיאת האודומטריה באה מהזינוק, בזמן שהגלגלים מחליקים."}
+proof:
+  task: 5
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show the odometry's distance from the true pose along the path, before and after the characterized values (or the grader's graph with the launch and the long drives)? 2. Does the text say what made the ghost run ahead on the launch and fall behind over distance, and which number fixed each (the cause, not just the symptom)? 3. Is any difference left unexplained, for example the error that remains, or how close the fitted values came to each other across runs?"
+    he: "1. האם הגרף מראה את המרחק של האודומטריה מהמיקום האמיתי לאורך המסלול, לפני ואחרי הערכים שאופיינו (או את הגרף של הבודק עם הזינוק והנסיעות הארוכות)? 2. האם הטקסט מסביר מה גרם לרוח הרפאים לרוץ קדימה בזינוק ולהישאר מאחור לאורך מרחק, ואיזה מספר תיקן כל אחד (הסיבה, לא רק הסימפטום)? 3. האם נשאר הבדל לא מוסבר, למשל השגיאה שנשארת, או כמה הערכים שהותאמו היו קרובים זה לזה בין ריצות?"
+summary:
+  en: "You proved the drivetrain's feedforward, wheel radius and slip current are the measured ones, the wheels don't slip on a full-speed launch, and the odometry stays with the robot."
+  he: "הוכחתם שה־feedforward, רדיוס הגלגל וזרם ההחלקה של ההנעה הם אלה שנמדדו, שהגלגלים לא מחליקים בזינוק במהירות מלאה, ושהאודומטריה נשארת עם הרובוט."
+reviewChecklist:
+  - {en: "Does the PR description show where each number came from (the run's printout or log)?", he: "האם תיאור ה־PR מראה מאיפה הגיע כל מספר (ההדפסה או הלוג של הריצה)?"}
+  - {en: "Are the drive and steer gains in their own units (wheel and module rotations per second), not mixed up?", he: "האם ה־gains של ההנעה וההיגוי ביחידות שלהם (סיבובי גלגל וסיבובי מודול לשנייה), בלי ערבוב?"}
+  - {en: "Is the slip current below where the wheels slip, with the margin explained?", he: "האם זרם ההחלקה מתחת לנקודה שבה הגלגלים מחליקים, עם הסבר למרווח?"}
+calibration: {seeds: [1001, 1002, 1003]}

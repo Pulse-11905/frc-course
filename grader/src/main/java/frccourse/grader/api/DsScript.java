@@ -35,6 +35,8 @@ public final class DsScript {
 
   public record Axis(int port, int axis, double value) implements Step {}
 
+  public record Pov(int port, int degrees) implements Step {}
+
   public record Mark(String name) implements Step {}
 
   public record StallOnce(double ms) implements Step {}
@@ -103,6 +105,15 @@ public final class DsScript {
 
   public DsScript axis(int port, int axis, double value) {
     steps.add(new Axis(port, axis, value));
+    return this;
+  }
+
+  /**
+   * Set a controller's POV (d-pad): {@link Xbox#POV_UP}, ... in degrees clockwise from up, or
+   * {@link Xbox#POV_CENTER} (-1) to let go. It stays until the next call (like {@link #axis}).
+   */
+  public DsScript pov(int port, int degrees) {
+    steps.add(new Pov(port, degrees));
     return this;
   }
 
