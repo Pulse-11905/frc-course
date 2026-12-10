@@ -114,6 +114,47 @@ class GradeTest(unittest.TestCase):
         self.assertEqual(grade.detect_chapter(c, "", "work", {"unlocked": ["0.1", "1.1"], "merged": ["0.1"]}), "1.1")
         self.assertEqual(grade.detect_chapter(c, None, None, None), "0.1")
 
+    def test_baseline_is_the_materials_commit(self):
+        """A baselineGraphs chapter's baseline is the commit on the PR's base that delivered its
+        materials (not the student's later commits, not an earlier chapter's)."""
+        import os
+        import shutil
+        import subprocess
+        import tempfile
+        from pathlib import Path
+        if not shutil.which("git"):
+            self.skipTest("git not installed")
+        c = course()
+        with tempfile.TemporaryDirectory() as d:
+            env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com",
+                       GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.com")
+
+            def git(*a):
+                return subprocess.run(["git", *a], cwd=d, capture_output=True, text=True, env=env, check=True)
+
+            def commit(path, text, msg):
+                p = Path(d) / path
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(text, encoding="utf-8")
+                git("add", "-A")
+                git("commit", "-q", "-m", msg)
+                return git("rev-parse", "HEAD").stdout.strip()
+
+            git("init", "-q", "-b", "main")
+            commit("README.md", "x", "template")
+            arm = "src/main/java/frc/robot/subsystems/arm/"
+            commit(arm + "ArmConfig.java", "1.1", "Unlock chapter 1.1")
+            mats = commit(arm + "ArmControl.java", "stub", "Unlock chapter 1.2")
+            base = commit(".github/pull_request_template.md", "t", "Record course progress")
+            git("checkout", "-q", "-b", "ch1_2")
+            commit(arm + "ArmControl.java", "student", "Hold the arm with kG")
+            self.assertEqual(grade.find_baseline(c, "1.2", d, base), mats)
+            self.assertEqual(grade.find_baseline(c, "1.2", d, None), git("rev-parse", "HEAD").stdout.strip())
+            self.assertIsNone(grade.find_baseline(c, "1.1", d, base))      # no baselineGraphs
+            self.assertIsNone(grade.find_baseline(c, "1.2", d, "f" * 40))  # unknown base
+        self.assertEqual(grade.materials_paths(c, "1.2"),
+                         ["src/main/java/frc/robot/subsystems/arm/ArmControl.java"])
+
 
 class MaterialsTest(unittest.TestCase):
     def test_plan_unlock(self):
