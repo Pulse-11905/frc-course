@@ -24,6 +24,7 @@ scopes repo + workflow). Stdlib only.
     python tools/ci_prove.py --chapters 2.1 --template-dir ../template   # with a template commit
     python tools/ci_prove.py --variance 50 --chapters 1.2        # plan 14's real-time gate
     python tools/ci_prove.py --fetch 48534229022                 # wait for / read an existing run
+    python tools/ci_prove.py --chapters 1.2 --workflow-ref pushed # the workflow + tooling of this branch too
 """
 
 from __future__ import annotations
@@ -130,9 +131,11 @@ def push_ci(top: str, repo: str, label: str) -> str:
     return branch
 
 
-def dispatch(repo: str, workflow: str, fields: dict[str, str]) -> str:
-    """Dispatch and return the run id. gh >= 2.87 prints the run's URL; else one list call (retried)."""
-    cmd = ["workflow", "run", workflow, "-R", repo, "--ref", "main"]
+def dispatch(repo: str, workflow: str, fields: dict[str, str], workflow_ref: str = "main") -> str:
+    """Dispatch and return the run id. gh >= 2.87 prints the run's URL; else one list call (retried).
+    ``workflow_ref``: where the workflow file and its tooling (``.ci``) come from (main, or a ci/* branch)."""
+    assert workflow_ref == "main" or workflow_ref.startswith("ci/")
+    cmd = ["workflow", "run", workflow, "-R", repo, "--ref", workflow_ref]
     for k, v in fields.items():
         cmd += ["-f", f"{k}={v}"]
     out = gh(cmd, tries=3)
@@ -236,6 +239,10 @@ def main() -> int:
     ap.add_argument("--template-repo", default=TEMPLATE_REPO)
     ap.add_argument("--out", default=None, help="where to put the downloaded result (default: a temp folder)")
     ap.add_argument("--no-wait", action="store_true", help="dispatch, print the run URL and exit")
+    ap.add_argument("--workflow-ref", default="main",
+                    help="run the workflow file and its tooling (courseauto.ciprove: plan, shards, summary) from "
+                         "this ref: main (default), or 'pushed' = the ci/* branch of this HEAD, to try tooling "
+                         "changes before they are on main")
     args = ap.parse_args()
 
     if args.fetch:
@@ -261,8 +268,11 @@ def main() -> int:
                       "calibrate": "true" if args.calibrate else "false", "runs": str(args.runs or 6),
                       "wrong_runs": str(args.wrong_runs), "shard_size": str(args.shard_size or 3),
                       "java": args.java, "request_id": rid}
+        wf_ref = ref if args.workflow_ref == "pushed" else args.workflow_ref
+        if wf_ref != "main" and not wf_ref.startswith("ci/"):
+            ap.error("--workflow-ref: main, pushed, or a ci/* branch")
         try:
-            run_id = dispatch(args.repo, workflow, fields)
+            run_id = dispatch(args.repo, workflow, fields, wf_ref)
         except ApiError as e:
             log(f"couldn't dispatch or find the run: {e}")
             return EXIT_UNKNOWN

@@ -82,11 +82,18 @@ def main() -> int:
             for c in res["checks"]:
                 print(f"   {c['status']:<7} {c['id']:<22} {c.get('value')!s:<12} {c.get('comparator')} {c.get('limit')}"
                       + (f"   ({c['variation']})" if c.get("variation") else "")
-                      + (f"   pattern={c['pattern']}" if c.get("pattern") else ""))
+                      + (f"   pattern={c['pattern']}" if c.get("pattern") else "")
+                      + (f"   [host stall: {(c.get('stall') or {}).get('discardedRuns')} run(s) discarded"
+                         + (", every attempt paused]" if c.get("reason") == "host stalled" else ", re-run]")
+                         if c.get("hostStall") else ""))
                 if c["status"] in ("fail", "error"):
                     failed.append(c["id"])
             if res.get("contract", {}).get("proFeatures"):
                 print("   proFeatures: " + ", ".join(res["contract"]["proFeatures"]))
+            hs = res.get("hostStalls") or {}
+            if hs.get("discardedRuns"):
+                print(f"   host stalls: {hs['discardedRuns']} of {hs.get('realtimeRuns')} real-time runs discarded "
+                      f"(the machine paused, longest {hs.get('worstGapMs')} ms) and run again")
             if kind == "reference":
                 bad = [c["id"] for c in res["checks"] if c["status"] != "pass"]
                 if bad:

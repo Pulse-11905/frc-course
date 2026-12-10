@@ -215,7 +215,7 @@ def collect_prove(work: Path) -> list[dict]:
         state = "wrong:" + state[len("wrong-"):] if state.startswith("wrong-") else state
         res = results.load_or_build_failure(d, "?", set_, str(d.parent / (d.name + ".gradle.log")))
         out.append({"state": state, "set": set_, "build": _build(res), "durationSec": res.get("durationSec"),
-                    "checks": [_check(c) for c in res.get("checks") or []]})
+                    "hostStalls": res.get("hostStalls"), "checks": [_check(c) for c in res.get("checks") or []]})
     return out
 
 
@@ -226,7 +226,7 @@ def _build(res: dict) -> dict:
 
 def _check(c: dict) -> dict:
     return {k: c.get(k) for k in ("id", "kind", "status", "value", "limit", "comparator", "unit", "seed", "runs",
-                                  "variation", "pattern")}
+                                  "variation", "pattern", "hostStall", "stall", "reason")}
 
 
 def cmd_prove(args) -> int:
@@ -285,10 +285,13 @@ def cmd_shard(args) -> int:
             res = runner(repo, ch.id, "hidden", seed, work / f"run{i}")
             run = {"index": i, "seed": seed, "secs": round(time.time() - r0, 1), "build": _build(res),
                    "durationSec": res.get("durationSec"), "graderVersion": res.get("graderVersion"),
-                   "checks": [_check(c) for c in res.get("checks") or []]}
+                   "hostStalls": res.get("hostStalls"), "checks": [_check(c) for c in res.get("checks") or []]}
             report["runs"].append(run)
+            hs = run["hostStalls"] or {}
             print(f"{args.state} run {i} seed {seed}: {run['secs']:.0f} s  " + "  ".join(
-                f"{c['id']}={fmt_num(c['value'])}({c['status']})" for c in run["checks"]), flush=True)
+                f"{c['id']}={fmt_num(c['value'])}({c['status']})" for c in run["checks"])
+                + (f"  [host stalls: {hs['discardedRuns']} run(s) discarded]" if hs.get("discardedRuns") else ""),
+                flush=True)
     report["secs"] = round(time.time() - t0, 1)
     write_json(args.out, report)
     return 0
@@ -442,6 +445,9 @@ def render(meta: dict, plan: dict, proves: dict[str, dict], calib: dict[str, dic
             txt.append(f"===== {cid} prove ({_dur(p and p.get('secs'))})")
             txt.append(p["log"] if p else "MISSING: the prove job produced no result (see the run's logs)")
             md += [f"### {cid}: " + ("PROVED" if p and p["proved"] else "NOT PROVED"), ""]
+            if p:
+                txt.append("  " + stall_text("prove", prove_stalls(p)))
+                md += [stall_text("Prove", prove_stalls(p)) + ".", ""]
             ref_h = _values(p, "reference", "hidden")
             ref_p = _values(p, "reference", "public")
             md += ["| Check | kind | limit | reference public | reference hidden (prove) |"
@@ -475,6 +481,7 @@ def render(meta: dict, plan: dict, proves: dict[str, dict], calib: dict[str, dic
                            + "".join(f"; {n} {_mm([s.get('min'), s.get('max')])}" for n, s in (cr.get('wrong') or {}).items()
                                      if s.get('n')) + "]  "
                            + ("; ".join(cr["problems"]) if cr["problems"] else "ok"))
+            txt.append("  " + calibrate.stall_line(c))
             for pr in c.get("problems") or []:
                 txt.append("  PROBLEM: " + pr)
             if mode == "variance":
@@ -485,7 +492,8 @@ def render(meta: dict, plan: dict, proves: dict[str, dict], calib: dict[str, dic
                 ok = ok and gate
                 md += [f"### {cid}: real-time variation gate (plan 14) " + ("PASSED" if gate else "**FAILED**"), "",
                        f"{c['runs']} reference runs, {c['wrongRuns']} runs per wrong solution, hidden seeds "
-                       f"{c['seeds']}. Values are every attempt (n counts the grader's reruns of a real-time ✗ too).",
+                       f"{c['seeds']}. Values are every attempt (n counts the grader's reruns of a real-time ✗ too; "
+                       f"runs discarded for a host stall give no value). " + calibrate.stall_line(c) + ".",
                        "",
                        "| Check | kind | limit | reference min … max (n) | wrong min … max (n) | separable | gap "
                        "| current limit separates | proposed |",
@@ -512,6 +520,17 @@ def render(meta: dict, plan: dict, proves: dict[str, dict], calib: dict[str, dic
     else:
         txt.append("VARIANCE GATE PASSED" if ok else "VARIANCE GATE FAILED")
     return "\n".join(md), "\n".join(txt), ok
+
+
+def prove_stalls(p: dict | None) -> dict:
+    """Host stalls over a prove's graded states (calibrate.stall_summary's shape)."""
+    return calibrate.stall_summary((p or {}).get("states") or [])
+
+
+def stall_text(label: str, hs: dict) -> str:
+    return (f"{label}: {hs.get('discardedRuns', 0)} of {hs.get('realtimeRuns', 0)} real-time runs discarded for host "
+            f"stalls (longest pause {fmt_num(hs.get('worstGapMs'))} ms), {hs.get('unsureHostStalled', 0)} checks "
+            f"unsure because every attempt paused")
 
 
 def _values(p: dict | None, state: str, set_: str) -> dict[str, str]:
