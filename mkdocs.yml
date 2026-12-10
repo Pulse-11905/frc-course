@@ -158,7 +158,7 @@ plugins:
         - locale: he
           name: עברית
           build: true
-          site_name: קורס קוד ייצור ל-FRC
+          site_name: קורס קוד ייצור ל־FRC
           nav_translations:
             Start here: מתחילים כאן
             Guides: מדריכים

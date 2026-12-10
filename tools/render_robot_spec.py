@@ -140,16 +140,16 @@ T = {
         "n_canrange": "game-piece sensor",
     },
     "he": {
-        "generated": "נוצר מ-`robot-spec.yml` על ידי `tools/render_robot_spec.py`. משנים את "
+        "generated": "נוצר מ־`robot-spec.yml` על ידי `tools/render_robot_spec.py`. משנים את "
         "המספרים שם, לא כאן.",
         "motors": "מנועים",
-        "motors_intro": "כל מנוע ברובוט הוא {model} על TalonFX. הנתונים שלו ב-`12 V`:",
+        "motors_intro": "כל מנוע ברובוט הוא {model} על TalonFX. הנתונים שלו ב־`12 V`:",
         "free_speed": "מהירות חופשית",
         "stall_torque": "מומנט בתקיעה",
         "stall_current": "זרם בתקיעה",
         "free_current": "זרם חופשי",
         "can": "מזהי CAN",
-        "can_intro": "הכול על ה-bus `{bus}`. כל מזהה ייחודי בכל הרובוט, לא רק לכל סוג התקן, כי "
+        "can_intro": "הכול על ה־bus `{bus}`. כל מזהה ייחודי בכל הרובוט, לא רק לכל סוג התקן, כי "
         "לסימולטור של Phoenix יש bus אחד.",
         "id": "מזהה",
         "device": "התקן",
@@ -167,7 +167,7 @@ T = {
         "drive": "נסיעה",
         "steer": "היגוי",
         "position": "מיקום (x, y)",
-        "wheel_radius": "רדיוס גלגל (נומינלי; ב-3.3 מודדים את האמיתי)",
+        "wheel_radius": "רדיוס גלגל (נומינלי; ב־3.3 מודדים את האמיתי)",
         "max_speed": "מהירות מרבית",
         "coupling": "יחס צימוד (coupling)",
         "arm": "זרוע האיסוף",
@@ -177,19 +177,19 @@ T = {
         "hard_stops": "עצירות קשיחות",
         "deployed": "פתוחה (deployed)",
         "stowed": "מקופלת (stowed)",
-        "magnet_offset": "היסט המגנט של ה-CANcoder",
+        "magnet_offset": "היסט המגנט של ה־CANcoder",
         "cancoder_ratio": "CANcoder לזרוע",
         "elevator": "מעלית",
-        "elevator_intro": "שני מנועים: ה-follower מסתובב הפוך מה-leader. אין חיישן מוחלט, אז "
+        "elevator_intro": "שני מנועים: ה־follower מסתובב הפוך מה־leader. אין חיישן מוחלט, אז "
         "המעלית חייבת לעשות homing מול העצירה התחתונה.",
         "drum_radius": "רדיוס התוף",
         "carriage_mass": "מסת העגלה (כולל המשגר)",
         "travel": "טווח תנועה (עצירות קשיחות)",
         "soft_limits": "גבולות רכים",
         "indexer": "Indexer",
-        "piece_distance": "יש כלי כשה-CANrange מודד פחות מ-",
+        "piece_distance": "יש פריט כשה־CANrange מודד פחות מ־",
         "shooter": "המשגר",
-        "shooter_intro": "גלגל תנופה על שני מנועים (ה-follower הפוך), בזווית קבועה, יושב על "
+        "shooter_intro": "גלגל תנופה על שני מנועים (ה־follower הפוך), בזווית קבועה, יושב על "
         "המעלית.",
         "flywheel_moi": "מומנט התמד של גלגל התנופה",
         "exit_angle": "זווית יציאה",
@@ -197,8 +197,8 @@ T = {
         "spec": "נתון",
         "value": "ערך",
         "conflict": "הקונפליקט המובנה",
-        "conflict_text": "אסור למעלית לרדת מתחת ל-{h} אלא אם הזרוע פתוחה. הזרוע נחשבת פתוחה מתחת "
-        "ל-{a}. הזריקה הנמוכה נמצאת מתחת לגובה הזה, אז היא צריכה זרוע פתוחה.",
+        "conflict_text": "אסור למעלית לרדת מתחת ל־{h} אלא אם הזרוע פתוחה. הזרוע נחשבת פתוחה מתחת "
+        "ל־{a}. הזריקה הנמוכה נמצאת מתחת לגובה הזה, אז היא צריכה זרוע פתוחה.",
         "shot": "זריקה",
         "elevator_height": "גובה המעלית",
         "flywheel_speed": "מהירות גלגל התנופה",
@@ -221,9 +221,9 @@ T = {
         "goal": "מטרה (x, y)",
         "goal_heights": "גובהי המטרה (נמוך, גבוה)",
         "tags": "AprilTags",
-        "tags_value": "8 תגים מודפסים, המיקומים ב-`{f}`",
+        "tags_value": "8 תגים מודפסים, המיקומים ב־`{f}`",
         "left_out": "חיכוך, ריסון ושאר הערכים שהעולם משתמש בהם כדי להיות מציאותי לא מופיעים כאן: "
-        "בפרקים 1.5, 1.7 ו-3.3 אתם מודדים אותם.",
+        "בפרקים 1.5, 1.7 ו־3.3 אתם מודדים אותם.",
         "p_fl": "קדמי שמאלי", "p_fr": "קדמי ימני", "p_bl": "אחורי שמאלי", "p_br": "אחורי ימני",
         "p_swerve": "סוורב, {m}",
         "p_gyro": "ג'יירו של מערכת ההנעה",
@@ -241,8 +241,8 @@ T = {
         "n_roller": "רולר בקצה הזרוע",
         "n_leader": "leader",
         "n_follower": "follower, הפוך",
-        "n_indexer": "מנוע ה-indexer",
-        "n_canrange": "חיישן כלי משחק",
+        "n_indexer": "מנוע ה־indexer",
+        "n_canrange": "חיישן פריטי משחק",
     },
 }
 
