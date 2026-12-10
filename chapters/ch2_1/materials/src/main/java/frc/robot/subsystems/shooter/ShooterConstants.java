@@ -22,13 +22,13 @@ public final class ShooterConstants {
   public static final double HIGH_RPM = 4200.0;
 
   /**
-   * Open loop: volts per flywheel rotation per second. 12 V over the Kraken's free speed (5800 rpm
-   * = 96.7 rot/s). Two motors share the load, so a steady flywheel needs little more than this.
+   * Open loop: volts per flywheel rotation per second. 12 V over the Kraken's free speed (6000 rpm
+   * = 100 rot/s). Two motors share the load, so a steady flywheel needs little more than this.
    */
-  public static final double OPEN_LOOP_VOLTS_PER_RPS = 12.0 / (5800.0 / 60.0);
+  public static final double OPEN_LOOP_VOLTS_PER_RPS = 12.0 / (6000.0 / 60.0);
 
   /** Open loop: the volts it takes to overcome the flywheel's friction. */
-  public static final double OPEN_LOOP_FRICTION_VOLTS = 0.03;
+  public static final double OPEN_LOOP_FRICTION_VOLTS = 0.04;
 
   /** {@code atSpeed()} is true within this many rpm of the goal. */
   public static final double AT_SPEED_TOLERANCE_RPM = 100.0;

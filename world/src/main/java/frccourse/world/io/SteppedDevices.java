@@ -15,7 +15,8 @@ public final class SteppedDevices implements Ports {
   private final Map<Integer, SteppedSensors.Range> ranges = new TreeMap<>();
   private final Map<Integer, SteppedSensors.Gyro> gyros = new TreeMap<>();
   private final BooleanSupplier enabled;
-  private final Motor motor = Motor.krakenX60();
+  // MotorIO requests run FOC off (SteppedTalon.foc()): the non-FOC Kraken, as Phoenix 26.70 models it
+  private final Motor motor = Motor.krakenX60(false);
 
   public SteppedDevices(BooleanSupplier enabled) {
     this.enabled = enabled;

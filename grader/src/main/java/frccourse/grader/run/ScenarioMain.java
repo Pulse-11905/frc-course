@@ -10,6 +10,7 @@ import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.driverstation.DriverStation;
 import org.wpilib.system.RobotController;
 import org.wpilib.simulation.SimHooks;
+import org.wpilib.hardware.hal.simulation.SimulatorJNI;
 import frccourse.grader.api.Chapter;
 import frccourse.grader.api.DsScript;
 import frccourse.grader.api.Graph;
@@ -210,7 +211,12 @@ public final class ScenarioMain {
     } else {
       SimHooks.pauseTiming();
       SimHooks.restartTiming();
-      SimHooks.stepTimingAsync(1.0); // never run the robot at FPGA time 0 (spike pitfall 2)
+      // WPILib 2027's paused sim clock starts at the OS's steady clock (any nanosecond), not at 0
+      // like 2026's. Step to the next whole second first, so every run of a seed sees the same
+      // clock to the nanosecond (µs and loop boundaries included): a stepped run must be
+      // deterministic. Then 1 s more, as before (never run the robot at time 0, spike pitfall 2).
+      long bootNs = RobotController.getMonotonicTime();
+      SimulatorJNI.stepTimingAsync(1_000_000_000L - Math.floorMod(bootNs, 1_000_000_000L) + 1_000_000_000L);
       world = wb.mode(World.Mode.STEPPED).startUs((RobotController.getMonotonicTime() / 1000)).build().makeCurrent();
       var devices = world.steppedDevices();
       String iface = spec.motorIOInterface();

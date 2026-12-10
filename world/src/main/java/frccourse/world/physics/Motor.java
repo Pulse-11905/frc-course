@@ -9,8 +9,8 @@ import org.wpilib.math.system.DCMotor;
  * match what the Talon reports and limits. Phoenix 6 26.x's TalonFX sim used the FOC winding
  * resistance for every request (spike pitfall 3); Phoenix 6 26.70 (WPILib 2027) uses the non-FOC
  * motor for non-FOC requests, so a real-time mechanism follows the request's FOC flag
- * ({@link #setFoc}, from the Talon's control mode). The final fields are the FOC set (the stepped
- * model and older callers use them).
+ * ({@link #setFoc}, from the Talon's control mode). The stepped model runs the non-FOC set
+ * (every MotorIO request is a core one). The final fields are the FOC set.
  *
  * <p>Terminal voltage {@code NaN} means the output is open (coast): no current, no torque. A
  * terminal voltage of 0 means the windings are shorted (brake): back-EMF drives a braking current.

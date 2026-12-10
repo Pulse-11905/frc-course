@@ -92,6 +92,15 @@ public final class SteppedTalon implements MotorPort {
   private boolean disconnected;
   private boolean neutralOut = true;
 
+  /**
+   * Every request through {@code MotorIO} is a core one (FOC off, as {@code MotorIOTalonFX} sends
+   * it), and Phoenix 6 26.70 models those with the non-FOC motor: so does the stepped world.
+   */
+  @Override
+  public boolean foc() {
+    return false;
+  }
+
   public SteppedTalon(int canId, boolean mountedClockwisePositive, Motor motor, BooleanSupplier enabled) {
     this.canId = canId;
     this.mountSign = mountedClockwisePositive ? -1 : 1;
@@ -291,11 +300,11 @@ public final class SteppedTalon implements MotorPort {
     // stator current limit: cap the voltage so |I| <= limit at the current rotor speed
     if (cfg.statorCurrentLimitAmps > 0) {
       double w = userSign() * rotorRps * 2 * Math.PI; // user-frame rotor rad/s
-      double backEmf = w / motor.kvRadPerSecPerVolt;
-      double i = (out - backEmf) / motor.resistanceOhms;
+      double backEmf = w / motor.kv();
+      double i = (out - backEmf) / motor.resistance();
       double lim = cfg.statorCurrentLimitAmps;
       if (Math.abs(i) > lim) {
-        out = backEmf + Math.signum(i) * lim * motor.resistanceOhms;
+        out = backEmf + Math.signum(i) * lim * motor.resistance();
       }
     }
     return out;

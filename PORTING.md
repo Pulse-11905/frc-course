@@ -377,26 +377,35 @@ evenly in the jam (wider spread, a higher sustained peak in some seeds). The gap
 * **Commands v3** ships with 2027 (`CommandsV3.json`, mutually exclusive with v2). The course
   stays on v2 (spike §8); re-check at the 2027 release.
 
-### What to expect in 2.1–5.4 (not ported yet)
+### What Phase 2 needed (2.1–2.5, M2, ported 2026-12-10)
 
-Foreseen from the 2026 plans and what 0.1–1.7 needed; check each when its chapter comes:
+* **2.1–2.4, M2 (stepped).** Renames, `View`/`Menu` in docs and comments, and two by-hand fixes:
+  2.2's rumble (§2 "By hand") and M2's `ButtonValues` bit (§2 "Silent"). 2.3's JUnit tests needed
+  nothing beyond the tool (`HAL.initialize()`, `Timer.getTimestamp()`; `SimHooks.stepTiming` still
+  takes seconds; no `DriverStationSim` in them) and pass on 2027. The grader's `LoggedStrings`
+  (2.3's state history from the log) divides record times by 1000 like `WpilogData`.
+* **Stepped runs keep the FOC motor constants.** The stepped Talon model (`SteppedDevices`,
+  `MotorPort.foc()` defaults to true) still uses the Kraken X60 FOC set, so the numbers stepped
+  chapters were built on stay right there: `ArmIOMotorIO`'s kG 0.18, and the given open-loop
+  shooter's `12 V / 5800 rpm` (`ShooterConstants.OPEN_LOOP_VOLTS_PER_RPS`, 2.1; with 6000 rpm it
+  would settle ~100 rpm short, outside `AT_SPEED_TOLERANCE_RPM`). Only **real-time** mechanisms
+  follow the Talon's FOC flag. A chapter that moves a mechanism from stepped to real time (4.3?)
+  must re-derive its gains on the non-FOC motor.
+* **2.5 (real time).** The shooter's gains moved to the non-FOC Kraken: kV `12/(6000/60)` (the
+  robot page's free speed), kS 0.03 → 0.04 V; kP 0.8 kept (§5).
 
-* **2.1–2.4 (commands, triggers, tests, superstructure).** Mostly renames. 2.3's JUnit tests:
-  `HAL.initialize(500, 0)` → `HAL.initialize()` (tool), `DriverStationSim.setEnabled/
-  setAutonomous` → `setRobotMode(RobotMode.*)` + enable (by hand), `SimHooks` stepping in **µs**
-  arguments still (check), and `CommandScheduler` tests unchanged. Triggers on `back()`/`start()`
-  become `view()`/`menu()` (tool), but bindings described in docs and chapter.yml need the
-  View/Menu wording (step 9). A superstructure that compares angles with `Rotation2d.getDegrees()`
-  past ±180° breaks silently.
-* **2.5 Shooter.** The flywheel world follows the Talon's FOC flag (`WheelMechanism`): a
-  velocity kV or a "volts for 4000 rpm" worked example from the FOC motor is ~3 % off, a kS/kA
-  ~32 % (resistance). Re-derive and recalibrate.
+### What to expect in 3.1–5.4 (not ported yet)
+
+Foreseen from the 2026 plans and what 0.1–2.5 needed; check each when its chapter comes:
+
 * **3.1–3.3, M3 (drive).** `ChassisSpeeds` → `ChassisVelocities`, module states → velocities,
   immutable `optimize()`/`desaturateWheelVelocities()` (build error if the result is dropped),
   Xbox axes renumbered (triggers are axes 4/5 now; sticks 0–3) and the 0.1 built-in deadband
   (3.2's deadband/slew lessons: the four `set*Deadband(0.0)` lines must stay), the non-FOC drive
   model (`DriveTruth`: 3.3's true kS/kV/kA and top speed differ; SysId's `Direction` rename),
-  odometry error and slip bounds (§5 devtest numbers).
+  odometry error and slip bounds (§5 devtest numbers). `CommandXboxController` is no longer a
+  `CommandGenericHID` (raw axes, rumble: through `getHID()`/`getController()`), and a driver
+  binding that reads `ButtonValues` from a log uses bit i (§2).
 * **4.1–4.3 (vision).** PhotonLib's dev vendordep (§1) plus WPILib's `AprilTag.json` and
   `CameraServer.json` vendordeps in the materials; `captureTimestampNanos` (ns) vs
   `getTimestampSeconds()`; `Field`/`FieldTag` getters instead of `AprilTagFieldLayout`

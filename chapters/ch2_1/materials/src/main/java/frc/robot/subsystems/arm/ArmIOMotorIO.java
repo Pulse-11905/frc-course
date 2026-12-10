@@ -49,7 +49,7 @@ public class ArmIOMotorIO implements ArmIO {
     config.Slot0.kS = 0.013;
     config.Slot0.kV = 7.4;
     config.Slot0.kA = 0.05;
-    config.Slot0.kG = 0.18;
+    config.Slot0.kG = 0.24;
     config.Slot0.GravityType = GravityTypeValue.Arm_Cosine;
     config.MotionMagic.MotionMagicCruiseVelocity = 0.5;
     config.MotionMagic.MotionMagicAcceleration = 1.5;
