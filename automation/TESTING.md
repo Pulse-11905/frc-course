@@ -102,6 +102,16 @@ env, the caller → reusable hop) without containers. What neither checks: GitHu
 permission enforcement, concurrency cancellation, rulesets, Pages, the hosted runner image. Those
 are listed for the first live run in MENTOR-SETUP.md.
 
+## Measured on the build machine (2026-12-10)
+
+`test_e2e_gradle` with the real grader, one scenario JVM at a time: grade.yml on a 1.2 PR with
+the baseline took 146 s; a 0.1 calibration took 34 s per grader run (9 runs). The nightly
+default (100 reference runs + 50 per wrong solution) is about 200 runs for 0.1 (~2 h here), but
+300 for 1.1 (4 wrong solutions) and 350 for 1.4 (5), at roughly a minute per run for those
+chapters' scenarios: that is at or over `calibrate.yml`'s 360-minute timeout (GitHub's job limit is
+also 6 h). Before relying on the nightly job, split each chapter's matrix entry per state
+(reference / each wrong solution) or lower `wrong-runs` for chapters with many wrong solutions.
+
 ## What still needs a live GitHub
 
 - That `pull-requests: write` (without `issues: write`) is enough for PR comments and labels
