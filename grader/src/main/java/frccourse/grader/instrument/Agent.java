@@ -16,7 +16,7 @@ import org.objectweb.asm.Opcodes;
  * how the student's code reads its signals ("one refreshAll per loop", plan 08 §4) without timing
  * anything. And in AdvantageKit's {@code Logger.periodicBeforeUser()} it routes the end-of-replay
  * {@code System.exit} to {@link ReplayEnd#exit(int)} (replay mode, grader/README.md). Nothing else
- * is changed.
+ * is changed, except with {@code -Dcourse.failConfigApply} (see {@link ConfigFaults}).
  */
 public final class Agent {
   private Agent() {}
@@ -34,6 +34,9 @@ public final class Agent {
         ProtectionDomain pd, byte[] bytes) {
       if ("org/littletonrobotics/junction/Logger".equals(name)) {
         return replayExit(name, bytes);
+      }
+      if ("com/ctre/phoenix6/configs/TalonFXConfigurator".equals(name)) {
+        return configFault(name, bytes);
       }
       if (!"com/ctre/phoenix6/BaseStatusSignal".equals(name) && !"com/ctre/phoenix6/StatusSignal".equals(name)) {
         return null;
@@ -57,6 +60,46 @@ public final class Agent {
               public void visitCode() {
                 super.visitCode();
                 super.visitMethodInsn(Opcodes.INVOKESTATIC, COUNTER, h, "()V", false);
+              }
+            };
+          }
+        }, 0);
+        return w.toByteArray();
+      } catch (Throwable t) {
+        System.err.println("[course] instrumentation of " + name + " failed: " + t);
+        return null;
+      }
+    }
+
+    /**
+     * TalonFXConfigurator.apply(TalonFXConfiguration...): at the start, {@code if
+     * (ConfigFaults.failNow()) return ConfigFaults.failure();} (an injected lost config, 1.4).
+     */
+    static byte[] configFault(String name, byte[] bytes) {
+      try {
+        ClassReader r = new ClassReader(bytes);
+        ClassWriter w = new ClassWriter(r, ClassWriter.COMPUTE_MAXS);
+        r.accept(new ClassVisitor(Opcodes.ASM9, w) {
+          @Override
+          public MethodVisitor visitMethod(int access, String m, String desc, String sig, String[] ex) {
+            MethodVisitor mv = super.visitMethod(access, m, desc, sig, ex);
+            if (!m.equals("apply") || (access & Opcodes.ACC_STATIC) != 0
+                || !desc.startsWith("(Lcom/ctre/phoenix6/configs/TalonFXConfiguration;")
+                || !desc.endsWith(")Lcom/ctre/phoenix6/StatusCode;")) {
+              return mv;
+            }
+            return new MethodVisitor(Opcodes.ASM9, mv) {
+              @Override
+              public void visitCode() {
+                super.visitCode();
+                String cf = "frccourse/grader/instrument/ConfigFaults";
+                org.objectweb.asm.Label go = new org.objectweb.asm.Label();
+                super.visitMethodInsn(Opcodes.INVOKESTATIC, cf, "failNow", "()Z", false);
+                super.visitJumpInsn(Opcodes.IFEQ, go);
+                super.visitMethodInsn(Opcodes.INVOKESTATIC, cf, "failure", "()Lcom/ctre/phoenix6/StatusCode;", false);
+                super.visitInsn(Opcodes.ARETURN);
+                super.visitLabel(go);
+                super.visitFrame(Opcodes.F_SAME, 0, null, 0, null);
               }
             };
           }

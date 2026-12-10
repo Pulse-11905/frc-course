@@ -57,6 +57,29 @@ checks:
         link: "chapters/ch1_4.md#remote-cancoder"
     patterns:
       boot-stop: {en: "The arm reads 112° at boot wherever it really is: the code still assumes it starts on its stowed stop.", he: "הזרוע קוראת `112°` באתחול איפה שהיא לא תהיה: הקוד עדיין מניח שהיא מתחילה על העצירה של stow."}
+  - id: "1.4.2-retry"
+    task: 2
+    kind: realtime
+    scenario: boot-config
+    title: {en: "A lost configuration is retried", he: "הגדרה שאבדה נשלחת שוב"}
+    unit: deg
+    comparator: "<="
+    limit: 0.5
+    hidden: true
+    graph: {keys: [Arm/PositionDegrees, World/Arm/AngleDegrees]}
+    whereToLook:
+      en: "The same boot as `1.4.2-boot-angle`, but the arm's first TalonFX configuration call doesn't reach the device: `Arm/PositionDegrees` against `World/Arm/AngleDegrees` in the first second."
+      he: "אותו אתחול כמו ב־`1.4.2-boot-angle`, אבל קריאת ההגדרות הראשונה של ה־TalonFX של הזרוע לא מגיעה להתקן: ‏`Arm/PositionDegrees` מול `World/Arm/AngleDegrees` בשנייה הראשונה."
+    hints:
+      - en: "What does the configurator's apply give back, and what happens to the configuration when the device doesn't answer in time?"
+        he: "מה ה־apply של ה־configurator מחזיר, ומה קורה להגדרות כשההתקן לא עונה בזמן?"
+      - en: "A configuration call reports whether it worked. If it didn't, nothing changed on the device: try again a few times."
+        he: "קריאת הגדרות מדווחת אם היא הצליחה. אם לא, שום דבר לא השתנה בהתקן: נסו שוב כמה פעמים."
+      - en: "Read the chapter page's paragraph on configuration calls that fail, and the template's util/PhoenixUtil."
+        he: "קראו בעמוד הפרק את הפסקה על קריאות הגדרות שנכשלות, ואת util/PhoenixUtil של התבנית."
+        link: "chapters/ch1_4.md#config-can-fail"
+    patterns:
+      config-lost: {en: "The arm reads an angle that has nothing to do with where it is: its configuration never reached the Talon, and nothing tried again.", he: "הזרוע קוראת זווית שאין לה קשר למקום שבו היא נמצאת: ההגדרות שלה אף פעם לא הגיעו ל־Talon, ושום דבר לא ניסה שוב."}
   - id: "1.4.3-fight"
     task: 3
     kind: realtime
@@ -174,6 +197,7 @@ checks:
         link: "chapters/ch1_4.md#homing-fault"
     patterns:
       never-faults: {en: "Elevator/HomingFault never went true: the homing waits forever.", he: "‏`Elevator/HomingFault` אף פעם לא נהיה true: ה־homing מחכה לנצח."}
+      motors-fight: {en: "The elevator's two motors push against each other during homing, so this can't be judged yet: fix 1.4.3-fight first.", he: "שני המנועים של המעלית דוחפים זה נגד זה בזמן ה־homing, אז אי אפשר לשפוט את זה עדיין: תקנו קודם את `1.4.3-fight`."}
 proof:
   task: 4
   needsGraph: true

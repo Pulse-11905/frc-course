@@ -218,6 +218,11 @@ at the top of every `robotPeriodic` (`CourseHooks.loopHook`). To count something
 **given** code (a slow helper, a planted hotspot), put the counter in the given code itself and
 log it under `Course/...` (see 1.1's `ArmSlowReads`): plan 08 §4, "count calls, don't time them".
 
+The agent can also **lose a configuration on purpose** (chapter 1.4's `boot-config`): a scenario
+with `property("course.failConfigApply", "<package>:<n>")` makes the first `n` calls to Phoenix's
+`TalonFXConfigurator.apply(TalonFXConfiguration…)` from that package return `RxTimeout` without
+applying anything (`instrument/ConfigFaults`), the way a device that doesn't answer at boot does.
+
 ### Stepped mode and `MotorIO`
 
 In a stepped scenario the grader sets `CourseHooks.motorIOFactory` to `canId -> fake MotorIO`
