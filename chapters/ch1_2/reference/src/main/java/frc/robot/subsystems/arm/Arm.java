@@ -17,6 +17,7 @@ import edu.wpi.first.units.measure.Voltage;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import frc.robot.util.PhoenixUtil;
 import org.littletonrobotics.junction.Logger;
 
 /**
@@ -89,10 +90,11 @@ public class Arm extends SubsystemBase {
     config.Slot0.GravityType = GravityTypeValue.Arm_Cosine;
     config.MotionMagic.MotionMagicCruiseVelocity = CRUISE_RPS;
     config.MotionMagic.MotionMagicAcceleration = ACCEL_RPS2;
-    motor.getConfigurator().apply(config);
+    PhoenixUtil.tryUntilOk(5, () -> motor.getConfigurator().apply(config, 0.25));
 
     // Given: at power-on the arm rests on its stowed hard stop. Tell the Talon that's where it is.
-    motor.setPosition(Units.degreesToRotations(ArmConstants.BOOT_ANGLE_DEG));
+    PhoenixUtil.tryUntilOk(
+        5, () -> motor.setPosition(Units.degreesToRotations(ArmConstants.BOOT_ANGLE_DEG), 0.25));
 
     // Every signal this subsystem reads, at the loop's rate; nothing else on the bus
     BaseStatusSignal.setUpdateFrequencyForAll(
