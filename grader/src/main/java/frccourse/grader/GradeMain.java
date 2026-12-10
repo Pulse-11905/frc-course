@@ -222,7 +222,24 @@ public final class GradeMain {
     for (var e : byScenario.entrySet()) {
       for (long seed : seeds) tasks.add(new Task(cf, e.getKey(), seed, hidden, event, e.getValue(), 1));
     }
+    // courseScenario on a scenario no check uses (a helper run, e.g. 3.3's characterization runs):
+    // run it anyway, no checks, and hand back its log and console output
+    if (onlyScenario != null && todo.isEmpty() && java.scenarios().containsKey(onlyScenario)) {
+      for (long seed : seeds) tasks.add(new Task(cf, onlyScenario, seed, hidden, event, List.of(), 1));
+    }
     Map<Task, Run> first = runAll(tasks, set);
+    for (Task t : tasks) {
+      Run r = first.get(t);
+      if (!t.checks.isEmpty() || r == null || !withArtifacts) continue;
+      Files.createDirectories(out.resolve("logs"));
+      String base = t.scenario + "-s" + t.seed;
+      for (String[] f : new String[][] {{"robot.wpilog", base + ".wpilog"}, {"console.log", base + ".console.log"}}) {
+        Path src = r.dir.resolve(f[0]);
+        if (Files.exists(src)) Files.copy(src, out.resolve("logs").resolve(f[1]), StandardCopyOption.REPLACE_EXISTING);
+      }
+      System.out.println("[course] " + t.scenario + " ran with no checks" + (r.error() != null ? " (error: " + r.error() + ")" : "")
+          + "; its log and console output are in " + out.resolve("logs"));
+    }
     // evaluate; collect reruns for real-time failures
     List<Task> reruns = new ArrayList<>();
     Map<Task, Map<String, Outcome>> eval = new LinkedHashMap<>();

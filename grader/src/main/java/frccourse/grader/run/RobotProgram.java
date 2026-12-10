@@ -33,6 +33,7 @@ public final class RobotProgram {
       DriverStationSim.setJoystickButtonCount(port, 10);
       DriverStationSim.setJoystickAxisCount(port, 6);
       DriverStationSim.setJoystickPOVCount(port, 1);
+      DriverStationSim.setJoystickPOV(port, 0, -1); // centred (the sim's default would be 0 = up)
     }
     DriverStationSim.notifyNewData();
     DriverStation.refreshData();
@@ -103,6 +104,12 @@ public final class RobotProgram {
 
   public static void setAxis(int port, int axis, double value) {
     DriverStationSim.setJoystickAxis(port, axis, value);
+    DriverStationSim.notifyNewData();
+  }
+
+  /** The controller's POV (d-pad) in degrees, clockwise from up; -1 = centred. */
+  public static void setPov(int port, int degrees) {
+    DriverStationSim.setJoystickPOV(port, 0, degrees);
     DriverStationSim.notifyNewData();
   }
 }

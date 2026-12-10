@@ -1,0 +1,2 @@
+fails: ["3.3.3-radius", "3.3.5-ghost"]
+pattern: nominal-radius
