@@ -9,10 +9,10 @@
 # upgrades first, then makes the kit. Each season: port the course, make the kit (with the
 # rehearsal's findings as --changes, see kits/README.md), re-prove, recalibrate.
 #
-# ACTIVE KIT: a dry run, made with --from and --to both the course's current template. No newer
-# release of the course's stack exists, so it changes no version. The first real kit is the move to
-# the next WPILib season: kits/<name>/ holds its rehearsal on this chapter's real start (the 5.3
-# reference on the old stack) and the API changes it found.
+# ACTIVE KIT: a dry run, made with --from and --to both the course's current template (WPILib 2027).
+# No newer release of the course's stack exists, so it changes no version. The first real kit is
+# 2027 -> 2028 (the course has no earlier students): kits/2028/ will hold its rehearsal on this
+# chapter's real start (the 5.3 reference on the 2027 course) and the API changes it found.
 #
 # BASE: proved on the end of M3 + 5.1-5.3, with 4.1-M4 left out by assemble's TEMPORARY
 # TEMP_SKIP_UNWRITTEN (INTEGRATION-NOTES.md, "5.3 and 5.4 on main"). The draft's stand-in (0.1's

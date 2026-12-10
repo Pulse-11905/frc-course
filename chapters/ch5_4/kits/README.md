@@ -31,3 +31,12 @@ course's own findings that go into the kit's `KIT.md` ("API changes to expect").
 
 `prove_chapter.py`'s start state is the assembled one, so for a real kit prove with
 `--states reference,wrong:...` and keep the rehearsal as the start's proof.
+
+## Now
+
+The course runs on WPILib 2027 (PORTING.md), and it has no earlier students, so the first real
+kit is **2027 → 2028**: `kits/2028/` (the rehearsal on the end of 5.3 of the 2027 course, and its
+`CHANGES.md`) once WPILib 2028 and its vendor libraries exist. Until then the active kit
+(`materials/upgrade/`) is a dry run made from the 2027 template on both sides, and chapter.yml
+keeps `startPasses`. (The 2026 → 2027 rehearsal that fed the port is in git history, commit
+`6c30bc1`, `kits/2027/`; it isn't a kit any student meets.)
