@@ -80,6 +80,8 @@ public final class SteppedTalon implements MotorPort {
     public boolean softForwardEnabled, softReverseEnabled;
     public double softForwardRot, softReverseRot;
     public double motionMagicCruiseRps, motionMagicAccelRpss;
+    /** Phoenix's ClosedLoopGeneral.ContinuousWrap: a position error takes the short way round one rotation. */
+    public boolean continuousWrap;
     /** Arm-cosine zero: mechanism rotation where the arm is horizontal. */
     public double armCosineOffsetRot = 0;
     public final Slot[] slots = {new Slot(), new Slot(), new Slot()};
@@ -397,6 +399,7 @@ public final class SteppedTalon implements MotorPort {
       case DUTY_CYCLE -> out = target * BUS_VOLTS;
       case POSITION -> {
         double err = target - pos;
+        if (cfg.continuousWrap) err -= Math.floor(err + 0.5);
         out = pid(s, err, refDeriv - vel) + s.kV * refDeriv + staticFf(s, err, refDeriv) + gravity(s, pos) + ffVolts;
       }
       case VELOCITY -> {

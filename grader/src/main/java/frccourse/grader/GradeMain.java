@@ -907,6 +907,8 @@ public final class GradeMain {
       cmd.add("@" + argfile);
       if (a.containsKey("agentJar")) cmd.add("-javaagent:" + a.get("agentJar"));
       cmd.add("-Djava.awt.headless=true");
+      // forced stepped: the agent serves the given swerve IO from the stepped world (sim/SteppedDrive)
+      if ("stepped".equals(a.get("forceMode"))) cmd.add("-Dcourse.steppedDrive=true");
       spec.properties().forEach((k, val) -> cmd.add("-D" + k + "=" + val));
       cmd.add("frccourse.grader.run.ScenarioMain");
       cmd.addAll(List.of("--folder", t.cf.entry.folder(), "--scenario", t.scenario, "--seed", String.valueOf(t.seed),

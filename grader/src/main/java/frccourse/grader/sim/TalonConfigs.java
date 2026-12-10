@@ -31,6 +31,7 @@ public final class TalonConfigs {
     s.softReverseEnabled = c.SoftwareLimitSwitch.ReverseSoftLimitEnable;
     s.softForwardRot = c.SoftwareLimitSwitch.ForwardSoftLimitThreshold;
     s.softReverseRot = c.SoftwareLimitSwitch.ReverseSoftLimitThreshold;
+    s.continuousWrap = c.ClosedLoopGeneral.ContinuousWrap;
     s.motionMagicCruiseRps = c.MotionMagic.MotionMagicCruiseVelocity;
     s.motionMagicAccelRpss = c.MotionMagic.MotionMagicAcceleration;
     slot(s.slots[0], SlotConfigs.from(c.Slot0));

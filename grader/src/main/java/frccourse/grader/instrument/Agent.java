@@ -18,12 +18,20 @@ import org.objectweb.asm.Opcodes;
  * {@code System.exit} to {@link ReplayEnd#exit(int)} (replay mode, grader/README.md). At the end of
  * Phoenix's {@code ParentDevice} constructors it registers the new device with {@link
  * PhoenixDevices} (host-stall detection, {@code PhoenixWatch}). Nothing else is changed, except
- * with {@code -Dcourse.failConfigApply} (see {@link ConfigFaults}).
+ * with {@code -Dcourse.failConfigApply} (see {@link ConfigFaults}) and with {@code
+ * -Dcourse.steppedDrive=true} (the fidelity harness's forced-stepped runs only): the given swerve
+ * IO's methods ({@code ModuleIOTalonFX}, {@code GyroIOPigeon2}) first ask {@code
+ * frccourse.grader.sim.SteppedDrive}, which serves them from the stepped world.
  */
 public final class Agent {
   private Agent() {}
 
   static final String COUNTER = "frccourse/grader/instrument/CallCounter";
+  static final boolean STEPPED_DRIVE = Boolean.getBoolean("course.steppedDrive");
+  static final String MODULE_IO = "frc/robot/subsystems/drive/ModuleIOTalonFX";
+  static final String GYRO_IO = "frc/robot/subsystems/drive/GyroIOPigeon2";
+  static final java.util.Set<String> MODULE_METHODS =
+      java.util.Set.of("updateInputs", "setDriveOpenLoop", "setTurnOpenLoop", "setDriveVelocity", "setTurnPosition");
 
   public static void premain(String args, Instrumentation inst) {
     inst.addTransformer(new Transformer());
@@ -44,6 +52,9 @@ public final class Agent {
       }
       if ("com/ctre/phoenix6/hardware/ParentDevice".equals(name)) {
         return registerDevices(name, bytes);
+      }
+      if (STEPPED_DRIVE && (MODULE_IO.equals(name) || GYRO_IO.equals(name))) {
+        return steppedDrive(name, bytes);
       }
       if (!"com/ctre/phoenix6/BaseStatusSignal".equals(name) && !"com/ctre/phoenix6/StatusSignal".equals(name)) {
         return null;
@@ -174,6 +185,72 @@ public final class Agent {
                       "(Ljava/lang/Object;)V", false);
                 }
                 super.visitInsn(op);
+              }
+            };
+          }
+        }, 0);
+        return w.toByteArray();
+      } catch (Throwable t) {
+        System.err.println("[course] instrumentation of " + name + " failed: " + t);
+        return null;
+      }
+    }
+
+    /**
+     * Forced stepped (the fidelity harness): ModuleIOTalonFX's constructor ends with {@code
+     * SteppedDrive.module(this, constants)}; its IO methods and GyroIOPigeon2.updateInputs start
+     * with {@code if (SteppedDrive.handle(this, name, arg)) return;} (a double argument boxed).
+     */
+    static byte[] steppedDrive(String name, byte[] bytes) {
+      String sd = "frccourse/grader/sim/SteppedDrive";
+      boolean module = name.equals(MODULE_IO);
+      try {
+        ClassReader r = new ClassReader(bytes);
+        ClassWriter w = new ClassWriter(r, ClassWriter.COMPUTE_MAXS);
+        r.accept(new ClassVisitor(Opcodes.ASM9, w) {
+          @Override
+          public MethodVisitor visitMethod(int access, String m, String desc, String sig, String[] ex) {
+            MethodVisitor mv = super.visitMethod(access, m, desc, sig, ex);
+            if ((access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT)) != 0) return mv;
+            if (module && m.equals("<init>")) {
+              return new MethodVisitor(Opcodes.ASM9, mv) {
+                @Override
+                public void visitInsn(int op) {
+                  if (op == Opcodes.RETURN) {
+                    super.visitVarInsn(Opcodes.ALOAD, 0);
+                    super.visitVarInsn(Opcodes.ALOAD, 1);
+                    super.visitMethodInsn(Opcodes.INVOKESTATIC, sd, "module", "(Ljava/lang/Object;Ljava/lang/Object;)V", false);
+                  }
+                  super.visitInsn(op);
+                }
+              };
+            }
+            String key;
+            if (module && MODULE_METHODS.contains(m)) key = m;
+            else if (!module && m.equals("updateInputs")) key = "gyro";
+            else return mv;
+            if (!desc.endsWith(")V") || org.objectweb.asm.Type.getArgumentTypes(desc).length != 1) return mv;
+            boolean dbl = org.objectweb.asm.Type.getArgumentTypes(desc)[0].getSort() == org.objectweb.asm.Type.DOUBLE;
+            String k = key;
+            return new MethodVisitor(Opcodes.ASM9, mv) {
+              @Override
+              public void visitCode() {
+                super.visitCode();
+                org.objectweb.asm.Label go = new org.objectweb.asm.Label();
+                super.visitVarInsn(Opcodes.ALOAD, 0);
+                super.visitLdcInsn(k);
+                if (dbl) {
+                  super.visitVarInsn(Opcodes.DLOAD, 1);
+                  super.visitMethodInsn(Opcodes.INVOKESTATIC, "java/lang/Double", "valueOf", "(D)Ljava/lang/Double;", false);
+                } else {
+                  super.visitVarInsn(Opcodes.ALOAD, 1);
+                }
+                super.visitMethodInsn(Opcodes.INVOKESTATIC, sd, "handle",
+                    "(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/Object;)Z", false);
+                super.visitJumpInsn(Opcodes.IFEQ, go);
+                super.visitInsn(Opcodes.RETURN);
+                super.visitLabel(go);
+                super.visitFrame(Opcodes.F_SAME, 0, null, 0, null);
               }
             };
           }

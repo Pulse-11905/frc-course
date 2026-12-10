@@ -59,9 +59,13 @@ public final class FidelityDevices {
     Map<String, Set<Integer>> viaMotorIO = new TreeMap<>();
     Map<String, Set<Integer>> direct = new TreeMap<>();
     for (int id : motorIoIds) viaMotorIO.computeIfAbsent(mech.getOrDefault(id, "other"), k -> new TreeSet<>()).add(id);
+    // the given swerve IO, served from the stepped world by the agent (sim/SteppedDrive)
+    Set<Integer> bridged = frccourse.grader.sim.SteppedDrive.bridgedIds();
+    Map<String, Set<Integer>> viaBridge = new TreeMap<>();
+    for (int id : bridged) viaBridge.computeIfAbsent(mech.getOrDefault(id, "other"), k -> new TreeSet<>()).add(id);
     for (Object d : PhoenixDevices.all()) {
       int id = deviceId(d);
-      if (id < 0 || motorIoIds.contains(id)) continue;
+      if (id < 0 || motorIoIds.contains(id) || bridged.contains(id)) continue;
       String name = mech.get(id);
       if (name == null || name.equals("leds")) continue; // the CANdle: LED colours reach the world without Phoenix
       direct.computeIfAbsent(name, k -> new TreeSet<>()).add(id);
@@ -80,6 +84,7 @@ public final class FidelityDevices {
     Map<String, Object> r = new LinkedHashMap<>();
     r.put("forcedFrom", "realtime");
     r.put("motorIO", viaMotorIO);
+    r.put("bridged", viaBridge);
     r.put("phoenixDirect", direct);
     r.put("substituted", substituted);
     r.put("ignoredSteps", List.copyOf(ignored));
