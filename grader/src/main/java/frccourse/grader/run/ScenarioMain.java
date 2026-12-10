@@ -189,6 +189,10 @@ public final class ScenarioMain {
     if (f == null) throw new IllegalArgumentException("chapter " + folder + " has no scenario " + name);
     ScenarioSpec spec = new ScenarioSpec();
     f.build(spec, v);
+    // the fidelity harness (--forceMode stepped): a real-time scenario on the course's Talon model
+    boolean forced = "stepped".equals(args.get("forceMode")) && spec.replayLog() == null
+        && spec.mode() == World.Mode.REALTIME;
+    if (forced) spec.stepped();
     out.put("scenario", name);
     out.put("seed", seed);
     out.put("mode", spec.mode().name().toLowerCase());
@@ -238,13 +242,20 @@ public final class ScenarioMain {
       world = wb.mode(World.Mode.STEPPED).startUs(RobotController.getFPGATime()).build().makeCurrent();
       var devices = world.steppedDevices();
       String iface = spec.motorIOInterface();
+      java.util.Set<Integer> motorIoIds = java.util.Collections.synchronizedSet(new java.util.TreeSet<>());
       StudentHooks.setMotorIOFactory(
           id -> {
             SteppedTalon t = devices.talon(id);
             if (t == null) throw new IllegalArgumentException("no motor with CAN ID " + id + " in the world");
+            motorIoIds.add(id);
             return MotorIOBridge.create(iface, t);
           });
       program.construct();
+      if (forced) {
+        Map<String, Object> fd = FidelityDevices.report(motorIoIds, script);
+        out.put("fidelity", fd);
+        System.out.println("[course] forced stepped: " + fd);
+      }
       program.start();
       SimHooks.stepTiming(0.0);
       CallCounter.watch(program.thread(), spec.instrumentPackage());
