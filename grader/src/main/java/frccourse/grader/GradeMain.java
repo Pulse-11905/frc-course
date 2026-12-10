@@ -144,6 +144,7 @@ public final class GradeMain {
     long start = System.nanoTime();
     String chapterId = ChapterYaml.normalizeId(req("chapter"));
     String set = a.getOrDefault("set", "public");
+    clearOutputs();
     Files.createDirectories(out);
     Map<String, Object> res = new LinkedHashMap<>();
     res.put("schema", 1);
@@ -177,6 +178,23 @@ public final class GradeMain {
     printSummary(chapterId, set, checks, regression, (double) res.get("durationSec"),
         (List<?>) contract.get("proFeatures"));
     return 0;
+  }
+
+  /**
+   * Remove what an earlier grade left in the out folder (results.json, graphs/, logs/), so this
+   * grade's folder holds only this grade: a local {@code courseGrade} always writes to
+   * build/course/results, and an earlier chapter's logs stayed next to the new ones. Only the
+   * grader's own outputs: other files there (a caller's gradle.log) stay.
+   */
+  void clearOutputs() throws IOException {
+    Files.deleteIfExists(out.resolve("results.json"));
+    for (String dir : new String[] {"graphs", "logs"}) {
+      Path d = out.resolve(dir);
+      if (!Files.isDirectory(d)) continue;
+      try (var walk = Files.walk(d)) {
+        for (Path p : walk.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(p);
+      }
+    }
   }
 
   // ======================================================================= a set
