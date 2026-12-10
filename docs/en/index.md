@@ -101,8 +101,10 @@ and logs to your build folder. To repeat the exact run from a checklist line, ad
 shows, as in `-Pseed=3`.
 
 !!! note
-    This is the course's documented command. It works once the grader is wired into your repo; if
-    Gradle says the task doesn't exist, just push and read the checklist on your PR.
+    The first time, the command clones the course repo into `.course/` (git ignores it) and builds
+    the simulator, so it needs a network connection and a few minutes. It prints one `pass`/`fail`
+    line per check; the graphs shade where to look on a ✗. Hints are only on the PR. If it can't
+    get the course, push and read the checklist on your PR.
 
 Real-time checks (motors under Phoenix's control) vary a little from run to run, so your local
 number may differ slightly from the checklist's. The checklist's number is the one that counts.
