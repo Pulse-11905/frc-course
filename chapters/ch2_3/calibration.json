@@ -138,9 +138,9 @@
   "runs": 6,
   "wrongRuns": 3,
   "graderVersion": "1.0.0",
-  "shardSecsMax": 40.3,
-  "shardSecsSum": 175.7,
-  "runSecsMean": 11.6,
+  "shardSecsMax": 179.1,
+  "shardSecsSum": 863.6,
+  "runSecsMean": 57.4,
   "wrongFails": {
     "few-tests": [
       "2.3.4-tests"

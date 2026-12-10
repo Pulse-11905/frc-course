@@ -136,9 +136,9 @@
   "runs": 6,
   "wrongRuns": 3,
   "graderVersion": "1.0.0",
-  "shardSecsMax": 61.0,
-  "shardSecsSum": 325.7,
-  "runSecsMean": 18.0,
+  "shardSecsMax": 193.6,
+  "shardSecsSum": 1103.5,
+  "runSecsMean": 61.2,
   "wrongFails": {
     "field-toggle": [
       "2.2.3-toggle"
@@ -153,5 +153,68 @@
     "rising-debounce": [
       "2.2.3-noisy"
     ]
+  },
+  "attempts": {
+    "2.2.2-once": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "periodic-if": [
+          18,
+          15,
+          12
+        ]
+      }
+    },
+    "2.2.3-noisy": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "no-debounce": [
+          7,
+          6,
+          2
+        ],
+        "periodic-if": [
+          17,
+          15,
+          12
+        ],
+        "rising-debounce": [
+          3,
+          5,
+          2
+        ]
+      }
+    },
+    "2.2.3-toggle": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "field-toggle": [
+          2,
+          2,
+          2
+        ]
+      }
+    }
   }
 }
