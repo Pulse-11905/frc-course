@@ -80,7 +80,6 @@ checks:
     patterns:
       collides: {en: "The arm and the carriage collided during a move: the route moved them in an order that crosses.", he: "הזרוע והקרון התנגשו בזמן תנועה: המסלול הזיז אותם בסדר שחוצה."}
       not-reached: {en: "No collision, but the robot didn't get back to STOW at the end.", he: "בלי התנגשות, אבל הרובוט לא חזר ל־STOW בסוף."}
-      shot: {en: "A collision came during a shot: does your shoot command move the arm and the elevator only through the superstructure (SHOOT_LOW or SHOOT_HIGH, then STOW), or does it still move the elevator itself?", he: "התנגשות קרתה בזמן ירי: האם פקודת הירי שלכם מזיזה את הזרוע ואת המעלית רק דרך הסופרסטרקצ'ר (SHOOT_LOW או SHOOT_HIGH, ואחר כך STOW), או שהיא עדיין מזיזה את המעלית בעצמה?"}
       auto-stow: {en: "The arm's auto-stow raised the arm into the carriage, with no request in between: it's a direct command, so your interlock decides whether it may run.", he: "ה־auto-stow של הזרוע הרים אותה לתוך הקרון, בלי בקשה באמצע: זו פקודה ישירה, אז ה־interlock שלכם מחליט אם מותר לה לרוץ."}
   - id: "2.4.4-interlock"
     task: 4
@@ -129,6 +128,7 @@ checks:
         link: "chapters/ch2_4.md#interlock"
     patterns:
       collides: {en: "A collision happened in the random sequence: the console says after which action.", he: "התנגשות קרתה ברצף האקראי: הקונסול אומר אחרי איזו פעולה."}
+      shot: {en: "A collision came during a shot: does your shoot command move the arm and the elevator only through the superstructure (SHOOT_LOW or SHOOT_HIGH, then STOW), or does it still move the elevator itself?", he: "התנגשות קרתה בזמן ירי: האם פקודת הירי שלכם מזיזה את הזרוע ואת המעלית רק דרך הסופרסטרקצ'ר (SHOOT_LOW או SHOOT_HIGH, ואחר כך STOW), או שהיא עדיין מזיזה את המעלית בעצמה?"}
       auto-stow: {en: "The arm's auto-stow raised the arm into the carriage, with no request in between: it's a direct command, so your interlock decides whether it may run.", he: "ה־auto-stow של הזרוע הרים אותה לתוך הקרון, בלי בקשה באמצע: זו פקודה ישירה, אז ה־interlock שלכם מחליט אם מותר לה לרוץ."}
 proof:
   task: 5
