@@ -1,0 +1,201 @@
+# Chapter 3.2: Driver controls. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# Limits: calibrated on GitHub (calibration.json: 6 reference runs + 3 per wrong over 3 seeds, run
+# 48548651031). Kept at the driver profile's / the course's numbers where calibration proposed
+# tighter ones, every wrong far outside: curve 0.10 m/s (ref <= 0.03, squared >= 0.68), accel
+# 6.5 m/s² (= MAX_ACCEL_MPS2 + loop jitter; ref <= 6.3, no limit >= 115), slow 0.10 m/s (ref 0,
+# slow-command 3.22), LEDs 0.25 s (ref <= 0.06 s on the draft's 0.04 s debounce), auto-off 15° (ref -5°, the deployed
+# angle; auto-still-on ~105°), manual arm >= 15° (ref 35-51°, no-manual 0). Docs' tables repeat them.
+# Drafted in parallel with Phase 2 on template + 0.1–1.4 + 3.1; restacked on M2's reference
+# (integrate/phase3). What changed with Phase 2 under it: the LEDs follow 2.2's debounced
+# hasPiece trigger on the indexer (the draft's GamePieceSensor is gone); the arrival rumble is 2.2's
+# Feedback.pieceArrived, so 3.2's rumble check and its rumble-forever wrong are gone; buttons:
+# slow mode = driver POV down (on / off; the right trigger is 2.1's shoot), the automation switch
+# = operator right stick click (Back is 1.5's SysId), the snap = driver POV up (3.1); the manual
+# arm asks 2.4's interlock for every step; the overrides scenario homes and stows first.
+# The stick-mapping checks grade what the code asks the drive for (SwerveChassisSpeeds/Setpoints,
+# logged by the given Drive), not the drive's tracking (3.3's subject).
+id: "3.2"
+folder: ch3_2
+title: {en: "Driver controls", he: "שליטת הנהג"}
+hours: 1.5
+phase: 3
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/commands/DriveCommands.java
+  - src/main/java/frc/robot/RobotContainer.java
+  - src/main/java/frc/robot/subsystems/arm/Arm.java
+proofKeys: [SwerveChassisSpeeds/Setpoints, World/Drive/SpeedMps, DriverCourse/LapSeconds, Triggers/HasPiece, Leds/Color]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "Feel it: the driver course", he: "להרגיש: מסלול הנהג"}
+    pain: true
+    painCheckboxes:
+      - {id: time, en: "I drove the course and wrote my lap time (DriverCourse/LapSeconds) in my notes", he: "נסעתי במסלול וכתבתי את זמן ההקפה שלי (`DriverCourse/LapSeconds`) בהערות", required: true}
+      - {id: overshoot, en: "small corrections overshoot: a little stick is already a lot of speed", he: "תיקונים קטנים עוברים את המטרה: קצת סטיק זה כבר הרבה מהירות", required: true}
+      - {id: piece, en: "the controller rumbles when a ball arrives, but from across the field nobody can see whether one is in", he: "השלט רוטט כשכדור מגיע, אבל מהצד השני של המגרש אף אחד לא רואה אם יש כדור בפנים", required: true}
+      - {id: override, en: "when an automatic feature does the wrong thing, there's no way to stop it", he: "כשפעולה אוטומטית עושה את הדבר הלא נכון, אין דרך לעצור אותה", required: true}
+      - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
+  - n: 2
+    title: {en: "The driver profile", he: "פרופיל הנהג"}
+  - n: 3
+    title: {en: "Feedback", he: "משוב"}
+  - n: 4
+    title: {en: "Overrides", he: "עקיפות"}
+  - n: 5
+    title: {en: "Proof", he: "הוכחה"}
+checks:
+  - id: "3.2.2-curve"
+    task: 2
+    kind: realtime
+    scenario: sticks
+    title: {en: "The sticks follow the driver profile's curve", he: "הסטיקים עוקבים אחרי העקומה של פרופיל הנהג"}
+    unit: m/s
+    comparator: "<="
+    limit: 0.10
+    hidden: true
+    graph: {keys: [SwerveChassisSpeeds/Setpoints, World/Drive/SpeedMps]}
+    whereToLook:
+      en: "`SwerveChassisSpeeds/Setpoints` (what your code asks the drive for) at each stick position: 0.05, 0.30, a middle and a high push, and a turn. Compare with `DriverProfile`'s curve times the top speed."
+      he: "`SwerveChassisSpeeds/Setpoints` (מה שהקוד שלכם מבקש מההנעה) בכל מצב סטיק: `0.05`, `0.30`, דחיפה בינונית וגבוהה, וסיבוב. השוו לעקומה של `DriverProfile` כפול המהירות המרבית."
+    hints:
+      - en: "With the stick a third of the way out, how fast should the robot go, according to DriverProfile? How fast does your code ask for?"
+        he: "כשהסטיק בשליש מהדרך, כמה מהר הרובוט צריך לנסוע לפי `DriverProfile`? כמה מהר הקוד שלכם מבקש?"
+      - en: "Apply the deadband (and stretch what's left back to the full range), then raise the result to the profile's exponent, keeping the sign. Use the stick's distance from centre for translation, and the same curve for turning."
+        he: "החילו את ה־deadband (ומתחו את מה שנשאר בחזרה לטווח המלא), ואז העלו את התוצאה בחזקת המעריך של הפרופיל, ושמרו על הסימן. לתנועה השתמשו במרחק של הסטיק מהמרכז, ולסיבוב באותה עקומה."
+      - en: "Read the chapter page's section on response curves."
+        he: "קראו בעמוד הפרק את החלק על עקומות תגובה."
+        link: "chapters/ch3_2.md#curves"
+    patterns:
+      squared: {en: "The requests match a squared curve: the profile's exponent isn't used.", he: "הבקשות מתאימות לעקומה בריבוע: המעריך של הפרופיל לא בשימוש."}
+  - id: "3.2.2-accel"
+    task: 2
+    kind: realtime
+    scenario: sticks
+    title: {en: "The requested speed changes no faster than the profile allows", he: "המהירות המבוקשת משתנה לא יותר מהר ממה שהפרופיל מרשה"}
+    unit: m/s²
+    comparator: "<="
+    limit: 6.5
+    hidden: true
+    graph: {keys: [SwerveChassisSpeeds/Setpoints, World/Drive/SpeedMps]}
+    whereToLook:
+      en: "`SwerveChassisSpeeds/Setpoints` around the full-stick step (the shaded time): how much does the request change from one loop to the next?"
+      he: "`SwerveChassisSpeeds/Setpoints` סביב הקפיצה לסטיק מלא (הזמן הצבוע): בכמה הבקשה משתנה מלולאה ללולאה?"
+    hints:
+      - en: "When the stick jumps from centre to full, what does your code ask the drive for in the very next loop?"
+        he: "כשהסטיק קופץ מהמרכז לסוף, מה הקוד שלכם מבקש מההנעה כבר בלולאה הבאה?"
+      - en: "Let the requested translation move toward what the stick wants by at most the profile's acceleration times the loop time, every loop. Limit the change as one vector, so a diagonal isn't allowed more."
+        he: "תנו לתנועה המבוקשת להתקרב למה שהסטיק רוצה לכל היותר התאוצה של הפרופיל כפול זמן הלולאה, בכל לולאה. הגבילו את השינוי כווקטור אחד, כך שאלכסון לא יקבל יותר."
+      - en: "Read the chapter page's section on limiting acceleration."
+        he: "קראו בעמוד הפרק את החלק על הגבלת תאוצה."
+        link: "chapters/ch3_2.md#accel"
+    patterns: {}
+  - id: "3.2.2-slow"
+    task: 2
+    kind: realtime
+    scenario: sticks
+    title: {en: "Slow mode is slow, even while snapping", he: "מצב איטי הוא איטי, גם בזמן קפיצה לזווית"}
+    unit: m/s
+    comparator: "<="
+    limit: 0.10
+    hidden: true
+    graph: {keys: [SwerveChassisSpeeds/Setpoints]}
+    whereToLook:
+      en: "`SwerveChassisSpeeds/Setpoints` with slow mode on (POV down) and the stick full: first alone, then while POV up snaps."
+      he: "`SwerveChassisSpeeds/Setpoints` כשהמצב האיטי דולק (`POV down`) והסטיק עד הסוף: קודם לבד, ואז בזמן ש־`POV up` קופץ לזווית."
+    hints:
+      - en: "Slow mode is on until POV down is pressed again. Snapping takes over the drive. Is the robot still slow while it snaps?"
+        he: "המצב האיטי דולק עד שלוחצים שוב על `POV down`. הקפיצה לזווית לוקחת את ההנעה. האם הרובוט עדיין איטי בזמן הקפיצה?"
+      - en: "Make slow mode a piece of state (a boolean POV down flips, read through a trigger) that every drive command reads, not a command of its own: a command that owns the drive stops the moment another one starts."
+        he: "הפכו את המצב האיטי לפיסת מצב (boolean ש־`POV down` הופך, שנקרא דרך טריגר) שכל פקודת נהיגה קוראת, ולא לפקודה בפני עצמה: פקודה שמחזיקה את ההנעה נעצרת ברגע שאחרת מתחילה."
+      - en: "Read the chapter page's section on slow mode as state."
+        he: "קראו בעמוד הפרק את החלק על מצב איטי כמצב."
+        link: "chapters/ch3_2.md#slow-mode"
+    patterns:
+      slow-is-a-command: {en: "Slow mode worked until the snap started, then the robot went fast: slow mode is a command, and the snap replaced it.", he: "המצב האיטי עבד עד שהקפיצה התחילה, ואז הרובוט נסע מהר: המצב האיטי הוא פקודה, והקפיצה החליפה אותה."}
+  - id: "3.2.3-leds"
+    task: 3
+    kind: realtime
+    scenario: feedback
+    title: {en: "The LEDs show whether a ball is in", he: "הלדים מראים אם יש כדור"}
+    unit: s
+    comparator: "<="
+    limit: 0.25
+    hidden: true
+    graph: {keys: [Leds/Color, Triggers/HasPiece]}
+    whereToLook:
+      en: "`Leds/Color` when the ball arrives and when it drops out: HAS_PIECE while it's in, NO_PIECE otherwise. `Triggers/HasPiece` is the debounced state your bindings react to (chapter 2.2)."
+      he: "`Leds/Color` כשהכדור מגיע וכשהוא נופל: HAS_PIECE כל עוד הוא בפנים, NO_PIECE אחרת. `Triggers/HasPiece` הוא המצב המסונן שהחיבורים שלכם מגיבים אליו (פרק 2.2)."
+    hints:
+      - en: "The LEDs are a subsystem. What do they show when nothing else asks them for anything?"
+        he: "הלדים הם תת־מערכת. מה הם מראים כשאף אחד אחר לא מבקש מהם כלום?"
+      - en: "Give the LEDs a default command for 'no ball', and let your debounced has-a-ball trigger from chapter 2.2 show 'has a ball' for as long as it's true."
+        he: "תנו ללדים פקודת ברירת מחדל ל'אין כדור', ותנו לטריגר 'יש כדור' המסונן שלכם מפרק 2.2 להראות 'יש כדור' כל עוד הוא true."
+      - en: "Read the chapter page's section on feedback."
+        he: "קראו בעמוד הפרק את החלק על משוב."
+        link: "chapters/ch3_2.md#feedback"
+    patterns:
+      leds-stuck: {en: "The LEDs didn't follow the ball: they never showed one of the two colours.", he: "הלדים לא עקבו אחרי הכדור: הם אף פעם לא הראו אחד משני הצבעים."}
+  - id: "3.2.4-auto-off"
+    task: 4
+    kind: realtime
+    scenario: overrides
+    title: {en: "Automation off leaves the arm where the driver put it", he: "כשהאוטומציה כבויה, הזרוע נשארת איפה שהנהג שם אותה"}
+    unit: deg
+    comparator: "<="
+    limit: 15.0
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, Automation/Enabled]}
+    whereToLook:
+      en: "`World/Arm/AngleDegrees` after the deploy with `Automation/Enabled` false: the auto-stow must not lift the arm. Then, with automation back on, it should."
+      he: "`World/Arm/AngleDegrees` אחרי ה־deploy כש־`Automation/Enabled` הוא false: ה־auto-stow לא אמור להרים את הזרוע. ואחר כך, כשהאוטומציה חוזרת, הוא כן."
+    hints:
+      - en: "Which button turns automation off, and does pressing it reach the switch the given auto-stow reads?"
+        he: "איזה כפתור מכבה את האוטומציה, והאם הלחיצה עליו מגיעה למתג שה־auto-stow הנתון קורא?"
+      - en: "There's one switch, Automation. Bind the operator's right stick click to flip it (on and off), and make your own automatic features, heading hold and snap, stand down while it's off."
+        he: "יש מתג אחד, `Automation`. חברו את לחיצת הסטיק הימני של המפעיל כך שתהפוך אותו (הדלקה וכיבוי), ותגרמו לפעולות האוטומטיות שלכם, החזקת כיוון וקפיצה לזווית, לעמוד בצד כשהוא כבוי."
+      - en: "Read the chapter page's section on overrides."
+        he: "קראו בעמוד הפרק את החלק על עקיפות."
+        link: "chapters/ch3_2.md#overrides"
+    patterns:
+      auto-still-on: {en: "The arm stowed itself although automation was switched off.", he: "הזרוע עשתה stow בעצמה למרות שהאוטומציה כובתה."}
+      stuck-off: {en: "Automation was switched back on, but the arm never stowed itself: does the switch only turn things off?", he: "האוטומציה הודלקה שוב, אבל הזרוע אף פעם לא עשתה stow בעצמה: האם המתג רק מכבה?"}
+  - id: "3.2.4-manual-arm"
+    task: 4
+    kind: realtime
+    scenario: overrides
+    title: {en: "The operator can move the arm by hand", he: "המפעיל יכול להזיז את הזרוע ביד"}
+    unit: deg
+    comparator: ">="
+    limit: 15.0
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, Arm/GoalDegrees]}
+    whereToLook:
+      en: "`World/Arm/AngleDegrees` while the operator pulls the left stick back (down) for a second."
+      he: "`World/Arm/AngleDegrees` בזמן שהמפעיל מושך את הסטיק השמאלי אחורה (למטה) לשנייה."
+    hints:
+      - en: "The operator's left stick is free. What should the arm do while it's pushed, and what when it's let go?"
+        he: "הסטיק השמאלי של המפעיל פנוי. מה הזרוע צריכה לעשות כשהוא דחוף, ומה כשמשחררים אותו?"
+      - en: "While the stick is out of its deadband, run an arm command that moves the arm's goal a little every loop in the stick's direction (within the arm's range, and only where the interlock allows), starting from where the arm is."
+        he: "כל עוד הסטיק מחוץ ל־deadband שלו, הריצו פקודת זרוע שמזיזה את היעד של הזרוע קצת בכל לולאה בכיוון של הסטיק (בתוך הטווח של הזרוע, ורק לאן שה־interlock מרשה), החל מהמקום שבו הזרוע נמצאת."
+      - en: "Read the chapter page's section on overrides."
+        he: "קראו בעמוד הפרק את החלק על עקיפות."
+        link: "chapters/ch3_2.md#overrides"
+    patterns:
+      no-manual: {en: "The arm didn't move while the operator pushed the stick.", he: "הזרוע לא זזה בזמן שהמפעיל דחף את הסטיק."}
+proof:
+  task: 5
+  needsGraph: true
+  rubric:
+    en: "1. Does the proof show the requested speed against the stick (the curve and the acceleration limit), and the course time before and after? 2. Does the text say why each change helps the driver (precision near centre, no wheelspin on a jab, everyone seeing a ball is in, a way out), not only what was changed? 3. Is any difference left unexplained, for example why the lap time changed the way it did, or a check of the driver checklist that still fails?"
+    he: "1. האם ההוכחה מראה את המהירות המבוקשת מול הסטיק (העקומה ומגבלת התאוצה), ואת זמן המסלול לפני ואחרי? 2. האם הטקסט מסביר למה כל שינוי עוזר לנהג (דיוק ליד המרכז, בלי החלקה בדחיפה חדה, שכולם יראו שיש כדור, דרך לצאת), ולא רק מה שונה? 3. האם נשאר הבדל לא מוסבר, למשל למה זמן ההקפה השתנה כמו שהשתנה, או סעיף ברשימת הנהג שעדיין נכשל?"
+summary:
+  en: "You proved the sticks follow the driver profile with a bounded acceleration, slow mode holds whatever drives, the LEDs show when a ball is in, and the overrides turn automation off and give the operator the arm."
+  he: "הוכחתם שהסטיקים עוקבים אחרי פרופיל הנהג עם תאוצה מוגבלת, שהמצב האיטי מחזיק לא משנה מה נוהג, שהלדים מראים כשיש כדור, ושהעקיפות מכבות את האוטומציה ונותנות למפעיל את הזרוע."
+reviewChecklist:
+  - {en: "Does every number come from DriverProfile, not typed in again?", he: "האם כל מספר מגיע מ־`DriverProfile`, ולא מוקלד שוב?"}
+  - {en: "Is slow mode a trigger's state read by the drive commands, not a command of its own?", he: "האם המצב האיטי הוא מצב של טריגר שפקודות הנהיגה קוראות, ולא פקודה בפני עצמה?"}
+  - {en: "Do the LEDs read the same debounced trigger as the rumble, not the raw sensor?", he: "האם הלדים קוראים את אותו טריגר מסונן כמו הרטט, ולא את החיישן הגולמי?"}
+  - {en: "Does the manual arm still ask the interlock?", he: "האם הזרוע הידנית עדיין שואלת את ה־interlock?"}
+  - {en: "With automation off, does every automatic feature (auto-stow, heading hold, snap) stand down?", he: "כשהאוטומציה כבויה, האם כל פעולה אוטומטית (auto-stow, החזקת כיוון, קפיצה לזווית) עומדת בצד?"}
+calibration: {seeds: [1001, 1002, 1003]}
