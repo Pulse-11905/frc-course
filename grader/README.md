@@ -57,11 +57,28 @@ desktop natives' `java.library.path`), then `GradeMain`:
 3. one JVM per (scenario, seed), each in a fresh working directory
    `build/course/runs/<folder>-<set>/<scenario>-s<seed>/` (Phoenix keeps device config in
    `<cwd>/ctre_sim`), `-Pparallel` at a time (default: cores / 4, 1 to 4);
+   A real-time run brings the world and the Phoenix sim up first and waits until the devices
+   answer, then constructs the robot (whose constructor configures its devices: Phoenix's
+   `apply` waits only 0.1 s by default, and on a cold CI runner a sim that wasn't up yet made it
+   fail silently), then has the world re-read the devices' configuration. `run.json` records each
+   mechanism Talon's configuration as the script starts (`devices`), and the grader keeps every
+   run's `console.log` and `run.json` next to its log (`logs/<scenario>-s<seed>.*`);
+   A real-time run also measures its own robot-loop period: on an overloaded machine the loop can
+   run every 100 ms or worse, and then Phoenix's simulated devices stop enabling their outputs and
+   the mechanisms stall whatever the code. Such a run is **starved** (median loop over 35 ms, or
+   over 20 % of loops longer than 60 ms, loops the scenario stalled on purpose left out; `run.json`
+   `loopPeriod`, `starved`). Starvation is one form of **host stall** and follows the same policy
+   (step 4, "Host stalls" below): the run is discarded and re-run, up to 3 runs in all; with none
+   left the check is `unsure` with the reason. A scenario that slows the loop on purpose says
+   `allowSlowLoop()`;
+   A scenario JVM that dies from a signal without a result (exit 134/139: the native sim libraries
+   crashing, seen in CI as `free(): invalid pointer` as Phoenix's CAN bus comes up) is launched
+   again, at most twice; the crashed attempt's output is kept as `console-crash<n>.log`;
 4. compares each value with its limit. A **real-time ✗ is re-run once**: both fail = `fail`, they
    disagree = `unsure` (`reason: "runs disagree"`; the student isn't blocked; `runs` lists both
    values). A crash, a timeout or a metric exception = `error`, with the stack trace and the sim time.
    **Host stalls** come first: a real-time run in which the machine paused inside a check's graded
-   window is discarded for that check and the scenario runs again, up to 3 runs in all (and the same
+   window (or that was starved, step 3) is discarded for that check and the scenario runs again, up to 3 runs in all (and the same
    for the ✗ rerun); a check with no run left is `unsure` with `reason: "host stalled"`, never pass
    or fail (see "Host stalls" below);
 5. source-only contract checks, and `contract.proFeatures` (Pro-only classes and flags in
@@ -122,6 +139,7 @@ Calibration rewrites limits in chapter.yml without recompiling.
 | `script(ds -> ...)` | The driver-station timeline. |
 | `countRefreshesFrom("frc.robot.subsystems.arm")` | Count `refreshAll`/`refresh` calls from that package per robot loop (`run.loops()`). |
 | `motorIO("frc.robot.util.MotorIO")` | Stepped: the interface to fake (default shown). |
+| `allowSlowLoop()` | Real time: the loop is slow on purpose (planted hotspots), so don't treat it as an overloaded machine. |
 | `timeoutS(90)` | Hard limit for the whole run (→ `error`, "timed out", with where the robot thread was). |
 | `robotClass("frc.robot.Robot")` | The robot class to construct. |
 | `property("course.pro", "true")` | A system property for the robot program (`-D` on the scenario JVM). The Pro chapter turns `ProMode` on with it. |
@@ -217,6 +235,11 @@ at the top of every `robotPeriodic` (`CourseHooks.loopHook`). To count something
 **given** code (a slow helper, a planted hotspot), put the counter in the given code itself and
 log it under `Course/...` (see 1.1's `ArmSlowReads`): plan 08 §4, "count calls, don't time them".
 
+The agent can also **lose a configuration on purpose** (chapter 1.4's `boot-config`): a scenario
+with `property("course.failConfigApply", "<package>:<n>")` makes the first `n` calls to Phoenix's
+`TalonFXConfigurator.apply(TalonFXConfiguration…)` from that package return `RxTimeout` without
+applying anything (`instrument/ConfigFaults`), the way a device that doesn't answer at boot does.
+
 ### Stepped mode and `MotorIO`
 
 In a stepped scenario the grader sets `CourseHooks.motorIOFactory` to `canId -> fake MotorIO`
@@ -271,12 +294,16 @@ runs the scenario again (`run/HostStalls`, `GradeMain.runClean`):
   loop hook marks the window around its own sleep, `run.json` `injectedStalls`) never count, and
   neither do robot-loop gaps in the first 0.5 s after an enable (the first loop is slow, spike
   pitfall 6). 1.2's `stall` scenario grades exactly as before.
+* **Starvation** (step 3, `ScenarioMain.loopHealth`): a robot loop too slow all along (median over
+  35 ms, or over 20 % of loops over 60 ms) is the other form; the run is discarded for every check
+  (`stall.starvedRuns`, `hostStalls.starvedRuns`), unless the scenario `allowSlowLoop()`.
 * **Policy** (`GradeMain`): each check takes its first run without a host stall; while a check has
   none, the scenario runs again, up to 3 runs in all. The ✗ rerun follows the same rule. If every
   run paused: `unsure`, `reason: "host stalled"`, no value. A crash or timeout in a run that paused
   is discarded the same way. Stepped and replay runs are never affected.
 * **Reported**: per check `hostStall` (a run of it was discarded), `stall` (`discardedRuns`,
-  `worstGapMs`, `gapsOver`, `loopWorstGapMs`, `phoenixWorstGapMs`, `thresholdMs`), `reason`;
+  `worstGapMs`, `gapsOver`, `loopWorstGapMs`, `phoenixWorstGapMs`, `starvedRuns`, `thresholdMs`),
+  `reason` (and `message`: paused, or too slow, in every attempt);
   `hostStalls` for the whole grade (DESIGN §4). The PR checklist says "re-run: the machine paused"; calibration and the CI
   prove/variance summaries count the discarded runs.
 

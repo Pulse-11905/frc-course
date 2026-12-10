@@ -96,6 +96,22 @@ class CommandWatchTest {
   }
 
   @Test
+  void aClosedLoopTargetThatNeverArrivedIsAMismatch() {
+    // the robot asks 80 rot/s; the device, in a frame newer than that change, still holds 0
+    var lost = new Sample(2, true, 2, "VelocityVoltage", Double.NaN, true, "VelocityVoltage", 0.4, 12, false, false,
+        0.01, 80.0, 0.0, true);
+    assertEquals("reference not delivered", CommandWatch.mismatch(lost, null));
+    // the same before a frame newer than the change came: not judged yet
+    var early = new Sample(2, true, 2, "VelocityVoltage", Double.NaN, true, "VelocityVoltage", 0.4, 12, false, false,
+        0.01, 80.0, 0.0, false);
+    assertNull(CommandWatch.mismatch(early, null));
+    // delivered (within 2 %)
+    var ok = new Sample(2, true, 2, "VelocityVoltage", Double.NaN, true, "VelocityVoltage", 9.0, 12, false, false,
+        0.01, 80.0, 79.5, true);
+    assertNull(CommandWatch.mismatch(ok, null));
+  }
+
+  @Test
   void anOpenStretchEndsAtItsLastSample() {
     CommandWatch w = new CommandWatch(10);
     w.sample(5, ok(1.0));

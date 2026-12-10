@@ -234,6 +234,11 @@ public final class World implements AutoCloseable {
       }
 
       @Override
+      public void requestConfigRefresh() {
+        inner.requestConfigRefresh();
+      }
+
+      @Override
       public boolean ready() {
         return inner.ready();
       }
@@ -394,6 +399,16 @@ public final class World implements AutoCloseable {
       Thread.sleep(10);
     }
     return true;
+  }
+
+  /**
+   * Real time: read every motor controller's configuration again and wait until it's known (call it
+   * after the robot program has configured its devices, so the world's brake/coast is the robot's).
+   * Returns false on timeout.
+   */
+  public boolean resyncDevices(double timeoutS) throws InterruptedException {
+    ports.requestConfigRefresh();
+    return awaitDevices(timeoutS);
   }
 
   public synchronized void stop() {

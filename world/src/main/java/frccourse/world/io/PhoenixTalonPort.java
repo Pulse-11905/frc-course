@@ -147,6 +147,11 @@ public final class PhoenixTalonPort implements MotorPort {
     return talon;
   }
 
+  /** Forget the neutral mode read so far: the slow poll reads it again (after robot code configured it). */
+  public void requestConfigRefresh() {
+    configKnown = false;
+  }
+
   /** True once the device's neutral mode has been read at least once. */
   public boolean configKnown() {
     return configKnown;

@@ -20,9 +20,10 @@ REASON_DISAGREE = "runs disagree"         # a real-time ✗ whose rerun passed (
 REASONS = (REASON_HOST_STALLED, REASON_DISAGREE)
 # a check's ``stall`` and the result's ``hostStalls`` (DESIGN §4): exactly these keys
 STALL_KEYS = {"discardedRuns": int, "worstGapMs": float, "gapsOver": int, "loopWorstGapMs": float,
-              "phoenixWorstGapMs": float, "thresholdMs": float}
+              "phoenixWorstGapMs": float, "starvedRuns": int, "thresholdMs": float}
 # the machine (cpus; system CPU load 0..1, max and mean; 1-minute load average, null on Windows)
-HOST_STALLS_KEYS = {"thresholdMs": float, "realtimeRuns": int, "discardedRuns": int, "worstGapMs": float,
+HOST_STALLS_KEYS = {"thresholdMs": float, "realtimeRuns": int, "discardedRuns": int, "starvedRuns": int,
+                    "worstGapMs": float,
                     "cpus": int, "cpuMax": "float?", "cpuMean": "float?", "loadMax": "float?"}
 MAX_STALL_MS = 3_600_000.0
 MAX_STALL_COUNT = 100_000
@@ -90,6 +91,8 @@ def stall_problems(res: dict) -> list[str]:
                 continue
             if c.get("kind") in ("stepped", "pr"):
                 probs.append(f"{cid}: a {c.get('kind')} check has no host-stall data")
+            if st["starvedRuns"] > st["discardedRuns"]:
+                probs.append(f"{cid}: more starved runs than discarded runs")
             if hs != (st["discardedRuns"] > 0):
                 probs.append(f"{cid}: hostStall must say whether stall.discardedRuns > 0")
         elif hs:
@@ -114,6 +117,8 @@ def stall_problems(res: dict) -> list[str]:
                 probs.append("hostStalls: cpus must be at least 1")
             if any(top[k] is not None and top[k] > 1 for k in ("cpuMax", "cpuMean")):
                 probs.append("hostStalls: CPU load is a fraction (0..1)")
+            if top["starvedRuns"] > top["discardedRuns"]:
+                probs.append("hostStalls: more starved runs than discarded runs")
             if top["discardedRuns"] > top["realtimeRuns"]:
                 probs.append("hostStalls: more runs discarded than run")
             if any_stalled and top["discardedRuns"] < 1:
@@ -148,6 +153,7 @@ def merge_host_stalls(*parts: dict | None) -> dict | None:
     out = {"thresholdMs": have[0].get("thresholdMs"),
            "realtimeRuns": sum(p.get("realtimeRuns") or 0 for p in have),
            "discardedRuns": sum(p.get("discardedRuns") or 0 for p in have),
+           "starvedRuns": sum(p.get("starvedRuns") or 0 for p in have),
            "worstGapMs": max(p.get("worstGapMs") or 0 for p in have)}
     if all("cpus" in p for p in have):
         out.update(cpus=mx("cpus"), cpuMax=mx("cpuMax"), cpuMean=mx("cpuMean"), loadMax=mx("loadMax"))

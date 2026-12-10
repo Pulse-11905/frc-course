@@ -19,6 +19,9 @@ import java.util.Set;
  * <ul>
  *   <li>sends no status for more than {@link #STALE_S} s (its simulated firmware isn't running: it
  *       holds an old output, whatever the robot asks; any request, closed-loop too); or
+ *   <li>for a closed-loop position or velocity request (not Motion Magic: its reference is the
+ *       profile's), reports a closed-loop reference other than the target the robot sent, in a
+ *       frame newer than the robot's last change of that target (the command never arrived); or
  *   <li>reports itself disabled, or in a neutral mode (disabled, neutral, coast, static brake)
  *       the robot didn't ask for; or
  *   <li>for an open-loop request ({@code VoltageOut}, {@code DutyCycleOut}), applies a voltage far
@@ -38,6 +41,8 @@ public final class CommandWatch {
   public static final double FROZEN_V = 0.05;
   /** The device's ControlMode status (50 Hz) is this old: its firmware sim isn't running. */
   public static final double STALE_S = 0.06;
+  /** A closed-loop reference this far (+2 %) from the robot's target wasn't delivered. */
+  public static final double REFERENCE_TOLERANCE = 0.01;
   static final Set<String> NEUTRAL_REQUESTS = Set.of("EmptyControl", "NeutralOut", "CoastOut", "StaticBrake");
   static final Set<String> NEUTRAL_MODES = Set.of("DisabledOutput", "NeutralOut", "CoastOut", "StaticBrake");
 
@@ -50,7 +55,14 @@ public final class CommandWatch {
    */
   public record Sample(double tS, boolean robotEnabled, double sinceEnableS, String command, double commandOutput,
       boolean deviceEnabled, String deviceMode, double appliedVolts, double busVolts, boolean limitActive,
-      boolean faulted, double statusAgeS) {
+      boolean faulted, double statusAgeS, double target, double deviceReference, boolean referenceFresh) {
+    public Sample(double tS, boolean robotEnabled, double sinceEnableS, String command, double commandOutput,
+        boolean deviceEnabled, String deviceMode, double appliedVolts, double busVolts, boolean limitActive,
+        boolean faulted, double statusAgeS) {
+      this(tS, robotEnabled, sinceEnableS, command, commandOutput, deviceEnabled, deviceMode, appliedVolts, busVolts,
+          limitActive, faulted, statusAgeS, Double.NaN, Double.NaN, false);
+    }
+
     public Sample(double tS, boolean robotEnabled, double sinceEnableS, String command, double commandOutput,
         boolean deviceEnabled, String deviceMode, double appliedVolts, double busVolts, boolean limitActive,
         boolean faulted) {
@@ -83,6 +95,10 @@ public final class CommandWatch {
     }
     if (!s.deviceEnabled()) return "disabled";
     if (s.deviceMode() != null && NEUTRAL_MODES.contains(s.deviceMode())) return "mode " + s.deviceMode();
+    if (Double.isFinite(s.target()) && Double.isFinite(s.deviceReference()) && s.referenceFresh()
+        && Math.abs(s.deviceReference() - s.target()) > REFERENCE_TOLERANCE + 0.02 * Math.abs(s.target())) {
+      return "reference not delivered";
+    }
     if (openLoop && Double.isFinite(want) && !s.limitActive()) {
       double off = Math.abs(s.appliedVolts() - want);
       boolean far = off > OPEN_LOOP_TOLERANCE_V && off > 0.3 * Math.abs(want);

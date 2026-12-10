@@ -92,6 +92,8 @@ class HostStallResultsTest(unittest.TestCase):
             "cpu load over 1": lambda r, c: r["hostStalls"].update(cpuMean=1.5),
             "cpu load as text": lambda r, c: r["hostStalls"].update(cpuMax="high"),
             "phoenix pause missing": lambda r, c: c["1.2.4-stall"]["stall"].pop("phoenixWorstGapMs"),
+            "more starved than discarded": lambda r, c: c["1.2.4-stall"]["stall"].update(starvedRuns=2),
+            "hostStalls more starved than discarded": lambda r, c: r["hostStalls"].update(starvedRuns=5),
         }
         for name, change in cases.items():
             with self.subTest(name):
@@ -107,8 +109,9 @@ class HostStallResultsTest(unittest.TestCase):
         res = {"schema": 1, "chapter": "1.3", "set": "public", "build": {"ok": True, "message": None},
                "checks": [{"id": stepped["id"], "kind": "realtime", "status": "pass", "value": 0, "hostStall": True,
                            "stall": {"discardedRuns": 1, "worstGapMs": 300.0, "gapsOver": 1, "loopWorstGapMs": 0.0,
-                                     "phoenixWorstGapMs": 0.0, "thresholdMs": 60.0}, "reason": None}],
-               "hostStalls": {"thresholdMs": 60.0, "realtimeRuns": 2, "discardedRuns": 1, "worstGapMs": 300.0,
+                                     "phoenixWorstGapMs": 0.0, "starvedRuns": 0, "thresholdMs": 60.0}, "reason": None}],
+               "hostStalls": {"thresholdMs": 60.0, "realtimeRuns": 2, "discardedRuns": 1, "starvedRuns": 0,
+                              "worstGapMs": 300.0,
                               "cpus": 4, "cpuMax": None, "cpuMean": None, "loadMax": None}}
         self.assertEqual(results.validate(res), [])
         with tempfile.TemporaryDirectory() as d:
@@ -127,7 +130,7 @@ class HostStallResultsTest(unittest.TestCase):
         hid["hostStalls"] = {"thresholdMs": 60.0, "realtimeRuns": 10, "discardedRuns": 1, "worstGapMs": 120.0}
         v = results.merge(pub, hid)
         self.assertEqual(v["hostStalls"], {"thresholdMs": 60.0, "realtimeRuns": 16, "discardedRuns": 5,
-                                           "worstGapMs": 301.9})   # the hidden one has no machine data
+                                           "starvedRuns": 0, "worstGapMs": 301.9})   # the hidden one has no machine data
         hid["hostStalls"].update(cpus=4, cpuMax=0.9, cpuMean=0.7, loadMax=None)
         v = results.merge(fixture(), hid)
         self.assertEqual((v["hostStalls"]["cpus"], v["hostStalls"]["cpuMax"], v["hostStalls"]["cpuMean"],

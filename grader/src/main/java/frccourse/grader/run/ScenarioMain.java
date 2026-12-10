@@ -216,10 +216,16 @@ public final class ScenarioMain {
     DsScript script = spec.buildScript();
 
     if (spec.mode() == World.Mode.REALTIME) {
-      program.construct();
+      // The Phoenix sim first, answering, and only then the robot: its constructor configures its
+      // devices (TalonFXConfigurator.apply waits 0.1 s by default), and on a cold runner a sim that
+      // isn't up yet made that apply time out silently: no gains, no Motion Magic, an arm that
+      // never moves (1.3's calibration on GitHub's runners).
       world = wb.mode(World.Mode.REALTIME).build().makeCurrent();
       world.start();
       waitForPhoenix();
+      program.construct();
+      if (!world.resyncDevices(15)) throw new IllegalStateException("Phoenix sim devices never answered");
+      out.put("devices", deviceConfigs());
       phoenixWatch = new PhoenixWatch(world, () -> enableUs);
       phoenixWatch.start();
       program.start();
@@ -259,8 +265,55 @@ public final class ScenarioMain {
     world.truth().writeCsv(runDir.resolve("truth.csv"), 10);
 
     WpilogData log = WpilogData.read(logPath.toString());
+    if (spec.mode() == World.Mode.REALTIME) loopHealth(log, spec.slowLoopAllowed());
     RunContext ctx = new RunContext(world, log, enableUs, new LinkedHashMap<>(marks), List.copyOf(loops), v);
     measure(ch, ctx, folder, name, seed);
+  }
+
+  /** A real-time run is "starved" when the robot loop was this slow (ms) ... */
+  static final double STARVED_MEDIAN_MS = 35;
+  /** ... or this share of its enabled loops took longer than 60 ms. */
+  static final double STARVED_SLOW_SHARE = 0.2;
+
+  /**
+   * Real time: how regularly the robot loop ran while enabled (from the robot's own log). On an
+   * overloaded machine the loop can run every 100 ms or worse; then Phoenix's simulated devices
+   * stop enabling their outputs and the mechanisms stall, whatever the code. Such a run is marked
+   * {@code starved} in run.json, and GradeMain runs it again instead of trusting it (the same
+   * host-stall policy as a pause, HostStalls). Loops the scenario stalled on purpose are left out.
+   */
+  private void loopHealth(WpilogData log, boolean slowAllowed) {
+    List<Long> ts = log.loopTimes();
+    List<Double> periods = new ArrayList<>();
+    long from = enableUs + 500_000;
+    List<long[]> inj;
+    synchronized (injected) {
+      inj = List.copyOf(injected);
+    }
+    for (int i = 1; i < ts.size(); i++) {
+      long a = ts.get(i - 1), b = ts.get(i);
+      if (a < from) continue;
+      // a loop the scenario stalled on purpose (DsScript.stallOnce/stallEvery) says nothing of the machine
+      if (inj.stream().anyMatch(w -> a < w[1] && b > w[0])) continue;
+      periods.add((b - a) / 1000.0);
+    }
+    if (periods.isEmpty()) return;
+    List<Double> sorted = new ArrayList<>(periods);
+    Collections.sort(sorted);
+    double median = sorted.get(sorted.size() / 2);
+    double p95 = sorted.get(Math.min(sorted.size() - 1, (int) (sorted.size() * 0.95)));
+    double slowShare = periods.stream().filter(p -> p > 60).count() / (double) periods.size();
+    boolean starved = !slowAllowed && (median > STARVED_MEDIAN_MS || slowShare > STARVED_SLOW_SHARE);
+    Map<String, Object> h = new LinkedHashMap<>();
+    h.put("medianMs", round(median));
+    h.put("p95Ms", round(p95));
+    h.put("slowShare", round(slowShare));
+    out.put("loopPeriod", h);
+    out.put("starved", starved);
+    if (starved) {
+      System.out.println("[course] the robot loop was starved: median " + round(median) + " ms, "
+          + Math.round(slowShare * 100) + "% of loops over 60 ms");
+    }
   }
 
   /** Compute the requested checks' metrics on a finished run and write run.json. */
@@ -496,6 +549,39 @@ public final class ScenarioMain {
   }
 
   // ---------------------------------------------------------------- script runners
+
+  /**
+   * Diagnostics in run.json: what the mechanism Talons are actually configured with when the script
+   * starts, read back through the world's own handles (a config the robot's constructor failed to
+   * apply shows up here as Phoenix's defaults).
+   */
+  private Map<String, Object> deviceConfigs() {
+    Map<String, Object> d = new LinkedHashMap<>();
+    var ports = new LinkedHashMap<String, frccourse.world.io.MotorPort>();
+    ports.put("arm", world.arm().motor());
+    ports.put("elevatorLeader", world.elevator().leader());
+    for (var e : ports.entrySet()) {
+      if (!(e.getValue() instanceof PhoenixTalonPort p)) continue;
+      var c = new com.ctre.phoenix6.configs.TalonFXConfiguration();
+      long t0 = System.nanoTime();
+      var st = p.talon().getConfigurator().refresh(c, 0.5);
+      Map<String, Object> m = new LinkedHashMap<>();
+      m.put("status", String.valueOf(st));
+      m.put("refreshMs", Math.round((System.nanoTime() - t0) / 1e5) / 10.0);
+      m.put("sensorToMechanismRatio", c.Feedback.SensorToMechanismRatio);
+      m.put("feedbackSource", String.valueOf(c.Feedback.FeedbackSensorSource));
+      m.put("inverted", String.valueOf(c.MotorOutput.Inverted));
+      m.put("neutralMode", String.valueOf(c.MotorOutput.NeutralMode));
+      m.put("statorLimitAmps", c.CurrentLimits.StatorCurrentLimitEnable ? c.CurrentLimits.StatorCurrentLimit : 0);
+      m.put("slot0kP", c.Slot0.kP);
+      m.put("slot0kG", c.Slot0.kG);
+      m.put("motionMagicCruise", c.MotionMagic.MotionMagicCruiseVelocity);
+      m.put("motionMagicAccel", c.MotionMagic.MotionMagicAcceleration);
+      d.put(e.getKey(), m);
+      System.out.println("[course] device " + e.getKey() + " " + m);
+    }
+    return d;
+  }
 
   private void waitForPhoenix() throws InterruptedException {
     var port = (PhoenixTalonPort) world.arm().motor();

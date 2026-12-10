@@ -16,6 +16,7 @@ public final class ScenarioSpec {
   private double timeoutS = 90;
   private String robotClass = "frc.robot.Robot";
   private String replayLog;
+  private boolean allowSlowLoop;
   private final java.util.Map<String, String> properties = new java.util.LinkedHashMap<>();
 
   /** Phoenix 6 sim with the Talon's onboard control; physics on its own 1 ms thread. */
@@ -44,6 +45,19 @@ public final class ScenarioSpec {
   public ScenarioSpec replay(String logPath) {
     replayLog = logPath;
     return this;
+  }
+
+  /**
+   * Real time: the robot loop is slow on purpose in this scenario (e.g. planted hotspots), so a
+   * slow loop doesn't mean the grading machine was overloaded (no "starved" reruns).
+   */
+  public ScenarioSpec allowSlowLoop() {
+    allowSlowLoop = true;
+    return this;
+  }
+
+  public boolean slowLoopAllowed() {
+    return allowSlowLoop;
   }
 
   /** A Java system property for the robot program, set before it is constructed. */

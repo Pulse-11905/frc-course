@@ -1,0 +1,3 @@
+# The arm's TalonFX configuration is applied once and its status ignored: when that call doesn't reach the device (boot-config makes it fail), the arm keeps Phoenix's defaults (no remote CANcoder, no ratio) and reads nonsense.
+fails: ["1.4.2-retry"]
+pattern: config-lost

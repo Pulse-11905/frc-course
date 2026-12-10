@@ -33,6 +33,7 @@ import argparse
 import json
 import random
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -180,6 +181,8 @@ def collect(repo: str, run_id: str, out: Path) -> int:
         artifact = "variance-result" if "variance" in (r.get("path") or r.get("name") or "") else "prove-result"
         dest = out / "result"
         res_file = dest / "result.json"
+        # never report a result an earlier run left in --out (it once passed for this run's)
+        shutil.rmtree(dest, ignore_errors=True)
         for _ in range(4):
             if res_file.exists():
                 break

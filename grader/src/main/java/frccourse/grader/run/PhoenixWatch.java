@@ -60,7 +60,13 @@ public final class PhoenixWatch {
   private long uptimeToFpgaUs;
 
   private record Device(int id, PhoenixTalonPort port, StatusSignal<DeviceEnableValue> enable,
-      StatusSignal<ControlModeValue> mode, BaseStatusSignal[] limits, BaseStatusSignal[] both) {}
+      StatusSignal<ControlModeValue> mode, StatusSignal<Double> reference, BaseStatusSignal[] limits,
+      BaseStatusSignal[] both) {}
+
+  /** Per device: the robot's last closed-loop target and when (Phoenix time, s) it changed. */
+  private final Map<Integer, double[]> targets = new LinkedHashMap<>();
+  /** Per device: the robot's last request (name and fields) and when (Phoenix time, s) it changed. */
+  private final Map<Integer, Object[]> commands = new LinkedHashMap<>();
 
   public PhoenixWatch(World world, LongSupplier enableUs) {
     this.world = world;
@@ -79,7 +85,8 @@ public final class PhoenixWatch {
             t.getFault_ReverseHardLimit(false)};
         var en = t.getDeviceEnable(false);
         var mode = t.getControlMode(false); // the world port keeps it at 50 Hz
-        devices.put(id, new Device(id, p, en, mode, limits, new BaseStatusSignal[] {en, mode}));
+        var ref = t.getClosedLoopReference(false); // at its default rate
+        devices.put(id, new Device(id, p, en, mode, ref, limits, new BaseStatusSignal[] {en, mode, ref}));
       }
     } catch (Throwable t) {
       off = "couldn't read the devices: " + t;
@@ -201,22 +208,61 @@ public final class PhoenixWatch {
           }
         }
       }
+      // closed-loop position/velocity (not Motion Magic: its reference is the profile's): did the target arrive?
+      double target = Double.NaN, devRef = Double.NaN;
+      boolean fresh = false;
+      if ((name.startsWith("Velocity") || name.startsWith("Position")) && c != null) {
+        String tv = c.getControlInfo().get(name.startsWith("Velocity") ? "Velocity" : "Position");
+        try {
+          target = tv == null ? Double.NaN : Double.parseDouble(tv);
+        } catch (NumberFormatException e) {
+          target = Double.NaN;
+        }
+        double nowS = com.ctre.phoenix6.Utils.getCurrentTimeSeconds();
+        double[] last = targets.get(d.id());
+        if (last == null || last[0] != target) targets.put(d.id(), last = new double[] {target, nowS});
+        if (d.reference().getStatus().isOK()) {
+          devRef = d.reference().getValue();
+          if (name.startsWith("Position") && Double.isFinite(target)) {
+            // a continuous-wrap position (a swerve steer) may report the same angle a turn away
+            double diff = devRef - target;
+            devRef = target + (diff - Math.rint(diff));
+          }
+          fresh = d.reference().getTimestamp().getTime() > last[1] + 0.02;
+        }
+      } else {
+        targets.remove(d.id());
+      }
+      // the device's mode is judged only in a frame newer than the robot's last change of request (a
+      // mode frame comes every 20 ms; the device takes a moment): a change in flight isn't a stall.
+      // A disabled device reports DisabledOutput here (DeviceEnable's own frames come too slowly).
+      String key = name; // the mode changes only when the kind of request does
+      double nowCmd = com.ctre.phoenix6.Utils.getCurrentTimeSeconds();
+      Object[] lastCmd = commands.get(d.id());
+      if (lastCmd == null || !key.equals(lastCmd[0])) commands.put(d.id(), lastCmd = new Object[] {key, nowCmd});
+      boolean modeFresh = d.mode().getStatus().isOK()
+          && d.mode().getTimestamp().getTime() > (double) lastCmd[1] + 0.02;
       double applied = d.port().lastMotorVolts();
       boolean limit = false;
       if ((name.equals("VoltageOut") || name.equals("DutyCycleOut")) && Double.isFinite(out)) {
         double want = name.equals("VoltageOut") ? out : out * d.port().busVolts();
         if (Math.abs(applied - want) > CommandWatch.OPEN_LOOP_TOLERANCE_V) {
           BaseStatusSignal.refreshAll(d.limits()); // only when the output looks off
-          for (var l : d.limits()) limit |= Boolean.TRUE.equals(((StatusSignal<?>) l).getValue());
+          double nowS = com.ctre.phoenix6.Utils.getCurrentTimeSeconds();
+          for (var l : d.limits()) {
+            // a limit we can't see fresh can't be ruled out (fault frames come slowly): don't judge
+            limit |= Boolean.TRUE.equals(((StatusSignal<?>) l).getValue())
+                || !l.getStatus().isOK() || nowS - l.getTimestamp().getTime() > CommandWatch.STALE_S;
+          }
         }
       }
       double age = d.mode().getStatus().isOK()
           ? Math.max(0, com.ctre.phoenix6.Utils.getCurrentTimeSeconds() - d.mode().getTimestamp().getTime()) : 0;
       ageMax = Math.max(ageMax, enabled ? age : 0);
       var s = new CommandWatch.Sample((now - en0) / 1e6, enabled, lastEnableUs < 0 ? 0 : (now - lastEnableUs) / 1e6,
-          name, out, d.enable().getValue() == DeviceEnableValue.Enabled, d.mode().getValue().name(),
+          name, out, true, modeFresh ? d.mode().getValue().name() : null,
           applied, d.port().busVolts(), limit, world.motorDisconnected(d.id()),
-          age);
+          age, target, devRef, fresh);
       watch.sample(d.id(), s);
     }
     samples++;
@@ -255,6 +301,10 @@ public final class PhoenixWatch {
     m.put("phoenixSamples", samples);
     m.put("phoenixStatusAgeMaxMs", HostStalls.r1(ageMax * 1000));
     m.put("phoenixWatch", off == null ? "on" : off);
+    HostStalls.Gap worst = null;
+    for (HostStalls.Gap g : watch.gaps()) if (worst == null || g.ms() > worst.ms()) worst = g;
+    m.put("phoenixLongest", worst == null ? null : HostStalls.r1(worst.ms()) + " ms at " + HostStalls.r3(worst.fromS())
+        + " s: " + worst.detail());
     long en = enableUs.getAsLong();
     double gcMax = 0, gcTotal = 0;
     int gcN = 0;

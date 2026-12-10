@@ -20,6 +20,7 @@ import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.units.measure.Current;
 import edu.wpi.first.units.measure.Temperature;
 import edu.wpi.first.units.measure.Voltage;
+import frc.robot.util.PhoenixUtil;
 
 /**
  * The arm on its TalonFX: chapter 1.1's configuration and reads, chapter 1.2's closed loop, (1.4)
@@ -66,7 +67,7 @@ public class ArmIOTalonFX implements ArmIO {
     // The CANcoder reads the arm's absolute angle: with this robot's magnet offset, 0 = level
     CANcoderConfiguration cancoderConfig = new CANcoderConfiguration();
     cancoderConfig.MagnetSensor.MagnetOffset = ArmConstants.CANCODER_MAGNET_OFFSET_ROT;
-    cancoder.getConfigurator().apply(cancoderConfig);
+    PhoenixUtil.tryUntilOk(5, () -> cancoder.getConfigurator().apply(cancoderConfig, 0.25));
 
     TalonFXConfiguration config = new TalonFXConfiguration();
     // The Talon's position comes from the CANcoder on the axle (1 CANcoder turn = 1 arm turn),
@@ -92,7 +93,7 @@ public class ArmIOTalonFX implements ArmIO {
     slot0.GravityType = GravityTypeValue.Arm_Cosine;
     config.Slot0 = slot0;
     config.MotionMagic = motionMagic;
-    motor.getConfigurator().apply(config);
+    PhoenixUtil.tryUntilOk(5, () -> motor.getConfigurator().apply(config, 0.25));
 
     // Every signal the arm reads, at the loop's rate; nothing else on the bus
     BaseStatusSignal.setUpdateFrequencyForAll(
@@ -143,13 +144,13 @@ public class ArmIOTalonFX implements ArmIO {
   public void setPid(double kP, double kD) {
     slot0.kP = kP;
     slot0.kD = kD;
-    motor.getConfigurator().apply(slot0);
+    PhoenixUtil.tryUntilOk(5, () -> motor.getConfigurator().apply(slot0, 0.25));
   }
 
   @Override
   public void setMotionMagic(double cruiseRotPerSec, double accelRotPerSec2) {
     motionMagic.MotionMagicCruiseVelocity = cruiseRotPerSec;
     motionMagic.MotionMagicAcceleration = accelRotPerSec2;
-    motor.getConfigurator().apply(motionMagic);
+    PhoenixUtil.tryUntilOk(5, () -> motor.getConfigurator().apply(motionMagic, 0.25));
   }
 }

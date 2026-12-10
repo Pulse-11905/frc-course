@@ -67,6 +67,19 @@ class HostStallPolicyTest {
   }
 
   @Test
+  void aStarvedRunIsDiscardedForEveryCheck() throws Exception {
+    var starved = run("{\"mode\": \"realtime\", \"error\": null, \"starved\": true, \"loopPeriod\":"
+        + " {\"medianMs\": 92.0, \"p95Ms\": 130.0, \"slowShare\": 0.6}, \"checks\": {\"a\": {\"value\": 1.0,"
+        + " \"hostStall\": " + stall(false, 0) + "}}, \"hostStall\": " + stall(false, 0) + "}");
+    assertTrue(starved.stalled("a"));
+    GradeMain.Stall s = GradeMain.Stall.of(check("a"), List.of(starved));
+    assertEquals(1, s.discardedRuns());
+    assertEquals(1, s.starvedRuns());
+    assertTrue(GradeMain.stallMessage(starved).contains("too slow"));
+    assertTrue(GradeMain.stallMessage(starved).contains("median 92.0 ms, 60% over 60 ms"));
+  }
+
+  @Test
   void aCrashWhileTheMachinePausedIsDiscardedToo() throws Exception {
     var crashed = run("{\"mode\": \"realtime\", \"error\": \"timed out after 90 s\", \"checks\": null,"
         + " \"hostStall\": " + stall(true, 2400) + "}");
