@@ -1,14 +1,15 @@
 package frc.robot.subsystems.arm;
 
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
-import edu.wpi.first.math.util.Units;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.SubsystemBase;
+import org.wpilib.math.util.Units;
 
 /**
  * The intake arm on a raw TalonFX. Chapter 1.1: you configure the motor (tasks 2-3) and change how
@@ -18,8 +19,8 @@ public class Arm extends SubsystemBase {
   /** Stator current limit: enough to move the arm, low enough to survive a stall on a stop. */
   private static final double STATOR_LIMIT_AMPS = 40.0;
 
-  private final TalonFX motor = new TalonFX(ArmConstants.MOTOR_ID);
-  private final VoltageOut voltageRequest = new VoltageOut(0);
+  private final TalonFX motor = new TalonFX(ArmConstants.MOTOR_ID, new CANBus());
+  private final VoltageOut voltageRequest = new VoltageOut(0).withEnableFOC(false);
   private double positionDegrees = ArmConstants.BOOT_ANGLE_DEG;
 
   private final ArmSlowReads reads = new ArmSlowReads(motor);

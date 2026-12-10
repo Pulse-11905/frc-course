@@ -1,21 +1,22 @@
 package frc.robot.subsystems.arm;
 
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
-import edu.wpi.first.math.util.Units;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.SubsystemBase;
+import org.wpilib.math.util.Units;
 
 /**
  * The intake arm on a raw TalonFX. Chapter 1.1: you configure the motor (tasks 2-3) and change how
  * it's read (task 4). The commands at the bottom and the log keys are given: keep their names.
  */
 public class Arm extends SubsystemBase {
-  private final TalonFX motor = new TalonFX(ArmConstants.MOTOR_ID);
+  private final TalonFX motor = new TalonFX(ArmConstants.MOTOR_ID, new CANBus());
   private final ArmSlowReads reads = new ArmSlowReads(motor);
-  private final VoltageOut voltageRequest = new VoltageOut(0);
+  private final VoltageOut voltageRequest = new VoltageOut(0).withEnableFOC(false);
   private double positionDegrees = ArmConstants.BOOT_ANGLE_DEG;
 
   public Arm() {

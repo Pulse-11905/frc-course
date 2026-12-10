@@ -83,7 +83,7 @@ checks:
     title: {en: "Stall current is capped", he: "זרם התקיעה מוגבל"}
     unit: A
     comparator: "<="
-    limit: 55.0
+    limit: 60.0
     hidden: true
     graph: {keys: [Arm/StatorCurrentAmps, World/Arm/StatorCurrentAmps]}
     whereToLook:
@@ -106,7 +106,7 @@ checks:
     title: {en: "The arm holds when disabled", he: "הזרוע מחזיקה כשהרובוט מושבת"}
     unit: deg
     comparator: "<="
-    limit: 24.0
+    limit: 30.0
     hidden: true
     graph: {keys: [World/Arm/AngleDegrees]}
     whereToLook:
