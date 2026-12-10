@@ -516,40 +516,59 @@ reference + its mistake.
   0.048-0.050 m. M2's regression line passes on every 4.3-M4 reference (public and hidden). The
   first prove (`d5ba6e3`, run 48619950299) failed on homing, fixed in `473b315` (above).
 
-### What's left for the Phase 3 rebase
+### On Phase 3 and Phase 5 (main at `bdaf84f`)
 
-`integrate/phase3`'s INTEGRATION-NOTES ("What Phase 4 must change to stack on this") is the list;
-in this branch's terms:
+main was merged in twice (`b329243`: Phases 1-3, 5.1, 5.2; `0e06d41`: playtest fixes, 5.3, 5.4).
+What changed for Phase 4, item by item from the list this section used to hold (and Phase 3's
+"What Phase 4 must change to stack on this"):
 
-1. Delete `chapters/.skip-unwritten` and `unwritten_ok` in `automation/courseauto/assemble.py`
-   (`cf95835`). `069f8fc` is already in Phase 3 (`57c6058`).
-2. **RobotContainers** (4.1's reference and wrongs, then each later chapter's): start from M3's
-   reference instead of M2's, and re-add each chapter's own lines: 4.1 the vision block; 4.3 the
-   `HighShot` lambda, driver POV left, operator POV up; 4.4 `PathPlannerSeam` configure /
-   register / chooser / alert; 4.5 driver POV right; M4 "AlignAndShoot" and the "Two Piece Vision"
-   option. 4.4's chooser rebuild must keep M3's "Square Test" option and
-   `DriveCharacterization.addTo(...)` (M3's public scenario, the regression line from 4.1 on,
-   picks "Square Test").
-3. **StandInAlliance → AllianceFlip**: `PathPlannerSeam.configure(drive, AllianceFlip::isRed)` in
-   4.4-M4's references and every 4.4-M4 wrong except `never-flipped` (`() -> false`); delete
-   `chapters/ch4_4/materials/src/main/java/frc/robot/standin/` and the "Until Phase 3" note on both
-   4.4 pages; check `PathPlannerSeam`'s flipping (rotational, 8 × 6 m) against 3.1's rule.
-4. **4.4's materials `Drive.java`**: rebuild from 3.3's materials `Drive` + a public
-   `getChassisSpeeds()` (or drop it if 3.3's is already public).
-5. **Automation (3.2)**: shoot-from-anywhere's aim and auto-align drive the robot by themselves;
-   decide whether they stand down while `Automation.enabled()` is false (3.1's heading hold and
-   snap do), and say so on the 4.3 / 4.5 pages.
-6. **Stick-driven scenarios** (4.1, 4.2, 4.3's turn-away, M3's driver profile): from 3.2 the
-   sticks go through `DriverProfile` (deadband, cubic curve, acceleration limit); check the stick
-   values and timings still do what each scenario means.
-7. **Re-prove and calibrate 4.1-M4** with `ci_prove.py --calibrate`, then copy the limits into
-   chapter.yml and the docs' tables. 4.3-M4's limits are still the stand-ins' (real shots: STOW
-   after each ball, 2.5's ready() gate, the real intake); 4.1 / 4.2's come from this branch.
-   The regression line becomes M3's public scenario (it is M2's here).
-8. **AUTHORING.md** (not edited here, to avoid a second conflict with Phase 3's rewrite of the
-   same paragraphs): the controller layout gains driver POV left (4.3) / right (4.5) held,
-   operator POV up (4.3 sweep); the file table gains `commands/HighShot.java` (4.3 materials),
-   `ShotSweep` / `ShotConstants` / `ShotTable` / `ShootFromAnywhere` (4.3), `PathPlannerSeam` /
-   `TimedAuto` / `pathplanner/` (4.4), `AutoAlign` / `AutoAlignConstants` (4.5), `Scoring` edited
-   in 4.3 (`alsoReady`), and the `RobotContainer` row through M4; the 4.1 / 4.4 "planned" rows
-   become "decided".
+1. **One skip mechanism, then none.** `chapters/.skip-unwritten` / `unwritten_ok` went with the
+   first merge (main's assemble.py won); `TEMP_SKIP_UNWRITTEN` is gone too (`b73f4fb`): every
+   chapter through 5.4 is written, so a missing chapter is an error again. `069f8fc` (d-pad) was the same hunks as main's `57c6058`.
+2. **RobotContainers from M3's reference** (`cf69700`): every Phase 4 reference and wrong = M3's +
+   each chapter's own lines (built by one script, so each wrong is still its reference + its
+   mistake). 4.4's chooser adds "Do nothing" (the `doNothing` field), "Two Piece", "Timed" (and M4
+   "Two Piece Vision"), then 3.3's characterization entries and M3's "Square Test".
+3. **AllianceFlip**: `PathPlannerSeam.configure(drive, AllianceFlip::isRed)` (never-flipped keeps
+   `() -> false`); `StandInAlliance` and the pages' "Until Phase 3" note are deleted.
+   PathPlannerSeam's rotational flip on 8 × 6 m is 3.1's rule.
+4. **4.4's materials `Drive`** = 3.3's materials `Drive` with `getChassisSpeeds()` public.
+5. **Automation** (`d654058`): 4.3's aim and 4.5's auto-align end at once while
+   `Automation.enabled()` is false (`.onlyIf(Automation::enabled)`, like 3.1's snap), in the
+   references and wrongs; the stubs and both pages of each say so.
+6. **Sticks** (`ed8e968`): `PoseChecks.stick(templateStick)` converts the scripted sticks of 4.1,
+   4.2 and 4.3's turn-away so they ask 3.2's cubic profile for the template's (squared) speeds;
+   `PoseChecks.blue(ds)` sets blue at the start of 4.1-4.3 (3.1's drive and alliance helper flip
+   on red; 4.4 / M4 already set it). Every Phase 4 scenario's safe start is 3.2's hardened
+   `startSafe` (`8f868e1`; buttons held until the world shows the result).
+7. **Calibration**: one run on main's end of M3 (`97c78e4`, https://github.com/Pulse-11905/frc-course/actions/runs/48636777571):
+   4.1-4.5, 5.1 and 5.2 calibration OK with the current limits; M4's failed on M4.1-scored (one of
+   7 reference runs scored neither ball, unsure and re-run 0; switching to 3.2's hardened safe
+   start afterwards is the likely fix). Not committed: calibration now happens only on the 2027 port.
+8. **AUTHORING.md** (`c622265`): the controller layout through 4.5, the Phase 4 file rows, the
+   `RobotContainer` row through M4, Scoring's `alsoReady`, 4.4's Drive.
+
+Phase 5 after Phase 4 (main's "Left for when 4.4 / 4.5 land"):
+
+- **5.1**: its `MechanismBindings` is 3.2's + `PrepareShot` (main's fix and this branch's
+  `97c78e4` are the same file); no 3.x-4.x chapter changes `Shooter.java`. Note for authors: 4.3's
+  `subsystems/shooter/ShotTable` (distance → RPM, student-written) and 5.1's `util/ShotTable`
+  (the deploy table of the two shots) share a class name in different packages.
+- **5.3** (`79361bf`): reference and wrongs' `RobotContainer` = M4's + the `PreMatchCheck` line
+  (4.4's `doNothing` field is the "Do nothing" option it compares against); the page names 4.4's
+  and M4's autos, and task 2 says 4.3's shot and 4.5's auto-align stop at the same refusal.
+- **5.4** (`faf38d2`): `seam:` lists 4.1's `VisionIOPhotonVision` (the only Phase 4 file with a
+  vendor hardware import; also `*IO*`) and 4.4's `PathPlannerSeam`; the page says so. Phase 4
+  changes no `Arm`, `ArmIOTalonFX` or `ElevatorConstants`, so 5.3's and 5.4's wrongs stand.
+- BASE comments of 5.1-5.3 updated (`4b47c34`, `79361bf`).
+
+### Proof on main's end of M3 + 5.x
+
+- `6ef977e` (run 48649540870): 4.2-M4, 5.1, 5.2, 5.4 PROVED; 4.1 (arrival-time 0.088 m, unsure,
+  against 0.08) and 5.3's event mode (wrong-can-id fix: 'arm down:timeout' in a stalled safe start)
+  not. `8f59db6`: 4.1.3-timestamp 0.05 m, 3.2's safe start waits 6 / 8 / 8 s.
+- `8f59db6` (run 48658692073): 4.2-M4 and 5.1-5.4 PROVED (5.3's event mode included); M3's
+  regression line passes on every 4.2-M4 reference and M4's on every 5.1, 5.2, 5.4 reference
+  (public and hidden). 4.1 not: back-camera-forward's drift 0.050 m under 0.08 (`0952c1e`: drift
+  0.035 m, arrival-time fails it too).
+- The final prove and calibration follow below.
