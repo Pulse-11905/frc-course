@@ -1,0 +1,2 @@
+# The motor is left in coast: when the robot is disabled the arm falls.
+fails: ["1.1.3-brake"]

@@ -1,0 +1,183 @@
+# Chapter 1.1: The device. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# Limits: from courseauto.calibrate (calibration.json, 6 reference runs + 3 per wrong solution on
+# 2026-12-10; nightly calibration revisits them). 1.1.2-angle keeps the plan's 0.5° (calibration
+# proposed 0.27°; every wrong run is above 100°). The docs' grader-checks tables repeat them.
+id: "1.1"
+folder: ch1_1
+title: {en: The device, he: "ההתקן"}
+hours: 2
+phase: 1
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/subsystems/arm/Arm.java
+proofKeys: [Arm/PositionDegrees, World/Arm/AngleDegrees, Arm/StatorCurrentAmps, World/Arm/StatorCurrentAmps]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "Feel it: the raw arm", he: "להרגיש: הזרוע הגולמית"}
+    pain: true
+    painCheckboxes:
+      - {id: units, en: "the angle reads in motor rotations, not arm degrees", he: "הזווית נמדדת בסיבובי מנוע, לא במעלות של הזרוע", required: true}
+      - {id: direction, en: "the arm moves the wrong way", he: "הזרוע זזה לכיוון הלא נכון", required: true}
+      - {id: current, en: "the current goes over 100 A when the arm hits a hard stop", he: "הזרם עולה מעל 100 A כשהזרוע פוגעת בעצירה הקשיחה", required: true}
+      - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
+  - n: 2
+    title: {en: "The real angle", he: "הזווית האמיתית"}
+  - n: 3
+    title: {en: "Protect it", he: "להגן עליה"}
+  - n: 4
+    title: {en: "Read it properly", he: "לקרוא אותה נכון"}
+  - n: 5
+    title: {en: "Proof", he: "הוכחה"}
+checks:
+  - id: "1.1.2-angle"
+    task: 2
+    kind: realtime
+    scenario: deploy
+    title: {en: "Reported angle matches the arm", he: "הזווית המדווחת תואמת את הזרוע"}
+    unit: deg
+    comparator: "<="
+    limit: 0.5
+    hidden: true
+    graph: {keys: [Arm/PositionDegrees, World/Arm/AngleDegrees]}
+    whereToLook:
+      en: "`Arm/PositionDegrees` against `World/Arm/AngleDegrees` through the deploy and stow moves."
+      he: "`Arm/PositionDegrees` מול `World/Arm/AngleDegrees` לאורך תנועות ה־deploy וה־stow."
+    hints:
+      - en: "When the arm turns one degree, how many times does the motor's rotor turn? What does the Talon report by default?"
+        he: "כשהזרוע מסתובבת מעלה אחת, כמה פעמים מסתובב הרוטור של המנוע? מה ה־Talon מדווח כברירת מחדל?"
+      - en: "The Talon can report in the mechanism's units if it knows the ratio between the rotor and the mechanism. And which way is positive is also part of its configuration."
+        he: "ה־Talon יכול לדווח ביחידות של המנגנון אם הוא יודע את היחס בין הרוטור למנגנון. וגם איזה כיוון הוא החיובי הוא חלק מההגדרות שלו."
+      - en: "Read the chapter page's section on sensor-to-mechanism ratio and inversion."
+        he: "קראו בעמוד הפרק את החלק על sensor-to-mechanism ratio והיפוך כיוון."
+        link: "chapters/ch1_1.md#config-as-data"
+    patterns:
+      no-gear-ratio: {en: "The reported angle moves about 60 times faster than the arm: it's counting rotor turns.", he: "הזווית המדווחת זזה בערך פי 60 מהר יותר מהזרוע: היא סופרת סיבובים של הרוטור."}
+      inverted: {en: "The reported angle is a mirror image of the real one: positive is the wrong way.", he: "הזווית המדווחת היא תמונת מראה של האמיתית: הכיוון החיובי הפוך."}
+      wrong-units: {en: "The reported angle has the right shape but the wrong size: check the unit you convert to.", he: "לזווית המדווחת יש צורה נכונה אבל גודל לא נכון: בדקו לאיזו יחידה אתם ממירים."}
+  - id: "1.1.2-direction"
+    task: 2
+    kind: realtime
+    scenario: deploy
+    title: {en: "Deploy moves the arm down", he: "deploy מוריד את הזרוע"}
+    unit: deg
+    comparator: "<="
+    limit: -7.2
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees]}
+    whereToLook:
+      en: "`World/Arm/AngleDegrees` after A is pressed (the shaded part): it should end near the bumper stop at -8°."
+      he: "`World/Arm/AngleDegrees` אחרי לחיצה על A (החלק הצבוע): היא צריכה להיגמר ליד העצירה של הבאמפר ב־`-8°`."
+    hints:
+      - en: "The given deploy command asks for a negative voltage. Which way does a negative voltage turn this motor, the way it's mounted?"
+        he: "פקודת ה־deploy שקיבלתם מבקשת מתח שלילי. לאיזה כיוון מתח שלילי מסובב את המנוע הזה, כמו שהוא מותקן?"
+      - en: "The code says positive means up. The motor doesn't know that until you tell it which rotation direction counts as positive."
+        he: "הקוד אומר שחיובי זה למעלה. המנוע לא יודע את זה עד שאתם אומרים לו איזה כיוון סיבוב נחשב חיובי."
+      - en: "Read the chapter page's section on inversion."
+        he: "קראו בעמוד הפרק את החלק על היפוך כיוון."
+        link: "chapters/ch1_1.md#config-as-data"
+  - id: "1.1.3-current"
+    task: 3
+    kind: realtime
+    scenario: jam
+    title: {en: "Stall current is capped", he: "זרם התקיעה מוגבל"}
+    unit: A
+    comparator: "<="
+    limit: 55.0
+    hidden: true
+    graph: {keys: [Arm/StatorCurrentAmps, World/Arm/StatorCurrentAmps]}
+    whereToLook:
+      en: "`World/Arm/StatorCurrentAmps` while the arm pushes against the jam (the shaded part)."
+      he: "`World/Arm/StatorCurrentAmps` בזמן שהזרוע דוחפת נגד החסימה (החלק הצבוע)."
+    hints:
+      - en: "When the arm can't move, what limits the current through the motor? What does that do to the motor and the breaker?"
+        he: "כשהזרוע לא יכולה לזוז, מה מגביל את הזרם במנוע? מה זה עושה למנוע ולמפסק?"
+      - en: "The Talon can cap the current in the motor's windings by lowering its output. Which kind of current limit is that, and is it on by default?"
+        he: "ה־Talon יכול להגביל את הזרם בליפופי המנוע על ידי הורדת המתח. איזה סוג הגבלת זרם זה, והאם היא פועלת כברירת מחדל?"
+      - en: "Read the chapter page's section on current limits."
+        he: "קראו בעמוד הפרק את החלק על הגבלות זרם."
+        link: "chapters/ch1_1.md#current-limits"
+    patterns:
+      no-limit: {en: "This is the current the motor draws with nothing limiting it.", he: "זה הזרם שהמנוע מושך כשאין שום הגבלה."}
+  - id: "1.1.3-brake"
+    task: 3
+    kind: realtime
+    scenario: brake
+    title: {en: "The arm holds when disabled", he: "הזרוע מחזיקה כשהרובוט מושבת"}
+    unit: deg
+    comparator: "<="
+    limit: 24.0
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees]}
+    whereToLook:
+      en: "`World/Arm/AngleDegrees` in the second after the robot is disabled (the shaded part)."
+      he: "`World/Arm/AngleDegrees` בשנייה שאחרי שהרובוט מושבת (החלק הצבוע)."
+    hints:
+      - en: "When the robot is disabled, the Talon stops driving the motor. What else can a stopped motor still do?"
+        he: "כשהרובוט מושבת, ה־Talon מפסיק להפעיל את המנוע. מה עוד מנוע עומד יכול לעשות?"
+      - en: "A motor whose wires are shorted together resists being turned. The Talon has a setting for what to do with them when it's neutral."
+        he: "מנוע שהחוטים שלו מקוצרים זה לזה מתנגד לסיבוב. ל־Talon יש הגדרה מה לעשות איתם כשהוא neutral."
+      - en: "Read the chapter page's section on brake and coast."
+        he: "קראו בעמוד הפרק את החלק על brake ו־coast."
+        link: "chapters/ch1_1.md#brake-and-coast"
+    patterns:
+      coast: {en: "The arm falls freely: the motor is in coast when it's neutral.", he: "הזרוע נופלת חופשי: המנוע ב־coast כשהוא neutral."}
+  - id: "1.1.4-slow"
+    task: 4
+    kind: contract
+    scenario: deploy
+    title: {en: "No slow getters while enabled", he: "אין getters איטיים בזמן שהרובוט פעיל"}
+    unit: calls
+    comparator: "<="
+    limit: 0
+    hidden: true
+    whereToLook:
+      en: "`Course/Arm/SlowReads` counts every call to the given `ArmSlowReads` getters; it should stay flat while enabled."
+      he: "`Course/Arm/SlowReads` סופר כל קריאה ל־getters של `ArmSlowReads`; הוא צריך להישאר קבוע בזמן שהרובוט פעיל."
+    hints:
+      - en: "Each given getter waits for the CAN bus on its own. How many waits does your loop do, and how long is a loop?"
+        he: "כל getter שקיבלתם מחכה ל־CAN bus לבד. כמה המתנות הלולאה שלכם עושה, וכמה זמן נמשכת לולאה?"
+      - en: "Phoenix keeps the latest value of every signal you ask for. You can hold on to the signals and ask for all of them at once."
+        he: "Phoenix שומר את הערך האחרון של כל signal שביקשתם. אפשר להחזיק את ה־signals ולבקש את כולם בבת אחת."
+      - en: "Read the chapter page's section on status signals."
+        he: "קראו בעמוד הפרק את החלק על status signals."
+        link: "chapters/ch1_1.md#status-signals"
+    patterns: {}
+  - id: "1.1.4-refresh"
+    task: 4
+    kind: contract
+    scenario: deploy
+    title: {en: "One refreshAll per loop", he: "refreshAll אחד בכל לולאה"}
+    unit: loops
+    comparator: "<="
+    limit: 0
+    hidden: true
+    whereToLook:
+      en: "The graph counts, for every robot loop, how often the arm code called `refreshAll` and single refreshes."
+      he: "הגרף סופר, לכל לולאה של הרובוט, כמה פעמים הקוד של הזרוע קרא ל־`refreshAll` ולרענון בודד."
+    hints:
+      - en: "How many times per loop does your arm code ask Phoenix for fresh values?"
+        he: "כמה פעמים בכל לולאה הקוד של הזרוע מבקש מ־Phoenix ערכים חדשים?"
+      - en: "One call can refresh a whole list of signals at the same moment, so all your values belong together in time."
+        he: "קריאה אחת יכולה לרענן רשימה שלמה של signals באותו רגע, כך שכל הערכים שלכם שייכים יחד בזמן."
+      - en: "Read the chapter page's section on status signals."
+        he: "קראו בעמוד הפרק את החלק על status signals."
+        link: "chapters/ch1_1.md#status-signals"
+    patterns:
+      slow-getters: {en: "The arm code refreshes signals one at a time (the given getters) and never calls refreshAll.", he: "הקוד של הזרוע מרענן signals אחד אחד (ה־getters שקיבלתם) ואף פעם לא קורא ל־refreshAll."}
+      refresh-each: {en: "The arm code calls refreshAll more than once per loop.", he: "הקוד של הזרוע קורא ל־refreshAll יותר מפעם אחת בכל לולאה."}
+proof:
+  task: 5
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show the reported angle against the true angle, and the current during a stall? 2. Does the text say why the raw arm read and moved wrong, and what each setting changed (the cause, not just the symptom)? 3. Is any difference between reported and true left unexplained (for example the small delay)?"
+    he: "1. האם הגרף מראה את הזווית המדווחת מול הזווית האמיתית, ואת הזרם בזמן תקיעה? 2. האם הטקסט אומר למה הזרוע הגולמית נמדדה וזזה לא נכון, ומה כל הגדרה שינתה (הסיבה, לא רק הסימפטום)? 3. האם נשאר הבדל לא מוסבר בין הזווית המדווחת לאמיתית (למשל העיכוב הקטן)?"
+summary:
+  en: "You proved the arm reports its real angle in degrees with positive up, a stall stays under its current limit, it holds when disabled, and it reads all its signals once per loop."
+  he: "הוכחתם שהזרוע מדווחת את הזווית האמיתית שלה במעלות כשחיובי זה למעלה, שתקיעה נשארת מתחת להגבלת הזרם, שהיא מחזיקה כשהרובוט מושבת, ושהיא קוראת את כל ה־signals שלה פעם אחת בכל לולאה."
+reviewChecklist:
+  - {en: "Are units in names (Degrees, Amps, Volts)?", he: "האם היחידות מופיעות בשמות (‏Degrees, ‏Amps, ‏Volts)?"}
+  - {en: "Is every configuration value explained or named, not a bare number?", he: "האם כל ערך בהגדרות מוסבר או בעל שם, ולא מספר חשוף?"}
+  - {en: "Is the configuration applied once, in the constructor?", he: "האם ההגדרות מוחלות פעם אחת, בבנאי?"}
+  - {en: "Is anything left commented out?", he: "האם נשאר קוד בהערה?"}
+calibration: {seeds: [1001, 1002, 1003]}

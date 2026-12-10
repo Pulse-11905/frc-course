@@ -1,0 +1,4 @@
+# The motor is left at its default direction: positive output moves the arm down, and the reported angle is mirrored.
+# The brake check fails too: deploy swings the arm up, so the robot is never disabled mid-swing.
+fails: ["1.1.2-angle", "1.1.2-direction", "1.1.3-brake"]
+pattern: inverted
