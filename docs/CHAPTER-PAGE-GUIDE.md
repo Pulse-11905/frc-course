@@ -97,7 +97,9 @@ the exact values.
 ## Links {#links}
 
 - [The course robot: the arm](../robot.md#arm)
-- Vendor docs, pinned to the version the course uses (Phoenix 6 26.x, WPILib 2026, AdvantageKit 26).
+- Vendor docs, pinned to the version the course uses. Write the version as
+  `{{ stack.phoenix }}`, `{{ stack.wpilib }}`, `{{ stack.advantagekit }}` (values in mkdocs.yml
+  `extra.stack`), so the yearly upgrade changes one place: "Phoenix 6 ({{ stack.phoenix }}): ...".
 - Exemplars from top-team code, pinned to a commit (from `plan/notes/`). Hint 3 links here.
 ````
 
@@ -147,6 +149,10 @@ the exact values.
   in both languages.
 - **Links between pages** are relative Markdown links to `.md` files: `../robot.md#can-ids`,
   `ch1_1.md#task-2`. MkDocs checks them in `--strict` mode.
+- **Don't re-explain the course mechanics** on a chapter page; link them:
+  `../how-it-works.md#local` (run the checks on your computer), `#hints`, `#proof`,
+  `#grader-unsure`, `#milestones`; `../setup.md#folders` (the Windows folder rules);
+  `../glossary.md`; `../faq.md`.
 
 ## Java primers
 
@@ -189,11 +195,14 @@ The Hebrew page is a translation of the English page, made after it, and kept in
    `Arm/PositionDegrees`, `` `45°` ``, `` `100 ms` ``. That keeps them left-to-right inside
    right-to-left text. A number with a unit in Hebrew prose goes in code (`` `40 A` ``).
 4. **Don't wrap code in parentheses at the end of a Hebrew phrase**; the brackets can display
-   the wrong way round. Write "כמו `FusedCANcoder` ו-FOC" rather than "(`FusedCANcoder`, FOC)".
+   the wrong way round. Write "כמו `FusedCANcoder` ו־FOC" rather than "(`FusedCANcoder`, FOC)".
 5. **Arrows point the reading direction:** use ← in Hebrew where English has →.
-6. Common terms stay in English where the team uses them: PR, commit, push, merge, branch, log,
-   enable/disable, deploy, setpoint, Motion Magic, SysId. Explain one in Hebrew the first time if
-   it isn't obvious.
+6. **One Hebrew word per term: use [HE-GLOSSARY.md](HE-GLOSSARY.md).** It says, for each term,
+   the Hebrew word or "keep in English" (PR, review, setpoint, Motion Magic, SysId stay English;
+   commit is קומיט, push is דחיפה/לדחוף, the checklist is רשימת הבדיקה, ...), plus the writing
+   rules: a maqaf (־), not a hyphen, after a prefix letter before Latin or code (ב־`main`,
+   ה־PR), and an RLM (U+200F) before a line that starts with Latin or code. If the word you need
+   isn't there, add it there. Explain a term in Hebrew the first time if it isn't obvious.
 7. PR checkbox text and hint text come from `chapter.yml`'s `he:` fields: use the same words on
    the page.
 

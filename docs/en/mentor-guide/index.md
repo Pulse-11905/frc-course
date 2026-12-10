@@ -47,6 +47,24 @@ Then ask the student to:
 `roster.yml` is the list of who's in the cohort. Edit it through the setup script, or by hand to
 remove someone who left.
 
+## The first session {#first-session}
+
+Plan about 1.5 hours together, in person if you can, with every student's laptop:
+
+1. **Setup.** Everyone works through [Setup](../setup.md). Watch for Windows user names with
+   Hebrew letters: those students need `GRADLE_USER_HOME` before their first build. Most first-day
+   problems are in [FAQ and troubleshooting](../faq.md#setup).
+2. **How the course works.** Walk through [How the course works](../how-it-works.md) in 10
+   minutes: one PR per chapter, the checklist, `/hint`, the `need help` label, proofs, check-ins.
+3. **The two rules that matter most:** push at the end of every session (your page only sees what's
+   pushed), and the [AI-use rule](../ai-use.md) (the "you write" code is theirs).
+4. **Start chapter 0.1 together,** up to the first green build in sim. The rest of 0.1 they can do
+   at home.
+
+The first student through each chapter has no teammate to review them: the AI reviews their code
+and the chapter is in your weekly sample. From the second student on, reviewers rotate among those
+who have merged it.
+
 ## Your week {#week}
 
 ### What reaches you {#what-reaches-you}
@@ -200,6 +218,9 @@ saying it's waiting for a human check. The rule:
   next student.
 - A chapter isn't finished until its Hebrew has been checked. `STATUS.md` in the course repo
   records which have been.
+- **One Hebrew word per term.** `docs/HE-GLOSSARY.md` in the course repo fixes the Hebrew the
+  course uses for each technical term (or says to keep it in English). Whoever checks a page checks
+  it against that list too, and changes the list (not just one page) if a word is wrong.
 
 ## When something in the course is wrong {#course-bugs}
 

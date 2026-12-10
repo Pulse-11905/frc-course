@@ -47,7 +47,7 @@
 
 ### השוואת Pro מול בלי Pro {#compare}
 
-הריצו את תרחיש ה־`moves` והשוו את הזווית האמיתית של הזרוע ל־`Arm/SetpointDegrees` (הפרופיל), עם Pro ובלי. הבודק עושה את זה בשבילכם בבדיקה `pro.3-tracking`: הריצה שלכם עם Pro בצבע מלא, והזרוע בלי Pro (ה־commit של החומרים, לפני ה־IO של Pro) דהויה מאחוריה. אותם gains מפעילים עכשיו מנוע שמוציא יותר מומנט לכל וולט; אם המעקב החמיר, שם צריך לחפש.
+הריצו את תרחיש ה־`moves` והשוו את הזווית האמיתית של הזרוע ל־`Arm/SetpointDegrees` (הפרופיל), עם Pro ובלי. הבודק עושה את זה בשבילכם בבדיקה `pro.3-tracking`: הריצה שלכם עם Pro בצבע מלא, והזרוע בלי Pro (הקומיט של החומרים, לפני ה־IO של Pro) דהויה מאחוריה. אותם gains מפעילים עכשיו מנוע שמוציא יותר מומנט לכל וולט; אם המעקב החמיר, שם צריך לחפש.
 
 היו כנים לגבי מה שאתם רואים. בסימולציה של הקורס ל־CANcoder אין רעש ול־CAN אין איחור אמיתי, כך שחיישן משולב עשוי לעשות כאן הבדל קטן; ברובוט אמיתי, עם צימוד רופף או bus עמוס, זה יכול להשפיע יותר.
 
@@ -64,13 +64,13 @@
 
 | בדיקה | משימה | מה היא מודדת | גבול | רצה ב־ |
 |---|---|---|---|---|
-| `pro.1-fused` | 1 | תנועות שבהן ה־Talon של הזרוע לא השתמש ב־CANcoder המשולב בתור המשוב שלו (נקרא דרך ה־handle של הבודק עצמו) | `≤ 0` בדיקות | ציבורי, נסתר |
-| `pro.2-foc` | 2 | תנועות שבהן ה־Talon של הזרוע לא היה ב־control mode של FOC | `≤ 0` בדיקות | ציבורי, נסתר |
-| `pro.3-tracking` | 3 | הזווית האמיתית מול `Arm/SetpointDegrees` בזמן שהזרוע זזה, הרגע הגרוע ביותר | `≤ 3.0°` | ציבורי, נסתר |
+| `pro.1-fused` | 1 | תנועות שבהן ה־Talon של הזרוע לא השתמש ב־CANcoder המשולב בתור המשוב שלו (נקרא דרך ה־handle של הבודק עצמו) | `≤ 0` בדיקות | פומבי, נסתר |
+| `pro.2-foc` | 2 | תנועות שבהן ה־Talon של הזרוע לא היה ב־control mode של FOC | `≤ 0` בדיקות | פומבי, נסתר |
+| `pro.3-tracking` | 3 | הזווית האמיתית מול `Arm/SetpointDegrees` בזמן שהזרוע זזה, הרגע הגרוע ביותר | `≤ 3.0°` | פומבי, נסתר |
 
 כל השלוש הן בדיקות בזמן אמת עם האתחול האקראי מ־1.4 וכש־`ProMode` פועל. ריצות נסתרות משתמשות ב־seeds אחרים: מקומות אתחול אחרים וסדר אחר של תנועות.
 
-## רשימת בדיקה ל־review {#peer-review}
+## רשימת השאלות ל־review {#peer-review}
 
 - [ ] האם כל יכולת Pro נמצאת בתוך frc.robot.pro, ומשמשת רק כש־ProMode.enabled()?
 - [ ] האם היחסים עדיין נכונים לחיישן המשולב (sensor-to-mechanism ו־rotor-to-sensor)?
@@ -79,5 +79,5 @@
 ## קישורים {#links}
 
 - [רובוט הקורס: זרוע האיסוף](../robot.md#arm), [ה־CANcoder המרוחק של פרק 1.4](ch1_4.md#remote-cancoder)
-- ‏Phoenix 6 ‏(26.x): [חיישנים מרוחקים (FusedCANcoder)](https://v6.docs.ctr-electronics.com/en/stable/docs/api-reference/device-specific/talonfx/remote-sensors.html), [יכולות Phoenix Pro](https://v6.docs.ctr-electronics.com/en/stable/docs/licensing/licensing.html), [בקשות בקרה (FOC)](https://v6.docs.ctr-electronics.com/en/stable/docs/api-reference/api-usage/control-requests.html)
-- דוגמה: מודולי ה־swerve התחרותיים של 6328 רצים עם FusedCANcoder ו־FOC של torque-current ‏([ModuleIOComp.java, שורות 54–111](https://github.com/Mechanical-Advantage/RobotCode2025Public/blob/3ea1eb036b2dc06e4ecb14d98bba7f602a1cd62a/src/main/java/org/littletonrobotics/frc2025/subsystems/drive/ModuleIOComp.java#L54-L111)).
+- ‏Phoenix 6 ‏({{ stack.phoenix }}): [חיישנים מרוחקים (FusedCANcoder)](https://v6.docs.ctr-electronics.com/en/stable/docs/api-reference/device-specific/talonfx/remote-sensors.html), [יכולות Phoenix Pro](https://v6.docs.ctr-electronics.com/en/stable/docs/licensing/licensing.html), [בקשות בקרה (FOC)](https://v6.docs.ctr-electronics.com/en/stable/docs/api-reference/api-usage/control-requests.html)
+- דוגמה: מודולי הסוורב התחרותיים של 6328 רצים עם FusedCANcoder ו־FOC של torque-current ‏([ModuleIOComp.java, שורות 54–111](https://github.com/Mechanical-Advantage/RobotCode2025Public/blob/3ea1eb036b2dc06e4ecb14d98bba7f602a1cd62a/src/main/java/org/littletonrobotics/frc2025/subsystems/drive/ModuleIOComp.java#L54-L111)).
