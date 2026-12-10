@@ -24,9 +24,9 @@ tasks:
     title: {en: "Feel it: guessed gains", he: "להרגיש: gains מנוחשים"}
     pain: true
     painCheckboxes:
-      - {id: lags, en: "on the way up the arm falls behind its profile setpoint (`Arm/SetpointDegrees`)", he: "בדרך למעלה הזרוע מפגרת אחרי ה־setpoint של הפרופיל (`Arm/SetpointDegrees`)", required: true}
-      - {id: overshoots, en: "on the way down it runs ahead of the setpoint and past its goal", he: "בדרך למטה היא מקדימה את ה־setpoint ועוברת את היעד", required: true}
-      - {id: gravity, en: "the gap is biggest where gravity pulls hardest, near level", he: "הפער הכי גדול איפה שהכבידה מושכת הכי חזק, ליד האופקי", required: true}
+      - {id: lags, en: "after a move up the arm stops short of its goal (below it)", he: "אחרי תנועה למעלה הזרוע נעצרת לפני היעד שלה (מתחתיו)", required: true}
+      - {id: overshoots, en: "after a move down it runs past its goal (below it)", he: "אחרי תנועה למטה היא עוברת את היעד שלה (מתחתיו)", required: true}
+      - {id: gravity, en: "the miss is biggest where gravity pulls hardest, near level, and smallest near vertical", he: "ההחטאה הכי גדולה איפה שהכבידה מושכת הכי חזק, ליד האופקי, והכי קטנה ליד האנכי", required: true}
       - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
   - n: 2
     title: {en: "SysId: measure the arm", he: "SysId: למדוד את הזרוע"}
@@ -67,8 +67,8 @@ checks:
     hidden: true
     graph: {keys: [Arm/SetpointDegrees, World/Arm/AngleDegrees]}
     whereToLook:
-      en: "The Talon's Slot 0 kS, kV, kG (read from the device): the worst difference, in volts, between the push your gains ask for and the push the arm really needs, over the arm's range at up to half a turn per second. The graph shows where the difference hurts: true angle against the profile setpoint."
-      he: "ה־kS, ‏kV, ‏kG של Slot 0 ב־Talon (נקראים מההתקן): ההפרש הגרוע ביותר, בוולטים, בין הדחיפה שה־gains שלכם מבקשים לדחיפה שהזרוע באמת צריכה, לאורך הטווח של הזרוע במהירות של עד חצי סיבוב לשנייה. הגרף מראה איפה ההפרש כואב: הזווית האמיתית מול ה־setpoint של הפרופיל."
+      en: "The Talon's Slot 0 kS, kV, kG (read from the device): the worst difference, in volts, between the push your gains ask for and the push the arm really needs, over the arm's range at up to half a turn per second. The graph shows where the difference hurts: true angle against the profile setpoint. If the gains in your code are right, look for a later config write that replaces Slot 0 without them: applying a new `Slot0Configs` sets every gain it doesn't name to zero."
+      he: "ה־kS, ‏kV, ‏kG של Slot 0 ב־Talon (נקראים מההתקן): ההפרש הגרוע ביותר, בוולטים, בין הדחיפה שה־gains שלכם מבקשים לדחיפה שהזרוע באמת צריכה, לאורך הטווח של הזרוע במהירות של עד חצי סיבוב לשנייה. הגרף מראה איפה ההפרש כואב: הזווית האמיתית מול ה־setpoint של הפרופיל. אם ה־gains בקוד שלכם נכונים, חפשו כתיבת הגדרות מאוחרת יותר שמחליפה את Slot 0 בלעדיהם: החלה של `Slot0Configs` חדש מאפסת כל gain שהוא לא מציין."
     hints:
       - en: "Your gains came from the robot spec's CAD numbers. What on the real arm could weigh more, or rub harder, than CAD says?"
         he: "ה־gains שלכם באו מהמספרים של ה־CAD ב־robot spec. מה בזרוע האמיתית יכול לשקול יותר, או להתחכך יותר, ממה שה־CAD אומר?"
