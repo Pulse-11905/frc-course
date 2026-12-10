@@ -233,9 +233,66 @@ predecessors are ported (merge those first), or on independent parts (grader sce
 
 ## 5. Re-proved chapters and recalibrated limits
 
+### On GitHub's runners (the port of current main, 2026-12-10)
+
+`tools/ci_prove.py --calibrate` (prove `--hidden` + 6 reference / 3 per-wrong calibration runs,
+Ubuntu, Temurin 25): [run 48571458196](https://github.com/Pulse-11905/frc-course/actions/runs/48571458196)
+for all eleven chapters (ALL PROVED; calibration OK for eight), then
+[run 48584820598](https://github.com/Pulse-11905/frc-course/actions/runs/48584820598) for 1.2, 1.5 and 1.7
+(PROVED; 1.5 and 1.7 calibration OK, 1.2 again one "unsure" reference run, below). "2026" = main's last
+CI calibration (run 48548823248 for 1.1–1.3; the chapter's own calibration.json on main for the
+others, laptop for 1.5–M1). Every chapter's calibration.json is the 2027 CI result.
+
+| Chapter | Check | 2026 reference | 2027 reference → proposed | Limit 2026 → 2027 |
+|---|---|---|---|---|
+| 0.1 | `0.1.2-spins` (≥, rps) | 12.3 | 12.3 → 11.1 | 10 → 10 |
+| 1.1 | `1.1.2-angle` (≤, °) | 0.12 | 0.12–0.19 → 0.23 | 0.5 → 0.5 |
+| | `1.1.3-current` (≤, A) | 52.9–54.9 | 41.6–53.8 → 59.9 (no-current-limit 120–151) | 62 → 62 |
+| | `1.1.3-brake` (≤, °) | 17.2–21.9 | 19.9–22.4 → 24.7 (coast-mode 100–107) | 40 → 40 |
+| 1.2 | `1.2.2-hold` (≤, °) | 0.14–0.30 | 0.33 → 0.36 (second run: one "unsure" run, below) | 1.0 → 1.0 |
+| | `1.2.2-no-foc` | 0 (foc-default 3) | 0 (foc-default 3 of 3 probes: on 26.70 the Talon's control mode still names FOC requests `...FOC`, so the probe works unchanged) | 0 → 0 |
+| | `1.2.3-overshoot` (≤, °) | 0–0.004 | 0.30–0.34 → 0.38 | 1.0 → 1.0 |
+| | `1.2.3-settle` (≤, s) | 0.81–0.95 | 0.77–0.93 → 1.02 (first run: one "unsure" run) | 1.2 → 1.2 |
+| | `1.2.3-tracking` (≤, °) | 0.09–0.96 | 0.09–1.35 → 1.99 (aggressive-mm ≥ 5.1) | 3.0 → 3.0 |
+| | `1.2.4-stall` (≤, °) | 0.001–0.004 | 0.30–0.37 → 0.41 | 1.5 → 1.5 |
+| 1.3 | `1.3.2-sim` (≤, °) | 0.23–0.30 | 0.33–0.34 → 0.37 | 1.0 → 1.0 |
+| 1.4 | `1.4.2-boot-angle` (≤, °) | 0.004–0.024 | 0.002–0.020 → 0.035 | 0.5 → 0.5 |
+| | `1.4.3-fight` (≤, °) | 8.5–10.6 | 8.9–10.3 → 11.3 | 25 → 25 |
+| | `1.4.4-home` (≤, m) | 0.00014 | 0.00052 → 0.00058 | 0.01 → 0.01 |
+| | `1.4.4-fault` (≤, s) | | 4.04–4.06 → 4.46 | 6 → 6 |
+| Pro | `pro.3-tracking` (≤, °) | 0.12–0.22 | 0.07–0.11 → 0.13 | 3.0 → 3.0 |
+| 1.5 | `1.5.2-gains` (≤, V) | | 0.020 → 0.021 (guessed-gains, high-kp 0.29) | 0.05 → 0.05 |
+| | `1.5.3-tracking` (≤, °) | ≤ 0.27 | 0.37 → 0.40 (guessed-gains 1.34) | 0.6 → 0.6 |
+| 1.6 | `1.6.2-alert` (≤, s) | | 0.18–0.21 → 0.23 (slow-debounce 0.50–0.51) | 0.4 → 0.4 |
+| | `1.6.3-no-jump` (≤, °) | | 0.01–0.84 → 1.26 (resumes-move 12–58) | 2.0 → 2.0 |
+| 1.7 | `1.7.2-match` (≤, °, RMS) | 0.60 (offline replica) | 1.17 → 1.28 (mass-only 3.13, sim-from-1.5 6.19) | 1.2 → **1.5** |
+| Robot prep | `robot-prep.2-quiz` | 0 | 0 | 0 → 0 |
+| M1 | `M1.1-complete` (≤, s) | | 21.3–21.8 → 24.0 | 30 → 30 |
+| | `M1.1-elevator` (≤, m) | | 0.0055–0.0085 → 0.0100 | 0.02 → 0.02 |
+| | `M1.1-arm` (≤, °) | | 0.16–0.35 → 0.44 | 0.6 → 0.6 |
+
+Contract checks not listed are 0 → 0 everywhere, with every wrong failing them. Only 1.7's limit
+moved. 1.5's gains changed (the non-FOC model), 1.7's log and reference fit were redone.
+
+**Open: a 1.2 flake.** In both CI calibrations of 1.2, one of the 18 reference scenario runs
+(`moves` the first time, `hold` the second) ran with the arm's Talon dead from the start: the
+robot read 0° and a 0° closed-loop reference, applied 0 V, and the world's arm lay on its stop,
+while the loop, the commands and the goals ran normally (so `apply`/`setPosition` at boot had
+failed too). The grader's rerun passed both times, so students would see "unsure", never a
+failure, but calibration counts it as "reference not all-pass", and 1.2's calibration.json says
+`ok: false` for `1.2.2-hold` for that reason alone (every limit kept; the other 17 reference runs
+are 0.33° on hold). No other chapter showed it in ~400 graded runs, and main's 2026 calibration
+of 1.2 didn't. Suspects: Phoenix 26.70's sim device not up when 1.2's `Arm` constructor applies
+its config with no retry (1.1 does the same, so it would show there too if that were all), or
+the world attaching to it in the `Error -1003` window. Next step: run 1.2's reference 30× with
+`courseScenario` on a runner and log the config `StatusCode`s.
+
+### On the laptop (the first port, before main's 1.5–1.7)
+
 `prove_chapter.py --hidden` and `courseauto.calibrate --runs 6 --wrong-runs 3` on the laptop
 (Windows 11, JDK 25.0.4.1). Reference ranges are over the calibration runs; "2026" is the last
-2026 calibration (commit 64f0660).
+2026 calibration (commit 64f0660). The 1.1 limits here (60 A, 30°) were superseded by main's
+playtest limits (62 A, 40°), which the CI calibration above keeps.
 
 | Chapter | Result | Check | 2026 reference → proposed | 2027 reference → proposed | Limit 2026 → 2027 |
 |---|---|---|---|---|---|
@@ -337,10 +394,13 @@ Foreseen from the 2026 plans and what 0.1–1.7 needed; check each when its chap
 * **5.4 (season upgrade).** On the 2027 course this chapter's premise flips: the student
   upgrades 2027 → 2028 (or alpha → release), and the 2026 → 2027 REHEARSAL kit
   (`kits/2027/REHEARSAL.md`) is history. Rewrite it at the port rather than porting text.
-* **GitHub runners**: not run from here (local commits only). What the runner needs:
-  `actions/setup-java` with Java 25, Ubuntu 24.04 (`ubuntu-latest`); no WPILib install
-  (GradleRIO comes from the Gradle plugin portal, WPILib from frcmaven, vendor libraries from
-  their own Maven repos; maple-sim is in the world jar).
+* **GitHub runners** prove and calibrate the port (§5): `actions/setup-java` with Java 25 (from
+  `.java-version`), Ubuntu 24.04 (`ubuntu-latest`); no WPILib install (GradleRIO comes from the
+  Gradle plugin portal, WPILib from frcmaven, vendor libraries from their own Maven repos;
+  maple-sim is in the world jar). One calibration build failed resolving Spotless's jgit from
+  Maven (transient); a rerun is the fix.
+* **Recorded grader output** for the automation e2e tests (`automation/tests/record_graded.py`)
+  is still 2026 output; the tests pass with it. Re-record on 2027 when a test needs new fields.
 * Harmless noise in every run: at startup the world's config poll prints Phoenix "Error -1003:
   CAN frame not received" stack traces until the device is up, and Phoenix 26.70's signal logger
   auto-starts in simulation (`<run dir>/logs/*.hoot`).

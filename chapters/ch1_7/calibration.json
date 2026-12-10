@@ -1,0 +1,79 @@
+{
+  "chapter": "1.7",
+  "checks": {
+    "1.7.2-match": {
+      "kind": "contract",
+      "comparator": "<=",
+      "currentLimit": 1.5,
+      "proposedLimit": 1.28,
+      "reference": {
+        "n": 6,
+        "min": 1.1663,
+        "max": 1.1663,
+        "mean": 1.1663,
+        "std": 0.0
+      },
+      "wrong": {
+        "mass-only": {
+          "n": 3,
+          "min": 3.1305,
+          "max": 3.1305,
+          "mean": 3.1305,
+          "std": 0.0,
+          "failedAll": true
+        },
+        "mass-times-com": {
+          "n": 3,
+          "min": 20.4504,
+          "max": 20.4504,
+          "mean": 20.4504,
+          "std": 0.0,
+          "failedAll": true
+        },
+        "sim-from-1.5": {
+          "n": 3,
+          "min": 6.1934,
+          "max": 6.1934,
+          "mean": 6.1934,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "graderVersion": "1.0.0",
+  "ok": true,
+  "date": "2026-12-10T16:43:37Z",
+  "seeds": [
+    1001
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "wrong": {
+    "mass-only": {
+      "fails": [
+        "1.7.2-match"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "mass-times-com": {
+      "fails": [
+        "1.7.2-match"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "sim-from-1.5": {
+      "fails": [
+        "1.7.2-match"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48584820598"
+}
