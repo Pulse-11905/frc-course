@@ -134,6 +134,21 @@ def plan_shards(course: Course, chapters: list[str], runs: int, wrong_runs: int,
     return out
 
 
+JAVA_DECL = re.compile(r"JavaVersion\.VERSION_(\d+)|JavaLanguageVersion\.of\((\d+)\)|options\.release\s*=\s*(\d+)")
+DEFAULT_JAVA = 17
+
+
+def java_version(*build_files: Path) -> int:
+    """The JDK the ref's builds ask for (2026 stack: 17; the 2027 port: 25): the highest version any
+    of these build scripts declares, else 17."""
+    found = []
+    for f in build_files:
+        if f.is_file():
+            for m in JAVA_DECL.finditer(f.read_text(encoding="utf-8", errors="replace")):
+                found.append(int(next(g for g in m.groups() if g)))
+    return max(found, default=DEFAULT_JAVA)
+
+
 def cmd_plan(args) -> int:
     course_root = Path(args.course_root)
     course = Course(course_root)
@@ -158,6 +173,12 @@ def cmd_plan(args) -> int:
         prove = chapters
     sha = _git(course_root, "rev-parse", "HEAD")
     tsha = _git(Path(args.template), "rev-parse", "HEAD") if args.template else ""
+    if str(args.java or "auto").strip() in ("", "auto"):
+        java = java_version(course_root / "build.gradle",
+                            *([Path(args.template) / "build.gradle"] if args.template else []))
+    else:
+        java = int(args.java)
+    set_output("java", str(java))
     set_output("chapters", json.dumps(prove))
     set_output("shards", json.dumps(shards))
     set_output("sha", sha)
@@ -165,7 +186,7 @@ def cmd_plan(args) -> int:
     set_output("plan", json.dumps({"mode": args.mode, "chapters": chapters, "shards": shards, "sha": sha,
                                    "templateSha": tsha, "calibrate": calib, "runs": args.runs,
                                    "wrongRuns": args.runs if args.mode == "variance" else args.wrong_runs}))
-    lines = [f"course {sha[:10]}, template {tsha[:10]}"]
+    lines = [f"course {sha[:10]}, template {tsha[:10]}, Java {java}"]
     if base:
         lines.append(f"all-changed: diff against merge-base {base[:10]} ({len(files)} files"
                      + (", template differs from its main" if template_changed else "") + ")")
@@ -525,6 +546,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--runs", type=int, default=6)
     p.add_argument("--wrong-runs", type=int, default=3)
     p.add_argument("--shard-size", type=int, default=3)
+    p.add_argument("--java", default="auto", help="JDK major version, or auto (from the build scripts)")
     p = sub.add_parser("prove")
     p.add_argument("--course-root", required=True)
     p.add_argument("--template", required=True)

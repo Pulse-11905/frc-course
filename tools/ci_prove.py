@@ -7,7 +7,9 @@ Run it from any checkout or worktree of the course repo (any branch, any base). 
 2. optionally pushes a template checkout's HEAD the same way to the template repo
    (``--template-dir``), or uses an existing template ref (``--template-ref``, default main);
 3. dispatches ``prove.yml`` (or ``variance.yml`` with ``--variance N``) on the default branch with
-   that ref, waits for it (``gh run watch --exit-status``), downloads the run's single result
+   that ref and a unique request id in the run name (that's how it finds its own run among many
+   agents' runs), waits for it (one API call a minute: many agents share one token's rate limit),
+   downloads the run's single result
    artifact and prints the verdict: the same lines ``tools/prove_chapter.py`` prints locally, per
    chapter, then the calibration / variance-gate lines.
 
@@ -68,7 +70,7 @@ def push_ci(top: str, repo: str, label: str) -> tuple[str, str]:
 def find_run(repo: str, workflow: str, request_id: str, timeout: float = 180) -> dict:
     t0 = time.time()
     while time.time() - t0 < timeout:
-        out = run(["gh", "run", "list", "-R", repo, "-w", workflow, "-e", "workflow_dispatch", "-L", "50",
+        out = run(["gh", "run", "list", "-R", repo, "-w", workflow, "-e", "workflow_dispatch", "-L", "100",
                    "--json", "databaseId,displayTitle,url,status"])
         for r in json.loads(out or "[]"):
             if request_id in (r.get("displayTitle") or ""):
@@ -92,6 +94,7 @@ def main() -> int:
     ap.add_argument("--template-dir", default=None, help="push this template checkout's HEAD and use it")
     ap.add_argument("--template-ref", default="main", help="an existing robot-template ref (default main)")
     ap.add_argument("--ref", default=None, help="use this existing course ref instead of pushing HEAD")
+    ap.add_argument("--java", default="auto", help="JDK major version for CI (default: what build.gradle declares)")
     ap.add_argument("--repo", default=COURSE_REPO)
     ap.add_argument("--template-repo", default=TEMPLATE_REPO)
     ap.add_argument("--out", default=None, help="where to put the downloaded result (default: a temp folder)")
@@ -113,12 +116,13 @@ def main() -> int:
     if args.variance:
         workflow, artifact = "variance.yml", "variance-result"
         fields = {"ref": ref, "chapter": args.chapters, "template_ref": template_ref, "runs": str(args.variance),
-                  "shard_size": str(args.shard_size or 5), "request_id": rid}
+                  "shard_size": str(args.shard_size or 5), "java": args.java, "request_id": rid}
     else:
         workflow, artifact = "prove.yml", "prove-result"
         fields = {"ref": ref, "chapters": args.chapters, "template_ref": template_ref,
                   "calibrate": "true" if args.calibrate else "false", "runs": str(args.runs or 6),
-                  "wrong_runs": str(args.wrong_runs), "shard_size": str(args.shard_size or 3), "request_id": rid}
+                  "wrong_runs": str(args.wrong_runs), "shard_size": str(args.shard_size or 3), "java": args.java,
+                  "request_id": rid}
     cmd = ["gh", "workflow", "run", workflow, "-R", args.repo, "--ref", "main"]
     for k, v in fields.items():
         cmd += ["-f", f"{k}={v}"]
@@ -131,13 +135,21 @@ def main() -> int:
 
     out = Path(args.out) if args.out else Path(tempfile.gettempdir()) / "ci_prove" / run_id
     out.mkdir(parents=True, exist_ok=True)
-    log = out / "watch.log"
-    print(f"waiting for it (gh run watch; progress in {log}) ...", flush=True)
+    print("waiting for it ...", flush=True)
     t0 = time.time()
-    with open(log, "w", encoding="utf-8") as f:
-        rc = subprocess.run(["gh", "run", "watch", run_id, "-R", args.repo, "--exit-status", "--interval", "30"],
-                            stdout=f, stderr=subprocess.STDOUT).returncode
-    print(f"run finished after {(time.time() - t0) / 60:.1f} min ({'success' if rc == 0 else 'failure'})", flush=True)
+    conclusion, last = None, ""
+    while conclusion is None:
+        time.sleep(60)
+        st = run(["gh", "api", f"repos/{args.repo}/actions/runs/{run_id}", "--jq", ".status + \" \" + (.conclusion // \"\")"],
+                 check=False)
+        status, _, concl = st.partition(" ")
+        if status == "completed":
+            conclusion = concl or "unknown"
+        elif status and status != last:
+            print(f"  {status} ({(time.time() - t0) / 60:.0f} min)", flush=True)
+            last = status
+    rc = 0 if conclusion == "success" else 1
+    print(f"run finished after {(time.time() - t0) / 60:.1f} min ({conclusion})", flush=True)
 
     dl = subprocess.run(["gh", "run", "download", run_id, "-R", args.repo, "-n", artifact, "-D", str(out / "result")],
                         capture_output=True, text=True)
