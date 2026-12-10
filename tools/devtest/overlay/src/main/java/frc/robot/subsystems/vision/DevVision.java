@@ -1,18 +1,18 @@
 package frc.robot.subsystems.vision;
 
-import org.wpilib.math.linalg.VecBuilder;
-import org.wpilib.math.geometry.Pose3d;
-import org.wpilib.math.geometry.Rotation3d;
-import org.wpilib.math.geometry.Transform3d;
-import org.wpilib.command2.SubsystemBase;
 import frc.robot.subsystems.drive.Drive;
 import org.littletonrobotics.junction.Logger;
 import org.photonvision.PhotonCamera;
+import org.wpilib.command2.SubsystemBase;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Rotation3d;
+import org.wpilib.math.geometry.Transform3d;
+import org.wpilib.math.linalg.VecBuilder;
 
 /**
  * Developer smoke test only (course/tools/devtest): the smallest vision pipeline that feeds the
- * course world's camera frames to the drive's pose estimator. Chapter 4.1's real vision IO
- * replaces it. Camera names and mounts are robot-spec's.
+ * course world's camera frames to the drive's pose estimator. Chapter 4.1's real vision IO replaces
+ * it. Camera names and mounts are robot-spec's.
  */
 public class DevVision extends SubsystemBase {
   private final Drive drive;
