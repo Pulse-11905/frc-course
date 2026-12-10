@@ -9,7 +9,20 @@ package frccourse.world;
 public final class SimulateJava {
   private SimulateJava() {}
 
-  /** Start a real-time world with the default features, once. Returns it (or the running one). */
+  static boolean classPresent(String name) {
+    try {
+      Class.forName(name, false, Thread.currentThread().getContextClassLoader());
+      return true;
+    } catch (ClassNotFoundException | LinkageError e) {
+      return false;
+    }
+  }
+
+  /**
+   * Start a real-time world with the default features, once. Returns it (or the running one). Like
+   * the graded scenarios, it follows the course: the as-built arm from chapter 1.5 (whose materials
+   * add {@code LoggedTunableNumber}), vision from 4.1 (PhotonLib on the classpath).
+   */
   public static synchronized World startIfSimulating() {
     if (World.current() != null) return World.current();
     if (System.getProperty("course.harness") != null) return null;
@@ -19,6 +32,7 @@ public final class SimulateJava {
             .seed(System.nanoTime())
             .recordSeconds(5, 50)
             .vision(frccourse.world.vision.VisionWorlds.photonLibPresent()) // from chapter 4.1
+            .asBuiltArm(classPresent("frc.robot.util.LoggedTunableNumber")) // from chapter 1.5
             .build();
     w.makeCurrent();
     w.start();

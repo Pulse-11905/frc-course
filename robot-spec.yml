@@ -54,8 +54,13 @@ arm:                            # the intake arm
   hardStopMaxDeg: 112.0         # stowed, past vertical
   deployedDeg: -5.0
   stowedDeg: 105.0
-  frictionNm: 0.6               # true values; 1.5 and 1.7 fit them
+  frictionNm: 0.6               # CAD / catalog estimates: the world's arm until chapter 1.5
   viscousNmPerRadPerSec: 0.15
+  asBuilt:                      # the world's truth from 1.5 on (World.Builder.asBuiltArm): the
+    massKg: 5.6                 # roller, its motor and the cable chain went on after CAD; the
+    centerOfMassM: 0.27         # robot code doesn't know these, 1.5 measures them with SysId
+    frictionNm: 1.2
+    viscousNmPerRadPerSec: 0.25
   roller:
     motorId: 23
     gearRatio: 3.0
