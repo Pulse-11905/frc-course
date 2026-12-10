@@ -7,13 +7,14 @@
 # find each part of the run. From chapter 1.7 on, every PR runs this milestone's public scenario as
 # its regression line.
 # Limits (courseauto.calibrate, 6 reference runs + 3 per wrong over seeds 1001-1003, random boots):
-# complete 30 s (reference 21.3-21.9 s), elevator 0.02 m (reference <= 0.009 m; mis-homed = no
-# move at all), arm 0.6° (reference <= 0.29°), sysid 4 tests. robotLimits are looser guesses until
+# complete 30 s (reference 20.8-22.6 s with the safe order, GitHub run 48636335409), elevator
+# 0.02 m (reference <= 0.009 m; mis-homed = no move at all), arm 0.6° (reference <= 0.24°), sysid 4
+# tests. robotLimits are looser guesses until
 # a real robot run exists (no truth on a robot: the robot's own readings stand in).
 # M1.1-safe (playtest: the first order homed with the arm up and stowed it with the carriage at
 # 0.20 m): seconds of the carriage below robot-spec's line (0.25 m) with the arm above 30°, after
 # the press, on the truth (robot: the robot's own readings once homed, and homing with the arm up).
-# Limit 0 s: never.
+# Limit 0 s: never (reference 0; no-homing 18-28 s, unsafe-order 24-28 s).
 id: M1
 folder: m1
 title: {en: "Milestone 1: arm and elevator self-test", he: "אבן דרך 1: בדיקה עצמית של הזרוע והמעלית"}
