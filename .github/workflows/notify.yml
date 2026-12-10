@@ -1,0 +1,38 @@
+# Reusable: tell the course side that something happened in a student repo.
+# Called from each student repo's hint.yml (/hint, /event-start comments) and next-chapter.yml
+# (a merged PR, a PR edit, a submitted review). No checkout, no token, no secrets: it uploads the
+# event payload as the artifact `course-event`. The course side (course-ops.yml) uses it only as
+# a pointer (which comment, PR or review) and reads everything it acts on from the GitHub API.
+name: notify
+
+on:
+  workflow_call:
+    inputs:
+      course-repo:
+        type: string
+        required: true
+      course-ref:
+        type: string
+        required: false
+        default: v1
+
+jobs:
+  notify:
+    name: notify the course
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Keep the event for the course
+        run: |
+          mkdir -p "$RUNNER_TEMP/course-event"
+          cp "$GITHUB_EVENT_PATH" "$RUNNER_TEMP/course-event/event.json"
+
+      - name: Hand it to the course
+        uses: actions/upload-artifact@v4
+        with:
+          name: course-event
+          path: ${{ runner.temp }}/course-event
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true

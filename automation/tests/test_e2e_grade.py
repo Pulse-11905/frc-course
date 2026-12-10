@@ -1,5 +1,7 @@
-"""End to end: the grade path, run through the real workflows (template caller -> course grade.yml)
-with wfrun, real courseauto CLIs in subprocesses, a fake GitHub and real recorded grader output.
+"""End to end: the grade path, run through the real workflows with wfrun, real courseauto CLIs in
+subprocesses, a fake GitHub and real recorded grader output. The student side (template caller ->
+course grade.yml) runs the grader with a read-only token and leaves the `course-grade` artifact;
+the course side (course-ops.yml -> courseauto.ops, the App token) posts everything.
 
 Covers: before/after (baseline) graphs, a regression of an earlier chapter, a build failure, a
 description edit (PR checks only, no Gradle), the grader-unsure alert, and 5.3 event mode.
@@ -72,6 +74,11 @@ class GradeWorkflowTest(unittest.TestCase):
     def assertNoStrayNetwork(self):
         self.assertEqual(self.net.unexpected, [])
 
+    def assertOps(self, ops):
+        job = ops.jobs["ops"]
+        self.assertEqual(job.result, "success", job.log())
+        return job
+
     # ------------------------------------------------------------------ baseline / before-after graphs
     def student_at_12(self):
         s = E.Student(self.tmp, self.fake)
@@ -93,7 +100,8 @@ class GradeWorkflowTest(unittest.TestCase):
         pr = publish_pr(self.fake, s, 7, body, mats, head, ref="ch1_2", draft=True)
         act = E.Actions(self.tmp, self.net, s.dir, s.repo)
         act.stub_gradle(s.dir, E.graded("ch1_2-baseline"))
-        run = act.caller("grade", "pull_request", E.pr_event("synchronize", pr, s.repo))
+        run, ops = act.event("grade", "pull_request", E.pr_event("synchronize", pr, s.repo))
+        self.assertOps(ops)
         job = run.jobs["grade/grade"]
         prep = job.step("prep").outputs
         self.assertEqual((prep["chapter"], prep["folder"], prep["run_hidden"], prep["pr_only"]),
@@ -105,7 +113,7 @@ class GradeWorkflowTest(unittest.TestCase):
         p = calls[0]["props"]
         self.assertEqual((p["chapter"], p["set"]), ("1.2", "public"))
         bdir = Path(p["baseline"])
-        self.assertEqual(bdir.resolve(), (s.dir / "build/course/baseline-src").resolve())
+        self.assertEqual(bdir.resolve(), (s.dir / "build/baseline-src").resolve())
         # the "before" tree is the materials commit: the stub (not the student's code) of ArmControl
         mats_arm = (REAL_COURSE / "chapters/ch1_2/materials").rglob("*.java")
         for f in mats_arm:
@@ -118,6 +126,9 @@ class GradeWorkflowTest(unittest.TestCase):
         body = E.checklist_body(self.fake, s.repo, 7)
         self.assertIn("### Chapter 1.2 — Control on the motor", body)
         self.assertIn("**All checks pass.**", body)
+        check = E.course_check(self.fake, s.repo, head)
+        self.assertEqual((check["conclusion"], check["app"]["id"]), ("success", E.APP_ID))
+        self.assertTrue(self.fake.required_checks_pass(s.repo, head))
         assets = self.fake.branch_files(s.repo, grade.ASSETS_BRANCH)
         rec = json.loads((E.graded("ch1_2-baseline") / "public" / "results.json").read_text(encoding="utf-8"))
         for chk in rec["checks"]:
@@ -127,14 +138,17 @@ class GradeWorkflowTest(unittest.TestCase):
         # the grader really ran a baseline ("before") run per scenario when this was recorded
         runs = json.loads((E.graded("ch1_2-baseline") / "baseline-runs.json").read_text())
         self.assertEqual(sorted(runs), sorted({c["scenario"] for c in rec["checks"]}))
-        # least privilege and token use
-        self.assertEqual(job.permissions, {"contents": "write", "pull-requests": "write"})
+        # least privilege: the student side only reads, and never writes anything to GitHub
+        self.assertEqual(job.permissions, {"contents": "read", "pull-requests": "read"})
         self.assertEqual(job.concurrency["group"], f"grade-{s.repo}-7-run")
-        self.assertEqual(self.fake.tokens_for("PATCH", r"/git/refs/heads/grader-assets|POST /git/refs") |
-                         self.fake.tokens_for("POST", r"/git/"), {E.WORKFLOW_TOKEN})
-        self.assertNotIn(E.BOT_TOKEN, {t for _, _, t in self.fake.auth})   # no unsure: bot token unused
-        self.assertEqual(job.uploads[0]["name"], "grader-7-4242-1")
+        writes = {t for m, _, t in self.fake.auth if m != "GET"}
+        self.assertEqual(writes, {E.APP_TOKEN})                    # every write is the course side's
+        self.assertEqual(self.fake.tokens_for("POST", r"/git/"), {E.APP_TOKEN})
+        self.assertEqual(job.uploads[0]["name"], "course-grade")
         self.assertIn("public/results.json", job.uploads[0]["files"])
+        self.assertIn("handoff.json", job.uploads[0]["files"])
+        self.assertFalse(any(f.startswith("baseline-src/") for f in job.uploads[0]["files"]))
+        self.assertEqual(self.fake.artifacts[s.repo], [])          # consumed
         self.assertNoStrayNetwork()
 
     def test_no_baseline_for_chapters_without_baseline_graphs(self):
@@ -149,13 +163,16 @@ class GradeWorkflowTest(unittest.TestCase):
                         ref="ch0_1", draft=True)
         act = E.Actions(self.tmp, self.net, s.dir, s.repo)
         act.stub_gradle(s.dir, None)          # nothing recorded = the build fails
-        run = act.caller("grade", "pull_request", E.pr_event("opened", pr, s.repo))
+        run, ops = act.event("grade", "pull_request", E.pr_event("opened", pr, s.repo))
+        self.assertOps(ops)
         job = run.jobs["grade/grade"]
         self.assertEqual(job.step("prep").outputs["baseline"], "")
         self.assertEqual(job.step("baseline").outcome, "skipped")
         self.assertNotIn("baseline", act.grader_calls()[0]["props"])
-        # build failure: synthesized from the Gradle log, shown first, the job fails
-        self.assertEqual(job.result, "failure")
+        # build failure: synthesized from the Gradle log, shown first; the required check fails
+        self.assertEqual(job.result, "success", job.log())        # the runner did its job
+        self.assertEqual(E.course_check(self.fake, s.repo, head)["conclusion"], "failure")
+        self.assertFalse(self.fake.required_checks_pass(s.repo, head))
         body = E.checklist_body(self.fake, s.repo, 3)
         self.assertIn("The build failed", body)
         self.assertIn("';' expected", body)
@@ -175,22 +192,29 @@ class GradeWorkflowTest(unittest.TestCase):
         pr = publish_pr(self.fake, s, 3, empty, base, head, ref="ch0_1")
         act = E.Actions(self.tmp, self.net, s.dir, s.repo)
         act.stub_gradle(s.dir, E.graded("ch0_1-reference"))
-        job = act.caller("grade", "pull_request", E.pr_event("opened", pr, s.repo)).jobs["grade/grade"]
+        run, ops = act.event("grade", "pull_request", E.pr_event("opened", pr, s.repo))
+        self.assertOps(ops)
+        job = run.jobs["grade/grade"]
         self.assertEqual(job.step("prep").outputs["run_hidden"], "true")
         self.assertEqual([x["props"]["set"] for x in act.grader_calls()], ["public", "hidden"])
-        self.assertEqual(job.result, "failure")          # behavior passes, the PR description is empty
+        # behavior passes, the PR description is empty
+        self.assertEqual(E.course_check(self.fake, s.repo, head)["conclusion"], "failure")
         state1 = E.checklist_state(self.fake, s.repo, 3)
         self.assertTrue(all(c_["status"] == "pass" for c_ in state1["view"]["checks"]))
         # the student fills in the description: an `edited` event, no Gradle, same push
         filled = fill_template(empty, "Only the indexer's stop changed: B released now stops the roller.")
         self.fake.pulls[(s.repo, 3)]["body"] = filled
         ev = E.pr_event("edited", dict(pr, body=filled), s.repo, changes={"body": {"from": empty}})
-        job2 = act.caller("grade", "pull_request", ev).jobs["grade/grade"]
+        run2, ops2 = act.event("grade", "pull_request", ev)
+        self.assertOps(ops2)
+        job2 = run2.jobs["grade/grade"]
         self.assertEqual(job2.step("prep").outputs["pr_only"], "true")
         self.assertEqual(len(act.grader_calls()), 2)     # no new grader run
         self.assertEqual(job2.concurrency["group"], f"grade-{s.repo}-3-edit")
         self.assertEqual(job2.result, "success", job2.log())
-        self.assertEqual(job2.uploads, [])
+        self.assertEqual(job2.uploads[0]["files"], ["handoff.json"])
+        self.assertEqual(E.course_check(self.fake, s.repo, head)["conclusion"], "success")
+        self.assertTrue(self.fake.required_checks_pass(s.repo, head))
         state2 = E.checklist_state(self.fake, s.repo, 3)
         self.assertEqual(st.pushes(state2), 1)
         self.assertIn("**All checks pass.**", E.checklist_body(self.fake, s.repo, 3))
@@ -225,11 +249,11 @@ class RegressionTest(unittest.TestCase):
             code, _, summary, out = cli(grade.main, ["report", "--course-root", str(REAL_COURSE), "--student-root", d,
                                                      "--public", str(rec)], event=ev, repo=REPO)
         self.assertEqual(code, 1, out)                              # a regression ✗ blocks the merge
-        body = E.checklist_body(fake, REPO, 4)
+        body = E.checklist_body(fake, REPO, 4, author=None)
         self.assertIn("Regression (`0.1` public scenario): ✗ `0.1.2-stops`", body)
         self.assertNotIn("All checks pass", body)
         self.assertIn("1 to fix", body.replace("**", ""))
-        state = E.checklist_state(fake, REPO, 4)
+        state = E.checklist_state(fake, REPO, 4, author=None)
         self.assertEqual(state["pushLog"][-1][1], 1)                # counted as a ✗ push
         self.assertEqual(net.unexpected, [])
 
@@ -274,27 +298,35 @@ class EventModeTest(unittest.TestCase):
                 shutil.copytree(FIXTURE_COURSE / "chapters", dest / "chapters")
                 shutil.copy2(FIXTURE_COURSE / "roster.yml", dest / "roster.yml")
 
-            act = E.Actions(tmp, net, s.dir, s.repo, checkouts={E.COURSE_REPO: course_with_53})
+            act = E.Actions(tmp, net, s.dir, s.repo, checkouts={E.COURSE_REPO: course_with_53}, course=FIXTURE_COURSE)
+
+            def grade_run(pr_):
+                run, ops = act.event("grade", "pull_request", E.pr_event("synchronize", pr_, s.repo))
+                self.assertEqual(ops.jobs["ops"].result, "success", ops.jobs["ops"].log())
+                return run.jobs["grade/grade"]
             fail = self.results_dir(tmp / "rec", "fail")
             ok = self.results_dir(tmp / "rec", "pass")
             # push 1 at 10:00: event not started yet
             pr = publish_pr(fake, s, 9, body, base, head1, ref="ch5_3", draft=True, updated_at="2027-03-01T10:00:00Z")
             act.stub_gradle(s.dir, fail)
-            job = act.caller("grade", "pull_request", E.pr_event("synchronize", pr, s.repo)).jobs["grade/grade"]
+            job = grade_run(pr)
             self.assertEqual(job.step("prep").outputs["event_failure"], "")
             self.assertIn("reply `/event-start`", E.checklist_body(fake, s.repo, 9))
             # /event-start at 10:05 (the comment bumps the PR's updated_at, as GitHub does)
-            fake.runs[s.repo] = [{"id": 31337, "name": "grade", "event": "pull_request", "head_sha": head1}]
+            first_run = fake.runs[s.repo][0]["id"]
             fake.pulls[(s.repo, 9)]["updated_at"] = "2027-03-01T10:05:30Z"
-            hjob = act.caller("hint", "issue_comment",
-                              E.comment_event(s.repo, 9, "/event-start", at="2027-03-01T10:05:00Z")).jobs["hint/hint"]
+            hrun, hops = act.event("hint", "issue_comment",
+                                   E.comment_event(s.repo, 9, "/event-start", at="2027-03-01T10:05:00Z"))
+            hjob = hrun.jobs["hint/notify"]
             self.assertEqual(hjob.result, "success", hjob.log())
-            self.assertEqual(hjob.permissions["actions"], "write")
-            self.assertEqual(fake.reruns, [31337])
+            self.assertEqual(hjob.permissions, {})                 # the student side only rings the bell
+            self.assertEqual(hops.jobs["ops"].result, "success", hops.jobs["ops"].log())
+            self.assertEqual(fake.reruns, [first_run])             # the course App re-runs the grade run
+            self.assertEqual(fake.tokens_for("POST", r"/rerun$"), {E.APP_TOKEN})
             failure = E.checklist_state(fake, s.repo, 9)["event"]["failure"]
             self.assertIn(failure, ("dead-sensor", "wrong-can-id"))
             # the re-run: GitHub re-runs with the ORIGINAL event payload (push 1, 10:00)
-            job = act.caller("grade", "pull_request", E.pr_event("synchronize", pr, s.repo)).jobs["grade/grade"]
+            job = grade_run(pr)
             self.assertEqual(job.step("prep").outputs["event_failure"], failure)
             self.assertIn(f"-Pevent={failure}", act.grader_calls()[-1]["args"])
             self.assertIn("push your fix by `2027-03-01T10:15:00Z`", E.checklist_body(fake, s.repo, 9))
@@ -304,14 +336,14 @@ class EventModeTest(unittest.TestCase):
             pr2 = publish_pr(fake, s, 9, body, base, head2, ref="ch5_3", draft=True, updated_at="2027-03-01T10:09:00Z")
             fake.pulls[(s.repo, 9)]["updated_at"] = "2027-03-01T10:16:00Z"
             act.stub_gradle(s.dir, ok)
-            job = act.caller("grade", "pull_request", E.pr_event("synchronize", pr2, s.repo)).jobs["grade/grade"]
+            job = grade_run(pr2)
             self.assertIn(f"-Pevent={failure}", act.grader_calls()[-1]["args"])
             body_now = E.checklist_body(fake, s.repo, 9)
             self.assertIn("fixed in `4m 00s` (limit 10 min)", body_now, body_now)
-            self.assertEqual(job.result, "success", body_now)
+            self.assertEqual(E.course_check(fake, s.repo, head2)["conclusion"], "success", body_now)
             # once passed, later runs don't inject the fault any more
             self.assertEqual(E.checklist_state(fake, s.repo, 9)["event"]["passedAt"], "2027-03-01T10:09:00Z")
-            job = act.caller("grade", "pull_request", E.pr_event("synchronize", pr2, s.repo)).jobs["grade/grade"]
+            job = grade_run(pr2)
             self.assertEqual(job.step("prep").outputs["event_failure"], "")
             self.assertEqual(net.unexpected, [])
         finally:
@@ -319,7 +351,7 @@ class EventModeTest(unittest.TestCase):
 
 
 class UnsureAlertTest(unittest.TestCase):
-    def test_unsure_goes_to_the_course_repo_with_the_bot_token(self):
+    def test_unsure_goes_to_the_course_repo_with_the_app_token(self):
         fake = FakeGitHub()
         net = FakeNetwork(fake)
         fake.pulls[(REPO, 7)] = E.pr_object(REPO, 7, body="<!-- courseauto:chapter=1.2 -->", head_ref="ch1_2",
@@ -328,12 +360,12 @@ class UnsureAlertTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, offline(net):
             code, _, _, out = cli(grade.main, ["report", "--course-root", str(FIXTURE_COURSE), "--student-root", d,
                                                "--chapter", "1.2", "--public", str(RESULTS / "hidden")],
-                                  event=ev, repo=REPO, env={"COURSE_BOT_TOKEN": E.BOT_TOKEN,
+                                  event=ev, repo=REPO, env={"COURSE_APP_TOKEN": E.APP_TOKEN,
                                                             "COURSE_REPO": "test-org/course"})
         issues = fake.issues["test-org/course"]
         self.assertEqual(len(issues), 1, out)
         self.assertIn("@mentor-user", issues[0]["body"])
-        self.assertEqual(fake.tokens_for("POST", r"^/repos/test-org/course/issues$"), {E.BOT_TOKEN})
+        self.assertEqual(fake.tokens_for("POST", r"^/repos/test-org/course/issues$"), {E.APP_TOKEN})
         self.assertEqual(fake.tokens_for("POST", r"^/repos/%s/issues/7/comments$" % REPO), {"ghs_workflow_token"})
 
 

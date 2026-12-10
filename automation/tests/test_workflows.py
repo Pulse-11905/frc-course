@@ -18,8 +18,9 @@ from courseauto import setup_student
 
 COURSE_WF = REAL_COURSE / ".github" / "workflows"
 TEMPLATE_WF = REAL_TEMPLATE / ".github" / "workflows"
-REUSABLE = {"grade", "materials", "review", "hint", "robot-run"}
-SCHEDULED = {"mentor-page", "calibrate", "docs"}
+REUSABLE = {"grade", "robot-run", "notify"}          # run in the student repos: no secrets
+RUNNERS = {"grade", "robot-run"}                     # ... and check out the course at .course
+SCHEDULED = {"mentor-page", "calibrate", "docs", "course-ops"}
 DISPATCH = {"prove", "variance"}       # tools/ci_prove.py
 LEVEL = {"none": 0, "read": 1, "write": 2}
 
@@ -85,7 +86,8 @@ class WorkflowTest(unittest.TestCase):
                 for k, spec in inputs.items():
                     if spec.get("required"):
                         self.assertIn(k, given, f"{tname}.{job_id} misses required input {k}")
-                self.assertEqual(job.get("secrets"), "inherit")
+                self.assertNotIn("secrets", job, f"{tname}.{job_id}: a student repo has no secrets to pass")
+                self.assertNotIn("secrets", call, f"{m.group(1)}: a student-side workflow takes no secrets")
                 self.assertEqual(given.get("course-repo"), "COURSE_ORG/COURSE_REPO")
                 # caller permissions must cover every permission the reusable jobs ask for
                 for rjob in target["jobs"].values():
@@ -94,9 +96,14 @@ class WorkflowTest(unittest.TestCase):
                                                 f"{tname} lacks {scope}: {level} for {m.group(1)}")
 
     def test_required_check_name(self):
+        """The required check is the course App's check run (courseauto.ops), not a job in the
+        student repo: the student-side grade job is named so it can't be mistaken for it (the
+        ruleset pins the App anyway, see SetupStudentTest)."""
+        from courseauto import ops
+        self.assertEqual(setup_student.REQUIRED_CHECK, ops.CHECK_NAME)
         caller_job = next(iter(self.template["grade"]["jobs"]))
         reusable_job = self.course["grade"]["jobs"]["grade"]["name"]
-        self.assertEqual(setup_student.REQUIRED_CHECK, f"{caller_job} / {reusable_job}")
+        self.assertNotEqual(setup_student.REQUIRED_CHECK, f"{caller_job} / {reusable_job}")
 
     def test_placeholders_are_filled(self):
         for p in TEMPLATE_WF.glob("*.yml"):
@@ -151,7 +158,7 @@ class WorkflowTest(unittest.TestCase):
             for job in wf["jobs"].values():
                 for step in job.get("steps", []):
                     run = step.get("run") or ""
-                    for m in re.finditer(r"python -m courseauto\.(\w+)((?:[^\n|&;]|\n(?!\s*\n))*)", run):
+                    for m in re.finditer(r"python (?:-P )?-m courseauto\.(\w+)((?:[^\n|&;]|\n(?!\s*\n))*)", run):
                         module, rest = m.group(1), m.group(2)
                         rest = re.sub(r"\$\{\{[^}]*\}\}", "X", rest)
                         rest = re.sub(r"\"\$\{?[\w@\[\]]+\}?[^\"]*\"|\$\{?[\w@\[\]]+\}?", "1", rest)
@@ -184,13 +191,15 @@ class WorkflowTest(unittest.TestCase):
                                          name)
 
     def test_pythonpath_points_at_automation(self):
-        for name in REUSABLE:
+        for name in RUNNERS:
             job = next(iter(self.course[name]["jobs"].values()))
             self.assertEqual(job["env"]["PYTHONPATH"], ".course/automation", name)
             paths = [s.get("with", {}).get("path") for s in job["steps"] if "checkout" in str(s.get("uses", ""))]
             self.assertIn(".course", paths, name)
         for name in ("mentor-page",):
             self.assertEqual(self.course[name]["jobs"]["mentor-page"]["env"]["PYTHONPATH"], "automation")
+        # course-ops runs courseauto from the pinned course version, like the student side
+        self.assertEqual(self.course["course-ops"]["jobs"]["ops"]["env"]["PYTHONPATH"], ".course/automation")
 
     def test_grade_concurrency_and_failure_rules(self):
         job = self.course["grade"]["jobs"]["grade"]

@@ -8,7 +8,7 @@ sample".
 History lives in each student's ``.github/course-progress.yml`` (``reviews:``), written by the
 bot, so the rotation needs one read per student and no database.
 
-CLI (materials.yml, after the unlock)::
+CLI (local runs; in the course, ``courseauto.ops`` does this after the unlock)::
 
     python -m courseauto.reviewers assign --course-root .course
 """
@@ -135,9 +135,9 @@ def main(argv: list[str] | None = None) -> int:
     roster = load_yaml(os.path.join(args.course_root, "roster.yml")) or {}
     cid = grade.detect_chapter(course, pr.get("body"), (pr.get("head") or {}).get("ref"),
                                grade.read_progress(args.student_root))
-    bot = GitHub.from_env("COURSE_BOT_TOKEN")
+    bot = GitHub.from_env("COURSE_APP_TOKEN")
     if not bot.token:
-        raise CourseError("COURSE_BOT_TOKEN is needed to read teammates' repos")
+        raise CourseError("COURSE_APP_TOKEN (the course App's token) is needed to record the reviewer on main")
     r = assign(bot, roster=roster, repo=repo, pr=pr, course=course, chapter_id=cid, at=iso(utcnow()))
     print(f"reviewer: {r or 'none (AI review + mentor sample)'}")
     return 0

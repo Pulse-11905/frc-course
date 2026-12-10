@@ -9,6 +9,11 @@
    -Plog=<file> -Pout=<dir>``
 3. ``report``: comment the metadata checks + behavior checks on the issue; on a full pass add
    the label ``on-robot:M1`` (the mentor page and chapter summary read it).
+
+In the course, steps 1-2 run in the student repo with a read-only token (``check`` comments
+nothing and writes ``--handoff``); step 3 is the course side (``courseauto.ops``): it repeats
+``check_issue`` itself, takes only the behavior results from the run's artifact, and posts with
+``post_result``. The ``report`` CLI stays for local runs.
 """
 
 from __future__ import annotations
@@ -176,50 +181,83 @@ def render(milestone: str, meta_checks: list[dict], behavior: dict | None, lang:
 
 # ------------------------------------------------------------------ CLI
 
-def cmd_check(args) -> int:
-    event = load_event(args.event)
-    issue = event.get("issue") or {}
-    repo = os.environ.get("GITHUB_REPOSITORY")
-    lang = load_course_yml(Path(args.student_root) / "course.yml")["language"]
-    t = S.get(lang, S["en"])
-    gh = GitHub.from_env("GITHUB_TOKEN")
+def check_issue(gh: GitHub, repo: str, issue: dict, roster: dict, out: Path,
+                token: str | None = None) -> dict:
+    """Parse the form, download the log, check its metadata. Posts nothing; returns a verdict:
+    ``status`` ignored (not the student's issue) | no_ms | no_log | bad_zip | checked, and for
+    ``checked``: milestone, checks, ok, sha (a validated commit id or ""), log (the saved file).
+    Both sides call it: the student repo's runner (to know what to grade) and the course side
+    (which repeats it itself rather than trusting the runner's answer)."""
     form = parse_form(issue.get("body") or "")
-    set_output("ok", "false")
     author = (issue.get("user") or {}).get("login")
-    if not may_act_for_student(author, repo, load_roster(args.course_root),
-                               association=issue.get("author_association")):
+    if not may_act_for_student(author, repo, roster, association=issue.get("author_association")):
         # public repo: anyone can open an issue with the form; only the student's runs count
         print(f"robot run issue by {author}, not this repo's student or the mentor; ignored")
-        return 0
+        return {"status": "ignored"}
     if form["milestone"] not in MILESTONES:
-        gh.upsert_comment(repo, issue["number"], MARKER, MARKER + "\n" + t["no_ms"])
-        return 0
+        return {"status": "no_ms"}
     if not form["log_url"]:
-        gh.upsert_comment(repo, issue["number"], MARKER, MARKER + "\n" + t["no_log"])
-        return 0
+        return {"status": "no_log"}
     try:
-        name, data = extract_wpilog(download(form["log_url"], os.environ.get("GITHUB_TOKEN")))
+        name, data = extract_wpilog(download(form["log_url"], token))
         meta = metadata(wpilog.read_bytes(data))
     except (CourseError, wpilog.WpilogError, zipfile.BadZipFile, EOFError, OSError) as e:
         # a corrupt or truncated upload gets the "not a readable log" answer, not a crashed job
         print(f"log not usable: {e}")
-        gh.upsert_comment(repo, issue["number"], MARKER, MARKER + "\n" + t["bad_zip"])
-        return 0
-    out = Path(args.out)
+        return {"status": "bad_zip", "milestone": form["milestone"]}
+    out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     log_path = out / "robot.wpilog"
     log_path.write_bytes(data)
     checks = check_metadata(meta, sha_on_main_api(gh, repo))
-    write_json(out / "meta-checks.json", {"milestone": form["milestone"], "checks": checks, "meta": meta})
-    ok = all(c["status"] == "pass" for c in checks)
-    set_output("milestone", form["milestone"])
     sha = str((meta.get("real") or {}).get("GitSHA") or "")
-    set_output("sha", sha if SHA_RE.match(sha) else "")   # log content: never let it shape the outputs
-    set_output("log", str(log_path))
-    set_output("ok", "true" if ok else "false")
-    if not ok:  # report now; no point running behavior checks on a log that doesn't qualify
-        body, _ = render(form["milestone"], checks, None, lang)
-        gh.upsert_comment(repo, issue["number"], MARKER, body)
+    return {"status": "checked", "milestone": form["milestone"], "checks": checks, "meta": meta,
+            "ok": all(c["status"] == "pass" for c in checks),
+            "sha": sha if SHA_RE.match(sha) else "",     # log content: never let it shape anything else
+            "log": str(log_path)}
+
+
+def post_result(gh: GitHub, repo: str, number: int, verdict: dict, behavior: dict | None, lang: str,
+                course: Course | None = None) -> bool:
+    """The issue comment (and the ``on-robot:<M>`` label on a full pass). Returns the pass."""
+    t = S.get(lang, S["en"])
+    status = verdict.get("status")
+    if status == "ignored":
+        return False
+    if status in ("no_ms", "no_log", "bad_zip"):
+        gh.upsert_comment(repo, number, MARKER, MARKER + "\n" + t[status])
+        return False
+    body, ok = render(verdict["milestone"], verdict["checks"], behavior if verdict.get("ok") else None, lang, course)
+    gh.upsert_comment(repo, number, MARKER, body)
+    if ok:
+        label = f"on-robot:{verdict['milestone']}"
+        gh.ensure_label(repo, label, "0e8a16", "milestone run on the real robot")
+        gh.add_labels(repo, number, [label])
+    return ok
+
+
+def cmd_check(args) -> int:
+    """The student repo's runner (read-only token): decide whether to run the robot-mode grader.
+    It comments nothing; the course side posts the verdict."""
+    event = load_event(args.event)
+    issue = event.get("issue") or {}
+    repo = os.environ.get("GITHUB_REPOSITORY")
+    gh = GitHub.from_env("GITHUB_TOKEN")
+    set_output("ok", "false")
+    verdict = check_issue(gh, repo, issue, load_roster(args.course_root), Path(args.out),
+                          os.environ.get("GITHUB_TOKEN"))
+    handoff = {"v": 1, "issue": issue.get("number"), "status": verdict["status"],
+               "milestone": verdict.get("milestone"), "sha": verdict.get("sha", ""), "ok": bool(verdict.get("ok"))}
+    if args.handoff:
+        write_json(args.handoff, handoff)
+    if verdict["status"] != "checked":
+        return 0
+    write_json(Path(args.out) / "meta-checks.json", {"milestone": verdict["milestone"], "checks": verdict["checks"],
+                                                     "meta": verdict["meta"]})
+    set_output("milestone", verdict["milestone"])
+    set_output("sha", verdict["sha"])
+    set_output("log", verdict["log"])
+    set_output("ok", "true" if verdict["ok"] else "false")
     return 0
 
 
@@ -254,6 +292,8 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--out", default="build/robot-run")
         if name == "report":
             p.add_argument("--results", default=None, help="grader output dir (robot set)")
+        else:
+            p.add_argument("--handoff", default=None, help="write the verdict as JSON (for the course side)")
     args = ap.parse_args(argv)
     return cmd_check(args) if args.cmd == "check" else cmd_report(args)
 

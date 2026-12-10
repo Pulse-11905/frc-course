@@ -61,7 +61,9 @@ class RealGraderWorkflowTest(unittest.TestCase):
                         checkouts={E.COURSE_REPO: lambda dest, w=None: E.course_copy(dest, full=True)})
         gradle_env(act)
         t0 = time.time()
-        job = act.caller("grade", "pull_request", E.pr_event("synchronize", pr, s.repo)).jobs["grade/grade"]
+        run, ops = act.event("grade", "pull_request", E.pr_event("synchronize", pr, s.repo))
+        job = run.jobs["grade/grade"]
+        self.assertEqual(ops.jobs["ops"].result, "success", ops.jobs["ops"].log())
         print(f"\nreal grade of 1.2 with baseline: {time.time() - t0:.0f} s")
         log = job.step("Run the public scenarios").stdout
         self.assertEqual(job.step("prep").outputs["baseline"], mats)
@@ -69,7 +71,8 @@ class RealGraderWorkflowTest(unittest.TestCase):
         runs = sorted(p.name for p in (s.dir / "build/course/runs/ch1_2-baseline").glob("*"))
         res = json.loads((s.dir / "build/course/public/results.json").read_text(encoding="utf-8"))
         self.assertEqual(runs, sorted({c["scenario"] for c in res["checks"]}))
-        self.assertEqual(job.result, "success", E.checklist_body(fake, s.repo, 7) or job.log())
+        self.assertEqual(job.result, "success", job.log())
+        self.assertEqual(E.course_check(fake, s.repo, head)["conclusion"], "success", E.checklist_body(fake, s.repo, 7))
         assets = fake.branch_files(s.repo, grade.ASSETS_BRANCH)
         self.assertTrue(any(k.endswith(".png") for k in assets))
         self.assertEqual(net.unexpected, [])

@@ -1,0 +1,93 @@
+# The course's privileged side (DESIGN §6, automation/MENTOR-SETUP.md "Security").
+#
+# Student repos hold no secrets: their workflows run with a read-only token and leave artifacts
+# (`course-grade`, `course-robot-run`, `course-event`). This workflow, in the course repo only,
+# picks them up with the course GitHub App's installation token (an hour-long token with exactly
+# the permissions below) and does everything privileged: checklist comments and the required
+# check `course / grade`, "grader unsure" alerts, hints, materials commits to main, the chapter
+# summary, the reviewer, robot-run results, and the AI advice (the only place the Claude API key
+# exists). It never checks out or runs student code (`courseauto.ops`).
+#
+# Secrets live in the `course-ops` environment of this repo (deployment branches: main only), so
+# only jobs that name that environment, on main, ever receive them.
+name: course-ops
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"      # every 5 minutes; each run keeps polling for ~4 minutes
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: keep polling this long (0 = one pass)
+        type: string
+        default: "0"
+      repo:
+        description: only this student repo (owner/name)
+        type: string
+        default: ""
+  repository_dispatch:
+    types: [course-event]     # optional: a webhook relay can ring this for a faster answer
+
+permissions:
+  contents: read
+
+concurrency:
+  group: course-ops
+  cancel-in-progress: false
+
+jobs:
+  ops:
+    name: ops
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: course-ops
+    permissions:
+      contents: read
+    env:
+      PYTHONPATH: .course/automation
+      COURSE_REPO: ${{ github.repository }}
+      COURSE_DOCS_URL: ${{ vars.COURSE_DOCS_URL }}
+    steps:
+      - name: Check out the course repo (roster.yml)
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The same course version the student repos are pinned to (chapters, checks, courseauto):
+      # moving the tag ships a fix to both sides at once.
+      - name: Check out the course at the pinned ref
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ vars.COURSE_REF || 'v1' }}
+          path: .course
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
+
+      - name: Get the course App's installation token
+        id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.COURSE_APP_ID }}
+          private-key: ${{ secrets.COURSE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-actions: write          # list/download/delete the students' artifacts, re-run (5.3)
+          permission-checks: write           # the required check `course / grade`
+          permission-contents: write         # materials + progress on main, grader-assets
+          permission-issues: write           # comments, labels, robot runs, "grader unsure"
+          permission-pull-requests: write    # PR comments, labels, reviewer requests
+
+      - name: Handle what the student repos reported
+        env:
+          COURSE_APP_TOKEN: ${{ steps.app.outputs.token }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MINUTES: ${{ github.event_name == 'schedule' && '4' || inputs.minutes || '0' }}
+          ONLY_REPO: ${{ inputs.repo || github.event.client_payload.repo || '' }}
+        run: >-
+          python -P -m courseauto.ops poll --course-root .course --roster roster.yml
+          --minutes "$MINUTES" --repo "$ONLY_REPO"

@@ -75,20 +75,27 @@ def urllib_transport(method: str, url: str, headers: dict, body: Optional[bytes]
 class GitHub:
     """Minimal REST client. ``token`` may be None (anonymous, public reads only)."""
 
-    def __init__(self, token: str | None = None, api: str = API, transport: Transport | None = None):
+    def __init__(self, token: str | None = None, api: str = API, transport: Transport | None = None,
+                 comment_author: str | None = None):
         self.token = token
         self.api = api.rstrip("/")
         self.transport = transport or urllib_transport
         self.calls: list[tuple[str, str]] = []
+        # Set on the course's privileged side (the App's login): course comments are found only
+        # among the comments that login wrote. Students can post a comment carrying a course
+        # marker (e.g. a forged checklist state); it must never be read or edited as ours.
+        self.comment_author = comment_author
 
     @classmethod
     def from_env(cls, *names: str) -> "GitHub":
-        """First non-empty env var of ``names`` (default: COURSE_BOT_TOKEN, GITHUB_TOKEN)."""
-        names = names or ("COURSE_BOT_TOKEN", "GITHUB_TOKEN")
+        """First non-empty env var of ``names`` (default: COURSE_APP_TOKEN, GITHUB_TOKEN).
+        ``COURSE_APP_LOGIN`` (when set) limits course comments to that author."""
+        names = names or ("COURSE_APP_TOKEN", "GITHUB_TOKEN")
+        author = os.environ.get("COURSE_APP_LOGIN") or None
         for n in names:
             if os.environ.get(n):
-                return cls(os.environ[n], os.environ.get("GITHUB_API_URL", API))
-        return cls(None, os.environ.get("GITHUB_API_URL", API))
+                return cls(os.environ[n], os.environ.get("GITHUB_API_URL", API), comment_author=author)
+        return cls(None, os.environ.get("GITHUB_API_URL", API), comment_author=author)
 
     # ---------------------------------------------------------- core
     def request(self, method: str, path: str, body: Any = None, *, params: dict | None = None,
@@ -163,11 +170,21 @@ class GitHub:
         return out[:limit]
 
     # ---------------------------------------------------------- comments / labels
+    def is_ours(self, c: dict) -> bool:
+        """A comment the course wrote (any author when ``comment_author`` isn't set)."""
+        if not self.comment_author:
+            return True
+        return ((c.get("user") or {}).get("login") or "").lower() == self.comment_author.lower()
+
     def find_comment(self, repo: str, number: int, marker: str) -> dict | None:
         for c in self.paginate(f"/repos/{repo}/issues/{number}/comments"):
-            if marker in (c.get("body") or ""):
+            if marker in (c.get("body") or "") and self.is_ours(c):
                 return c
         return None
+
+    def find_comments(self, repo: str, number: int, marker: str) -> list[dict]:
+        return [c for c in self.paginate(f"/repos/{repo}/issues/{number}/comments")
+                if marker in (c.get("body") or "") and self.is_ours(c)]
 
     def upsert_comment(self, repo: str, number: int, marker: str, body: str,
                        existing: dict | None = None) -> dict:

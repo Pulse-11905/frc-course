@@ -10,7 +10,7 @@ student, plus the ``revise-suggested`` label when any rubric answer is "no" (the
 it to ``revise`` or clears it). Peer reviews with fewer than 2 line-tied comments are flagged.
 No ``ANTHROPIC_API_KEY`` -> the AI part is skipped with a note in the job log/summary.
 
-CLI (review.yml)::
+CLI (local runs; in the course, ``courseauto.ops`` calls ``proof_flow`` / ``peer_flow``)::
 
     python -m courseauto.review proof --course-root .course --student-root .   # merged / edited PR
     python -m courseauto.review peer  --course-root .course --student-root .   # pull_request_review
@@ -28,7 +28,7 @@ from typing import Any, Callable
 
 from . import grade, prchecks
 from .chapters import Chapter, Course
-from .common import CourseError, append_step_summary, load_course_yml, load_event, run_cli, tr
+from .common import CourseError, append_step_summary, load_course_yml, load_event, neutralize, run_cli, tr
 from .gh import GitHub, download, is_attachment_url, urllib_transport
 
 API_URL = "https://api.anthropic.com/v1/messages"
@@ -248,7 +248,9 @@ def render_proof_advice(ans: dict, lang: str) -> tuple[str, bool]:
     a = ANSWER.get(lang, ANSWER["en"])
     revise = bool(ans.get("revise")) or "no" in (ans.get("right_signals"), ans.get("explains_cause"),
                                                  ans.get("nothing_unexplained"))
-    lines = [MARKER_PROOF, t["head"], "", (ans.get("comment") or "").strip(), "",
+    # the model read student-written text: its words are posted as data, never as markup that
+    # could forge a course marker or ping someone
+    lines = [MARKER_PROOF, t["head"], "", neutralize((ans.get("comment") or "").strip()), "",
              f"- {t['q1']} {a.get(ans.get('right_signals'), '?')}",
              f"- {t['q2']} {a.get(ans.get('explains_cause'), '?')}",
              f"- {t['q3']} {a.get(ans.get('nothing_unexplained'), '?')}", "",
@@ -264,15 +266,16 @@ def line_comment_count(comments: list[dict]) -> int:
                and (c.get("body") or "").strip())
 
 
-def render_peer_advice(n_line: int, ans: dict | None, lang: str, reviewer: str) -> str:
+def render_peer_advice(n_line: int, ans: dict | None, lang: str, reviewer: str, review_id: int | None = None) -> str:
     t = S.get(lang, S["en"])
     ok = n_line >= MIN_LINE_COMMENTS
-    lines = [f"{MARKER_PEER} reviewer={reviewer} lineComments={n_line} ok={'true' if ok else 'false'} -->",
+    rid = f" review={int(review_id)}" if review_id is not None else ""
+    lines = [f"{MARKER_PEER} reviewer={reviewer} lineComments={n_line} ok={'true' if ok else 'false'}{rid} -->",
              t["peer_head"], ""]
     if not ok:
         lines += [t["peer_thin"].format(n=n_line, m=MIN_LINE_COMMENTS), ""]
     if ans and ans.get("comment"):
-        lines.append(ans["comment"].strip())
+        lines.append(neutralize(ans["comment"].strip()))
     body = "\n".join(lines)
     if lang == "he":
         body = body.replace(t["peer_head"], '<div dir="rtl">\n\n' + t["peer_head"], 1) + "\n\n</div>"
@@ -282,8 +285,10 @@ def render_peer_advice(n_line: int, ans: dict | None, lang: str, reviewer: str) 
 # ------------------------------------------------------------------ flows
 
 def proof_flow(gh: GitHub, repo: str, pr: dict, chapter: Chapter, lang: str, api_key: str | None,
-               names: list[str], transport: Callable | None = None, fetch: Callable | None = None) -> str:
-    """Returns a status string; posts the advice comment and label."""
+               names: list[str], transport: Callable | None = None, fetch: Callable | None = None,
+               tag: str = "") -> str:
+    """Returns a status string; posts the advice comment and label. ``tag`` (hidden markup) goes
+    right after the marker: the course side records which proof text it reviewed."""
     t = S.get(lang, S["en"])
     proof = prchecks.section(pr.get("body") or "", "proof")
     if not api_key:
@@ -291,7 +296,7 @@ def proof_flow(gh: GitHub, repo: str, pr: dict, chapter: Chapter, lang: str, api
         print(t["skipped"])
         return "skipped"
     if not proof or not prchecks.proof_status(proof)[0]:
-        gh.upsert_comment(repo, pr["number"], MARKER_PROOF, MARKER_PROOF + "\n" + t["no_proof"])
+        gh.upsert_comment(repo, pr["number"], MARKER_PROOF, MARKER_PROOF + tag + "\n" + t["no_proof"])
         return "empty"
     fetch = fetch or (lambda u: download(u, os.environ.get("GITHUB_TOKEN")))
     images = []
@@ -313,6 +318,7 @@ def proof_flow(gh: GitHub, repo: str, pr: dict, chapter: Chapter, lang: str, api
         print(f"warning: {note}")
         return "error"
     comment, revise = render_proof_advice(ans, lang)
+    comment = comment.replace(MARKER_PROOF, MARKER_PROOF + tag, 1)
     gh.upsert_comment(repo, pr["number"], MARKER_PROOF, comment)
     if revise:
         gh.ensure_label(repo, LABEL_SUGGEST, "d93f0b", "AI suggests revising the proof (mentor decides)")
@@ -357,7 +363,7 @@ def peer_flow(gh: GitHub, repo: str, pr: dict, review: dict, chapter: Chapter, l
                                                               clean, lang), api_key, transport))
         except CourseError as e:   # the line-comment count still gets posted
             print(f"warning: AI advice on the review skipped: {e}")
-    gh.comment(repo, pr["number"], render_peer_advice(n, ans, lang, reviewer))
+    gh.comment(repo, pr["number"], render_peer_advice(n, ans, lang, reviewer, review.get("id")))
     return "ok" if n >= MIN_LINE_COMMENTS else "thin"
 
 

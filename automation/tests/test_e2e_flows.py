@@ -1,7 +1,9 @@
-"""End to end: every other courseauto path, each run the way GitHub runs it.
+"""End to end: every other courseauto path, each run the way GitHub runs it. Student-side
+workflows run with no secrets and leave an artifact; `act.event` then runs the course repo's
+course-ops.yml once, which does the privileged part with the course App's token.
 
-- hints ladder: template hint.yml -> course hint.yml, on real 0.1 grader output, across pushes
-- materials delivery + chapter summary + reviewer: template next-chapter.yml on a merge
+- hints ladder: template hint.yml -> course notify.yml -> course-ops, on real 0.1 grader output
+- materials delivery + chapter summary + reviewer: template next-chapter.yml -> course-ops on a merge
 - AI review: review CLI on merged / edited PRs and submitted reviews, Claude API faked
 - robot run: template robot-run.yml on an issue-form issue, real git checkout of the SHA
 - mentor page + similarity: mentor-page.yml's build step on a fake org, real chapter diffs
@@ -58,19 +60,22 @@ class HintLadderTest(unittest.TestCase):
                 head = s.commit(f"Try the indexer stop again ({i})")
                 pr = publish_pr(fake, s, 3, body, base, head, ref="ch0_1", draft=True, updated_at=E.PUSH_TIMES[i])
                 act.stub_gradle(s.dir, rec)
-                job = act.caller("grade", "pull_request", E.pr_event("synchronize", pr, s.repo)).jobs["grade/grade"]
-                self.assertEqual(job.result, "failure")        # 0.1.2-stops fails
+                _, ops = act.event("grade", "pull_request", E.pr_event("synchronize", pr, s.repo))
+                self.assertEqual(ops.jobs["ops"].result, "success", ops.jobs["ops"].log())
+                self.assertEqual(E.course_check(fake, s.repo, head)["conclusion"], "failure")   # 0.1.2-stops fails
 
             def hint(text, user="noa", user_type="User", on_pr=True, association="COLLABORATOR"):
-                before = len(fake.comments.get((s.repo, 3), []))
-                run = act.caller("hint", "issue_comment",
-                                 E.comment_event(s.repo, 3, text, user=user, user_type=user_type, on_pr=on_pr,
-                                                 association=association))
-                if "hint/hint" not in run.jobs:          # the caller's `if:` skipped the job
+                mine = lambda: [c for c in fake.comments.get((s.repo, 3), []) if c["user"]["login"] == E.APP_LOGIN
+                                and "courseauto:reply-to=" in c["body"]]
+                before = len(mine())
+                run, ops = act.event("hint", "issue_comment",
+                                     E.comment_event(s.repo, 3, text, user=user, user_type=user_type, on_pr=on_pr,
+                                                     association=association))
+                if "hint/notify" not in run.jobs:          # the caller's `if:` skipped the job
                     return None
-                    return None
-                self.assertEqual(run.jobs["hint/hint"].result, "success", run.jobs["hint/hint"].log())
-                cs = fake.comments.get((s.repo, 3), [])
+                self.assertEqual(run.jobs["hint/notify"].result, "success", run.jobs["hint/notify"].log())
+                self.assertEqual(ops.jobs["ops"].result, "success", ops.jobs["ops"].log())
+                cs = mine()
                 return cs[-1]["body"] if len(cs) > before else ""
 
             push(1)
@@ -103,7 +108,13 @@ class HintLadderTest(unittest.TestCase):
             self.assertEqual(state["hints"], {"0.1.2-stops": 3})
             self.assertEqual(st.pushes(state), 3)
             self.assertIn("All 3 hints used", E.checklist_body(fake, s.repo, 3))
-            self.assertNotIn(E.BOT_TOKEN, {t for _, _, t in fake.auth})
+            self.assertEqual({t for m, _, t in fake.auth if m != "GET"}, {E.APP_TOKEN})   # only the course writes
+            # the same comment reported again (a re-run, or a forged notify) is answered once
+            ev = E.comment_event(s.repo, 3, "/hint 2", comment_id=777001)
+            act.event("hint", "issue_comment", ev)
+            act.event("hint", "issue_comment", ev)
+            replies = [c for c in fake.comments[(s.repo, 3)] if "reply-to=777001 " in c["body"]]
+            self.assertEqual(len(replies), 1)
             self.assertEqual(net.unexpected, [])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
@@ -118,8 +129,7 @@ class MaterialsDeliveryTest(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp(prefix="e2e-mat-"))
         try:
             fake = FakeGitHub()
-            fake.bypass_tokens.add(E.BOT_TOKEN)
-            fake.rulesets["pulse-test/noa-robot"] = [setup_student.ruleset_body(7)]
+            fake.rulesets["pulse-test/noa-robot"] = [setup_student.ruleset_body(E.APP_ID)]   # the App may bypass
             net = FakeNetwork(fake)
             s = E.Student(tmp, fake)
             s.write_state("0.1", "reference", progress={"unlocked": ["0.1"], "merged": []})
@@ -136,13 +146,17 @@ class MaterialsDeliveryTest(unittest.TestCase):
             state["hints"] = {"0.1.2-stops": 1}
             state["view"] = {"checks": [{"id": "0.1.2-spins", "task": 2, "status": "pass",
                                          "graphUrl": "https://raw.githubusercontent.com/x/y/grader-assets/3/1/public/graphs/0.1.2-spins.png"}]}
-            fake.add_comment(s.repo, 3, st.CHECKLIST_MARKER + "\n" + st.encode(state))
-            act = E.Actions(tmp, net, s.dir, s.repo)
-            run = act.caller("next-chapter", "pull_request", E.pr_event("closed", pr, s.repo))
-            job = run.jobs["materials/unlock"]
+            fake.add_comment(s.repo, 3, st.CHECKLIST_MARKER + "\n" + st.encode(state), E.APP_LOGIN)
+            # a student's own comment carrying the marker (forged state) is never read as ours
+            forged = st.new_state("0.1")
+            forged["pushLog"] = [["fffffff", 0]]
+            fake.add_comment(s.repo, 3, st.CHECKLIST_MARKER + "\n" + st.encode(forged), "noa")
+            act = E.Actions(tmp, net, s.dir, s.repo, anthropic_key=None)
+            run, ops = act.event("next-chapter", "pull_request", E.pr_event("closed", pr, s.repo))
+            job = run.jobs["notify/notify"]
             self.assertEqual(job.result, "success", job.log())
-            self.assertEqual(job.permissions, {"contents": "read", "pull-requests": "write"})
-            self.assertEqual(run.jobs["review/review"].result, "success", run.jobs["review/review"].log())
+            self.assertEqual(job.permissions, {})
+            self.assertEqual(ops.jobs["ops"].result, "success", ops.jobs["ops"].log())
             main = fake.branch_files(s.repo, "main")
             head = fake.refs[(s.repo, "main")]
             msgs, sha = [], head
@@ -150,15 +164,16 @@ class MaterialsDeliveryTest(unittest.TestCase):
                 msgs.append(fake.commits[sha]["message"])
                 sha = (fake.commits[sha]["parents"] or [None])[0]
             self.assertEqual(msgs, ["Record reviewer for chapter 0.1", "Unlock chapter 1.1", "seed"])
-            self.assertEqual(fake.tokens_for("PATCH", r"/git/refs/heads/main$"), {E.BOT_TOKEN})
+            self.assertEqual(fake.tokens_for("PATCH", r"/git/refs/heads/main$"), {E.APP_TOKEN})
             # main == assemble("1.1", start), apart from the bot's own files and course.yml
             with tempfile.TemporaryDirectory() as d:
                 assemble.assemble(c, REAL_TEMPLATE, "1.1", "start", Path(d) / "s", force=True)
                 want = E.tree_files(Path(d) / "s")
             skip = {materials.PROGRESS, materials.PR_TEMPLATE, "course.yml"}
             norm = lambda b: b.replace(b"\r\n", b"\n")
-            want = {k: norm(v) for k, v in want.items() if k not in skip and not k.startswith(("ctre_sim/", "logs/"))}
-            got = {k: norm(v) for k, v in main.items() if k not in skip and not k.startswith(("ctre_sim/", "logs/"))}
+            other = ("ctre_sim/", "logs/", ".github/workflows/")     # the callers setup_student filled in
+            want = {k: norm(v) for k, v in want.items() if k not in skip and not k.startswith(other)}
+            got = {k: norm(v) for k, v in main.items() if k not in skip and not k.startswith(other)}
             self.assertEqual(sorted(set(want) ^ set(got)), [])
             self.assertEqual([k for k in want if want[k] != got[k]], [])
             tpl = main[materials.PR_TEMPLATE].decode("utf-8")
@@ -175,9 +190,11 @@ class MaterialsDeliveryTest(unittest.TestCase):
             self.assertIn("[graph](https://raw.githubusercontent.com/", summ)
             rv = next(b for b in comments if reviewers.MARKER in b)
             self.assertIn("AI review plus the mentor's weekly sample", rv)     # nobody else merged 0.1
-            # re-running the job (GitHub re-run) changes nothing on main
-            act.caller("next-chapter", "pull_request", E.pr_event("closed", pr, s.repo))
+            # re-running the job (GitHub re-run) changes nothing on main, and posts nothing twice
+            n = len(fake.comments[(s.repo, 3)])
+            act.event("next-chapter", "pull_request", E.pr_event("closed", pr, s.repo))
             self.assertEqual(fake.refs[(s.repo, "main")], head)
+            self.assertEqual(len(fake.comments[(s.repo, 3)]), n)
             self.assertEqual(net.unexpected, [])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
@@ -190,7 +207,8 @@ class MaterialsDeliveryTest(unittest.TestCase):
             pr = E.pr_object("pulse-test/noa-robot", 3, body="", head_ref="ch0_1", head_sha="a" * 40, state="closed")
             act = E.Actions(tmp, net, tmp, "pulse-test/noa-robot")
             run = act.caller("next-chapter", "pull_request", E.pr_event("closed", pr, "pulse-test/noa-robot"))
-            self.assertEqual({k: v.result for k, v in run.jobs.items()}, {"materials": "skipped", "review": "skipped"})
+            self.assertEqual({k: v.result for k, v in run.jobs.items()}, {"notify": "skipped"})
+            self.assertEqual(fake.artifacts.get("pulse-test/noa-robot", []), [])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
@@ -207,7 +225,7 @@ class MaterialsDeliveryTest(unittest.TestCase):
                              head_sha="a" * 40, merged=True)
             code, _, _, out = cli(materials.main, ["unlock", "--course-root", str(REAL_COURSE), "--student-root", d],
                                   event=E.pr_event("closed", pr, "pulse-test/dan-robot"), repo="pulse-test/dan-robot",
-                                  env={"COURSE_BOT_TOKEN": E.BOT_TOKEN})
+                                  env={"COURSE_APP_TOKEN": E.APP_TOKEN})
         self.assertEqual(code, 0, out)
         main = fake.branch_files("pulse-test/dan-robot", "main")
         self.assertIn(".github/PULL_REQUEST_TEMPLATE/pro.md", main)
@@ -231,7 +249,7 @@ class MaterialsDeliveryTest(unittest.TestCase):
         with offline(FakeNetwork(fake)):
             code, _, _, out = cli(materials.main, ["deliver", "--course-root", str(REAL_COURSE), "--repo",
                                                    "pulse-test/noa-robot", "--chapter", "1.1"],
-                                  env={"COURSE_BOT_TOKEN": E.BOT_TOKEN})
+                                  env={"COURSE_APP_TOKEN": E.APP_TOKEN})
         self.assertEqual(code, 0, out)
         main = fake.branch_files("pulse-test/noa-robot", "main")
         mats = REAL_COURSE / "chapters/ch1_1/materials"
@@ -435,10 +453,15 @@ class RobotRunTest(unittest.TestCase):
     def issue(self, body, labels=("robot-run",)):
         return E.issue_event(self.s.repo, 21, body, labels=labels)
 
+    def robot(self, event):
+        run, ops = self.act.event("robot-run", "issues", event)
+        self.assertEqual(ops.jobs["ops"].result, "success", ops.jobs["ops"].log())
+        return run
+
     def test_real_log_earns_the_mark(self):
         self.net.files[self.url] = zipped("logs/akit_27-02-01.wpilog", robot_log(sha=self.sha))
         self.act.stub_gradle(self.s.dir, self.rec)
-        run = self.act.caller("robot-run", "issues", self.issue(form_body("M1", self.url)))
+        run = self.robot(self.issue(form_body("M1", self.url)))
         job = run.jobs["robot-run/robot-run"]
         self.assertEqual(job.result, "success", job.log())
         check = job.step("check").outputs
@@ -450,7 +473,8 @@ class RobotRunTest(unittest.TestCase):
         self.assertTrue(call["log"].endswith("robot.wpilog"))
         self.assertEqual(self.fake.labels[(self.s.repo, 21)], ["on-robot:M1"])
         self.assertIn("**On-robot mark earned:** `on-robot:M1`", self.fake.comments[(self.s.repo, 21)][0]["body"])
-        self.assertEqual(job.permissions, {"contents": "read", "issues": "write"})
+        self.assertEqual(job.permissions, {"contents": "read", "issues": "read"})
+        self.assertEqual({t for m, _, t in self.fake.auth if m != "GET"}, {E.APP_TOKEN})
         # the attachment was fetched anonymously first; the token only ever went to github.com
         for url, headers in self.net.downloads:
             if "Authorization" in headers:
@@ -464,7 +488,7 @@ class RobotRunTest(unittest.TestCase):
         meta = robot_run.metadata(wpilog.read_bytes(data))
         self.assertEqual(meta["real"].get("RuntimeType"), "kSimulation")
         self.net.files[self.url] = zipped("sim.wpilog", data)
-        job = self.act.caller("robot-run", "issues", self.issue(form_body("M1", self.url))).jobs["robot-run/robot-run"]
+        job = self.robot(self.issue(form_body("M1", self.url))).jobs["robot-run/robot-run"]
         self.assertEqual(job.step("check").outputs["ok"], "false")
         self.assertEqual(self.act.grader_calls(), [])                         # no Gradle for a bad log
         body = self.fake.comments[(self.s.repo, 21)][0]["body"]
@@ -476,8 +500,14 @@ class RobotRunTest(unittest.TestCase):
         """The grader's robot mode on a chapter with no robot-log checks returns zero checks: that
         must not award the mark (before the fix it did)."""
         self.net.files[self.url] = zipped("a.wpilog", robot_log(sha=self.sha))
-        self.act.stub_gradle(self.s.dir, E.graded("ch1_1-robot-simlog"))
-        job = self.act.caller("robot-run", "issues", self.issue(form_body("M1", self.url))).jobs["robot-run/robot-run"]
+        # real robot-mode output with zero checks (recorded on 1.1, before M1 was written: relabel it)
+        rec = self.tmp / "rec0" / "robot"
+        rec.mkdir(parents=True)
+        res = json.loads((E.graded("ch1_1-robot-simlog") / "robot" / "results.json").read_text(encoding="utf-8"))
+        self.assertEqual(res["checks"], [])
+        (rec / "results.json").write_text(json.dumps(dict(res, chapter="M1")), encoding="utf-8")
+        self.act.stub_gradle(self.s.dir, rec.parent)
+        job = self.robot(self.issue(form_body("M1", self.url))).jobs["robot-run/robot-run"]
         self.assertEqual(job.result, "success", job.log())
         self.assertNotIn((self.s.repo, 21), self.fake.labels)
         self.assertIn("no on-robot behavior checks yet", self.fake.comments[(self.s.repo, 21)][0]["body"])
@@ -494,7 +524,7 @@ class RobotRunTest(unittest.TestCase):
                 self.fake.comments.clear()
                 self.fake.compare[(self.s.repo, "main")] = "identical"
                 self.net.files[self.url] = data
-                job = self.act.caller("robot-run", "issues", self.issue(form_body("M1", self.url))).jobs["robot-run/robot-run"]
+                job = self.robot(self.issue(form_body("M1", self.url))).jobs["robot-run/robot-run"]
                 self.assertEqual(job.result, "success", job.log())
                 self.assertEqual(job.step("check").outputs.get("ok"), "false", job.log())
                 self.assertEqual(job.step("check").outputs.get("sha", ""), "")
@@ -502,16 +532,15 @@ class RobotRunTest(unittest.TestCase):
         # a log link that isn't a GitHub attachment is never fetched
         self.fake.comments.clear()
         body = form_body("M1", "https://evil.example/log.zip")
-        self.act.caller("robot-run", "issues", self.issue(body))
+        self.robot(self.issue(body))
         self.assertFalse(any("evil.example" in u for u, _ in self.net.downloads))
         self.assertIn("couldn't find a zipped log", self.fake.comments[(self.s.repo, 21)][0]["body"])
         # someone else opening the form on the public repo: nothing is downloaded or run
         self.fake.comments.clear()
         n = len(self.net.downloads)
         self.net.files[self.url] = zipped("a.wpilog", robot_log(sha=self.sha))
-        job = self.act.caller("robot-run", "issues", E.issue_event(self.s.repo, 21, form_body("M1", self.url),
-                                                                   user="mallory", association="NONE")
-                              ).jobs["robot-run/robot-run"]
+        job = self.robot(E.issue_event(self.s.repo, 21, form_body("M1", self.url), user="mallory",
+                                       association="NONE")).jobs["robot-run/robot-run"]
         self.assertEqual(job.step("check").outputs.get("ok"), "false")
         self.assertEqual(len(self.net.downloads), n)
         self.assertEqual(self.fake.comments, {})
@@ -577,7 +606,7 @@ class MentorPageTest(unittest.TestCase):
                     code, _, _, log = cli(mentor_page.main, ["--course-root", str(root), "--out", str(out), "--weekly"],
                                           event={"schedule": "0 6 * * 1"}, event_name="schedule",
                                           repo=f"{org}/frc-course",
-                                          env={"COURSE_BOT_TOKEN": E.BOT_TOKEN, "MENTOR_PRIVATE_REPO": private,
+                                          env={"COURSE_APP_TOKEN": E.APP_TOKEN, "MENTOR_PRIVATE_REPO": private,
                                                "MENTOR_PAGE_URL": "https://pulse-test.github.io/frc-course/mentor/"})
                 self.assertEqual(code, 0, log)
                 html = out.read_text(encoding="utf-8")
@@ -597,7 +626,7 @@ class MentorPageTest(unittest.TestCase):
         self.assertEqual(len(priv), 1)
         self.assertIn("1.1: dan / noa", priv[0]["body"])
         self.assertNotIn("lior", priv[0]["body"])
-        self.assertEqual(fake.tokens_for("POST", r"/mentor-notes/issues$"), {E.BOT_TOKEN})
+        self.assertEqual(fake.tokens_for("POST", r"/mentor-notes/issues$"), {E.APP_TOKEN})
 
 
 @unittest.skipUnless(E.have_tools(), "needs git and bash")
@@ -612,6 +641,10 @@ class MentorPageWorkflowTest(unittest.TestCase):
             (ws / "roster.yml").write_text("org: pulse-test\ncourseRepo: frc-course\nstudents: []\n", encoding="utf-8")
             act = E.Actions(tmp, net, ws, "pulse-test/frc-course", checkouts={},
                             skip_steps=("Publish to gh-pages under /mentor/",))
+            # the course repo's course-ops environment holds the App key; the App id is a variable
+            act.ctx.env_secrets = {"course-ops": {"COURSE_APP_PRIVATE_KEY": E.APP_PRIVATE_KEY}}
+            act.ctx.vars = {"COURSE_APP_ID": str(E.APP_ID)}
+            act.ctx.app_token = E.APP_TOKEN
             run = act.workflow("mentor-page", "schedule", {"schedule": "17 * * * *"})
             job = run.jobs["mentor-page"]
             self.assertEqual(job.result, "success", job.log())
@@ -623,6 +656,7 @@ class MentorPageWorkflowTest(unittest.TestCase):
             self.assertEqual(len(fake.issues["pulse-test/frc-course"]), 1)
             act.workflow("mentor-page", "workflow_dispatch", {"inputs": {"weekly": True}}, inputs={"weekly": True})
             self.assertEqual(len(fake.issues["pulse-test/frc-course"]), 2)
+            self.assertEqual(fake.tokens_for("POST", r"/issues$"), {E.APP_TOKEN})
             self.assertEqual(net.unexpected, [])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
@@ -643,6 +677,7 @@ class SetupStudentTest(unittest.TestCase):
         shutil.copytree(REAL_COURSE / "chapters", root / "chapters")
         text = (REAL_COURSE / "roster.yml").read_text(encoding="utf-8")
         text = text.replace("org: COURSE_ORG", "org: pulse-test").replace("courseRepo: COURSE_REPO", "courseRepo: frc-course")
+        text = text.replace("appId: 0", f"appId: {E.APP_ID}")
         (root / "roster.yml").write_text(text, encoding="utf-8")
         return root
 
@@ -653,7 +688,7 @@ class SetupStudentTest(unittest.TestCase):
             # a mentor's admin token: NOT a ruleset bypass actor
             code, _, _, out = cli(setup_student.main, ["--course-root", str(root), "--github", "maya-r", "--name",
                                                        "מאיה", "--language", "he"],
-                                  env={"COURSE_BOT_TOKEN": None, "GITHUB_TOKEN": "ghp_mentor_admin"})
+                                  env={"COURSE_ADMIN_TOKEN": "ghp_mentor_admin", "GITHUB_TOKEN": None})
             self.assertEqual(code, 0, out)
             roster = load_yaml_text((root / "roster.yml").read_text(encoding="utf-8"))
             self.assertEqual(roster["students"][-1]["github"], "maya-r")
@@ -672,7 +707,17 @@ class SetupStudentTest(unittest.TestCase):
         self.assertEqual(fake.collaborators[repo], {"maya-r": "push"})
         self.assertEqual(fake.team_repos[("pulse-test", "course-students")][repo], "pull")
         rules = fake.rulesets[repo][0]
-        self.assertEqual(rules["bypass_actors"][0]["actor_type"], "Team")
+        # the course App alone may bypass (materials) and alone may report the required check
+        self.assertEqual(rules["bypass_actors"], [
+            {"actor_id": 1, "actor_type": "OrganizationAdmin", "bypass_mode": "always"},
+            {"actor_id": E.APP_ID, "actor_type": "Integration", "bypass_mode": "always"}])
+        req = next(r for r in rules["rules"] if r["type"] == "required_status_checks")
+        self.assertEqual(req["parameters"]["required_status_checks"],
+                         [{"context": "course / grade", "integration_id": E.APP_ID}])
+        # no org secret is involved: the callers pass none
+        for wf in setup_student.CALLER_WORKFLOWS:
+            for job in load_yaml_text(main[wf].decode())["jobs"].values():
+                self.assertNotIn("secrets", job)
         # the setup commit landed before the ruleset (an admin token isn't a bypass actor)
         order = [(m, p) for m, p, _ in fake.log if p in (f"/repos/{repo}/rulesets", f"/repos/{repo}/git/refs/heads/main")]
         self.assertEqual(order, [("PATCH", f"/repos/{repo}/git/refs/heads/main"), ("POST", f"/repos/{repo}/rulesets")])
@@ -684,7 +729,7 @@ class SetupStudentTest(unittest.TestCase):
             root = self.roster(d)
             before = (root / "roster.yml").read_text(encoding="utf-8")
             code, _, _, out = cli(setup_student.main, ["--course-root", str(root), "--github", "maya-r", "--name", "Maya",
-                                                       "--dry-run"], env={"COURSE_BOT_TOKEN": None, "GITHUB_TOKEN": None})
+                                                       "--dry-run"], env={"COURSE_ADMIN_TOKEN": None, "GITHUB_TOKEN": None})
             self.assertEqual(code, 0, out)
             self.assertEqual((root / "roster.yml").read_text(encoding="utf-8"), before)
         self.assertEqual(fake.log, [])
