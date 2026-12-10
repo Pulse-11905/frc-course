@@ -53,6 +53,7 @@ public final class SimpleSwerveDrive implements DriveWorld {
     double mass = spec.num("robot.massKg");
     Translation2d[] loc = new Translation2d[4];
     Motor m = Motor.krakenX60();
+    m.setFoc(false); // the given swerve runs FOC off (see DriveTruth.motor())
     for (int i = 0; i < 4; i++) {
       String k = "drivetrain.modules." + NAMES[i] + ".";
       loc[i] = new Translation2d(spec.num(k + "xM"), spec.num(k + "yM"));

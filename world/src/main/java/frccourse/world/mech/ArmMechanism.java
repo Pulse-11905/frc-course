@@ -36,6 +36,8 @@ public final class ArmMechanism implements Mechanism {
   private int cAngle, cVel, cStator, cSupply, cVolts, cStop;
   private volatile boolean jammed;
 
+  private final Motor motorModel = Motor.krakenX60();
+
   public ArmMechanism(RobotSpec spec, Ports ports, double bootDeg, int delayTicks, double busVolts) {
     this.spec = spec.arm();
     var a = this.spec;
@@ -43,7 +45,7 @@ public final class ArmMechanism implements Mechanism {
     physics =
         new ArmPhysics(
             new ArmPhysics.Params(
-                Motor.krakenX60(),
+                motorModel,
                 1,
                 a.gearRatio(),
                 a.massKg(),
@@ -74,6 +76,7 @@ public final class ArmMechanism implements Mechanism {
 
   @Override
   public void tick(double dt) {
+    motorModel.setFoc(motor.foc());
     volts[0] = motor.terminalVolts();
     physics.step(dt, volts);
     double amps = physics.statorAmps(0);

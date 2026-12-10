@@ -47,13 +47,15 @@ public final class ElevatorMechanism implements Mechanism {
   /** The slipping belt's drag on the rotors (N·m at the rotor, both motors together). */
   static final double SLIP_DRAG_NM = 0.02;
 
+  private final Motor motorModel = Motor.krakenX60();
+
   public ElevatorMechanism(RobotSpec spec, Ports ports, double bootM, int delayTicks, double busVolts) {
     this.spec = spec.elevator();
     var e = this.spec;
     physics =
         new LinearPhysics(
             new LinearPhysics.Params(
-                Motor.krakenX60(), 2, e.gearRatio(), e.drumRadiusM(), e.carriageMassKg(), e.frictionN(),
+                motorModel, 2, e.gearRatio(), e.drumRadiusM(), e.carriageMassKg(), e.frictionN(),
                 e.hardStopMinM(), e.hardStopMaxM()),
             bootM);
     this.bootM = physics.positionM();
@@ -76,6 +78,7 @@ public final class ElevatorMechanism implements Mechanism {
 
   @Override
   public void tick(double dt) {
+    motorModel.setFoc(leader.foc()); // the follower runs the leader's request
     volts[0] = leader.terminalVolts();
     volts[1] = follower.terminalVolts();
     boolean jam = jammed;

@@ -45,9 +45,14 @@ public record DriveTruth(
   static final double MAPLE_STEER_FRICTION_V = 0.01;
   static final double GRAVITY = 9.8; // maple-sim's value
 
-  /** The motor model the world uses (and Phoenix's TalonFX sim uses for current): Kraken X60 FOC. */
+  /**
+   * The motor model the world uses for the drive (and Phoenix's TalonFX sim uses for current): Kraken
+   * X60 <em>without</em> FOC, because the given swerve's requests run with FOC off and Phoenix 6
+   * 26.70 (WPILib 2027) models non-FOC requests with the non-FOC motor. (2026's Phoenix used the
+   * FOC constants for every request, so the 2026 world used getKrakenX60Foc.)
+   */
   public static DCMotor motor() {
-    return DCMotor.getKrakenX60Foc(1);
+    return DCMotor.getKrakenX60(1);
   }
 
   public static DriveTruth of(RobotSpec spec) {

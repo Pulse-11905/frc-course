@@ -24,13 +24,15 @@ public final class WheelMechanism implements Mechanism {
   /**
    * @param ids motor CAN IDs; {@code mountedCw[i]} = that motor is mounted clockwise-positive
    */
+  private final Motor motorModel = Motor.krakenX60();
+
   public WheelMechanism(
       String name, Ports ports, int[] ids, boolean[] mountedCw, double gear, double moi,
       double coulombNm, double viscous, double busVolts) {
     this.name = name;
     this.gear = gear;
     this.busVolts = busVolts;
-    physics = new WheelPhysics(new WheelPhysics.Params(Motor.krakenX60(), ids.length, gear, moi, coulombNm, viscous));
+    physics = new WheelPhysics(new WheelPhysics.Params(motorModel, ids.length, gear, moi, coulombNm, viscous));
     motors = new MotorPort[ids.length];
     volts = new double[ids.length];
     for (int i = 0; i < ids.length; i++) motors[i] = ports.motor(ids[i], mountedCw[i]);
@@ -45,6 +47,7 @@ public final class WheelMechanism implements Mechanism {
 
   @Override
   public void tick(double dt) {
+    motorModel.setFoc(motors[0].foc());
     for (int i = 0; i < motors.length; i++) volts[i] = motors[i].terminalVolts();
     physics.step(dt, volts);
     double rot = physics.angleRad() / (2 * Math.PI) * gear;

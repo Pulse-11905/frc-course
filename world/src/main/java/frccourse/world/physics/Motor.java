@@ -5,9 +5,12 @@ import org.wpilib.math.system.DCMotor;
 /**
  * Electrical model of one brushless motor: stator current from terminal voltage and rotor speed.
  *
- * <p>Uses WPILib's Kraken X60 <em>FOC</em> constants even without FOC: Phoenix's TalonFX sim
- * (MotorType.KrakenX60) computes current with that winding resistance, so the world's current then
- * matches what the Talon reports and limits (spike pitfall 3).
+ * <p>Two constant sets, WPILib's Kraken X60 and Kraken X60 <em>FOC</em>: the world's current must
+ * match what the Talon reports and limits. Phoenix 6 26.x's TalonFX sim used the FOC winding
+ * resistance for every request (spike pitfall 3); Phoenix 6 26.70 (WPILib 2027) uses the non-FOC
+ * motor for non-FOC requests, so a real-time mechanism follows the request's FOC flag
+ * ({@link #setFoc}, from the Talon's control mode). The final fields are the FOC set (the stepped
+ * model and older callers use them).
  *
  * <p>Terminal voltage {@code NaN} means the output is open (coast): no current, no torque. A
  * terminal voltage of 0 means the windings are shorted (brake): back-EMF drives a braking current.
@@ -18,17 +21,35 @@ public final class Motor {
   public final double ktNmPerAmp;
   public final double freeCurrentAmps;
 
+  // the non-FOC set (= the FOC set for a motor built from one set)
+  private final double rNoFoc, kvNoFoc, ktNoFoc;
+  private volatile boolean foc = true;
+
   public Motor(double resistanceOhms, double kvRadPerSecPerVolt, double ktNmPerAmp, double freeCurrentAmps) {
-    this.resistanceOhms = resistanceOhms;
-    this.kvRadPerSecPerVolt = kvRadPerSecPerVolt;
-    this.ktNmPerAmp = ktNmPerAmp;
-    this.freeCurrentAmps = freeCurrentAmps;
+    this(resistanceOhms, kvRadPerSecPerVolt, ktNmPerAmp, freeCurrentAmps,
+        resistanceOhms, kvRadPerSecPerVolt, ktNmPerAmp);
   }
 
-  /** The course robot's motor (robot-spec.yml {@code motor.model}). */
+  private Motor(double r, double kv, double kt, double free, double rNoFoc, double kvNoFoc, double ktNoFoc) {
+    this.resistanceOhms = r;
+    this.kvRadPerSecPerVolt = kv;
+    this.ktNmPerAmp = kt;
+    this.freeCurrentAmps = free;
+    this.rNoFoc = rNoFoc;
+    this.kvNoFoc = kvNoFoc;
+    this.ktNoFoc = ktNoFoc;
+  }
+
+  /** The course robot's motor (robot-spec.yml {@code motor.model}): Kraken X60, FOC and not. */
   public static Motor krakenX60() {
-    DCMotor m = DCMotor.getKrakenX60Foc(1);
-    return new Motor(m.R, m.Kv, m.Kt, m.freeCurrent);
+    DCMotor f = DCMotor.getKrakenX60Foc(1);
+    DCMotor n = DCMotor.getKrakenX60(1);
+    return new Motor(f.R, f.Kv, f.Kt, f.freeCurrent, n.R, n.Kv, n.Kt);
+  }
+
+  /** Which constant set {@link #current} and {@link #torque} use (true = FOC, the default). */
+  public void setFoc(boolean foc) {
+    this.foc = foc;
   }
 
   /** Stator current (A) at {@code volts} (NaN = open/coast) and rotor speed (rad/s). */
@@ -36,12 +57,14 @@ public final class Motor {
     if (Double.isNaN(volts)) {
       return 0.0;
     }
-    return (volts - rotorRadPerSec / kvRadPerSecPerVolt) / resistanceOhms;
+    return foc
+        ? (volts - rotorRadPerSec / kvRadPerSecPerVolt) / resistanceOhms
+        : (volts - rotorRadPerSec / kvNoFoc) / rNoFoc;
   }
 
   /** Rotor torque (N·m) for a stator current. */
   public double torque(double amps) {
-    return ktNmPerAmp * amps;
+    return (foc ? ktNmPerAmp : ktNoFoc) * amps;
   }
 
   /** Supply (battery-side) current for a stator current at a terminal voltage and bus voltage. */

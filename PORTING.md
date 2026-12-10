@@ -1,0 +1,166 @@
+# Porting to WPILib 2027 (Systemcore)
+
+The course was built on the 2026 stack and ported to the newest WPILib 2027 pre-release on
+2026-12-10. This page is the record (versions, what changed, what doesn't work yet) and the
+**mechanical checklist for porting a chapter** (§4). DESIGN.md §0 points here.
+
+## 1. Versions
+
+There is **no WPILib 2027 beta yet**: the newest allwpilib release is `v2027.0.0-alpha-8`
+(2026-10-30; checked with `gh api repos/wpilibsuite/allwpilib/releases` and the tags). Every
+library below is the version the [SystemCoreTesting compatibility
+table](https://github.com/wpilibsuite/SystemCoreTesting/#third-party-library-compatibility-by-wpilib-version)
+lists for "WPILib v2027.0.0-alpha-7/8".
+
+| | 2026 (before) | 2027 (now) | where it comes from |
+|---|---|---|---|
+| WPILib | 2026.2.1 | **2027.0.0-alpha-8** | installer → `C:\Users\Public\wpilib\2027_alpha7` (alpha-8 installs into the `2027_alpha7` year folder) |
+| GradleRIO | `edu.wpi.first.GradleRIO` 2026.2.1 | **`org.wpilib.GradleRIO` 2027.0.0-alpha-8** | Gradle plugin portal / the install's `maven/` |
+| Gradle | 8.11 | **9.4.1** | the alpha-8 project template's wrapper (vscode-wpilib `v2027.0.0-alpha-8`) |
+| Java | 17 (Temurin 17.0.21) | **25** (the installer's JDK: Temurin 25.0.4.1, `C:\Users\Public\wpilib\2027_alpha7\jdk`) | WPILib 2027 requires Java 25 |
+| Commands | `WPILibNewCommands.json` (`edu.wpi.first.wpilibj2`) | **`CommandsV2.json`** (`org.wpilib.command2`, a vendordep now; v3 is the other choice, mutually exclusive) | the install's `vendordeps/` (= allwpilib `commandsv2/CommandsV2.json`) |
+| CTRE Phoenix 6 | 26.3.1 | **26.70.0-alpha-2** | vendor-json-repo `2027_alpha7/Phoenix6-26.70.0-alpha-2.json` (maven.ctr-electronics.com) |
+| AdvantageKit | 26.0.2 | **27.0.0-alpha-7** | vendor-json-repo `2027_alpha7/AdvantageKit-27.0.0-alpha-7.json` |
+| PhotonLib | v2026.3.4 | **dev-v2027.0.0-alpha-2-90-g36248706** (the table: "latest dev release") | PhotonVision's `Dev` release `photonlib-*.json`; Maven `internal` + `snapshots` repos |
+| PathPlannerLib | 2026.1.2 | **2027.0.0-alpha-4.1** (not used by a built chapter yet; for 4.4) | vendor-json-repo `2027_alpha7/PathplannerLib-2027.0.0-alpha-4.1.json` |
+| maple-sim | 0.4.0-beta | **built from source** for alpha-8 (no 2027 release), packed into `frccourse:world` | §3 |
+| dyn4j | 5.0.2 | 5.0.2 | Maven Central |
+| ASM (grader agent) | 9.7 | 9.9 (reads Java 25 class files) | Maven Central |
+
+The template no longer has a `maple-sim.json` vendordep (the world jar carries maple-sim).
+
+## 2. What changed, for a chapter author
+
+The bulk is renames, and **`tools/port2027.py` does them** (§4). What it can't do is listed
+here; the compiler finds most of it, but some changes compile silently.
+
+### Silent (compile fine, behave differently)
+* **Clocks are nanoseconds.** `RobotController.getFPGATime()` (µs) is gone; `getTime()` and
+  `getMonotonicTime()` return **ns**; `Logger.getTimestamp()` (AdvantageKit 27) is ns; PhotonLib's
+  `captureTimestampNanos`/`publishTimestampNanos` and `PhotonCameraSim` entry times are ns;
+  `DataLogRecord.getTimestamp()` is ns (the WPILOG file still stores µs). AdvantageKit 27 writes
+  `/Timestamp` in ns and **refuses to replay a 2026 (µs) log** ("incompatible timestamp unit"):
+  regenerate given logs (1.3's with `tools/make_replay_log.py`). The course keeps **µs
+  internally** (world truth, marks, `WpilogData`): the port tool rewrites `getFPGATime()` to
+  `(RobotController.getMonotonicTime() / 1000)`, and `WpilogData` divides record times by 1000.
+* **Xbox buttons and axes are renumbered, 0-based.** 2026: A 1, B 2, X 3, Y 4, LB 5, RB 6, Back
+  7, Start 8; axes LX 0, LY 1, LT 2, RT 3, RX 4, RY 5. 2027 (`XboxController.Button/Axis`): A 0,
+  B 1, X 2, Y 3, View(Back) 4, Xbox 5, Menu(Start) 6, LS 7, RS 8, LB 9, RB 10; axes LX 0, LY 1,
+  RX 2, RY 3, LT 4, RT 5. Scenarios use `frccourse.grader.api.Xbox` constants (updated), so a
+  scenario that only uses those needs nothing. `CommandXboxController.start()`/`back()` are
+  `menu()`/`view()`.
+* **Gamepads apply a 0.1 stick deadband by default.** The template's `RobotContainer` sets the
+  driver's four stick deadbands to 0 (DriveCommands applies the course's own). Every chapter's
+  `RobotContainer` overlay must keep those four lines.
+* **Swerve math is immutable.** `SwerveModuleVelocity.optimize()`/`cosineScale()` and
+  `SwerveDriveKinematics.desaturateWheelVelocities()` return new objects (2026 mutated in place;
+  a 2026-style call now compiles and does nothing). The template's `Module.runSetpoint` returns
+  the optimized state.
+* `Rotation2d.getDegrees()/getRadians()/getRotations()` return a **wrapped** angle. Use a double
+  or a `Measure` for anything that turns past ±180°.
+* `Translation2d.getAngle()` returns `Optional<Rotation2d>` (compile error, but the fix is a
+  choice: `.orElse(Rotation2d.ZERO)` is what 2026 returned for a zero vector).
+* **Phoenix 6 26.70's TalonFX sim models FOC and non-FOC requests with different motors.** 26.x
+  used the Kraken X60 *FOC* winding for every request (spike pitfall 3), so the world did too.
+  On 26.70, a non-FOC request is modelled with the non-FOC Kraken: with the world still on FOC
+  constants, 1.1's arm at a 40 A stator limit read 43 A on the Talon but 55 A in the world's truth
+  (ratio 1.3 = the two windings' resistance ratio). The world now follows each Talon's control
+  mode (`MotorPort.foc()`: a mode ending in `FOC`) and picks the matching constants
+  (`Motor.krakenX60()` has both); the drive world uses the non-FOC Kraken (`DriveTruth.motor()`),
+  because the given swerve runs FOC off. Checks on currents and drive constants shift with it
+  (§5).
+* `TalonFX`/`CANcoder`/`Pigeon2` have no bus-less constructor: `new TalonFX(id, new CANBus())`.
+  The world's devices and the robot's must be on the **same** bus object kind: everything uses
+  the default `new CANBus()` (the template's `TunerConstants.kCANBus` too; 2026's `"rio"` name is
+  gone with the roboRIO).
+
+### Renames the port tool does
+Packages `edu.wpi.first.*` → `org.wpilib.*` (WPILib's own importer list), `wpilibj2.command` →
+`command2`, `*Init()` → same in alpha-8 except `testInit` → `utilityInit` (Test mode is "Utility"),
+`DriverStation.isEnabled()` etc. → `RobotState.*`, alliance/match → `MatchState`, `ChassisSpeeds`
+→ `ChassisVelocities` (`vxMetersPerSecond` → `vx`, ...), `SwerveModuleState` →
+`SwerveModuleVelocity` (`speedMetersPerSecond` → `velocity`), `toSwerveModuleStates` →
+`toSwerveModuleVelocities`, `desaturateWheelSpeeds` → `desaturateWheelVelocities`,
+`ChassisSpeeds.discretize(s, dt)` → `s.discretize(dt)`, `fromFieldRelativeSpeeds(s, a)` →
+`s.toRobotRelative(a)`, constants `kZero` → `ZERO`, `k180deg` → `PI`, `DCMotor` fields
+(`KtNMPerAmp` → `Kt`, `freeSpeedRadPerSec` → `freeSpeed`, ...), `Alert(…, AlertType.kError)` →
+`Level.HIGH`, `AprilTagFieldLayout`/`AprilTag` → `org.wpilib.fields.Field`/`FieldTag`,
+`HAL.initialize(500, 0)` → `HAL.initialize()`, `LoggedDashboardChooser` → `LoggedNetworkChooser`
+(`addDefaultOption`/`addOption` → `addDefault`/`add`), Phoenix device constructors get `new
+CANBus()`.
+
+### By hand (the compiler points at each)
+* `FieldTag` has getters: `tag.ID` → `tag.getID()`, `tag.pose` → `tag.getPose()`. `Field` has a
+  new JSON shape (`field-dimensions`, ...): the world's `CourseField.tags()` builds it from the
+  2026-shaped resource.
+* `Pose2d.exp(twist)` → `pose.plus(twist.exp())`.
+* `HAL.report(tResourceType…, tInstances…)` → `UsageReporting.reportUsage("Resource", "data")`.
+* `DriverStation.refreshData()` → `DriverStationBackend.refreshData()` (internal package; the
+  tool does it).
+* `DriverStationSim.setAutonomous/setTest` → `setRobotMode(RobotMode.*)`; joystick setup is
+  `setJoystickIsGamepad`, `setJoystickGamepadType`, `set*MaximumIndex` (the grader's
+  `RobotProgram` does it).
+* maple-sim 2027: `getDriveWheelFinalSpeed()` → `getDriveWheelFinalVelocity()`,
+  `getSteerAbsoluteEncoderSpeed()` → `getSteerAbsoluteEncoderVelocity()`.
+* SmartDashboard/SendableChooser are gone (Telemetry/Tunables). Robot code here logs through
+  AdvantageKit, so nothing used them.
+* Usage reporting, `RuntimeType` values are `SYSTEMCORE`/`SIMULATION` (courseauto's robot-run
+  check accepts both the 2027 and the 2026 names).
+
+### Build files
+* `build.gradle`: plugin `org.wpilib.GradleRIO` 2027.0.0-alpha-8 + `application`; Java 25;
+  deploy target `systemcore(getTargetTypeClass('SystemCore'))` with `project.wpilib.getTeamNumber()`
+  and `useDefaultSystemcoreHostName()`; artifact `WPILibJavaArtifact`; `systemcoreDebug/Release`
+  instead of `roborioDebug/Release`; `wpi.java.runSimWithDebugJni`; `application.mainClass` +
+  `deployArtifact.configureApplication(application)` + `wpi.java.configureApplication(application)`
+  (no fat-jar `jar {}` block); Spotless 8.6.0. **`simulateJava` is gone: `./gradlew run`**.
+* `settings.gradle`: `wpilibYear = '2027_alpha7'`; Linux install under `$XDG_DATA_HOME/wpilib`
+  (`~/.local/share/wpilib`).
+* `.wpilib/wpilib_preferences.json`: `"projectYear": "2027_alpha7"`.
+* Vendordeps need `"wpilibYear": "2027_alpha7"` (the loader rejects `frcYear`).
+* The course build (world, grader): `org.wpilib.*` coordinates, the extra modules wpilibj needs
+  at compile time (`datalog`, `telemetry`, `tunables`, `fields`, `drivers`, `epilogue-runtime`,
+  `annotations`), OpenCV `org.wpilib.thirdparty.opencv:opencv-java:2027-4.13.0-3`; AprilTag and
+  CameraServer are vendordeps (`apriltag-java`, `cscore-java`, `cameraserver-java`).
+* `course-init.gradle`: checks for plugin `org.wpilib.GradleRIO` (task `extractReleaseNative`
+  is unchanged).
+* Workflows: `actions/setup-java` with `java-version: "25"`.
+
+## 3. maple-sim (world v3)
+
+maple-sim has no 2027 release (newest: v0.4.0-beta on 2026.2.1; not in the SystemCoreTesting
+table). The open PR [maple-sim#163](https://github.com/Shenzhen-Robotics-Alliance/maple-sim/pull/163)
+ports it to alpha-7 and its head commit moves the build to alpha-8. **Decision: build that commit
+from source** (`world/libs/README.md`: repo, commit, command, MIT license; `tools/build_maplesim.py`
+rebuilds it) and pack its classes into the world jar. The plan's fallback (a simpler drivetrain
+world, `SimpleSwerveDrive`) stays available but isn't needed. Swap in the official artifact when
+maple-sim ships one.
+
+## 4. Porting a chapter: the checklist
+
+For chapter N (folder `chX_Y`), on top of a 2027 foundation (this commit or later):
+
+1. `python tools/port2027.py chapters/chX_Y grader/src/main/java/frccourse/scenarios/chX_Y`
+   (and any world/grader file the chapter added). It is idempotent: run it again after merging.
+2. Fix what the compiler reports (§2 "By hand"). Check each **silent** item in §2 against the
+   chapter's code: µs vs ns, Xbox numbers written as literals instead of `Xbox.*`, mutated swerve
+   states, wrapped `Rotation2d` angles, `RobotContainer`'s four deadband lines.
+3. Given/stub files that construct Phoenix devices: `new TalonFX(id, new CANBus())`; never a
+   named bus.
+4. Materials, references and wrongs must be **Spotless-formatted** again (the renames change
+   import order): assemble the reference (`python -m courseauto.assemble --upto <id> --stage
+   reference --out <tmp>`), `./gradlew spotlessApply` there, copy the files back; same for each
+   wrong overlay and the materials.
+5. A chapter that ships a WPILOG (replay) regenerates it on 2027 (AdvantageKit 27 rejects µs
+   logs).
+6. Prove and calibrate exactly as AUTHORING.md §7–8 say, with `JAVA_HOME` = a JDK 25 (the WPILib
+   install's). Compare the new `proposedLimit`s with the 2026 ones and record both (§5 table).
+7. Docs: `simulateJava` → `run`; Start/Back buttons → Menu/View; any 2026 version number.
+
+## 5. Re-proved chapters and recalibrated limits
+
+(filled in below as chapters are proved)
+
+## 6. Doesn't work yet / open
+
+(filled in below)

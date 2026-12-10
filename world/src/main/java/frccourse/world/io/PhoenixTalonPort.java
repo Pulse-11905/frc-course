@@ -33,6 +33,7 @@ public final class PhoenixTalonPort implements MotorPort {
   private volatile boolean brakeNeutral; // factory default: coast
   private volatile boolean configKnown;
   private volatile boolean neutralRequest;
+  private volatile boolean foc = true;
   private volatile boolean disconnected;
   private volatile double busVolts = 12.0;
   private long lastConfigPollNanos;
@@ -96,6 +97,9 @@ public final class PhoenixTalonPort implements MotorPort {
         m == ControlModeValue.NeutralOut
             || m == ControlModeValue.CoastOut
             || m == ControlModeValue.DisabledOutput;
+    if (!neutralRequest && m != ControlModeValue.StaticBrake) {
+      foc = m.name().endsWith("FOC"); // VoltageFOC, MotionMagicVoltageFOC, TorqueCurrentFOC, ...
+    }
     if (m == ControlModeValue.StaticBrake) {
       neutralRequest = false; // static brake: shorted windings, like 0 V
     }
@@ -111,6 +115,11 @@ public final class PhoenixTalonPort implements MotorPort {
         System.err.println("[world] port " + canId + " config " + st + " brake=" + brakeNeutral + " mode=" + m);
       }
     }
+  }
+
+  @Override
+  public boolean foc() {
+    return foc;
   }
 
   @Override

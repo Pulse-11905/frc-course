@@ -24,6 +24,14 @@ public interface MotorPort {
   /** The current the physics computed for this motor this tick (for reporting and limits). */
   default void reportCurrent(double statorAmps, double supplyAmps) {}
 
+  /**
+   * Whether the device's active request runs FOC (a Talon's control mode ending in "FOC"). The
+   * world's motor model follows it: Phoenix 6 26.70's sim models FOC and non-FOC differently.
+   */
+  default boolean foc() {
+    return true;
+  }
+
   /** Fault injection: a disconnected motor produces no torque and stops reporting. */
   void setDisconnected(boolean disconnected);
 
