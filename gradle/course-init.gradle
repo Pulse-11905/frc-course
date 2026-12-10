@@ -173,7 +173,7 @@ rootProject { p ->
                 // the grader README
                 // timewarp=N: real-time scenario JVMs at N x real speed on Linux (libfaketime; grader
                 // README "Time dilation"; ORG_GRADLE_PROJECT_timewarp or COURSE_TIMEWARP work too)
-                ['seed', 'event', 'parallel', 'regression', 'rerun', 'noRerun', 'failFast', 'timewarp'].each { k ->
+                ['seed', 'event', 'parallel', 'regression', 'rerun', 'noRerun', 'failFast', 'startBarrier', 'timewarp'].each { k ->
                     if (prop(k)) {
                         args += ["--${k}", prop(k)]
                     }

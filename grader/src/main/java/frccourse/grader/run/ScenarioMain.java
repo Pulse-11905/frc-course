@@ -219,6 +219,9 @@ public final class ScenarioMain {
     out.put("stackTrace", null);
     out.put("simTime", null);
 
+    if (spec.replayLog() != null || spec.mode() != World.Mode.REALTIME) {
+      arriveAtStartBarrier(false); // counted, but nothing to wait for: no real-time window here
+    }
     if (spec.replayLog() != null) {
       runReplay(ch, spec, v, name, seed);
       return;
@@ -252,6 +255,8 @@ public final class ScenarioMain {
       program.construct();
       if (!world.resyncDevices(15)) throw new IllegalStateException("Phoenix sim devices never answered");
       out.put("devices", deviceConfigs());
+      // JVMs side by side start their robots together, after every one's heavy start-up (StartBarrier)
+      arriveAtStartBarrier(true);
       phoenixWatch = new PhoenixWatch(world, () -> enableUs);
       phoenixWatch.start();
       program.start();
@@ -299,6 +304,14 @@ public final class ScenarioMain {
     if (spec.mode() == World.Mode.REALTIME) loopHealth(log, spec.slowLoopAllowed());
     RunContext ctx = new RunContext(world, log, enableUs, new LinkedHashMap<>(marks), List.copyOf(loops), v);
     measure(ch, ctx, folder, name, seed);
+  }
+
+  /** GradeMain's --barrier (a wave of JVMs run side by side), if any: see StartBarrier. */
+  private void arriveAtStartBarrier(boolean waitForAll) throws InterruptedException {
+    String dir = args.get("barrier");
+    if (dir == null) return;
+    StartBarrier.arrive(Path.of(dir), args.get("barrierId"), Integer.parseInt(args.getOrDefault("barrierParties", "1")),
+        waitForAll);
   }
 
   /** A real-time run is "starved" when the robot loop was this slow (ms) ... */

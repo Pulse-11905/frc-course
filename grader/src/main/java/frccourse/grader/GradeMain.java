@@ -906,21 +906,55 @@ public final class GradeMain {
     }
   }
 
+  /**
+   * Run the tasks' scenario JVMs, {@link #parallel} at a time. Side by side (parallel above 1, more
+   * than one task) they run in waves with synchronized starts ({@link
+   * frccourse.grader.run.StartBarrier}; {@code --startBarrier false}: a plain pool instead).
+   */
   Map<Task, Run> runAll(List<Task> tasks, String set) throws Exception {
     Map<Task, Run> res = new LinkedHashMap<>();
     if (tasks.isEmpty()) return res;
-    ExecutorService pool = Executors.newFixedThreadPool(Math.max(1, Math.min(parallel, tasks.size())));
-    Map<Task, Future<Run>> fs = new LinkedHashMap<>();
-    for (Task t : tasks) {
-      String dirName = t.cf.entry.folder() + "-" + set + "/" + t.scenario + "-s" + t.seed + (t.attempt > 1 ? "-r" + t.attempt : "");
-      fs.put(t, pool.submit(() -> launch(t, runsRoot.resolve(dirName), a.get("argfile"), project)));
+    int width = Math.max(1, Math.min(parallel, tasks.size()));
+    boolean waves = width > 1 && !"false".equalsIgnoreCase(a.get("startBarrier"));
+    ExecutorService pool = Executors.newFixedThreadPool(width);
+    try {
+      for (int from = 0; from < tasks.size(); from += waves ? width : tasks.size()) {
+        List<Task> wave = tasks.subList(from, Math.min(tasks.size(), from + (waves ? width : tasks.size())));
+        Barrier b = waves && wave.size() > 1
+            ? new Barrier(runsRoot.resolve(".barriers").resolve(java.util.UUID.randomUUID().toString()), wave.size())
+            : null;
+        Map<Task, Future<Run>> fs = new LinkedHashMap<>();
+        int i = 0;
+        for (Task t : wave) {
+          String dirName = t.cf.entry.folder() + "-" + set + "/" + t.scenario + "-s" + t.seed + (t.attempt > 1 ? "-r" + t.attempt : "");
+          String id = "jvm" + i++;
+          fs.put(t, pool.submit(() -> launch(t, runsRoot.resolve(dirName), a.get("argfile"), project, b, id)));
+        }
+        for (var e : fs.entrySet()) res.put(e.getKey(), e.getValue().get());
+        if (b != null) deleteTree(b.dir());
+      }
+    } finally {
+      pool.shutdown();
     }
-    for (var e : fs.entrySet()) res.put(e.getKey(), e.getValue().get());
-    pool.shutdown();
     return res;
   }
 
+  /** A wave's start barrier: its directory and how many JVMs it waits for. */
+  record Barrier(Path dir, int parties) {}
+
   Run launch(Task t, Path dir, String argfile, Path projectDir) {
+    return launch(t, dir, argfile, projectDir, null, null);
+  }
+
+  Run launch(Task t, Path dir, String argfile, Path projectDir, Barrier barrier, String barrierId) {
+    try {
+      return launchOnce(t, dir, argfile, projectDir, barrier, barrierId);
+    } finally {
+      if (barrier != null) frccourse.grader.run.StartBarrier.gone(barrier.dir(), barrierId);
+    }
+  }
+
+  Run launchOnce(Task t, Path dir, String argfile, Path projectDir, Barrier barrier, String barrierId) {
     try {
       deleteTree(dir);
       Files.createDirectories(dir);
@@ -944,6 +978,10 @@ public final class GradeMain {
           String.valueOf(spec.timeoutS()),
           "--checks", String.join(",", t.checks.stream().map(Check::id).toList())));
       if (t.event != null) cmd.addAll(List.of("--event", t.event));
+      if (barrier != null) {
+        cmd.addAll(List.of("--barrier", barrier.dir().toString(), "--barrierId", barrierId, "--barrierParties",
+            String.valueOf(barrier.parties())));
+      }
       Path replaySource = null;
       if (spec.replayLog() != null) {
         // the grader's own copy of the log, next to the run (AdvantageKit writes <name>_sim.wpilog)
