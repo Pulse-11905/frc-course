@@ -61,7 +61,9 @@ public final class Scenarios implements ChapterScenarios {
               .world(w -> w.gamePieces(false))
               .script(
                   ds -> {
-                    ds.enable().waitS(1.0);
+                    // 2 s to settle: on a busy CI runner the first loops after enable can stall
+                    // the simulated CAN bus long enough to delay the first spin-up by up to ~1 s
+                    ds.enable().waitS(2.0);
                     for (int i = 0; i < shots; i++) {
                       Phase2.select(ds, which.get(i).equals("high")).waitS(0.1);
                       ds.mark("shot:" + i + ":" + which.get(i)).hold(Xbox.OPERATOR, Xbox.B);

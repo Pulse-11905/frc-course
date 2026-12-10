@@ -7,8 +7,8 @@ import frc.robot.util.ShotTable;
 /**
  * Spin the shooter up for the operator's selected shot (low or high), at the speed in the shot
  * table, and hold it there while the button is held. A teammate wrote it in a hurry before an
- * event. Chapter 5.1: you may edit this file (keep the class name and the constructor's
- * parameters: the given {@code MechanismBindings} builds it).
+ * event. Chapter 5.1: you may edit this file (keep the class name and the constructor's parameters:
+ * the given {@code MechanismBindings} builds it).
  */
 public class PrepareShot extends Command {
   private final Shooter shooter;
