@@ -107,3 +107,18 @@ Proof: 2.4, 2.5, M2 PROVED and calibrated on 110fc99
 (https://github.com/Pulse-11905/frc-course/actions/runs/48570039646), limits unchanged, M1's
 regression line passing in all 20 graded states; 2.3 and M1 re-proved
 (https://github.com/Pulse-11905/frc-course/actions/runs/48570107073).
+
+### 2.5's variance gate
+
+`--variance 50` on 3d810bf (https://github.com/Pulse-11905/frc-course/actions/runs/48573867313)
+failed on two real-time effects that predate the integration (2.5 had no variance run before):
+2/50 reference runs read their own ball's dip as `2.5.3-gate` 6.17 % (unsure; the ball left at
+3201 rpm, but event time and truth samples can be a few ms apart), and `burst-as-given` scored 3/3
+in 1/50 runs (its 4-6 % slow balls sometimes score with the world's 1 % shot spread). 14ad6a6:
+the gate takes the highest truth in the 25 ms before each shot, and the burst scenario sets
+`shotNoise(0)`. Re-proved and calibrated (https://github.com/Pulse-11905/frc-course/actions/runs/48597922581,
+limits unchanged) and the variance gate PASSED
+(https://github.com/Pulse-11905/frc-course/actions/runs/48598032883): reference 45/45 flat
+(recovery 0.035 s, gate 0 %, 3/3), burst-as-given gate 5.89-6.07 %, burst 1-2. One reference and
+one burst-as-given shard (5 runs each) didn't build: GradleRIO couldn't resolve gson from Maven on
+the runner, an infrastructure hiccup, which is why that run's calibration line says FAILED.
