@@ -22,8 +22,10 @@ import java.lang.reflect.Proxy;
  *   <tr><td>{@code stop()}</td><td>NeutralOut</td></tr>
  *   <tr><td>{@code follow(int leaderId, boolean opposed)}</td><td>Follower</td></tr>
  *   <tr><td>{@code resetPosition(double rot)}</td><td>setPosition on the sensor</td></tr>
- *   <tr><td>{@code configure(SteppedTalon.Config)} / {@code stepped()}</td><td>escape hatches for
- *       given code that knows it runs stepped</td></tr>
+ *   <tr><td>{@code configure(TalonFXConfiguration)}</td><td>the modelled parts of the config
+ *       ({@link TalonConfigs}); also accepts a {@code SteppedTalon.Config}</td></tr>
+ *   <tr><td>{@code enableSoftLimits(boolean)}</td><td>turns the configured soft limits on/off</td></tr>
+ *   <tr><td>{@code stepped()}</td><td>escape hatch for given code that knows it runs stepped</td></tr>
  * </table>
  *
  * Other methods return a default (0, false, null) so a richer interface still loads.
@@ -58,6 +60,15 @@ public final class MotorIOBridge {
       case "resetPosition" -> t.setSensorPosition((Double) a[0]);
       case "configure" -> {
         if (a[0] instanceof SteppedTalon.Config c) t.applyConfig(c);
+        else if (a[0] != null && a[0].getClass().getName().equals("com.ctre.phoenix6.configs.TalonFXConfiguration")) {
+          t.applyConfig(TalonConfigs.toStepped((com.ctre.phoenix6.configs.TalonFXConfiguration) a[0]));
+        }
+      }
+      case "enableSoftLimits" -> {
+        SteppedTalon.Config c = t.config();
+        c.softForwardEnabled = (Boolean) a[0];
+        c.softReverseEnabled = (Boolean) a[0];
+        t.applyConfig(c);
       }
       case "stepped" -> {
         return t;

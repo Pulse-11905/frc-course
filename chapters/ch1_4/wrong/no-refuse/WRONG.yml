@@ -1,0 +1,2 @@
+# Moves run before the elevator has homed: "high" goes 0.60 m above wherever the carriage booted.
+fails: ["1.4.4-refuse"]

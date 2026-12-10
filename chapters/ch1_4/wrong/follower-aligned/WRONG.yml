@@ -1,0 +1,3 @@
+# The follower copies the leader without mirroring it: mounted facing the other way, it pushes against the leader. The carriage barely moves, so homing gives up in the clean run, and with the jam the fighting motors read "stopped" instead of timing out.
+fails: ["1.4.3-fight", "1.4.4-home", "1.4.4-fault"]
+pattern: fighting

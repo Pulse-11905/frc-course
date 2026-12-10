@@ -1,0 +1,191 @@
+# Chapter 1.4: Where is zero? Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# Limits: from courseauto.calibrate (calibration.json, 6 reference runs + wrong runs over 5 seeds),
+# kept at the plan's / the mechanism's numbers where calibration proposed tighter ones: boot angle
+# 0.5° (plan; ref <= 0.024°, no-cancoder >= 4.4°), fight 25 A (ref <= 10.6 A at a 1 s average, the
+# follower's normal lag; aligned >= 97 A), refuse 0.02 m (ref 0, no-refuse >= 0.19 m), home 0.01 m
+# (ref <= 0.0002 m), soft limit 0.645 m (soft max 0.63 m, hard stop 0.66 m; ref <= 0.634 m), fault
+# 6 s (ref ~4.06 s, the 4 s homing timeout; never = fail). Docs' grader-checks tables repeat them.
+# The world's random boot starts here: every hidden seed boots the arm and the elevator somewhere
+# else (5 seeds = 5 random boots per scenario, plan 04's "homes from 5 random boots").
+id: "1.4"
+folder: ch1_4
+title: {en: "Where is zero?", he: "איפה האפס?"}
+hours: 2
+phase: 1
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/subsystems/arm/ArmIOTalonFX.java
+  - src/main/java/frc/robot/subsystems/elevator/Elevator.java
+proofKeys: [Arm/PositionDegrees, World/Arm/AngleDegrees, Elevator/HeightMeters, World/Elevator/HeightMeters, Elevator/Homed]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "Feel it: a random boot", he: "להרגיש: אתחול במקום אקראי"}
+    pain: true
+    painCheckboxes:
+      - {id: arm, en: "the arm reports 112° at boot, wherever it really is", he: "הזרוע מדווחת 112° באתחול, איפה שהיא לא תהיה באמת", required: true}
+      - {id: elevator, en: "the elevator's heights are measured from wherever it booted, so it drives into its bottom stop or past its goal", he: "הגבהים של המעלית נמדדים מאיפה שהיא אותחלה, ולכן היא נכנסת בעצירה התחתונה או עוברת את היעד", required: true}
+      - {id: follower, en: "only one of the elevator's two motors is driving", he: "רק אחד משני המנועים של המעלית מניע", required: true}
+      - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
+  - n: 2
+    title: {en: "The arm's CANcoder", he: "ה־CANcoder של הזרוע"}
+  - n: 3
+    title: {en: "The elevator's second motor", he: "המנוע השני של המעלית"}
+  - n: 4
+    title: {en: "Homing the elevator", he: "איפוס המעלית (homing)"}
+checks:
+  - id: "1.4.2-boot-angle"
+    task: 2
+    kind: realtime
+    scenario: boot
+    title: {en: "The arm knows its angle at boot", he: "הזרוע יודעת את הזווית שלה באתחול"}
+    unit: deg
+    comparator: "<="
+    limit: 0.5
+    hidden: true
+    graph: {keys: [Arm/PositionDegrees, World/Arm/AngleDegrees]}
+    whereToLook:
+      en: "`Arm/PositionDegrees` against `World/Arm/AngleDegrees` in the first second after enable: the arm booted somewhere random."
+      he: "`Arm/PositionDegrees` מול `World/Arm/AngleDegrees` בשנייה הראשונה אחרי ה־enable: הזרוע אותחלה במקום אקראי."
+    hints:
+      - en: "At power-on the motor's encoder reads 0, wherever the arm is. Which sensor on the arm knows its angle without being told?"
+        he: "בהדלקה המקודד של המנוע קורא 0, איפה שהזרוע לא תהיה. איזה חיישן על הזרוע יודע את הזווית שלה בלי שיגידו לו?"
+      - en: "The Talon can close its loop on a remote sensor instead of its rotor. It needs to know which device, how it turns compared with the arm and the rotor, and where that sensor's zero is."
+        he: "ה־Talon יכול לסגור את הלולאה שלו על חיישן מרוחק במקום על הרוטור. הוא צריך לדעת איזה התקן, איך הוא מסתובב לעומת הזרוע והרוטור, ואיפה האפס של החיישן."
+      - en: "Read the chapter page's section on the remote CANcoder and the magnet offset."
+        he: "קראו בעמוד הפרק את החלק על ה־CANcoder המרוחק וה־magnet offset."
+        link: "chapters/ch1_4.md#remote-cancoder"
+    patterns:
+      boot-stop: {en: "The arm reads 112° at boot wherever it really is: the code still assumes it starts on its stowed stop.", he: "הזרוע קוראת `112°` באתחול איפה שהיא לא תהיה: הקוד עדיין מניח שהיא מתחילה על העצירה של stow."}
+  - id: "1.4.3-fight"
+    task: 3
+    kind: realtime
+    scenario: homing
+    title: {en: "The elevator's motors push together", he: "המנועים של המעלית דוחפים יחד"}
+    unit: A
+    comparator: "<="
+    limit: 25.0
+    hidden: true
+    graph: {keys: [World/Elevator/LeaderCurrentAmps, World/Elevator/FollowerCurrentAmps]}
+    whereToLook:
+      en: "`World/Elevator/LeaderCurrentAmps` against `World/Elevator/FollowerCurrentAmps` around the shaded time: two motors on one drum should share the load."
+      he: "`World/Elevator/LeaderCurrentAmps` מול `World/Elevator/FollowerCurrentAmps` סביב הזמן הצבוע: שני מנועים על אותו תוף צריכים לחלוק את העומס."
+    hints:
+      - en: "The two motors turn the same drum from opposite sides. If both spin 'counter-clockwise', which way does each push the carriage?"
+        he: "שני המנועים מסובבים את אותו תוף מצדדים מנוגדים. אם שניהם מסתובבים 'נגד כיוון השעון', לאיזה כיוון כל אחד דוחף את הקרון?"
+      - en: "A follower copies its leader's output. You decide whether it copies it as is or mirrored, and that has to match how it's mounted."
+        he: "‏follower מעתיק את הפלט של ה־leader שלו. אתם מחליטים אם הוא מעתיק כמו שהוא או במראה, וזה צריך להתאים לאיך שהוא מותקן."
+      - en: "Read the chapter page's section on followers."
+        he: "קראו בעמוד הפרק את החלק על followers."
+        link: "chapters/ch1_4.md#followers"
+    patterns:
+      fighting: {en: "The two motors push against each other: the follower isn't opposed to its leader.", he: "שני המנועים דוחפים זה נגד זה: ה־follower לא מנוגד ל־leader שלו."}
+      no-follower: {en: "Only the leader draws current: the second motor isn't following.", he: "רק ה־leader מושך זרם: המנוע השני לא עוקב."}
+  - id: "1.4.4-refuse"
+    task: 4
+    kind: realtime
+    scenario: homing
+    title: {en: "No moves before homing", he: "אין תנועות לפני homing"}
+    unit: m
+    comparator: "<="
+    limit: 0.02
+    hidden: true
+    graph: {keys: [World/Elevator/HeightMeters, Elevator/HeightMeters, Elevator/Homed]}
+    whereToLook:
+      en: "`World/Elevator/HeightMeters` in the shaded part: \"high\" is pressed before the elevator has homed, and nothing should move."
+      he: "`World/Elevator/HeightMeters` בחלק הצבוע: לוחצים על \"high\" לפני שהמעלית עשתה homing, ושום דבר לא אמור לזוז."
+    hints:
+      - en: "Before homing, what does a height of 0.60 m mean to the elevator?"
+        he: "לפני homing, מה המשמעות של גובה `0.60 m` בשביל המעלית?"
+      - en: "A command can decide, when it's scheduled, not to run at all. The elevator knows whether it has homed."
+        he: "פקודה יכולה להחליט, ברגע שמתזמנים אותה, לא לרוץ בכלל. המעלית יודעת אם היא כבר עשתה homing."
+      - en: "Read the chapter page's section on refusing moves until homed."
+        he: "קראו בעמוד הפרק את החלק על סירוב לתנועות עד ה־homing."
+        link: "chapters/ch1_4.md#homing"
+    patterns: {}
+  - id: "1.4.4-home"
+    task: 4
+    kind: realtime
+    scenario: homing
+    title: {en: "Homes, then reaches its goal", he: "עושה homing ואז מגיעה ליעד"}
+    unit: m
+    comparator: "<="
+    limit: 0.01
+    hidden: true
+    graph: {keys: [World/Elevator/HeightMeters, Elevator/HeightMeters, Elevator/Homed]}
+    whereToLook:
+      en: "`World/Elevator/HeightMeters` after homing and \"high\": the carriage should really be at 0.60 m. `Elevator/Homed` shows when your code thinks it's homed."
+      he: "`World/Elevator/HeightMeters` אחרי ה־homing וה־\"high\": הקרון צריך להיות באמת ב־`0.60 m`. ‏`Elevator/Homed` מראה מתי הקוד שלכם חושב שהוא עשה homing."
+    hints:
+      - en: "Where is the only place on the elevator whose height you know for sure, without a sensor?"
+        he: "מה המקום היחיד במעלית שאת הגובה שלו אתם יודעים בוודאות, בלי חיישן?"
+      - en: "Push the carriage down gently until it can't move any more, decide it has stopped only after it stayed stopped for a moment, and only then call that height zero. Limits set before that are in the wrong place."
+        he: "דחפו את הקרון בעדינות למטה עד שהוא לא יכול לזוז יותר, החליטו שהוא נעצר רק אחרי שהוא נשאר עצור רגע, ורק אז קראו לגובה הזה אפס. מגבלות שהוגדרו לפני זה נמצאות במקום הלא נכון."
+      - en: "Read the chapter page's section on stall homing with a Debouncer."
+        he: "קראו בעמוד הפרק את החלק על homing בתקיעה עם Debouncer."
+        link: "chapters/ch1_4.md#homing"
+    patterns:
+      never-homed: {en: "Elevator/Homed never went true: the elevator never found its zero.", he: "‏`Elevator/Homed` אף פעם לא נהיה true: המעלית אף פעם לא מצאה את האפס שלה."}
+      fault-in-clean-run: {en: "The homing gave up and raised its fault in a run where nothing was jammed: did something keep the elevator from moving down, like a limit that's already on?", he: "ה־homing ויתר והעלה את התקלה שלו בריצה שבה שום דבר לא היה תקוע: האם משהו מנע מהמעלית לרדת, כמו מגבלה שכבר פועלת?"}
+      zeroed-at-boot: {en: "The elevator called the wrong height zero: it's off by about where it booted. Did something stop it before it reached the bottom?", he: "המעלית קראה לגובה הלא נכון אפס: היא סוטה בערך במקום שבו אותחלה. האם משהו עצר אותה לפני שהגיעה לתחתית?"}
+  - id: "1.4.4-softlimit"
+    task: 4
+    kind: realtime
+    scenario: homing
+    title: {en: "Soft limits after homing", he: "מגבלות רכות אחרי homing"}
+    unit: m
+    comparator: "<="
+    limit: 0.645
+    hidden: true
+    graph: {keys: [World/Elevator/HeightMeters, Elevator/HeightMeters]}
+    whereToLook:
+      en: "`World/Elevator/HeightMeters` while the operator pushes the elevator up by hand (the shaded part): it should stop at the soft limit, 0.63 m, not at the hard stop at 0.66 m."
+      he: "`World/Elevator/HeightMeters` בזמן שהמפעיל דוחף את המעלית למעלה ביד (החלק הצבוע): היא צריכה לעצור במגבלה הרכה, `0.63 m`, ולא בעצירה הקשיחה ב־`0.66 m`."
+    hints:
+      - en: "Something can drive the elevator up without a goal. What stops it before the metal does?"
+        he: "משהו יכול להניע את המעלית למעלה בלי יעד. מה עוצר אותה לפני שהמתכת עוצרת?"
+      - en: "The Talon can refuse to drive past a position, whatever the request says, once it knows where zero is."
+        he: "ה־Talon יכול לסרב לנסוע מעבר למיקום מסוים, מה שהבקשה לא תגיד, ברגע שהוא יודע איפה האפס."
+      - en: "Read the chapter page's section on soft limits."
+        he: "קראו בעמוד הפרק את החלק על מגבלות רכות."
+        link: "chapters/ch1_4.md#soft-limits"
+    patterns:
+      no-soft-limits: {en: "The carriage went all the way to its hard stop: no soft limit stopped it.", he: "הקרון הגיע עד העצירה הקשיחה: שום מגבלה רכה לא עצרה אותו."}
+  - id: "1.4.4-fault"
+    task: 4
+    kind: realtime
+    scenario: jam
+    title: {en: "A jam raises the homing fault", he: "תקיעה מעלה את תקלת ה־homing"}
+    unit: s
+    comparator: "<="
+    limit: 6.0
+    hidden: true
+    graph: {keys: [Elevator/HomingFault, World/Elevator/HeightMeters, Elevator/Leader/VelocityRps]}
+    whereToLook:
+      en: "`Elevator/HomingFault` after X (home) is pressed with the carriage jammed (the belt slips, so the motors keep turning): it should go true."
+      he: "`Elevator/HomingFault` אחרי לחיצה על X ‏(home) כשהקרון תקוע (הרצועה מחליקה, אז המנועים ממשיכים להסתובב): הוא צריך להפוך ל־true."
+    hints:
+      - en: "The carriage is stuck, but the motors still turn. What does your homing wait for, and does that ever happen here?"
+        he: "הקרון תקוע, אבל המנועים עדיין מסתובבים. למה ה־homing שלכם מחכה, והאם זה קורה כאן אי פעם?"
+      - en: "From the very top, homing takes a known time at most. A command can give up after a time, and the elevator has an alert for exactly this."
+        he: "מהקצה העליון, homing לוקח לכל היותר זמן ידוע. פקודה יכולה לוותר אחרי זמן מסוים, ולמעלית יש alert בדיוק בשביל זה."
+      - en: "Read the chapter page's section on the homing fault."
+        he: "קראו בעמוד הפרק את החלק על תקלת ה־homing."
+        link: "chapters/ch1_4.md#homing-fault"
+    patterns:
+      never-faults: {en: "Elevator/HomingFault never went true: the homing waits forever.", he: "‏`Elevator/HomingFault` אף פעם לא נהיה true: ה־homing מחכה לנצח."}
+proof:
+  task: 4
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show the arm's reported angle against its true angle right after a random boot, and the elevator's true height through homing? 2. Does the text say why the encoders can't know zero at boot, and how the CANcoder and the stall find it (the cause, not just the symptom)? 3. Is any difference left unexplained, for example the small difference between where homing stops and the true bottom?"
+    he: "1. האם הגרף מראה את הזווית המדווחת של הזרוע מול הזווית האמיתית שלה מיד אחרי אתחול אקראי, ואת הגובה האמיתי של המעלית לאורך ה־homing? 2. האם הטקסט אומר למה המקודדים לא יכולים לדעת איפה האפס באתחול, ואיך ה־CANcoder והתקיעה מוצאים אותו (הסיבה, לא רק הסימפטום)? 3. האם נשאר הבדל לא מוסבר, למשל ההבדל הקטן בין המקום שבו ה־homing עוצר לתחתית האמיתית?"
+summary:
+  en: "You proved the arm knows its angle from the moment it boots, the elevator's two motors push together, and the elevator finds its own zero, keeps still until it has, stays inside its soft limits after, and says so when it can't."
+  he: "הוכחתם שהזרוע יודעת את הזווית שלה מהרגע שהיא מאותחלת, ששני המנועים של המעלית דוחפים יחד, ושהמעלית מוצאת את האפס שלה בעצמה, לא זזה עד שמצאה אותו, נשארת בתוך המגבלות הרכות אחר כך, ומודיעה כשהיא לא מצליחה."
+reviewChecklist:
+  - {en: "Is the CANcoder's magnet offset taken from the constants, not typed in again?", he: "האם ה־magnet offset של ה־CANcoder נלקח מהקבועים, ולא מוקלד שוב?"}
+  - {en: "Is the follower's direction explained by how it's mounted?", he: "האם הכיוון של ה־follower מוסבר לפי איך שהוא מותקן?"}
+  - {en: "Are the soft limits off until homing has finished, and on after?", he: "האם המגבלות הרכות כבויות עד שה־homing הסתיים, ופועלות אחריו?"}
+  - {en: "Do the homing speed, the stop threshold and the timeout have names and units?", he: "האם למהירות ה־homing, לסף העצירה ולזמן הקצוב יש שמות ויחידות?"}
+calibration: {seeds: [1001, 1002, 1003, 1004, 1005]}

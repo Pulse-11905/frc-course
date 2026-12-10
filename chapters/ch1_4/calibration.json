@@ -1,0 +1,212 @@
+{
+  "chapter": "1.4",
+  "checks": {
+    "1.4.2-boot-angle": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0.5,
+      "proposedLimit": 0.0343,
+      "reference": {
+        "n": 6,
+        "min": 0.004326,
+        "max": 0.024303,
+        "mean": 0.009458333333333334,
+        "std": 0.0068178064817228596
+      },
+      "wrong": {
+        "no-cancoder": {
+          "n": 5,
+          "min": 4.3862,
+          "max": 89.474,
+          "mean": 51.67175999999999,
+          "std": 33.925335931518795,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "1.4.3-fight": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 25.0,
+      "proposedLimit": 11.6,
+      "reference": {
+        "n": 6,
+        "min": 8.5035,
+        "max": 10.5578,
+        "mean": 9.469566666666667,
+        "std": 0.7646522230545219
+      },
+      "wrong": {
+        "follower-aligned": {
+          "n": 5,
+          "min": 97.071,
+          "max": 107.91,
+          "mean": 99.60422,
+          "std": 4.159638945100884,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "1.4.4-refuse": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0.02,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "no-refuse": {
+          "n": 5,
+          "min": 0.186975,
+          "max": 0.514134,
+          "mean": 0.3645098,
+          "std": 0.10707086048855682,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "1.4.4-home": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0.01,
+      "proposedLimit": 0.000164,
+      "reference": {
+        "n": 6,
+        "min": 0.00014,
+        "max": 0.000149,
+        "mean": 0.00014366666666666664,
+        "std": 3.590109871423002e-06
+      },
+      "wrong": {
+        "follower-aligned": {
+          "n": 1,
+          "min": 0.6,
+          "max": 0.6,
+          "mean": 0.6,
+          "std": 0.0,
+          "failedAll": true
+        },
+        "soft-limits-at-boot": {
+          "n": 0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "1.4.4-softlimit": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0.645,
+      "proposedLimit": 0.696,
+      "reference": {
+        "n": 6,
+        "min": 0.632148,
+        "max": 0.632982,
+        "mean": 0.6327010000000001,
+        "std": 0.0003113989937898638
+      },
+      "wrong": {},
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "1.4.4-fault": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 6.0,
+      "proposedLimit": 4.46,
+      "reference": {
+        "n": 6,
+        "min": 4.0384,
+        "max": 4.0573,
+        "mean": 4.041783333333334,
+        "std": 0.006941761704031148
+      },
+      "wrong": {
+        "follower-aligned": {
+          "n": 0,
+          "failedAll": true
+        },
+        "no-timeout": {
+          "n": 0,
+          "failedAll": true
+        },
+        "soft-limits-at-boot": {
+          "n": 0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "wrong": {
+    "follower-aligned": {
+      "fails": [
+        "1.4.3-fight",
+        "1.4.4-home",
+        "1.4.4-fault"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "no-cancoder": {
+      "fails": [
+        "1.4.2-boot-angle"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "no-refuse": {
+      "fails": [
+        "1.4.4-refuse"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "no-timeout": {
+      "fails": [
+        "1.4.4-fault"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "soft-limits-at-boot": {
+      "fails": [
+        "1.4.4-home",
+        "1.4.4-fault"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ok": true,
+  "date": "2026-12-10T07:43:05Z",
+  "seeds": [
+    1001,
+    1002,
+    1003,
+    1004,
+    1005
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "graderVersion": "1.0.0"
+}

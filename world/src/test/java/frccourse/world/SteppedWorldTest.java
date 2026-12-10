@@ -116,6 +116,28 @@ class SteppedWorldTest {
   }
 
   @Test
+  void jammedElevatorStaysPutWhileItsMotorsSpin() {
+    World w = stepped(1, false);
+    var leader = w.steppedDevices().talon(31);
+    var follower = w.steppedDevices().talon(32);
+    follower.follow(31, true);
+    leader.setVoltage(4);
+    for (int k = 0; k < 10; k++) w.step(0.02);
+    double h = w.elevator().heightM();
+    w.elevator().setJammed(true);
+    double rotor = leader.rotorPositionRot();
+    leader.setVoltage(-1.5); // a homing push: the carriage can't move, the motors spin
+    for (int k = 0; k < 50; k++) w.step(0.02);
+    assertEquals(h, w.elevator().heightM(), 1e-9, "the carriage is stuck");
+    assertTrue(leader.rotorPositionRot() < rotor - 10, "the rotor keeps turning: " + leader.rotorPositionRot());
+    assertTrue(leader.velocityRps() < -0.1, "and reads a velocity: " + leader.velocityRps());
+    w.elevator().setJammed(false);
+    leader.setVoltage(4);
+    for (int k = 0; k < 10; k++) w.step(0.02);
+    assertTrue(w.elevator().heightM() > h + 0.02, "free again: " + w.elevator().heightM());
+  }
+
+  @Test
   void ballIsPickedUpHeldAndShot() {
     World w = stepped(5, false);
     var d = w.steppedDevices();

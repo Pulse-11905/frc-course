@@ -1,0 +1,3 @@
+# The arm still assumes it boots on its stowed stop (setPosition(112°)) instead of reading its CANcoder.
+fails: ["1.4.2-boot-angle"]
+pattern: boot-stop

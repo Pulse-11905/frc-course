@@ -1,0 +1,3 @@
+# Homing waits for the carriage to stop with no time limit: with the carriage jammed and the belt slipping it waits forever, and the fault never comes.
+fails: ["1.4.4-fault"]
+pattern: never-faults

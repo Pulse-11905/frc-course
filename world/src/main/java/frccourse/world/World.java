@@ -122,8 +122,11 @@ public final class World implements AutoCloseable {
     double armBoot = Double.isNaN(b.armBootDeg) ? a.hardStopMaxDeg() : b.armBootDeg;
     double elevBoot = Double.isNaN(b.elevatorBootM) ? e.hardStopMinM() : b.elevatorBootM;
     if (b.randomBoot) {
-      armBoot = a.hardStopMinDeg() + random.nextDouble() * (a.hardStopMaxDeg() - a.hardStopMinDeg());
-      elevBoot = e.hardStopMinM() + random.nextDouble() * (e.softLimitMaxM() - e.hardStopMinM());
+      // its own stream, from a mixed seed: java.util.Random's first draws barely differ between
+      // nearby seeds (1001, 1002, ...), which made every hidden run boot in the same place
+      Random boot = new Random(b.seed * 0x9E3779B97F4A7C15L + 0x632BE59BD9B4E019L);
+      armBoot = a.hardStopMinDeg() + boot.nextDouble() * (a.hardStopMaxDeg() - a.hardStopMinDeg());
+      elevBoot = e.hardStopMinM() + boot.nextDouble() * (e.softLimitMaxM() - e.hardStopMinM());
       pinned = true;
       bootNotes.add(String.format("arm booted at %.0f°", armBoot));
       bootNotes.add(String.format("elevator booted at %.2f m", elevBoot));

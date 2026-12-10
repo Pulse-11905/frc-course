@@ -61,6 +61,41 @@ class GraderApiTest {
     Files.writeString(f, "class A { Object o = new FusedCANcoder(); }");
     assertEquals(1, ProFeatures.scan(src).size());
     assertTrue(ProFeatures.scan(src).get(0).startsWith("FusedCANcoder (src/main/java/frc/robot/A.java:1)"));
+    // the Pro chapter's own package is exempt
+    Path pro = tmp.resolve("src/main/java/frc/robot/pro/ArmIOPro.java");
+    Files.createDirectories(pro.getParent());
+    Files.writeString(pro, "class B { Object o = new FusedCANcoder(); boolean f = EnableFOC = true; }");
+    assertEquals(1, ProFeatures.scan(src).size());
+  }
+
+  @Test
+  void talonFxConfigurationReachesTheSteppedTalon() {
+    var c = new com.ctre.phoenix6.configs.TalonFXConfiguration();
+    c.Feedback.SensorToMechanismRatio = 63.66;
+    c.MotorOutput.Inverted = com.ctre.phoenix6.signals.InvertedValue.Clockwise_Positive;
+    c.MotorOutput.NeutralMode = com.ctre.phoenix6.signals.NeutralModeValue.Brake;
+    c.CurrentLimits.StatorCurrentLimit = 40;
+    c.CurrentLimits.StatorCurrentLimitEnable = true;
+    c.SoftwareLimitSwitch.ForwardSoftLimitThreshold = 0.63;
+    c.SoftwareLimitSwitch.ReverseSoftLimitThreshold = 0.01;
+    c.MotionMagic.MotionMagicCruiseVelocity = 1.0;
+    c.MotionMagic.MotionMagicAcceleration = 3.0;
+    c.Slot0.kP = 80;
+    c.Slot0.kG = 0.12;
+    c.Slot0.GravityType = com.ctre.phoenix6.signals.GravityTypeValue.Elevator_Static;
+    c.Slot1.kG = 0.2;
+    c.Slot1.GravityType = com.ctre.phoenix6.signals.GravityTypeValue.Arm_Cosine;
+    SteppedTalon.Config s = frccourse.grader.sim.TalonConfigs.toStepped(c);
+    assertEquals(63.66, s.sensorToMechanismRatio, 1e-9);
+    assertTrue(s.invertedClockwisePositive && s.brake);
+    assertEquals(40, s.statorCurrentLimitAmps, 1e-9);
+    assertFalse(s.softForwardEnabled);
+    assertEquals(0.63, s.softForwardRot, 1e-9);
+    assertEquals(3.0, s.motionMagicAccelRpss, 1e-9);
+    assertEquals(80, s.slots[0].kP, 1e-9);
+    assertEquals(SteppedTalon.Gravity.ELEVATOR_STATIC, s.slots[0].gravity);
+    assertEquals(SteppedTalon.Gravity.ARM_COSINE, s.slots[1].gravity);
+    assertEquals(SteppedTalon.Gravity.NONE, s.slots[2].gravity);
   }
 
   /** A student-side MotorIO shape, as chapter 1.3 will give it. */

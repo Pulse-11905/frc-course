@@ -75,9 +75,9 @@ w.start();                           // real time; stepped: w.step(0.02)
 | Flag | First chapter | Default |
 |---|---|---|
 | default boot (arm on its stowed stop at 112°, elevator on its bottom stop) | 1.1 | on |
-| `randomBoot` | 1.4 | off |
+| `randomBoot` (its own seeded stream, mixed from the seed: nearby seeds boot far apart) | 1.4 | off |
 | `measurementDelayMs` | any (realism) | 0 |
-| faults (`Fault.*`) | per chapter (1.1 `ArmJam`, 1.6 `MotorDisconnect`, 2.3 `PieceDrop`/`PieceJam`, 5.3 `SensorDead`, `canIdRemap`) | none |
+| faults (`Fault.*`) | per chapter (1.1 `ArmJam`, 1.4 elevator jam, 1.6 `MotorDisconnect`, 2.3 `PieceDrop`/`PieceJam`, 5.3 `SensorDead`, `canIdRemap`) | none |
 | `gamePieces` | 2.1 | on (scenarios before Phase 2 turn it off) |
 | `noisySensor` | 2.2 task 3 | off |
 | `collisions` | 2.4 | off |
@@ -100,7 +100,7 @@ windings (coast neutral, no current); `0` = shorted (brake neutral, back-EMF bra
 |---|---|---|---|
 | `ArmMechanism` | TalonFX 21 (mounted **clockwise-positive**: robot code must invert it for positive = up), CANcoder 22 | gravity (`massKg`, `centerOfMassM`), Coulomb `frictionNm` + `viscousNmPerRadPerSec`, rigid hard stops that stall the motor, optional obstacle (`Fault.ArmJam`), disturbance (`Fault.ArmDisturbance`) | rotor position reads 0 at power-on (relative encoder); CANcoder raw = arm − `cancoderMagnetOffsetRot`, so the documented offset reads true |
 | `WheelMechanism` "Intake" | TalonFX 23 | roller inertia + friction | game-piece pickup reads its speed |
-| `ElevatorMechanism` | TalonFX 31 (leader), 32 (follower, mounted **opposed**) | 2 motors on one drum, gravity, Coulomb friction, hard stops, contact stop | a follower that isn't opposed fights the leader: both draw stall current |
+| `ElevatorMechanism` | TalonFX 31 (leader), 32 (follower, mounted **opposed**) | 2 motors on one drum, gravity, Coulomb friction, hard stops, contact stop; jam (`setJammed`: the carriage sticks, the belt slips, the rotors spin against its drag) | a follower that isn't opposed fights the leader: both draw stall current; truth channel `Elevator/Jammed` |
 | `WheelMechanism` "Indexer" | TalonFX 41, CANrange 42 | roller, friction | CANrange: 0.03 m with a ball, 0.45 m without |
 | `WheelMechanism` "Shooter" | TalonFX 51, 52 (opposed) | flywheel `flywheelMoiKgM2` | loses `shotEnergyLossFraction` of its energy per shot |
 | `Leds` | CANdle 61 | — | Phoenix's CANdle sim doesn't expose LED colours: the robot side reports them with `World.current().leds().report(r, g, b)` |
@@ -160,6 +160,12 @@ see the v3/v4 sections). Wiring faults (5.3) are a builder option: `canIdRemap(r
 `:world:test` extracts WPILib's, OpenCV's and photontargeting's desktop natives
 (`extractTestNatives`) like GradleRIO's test task does: maple-sim touches NetworkTables and the
 vision tests run the real PhotonLib.
+
+Chapter 1.4's elevator jam is a mechanism-level fault, set from a scenario with
+`ds.world("the elevator jams", w -> w.elevator().setJammed(true))`: the carriage stays where it is
+while both motors keep turning against the slipping belt (their encoders keep counting, the
+velocity reads non-zero), so a homing routine waiting for a stop never sees one and must time out.
+
 
 ## Drivetrain (v3): `frccourse.world.drive`
 

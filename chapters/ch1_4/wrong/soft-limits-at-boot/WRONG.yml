@@ -1,0 +1,3 @@
+# The soft limits are on from power-on, measured from wherever the carriage booted: the reverse limit blocks the homing move, so homing gives up in a clean run, and with the carriage jammed the blocked motors read "stopped" and it never raises the fault.
+fails: ["1.4.4-home", "1.4.4-fault"]
+pattern: fault-in-clean-run
