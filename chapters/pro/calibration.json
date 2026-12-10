@@ -56,14 +56,14 @@
     "pro.3-tracking": {
       "kind": "realtime",
       "comparator": "<=",
-      "currentLimit": 4.0,
-      "proposedLimit": 0.27,
+      "currentLimit": 3.0,
+      "proposedLimit": 2.01,
       "reference": {
         "n": 6,
-        "min": 0.116592,
-        "max": 0.218693,
-        "mean": 0.143377,
-        "std": 0.03581789565752479
+        "min": 0.105132,
+        "max": 1.3743,
+        "mean": 0.3362658333333333,
+        "std": 0.4643861239290054
       },
       "wrong": {},
       "notes": [],
@@ -88,7 +88,7 @@
     }
   },
   "ok": true,
-  "date": "2026-12-10T07:49:00Z",
+  "date": "2026-12-10T14:18:43Z",
   "seeds": [
     1001,
     1002,

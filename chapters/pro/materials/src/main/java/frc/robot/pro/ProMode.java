@@ -1,6 +1,6 @@
 package frc.robot.pro;
 
-import edu.wpi.first.wpilibj.RobotBase;
+import org.wpilib.framework.RobotBase;
 
 /**
  * The optional Phoenix Pro chapter's switch: true when this program should use Phoenix Pro features

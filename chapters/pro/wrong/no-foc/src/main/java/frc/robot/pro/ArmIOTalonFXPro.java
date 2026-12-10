@@ -1,6 +1,7 @@
 package frc.robot.pro;
 
 import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
@@ -11,14 +12,14 @@ import com.ctre.phoenix6.signals.FeedbackSensorSourceValue;
 import com.ctre.phoenix6.signals.GravityTypeValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
-import edu.wpi.first.math.util.Units;
-import edu.wpi.first.units.measure.Angle;
-import edu.wpi.first.units.measure.AngularVelocity;
-import edu.wpi.first.units.measure.Current;
-import edu.wpi.first.units.measure.Temperature;
-import edu.wpi.first.units.measure.Voltage;
 import frc.robot.subsystems.arm.ArmConstants;
 import frc.robot.subsystems.arm.ArmIO;
+import org.wpilib.math.util.Units;
+import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.units.measure.Current;
+import org.wpilib.units.measure.Temperature;
+import org.wpilib.units.measure.Voltage;
 
 /**
  * The arm with Phoenix Pro (optional Pro chapter): the same as ArmIOTalonFX, but the Talon fuses
@@ -33,24 +34,30 @@ public class ArmIOTalonFXPro implements ArmIO {
   // Slot 0, in Phoenix's units for an arm measured in arm rotations (after the gear ratio).
   /** Volts per arm rotation of error (45 V/rot = 1 V for every 8 degrees). */
   private static final double KP = 45.0;
+
   /** Volts per arm rotation per second of error change: damps the approach. */
   private static final double KD = 2.0;
+
   /** Volts to overcome friction, in the direction of motion. */
   private static final double KS = 0.013;
+
   /** Volts per arm rotation per second: 12 V / (96.7 rotor rps free speed / 60) = 7.4. */
   private static final double KV = 7.4;
+
   /** Volts per arm rotation per second squared. */
   private static final double KA = 0.05;
+
   /** Volts that hold the arm level against gravity (scaled by the cosine of the angle). */
   private static final double KG = 0.18;
 
   /** Motion Magic: the arm's fastest speed (arm rotations per second; 0.5 = 180°/s). */
   private static final double CRUISE_RPS = 0.5;
+
   /** Motion Magic: how hard it speeds up and slows down (arm rotations per second squared). */
   private static final double ACCEL_RPS2 = 1.5;
 
-  private final TalonFX motor = new TalonFX(ArmConstants.MOTOR_ID);
-  private final CANcoder cancoder = new CANcoder(ArmConstants.CANCODER_ID);
+  private final TalonFX motor = new TalonFX(ArmConstants.MOTOR_ID, new CANBus());
+  private final CANcoder cancoder = new CANcoder(ArmConstants.CANCODER_ID, new CANBus());
   private final MotionMagicVoltage motionRequest =
       new MotionMagicVoltage(0).withSlot(0).withEnableFOC(false);
 
