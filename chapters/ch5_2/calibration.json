@@ -127,9 +127,9 @@
   "runs": 6,
   "wrongRuns": 3,
   "graderVersion": "1.0.0",
-  "shardSecsMax": 32.5,
-  "shardSecsSum": 143.8,
-  "runSecsMean": 9.5,
+  "shardSecsMax": 52.7,
+  "shardSecsSum": 225.4,
+  "runSecsMean": 14.9,
   "wrongFails": {
     "asserts-bug": [
       "5.2.3-turn"
@@ -142,6 +142,6 @@
     ]
   },
   "date": "2026-12-10",
-  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48533948619",
-  "ciSha": "820701fe3e310aecb46ffd205dbcc46e7b7e2f65"
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48617177881",
+  "ciSha": "9c02a1b7e2c8a868e45e3beb6042d88b644ecd7a"
 }
