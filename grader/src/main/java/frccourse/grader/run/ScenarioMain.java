@@ -1,0 +1,424 @@
+package frccourse.grader.run;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.RobotController;
+import edu.wpi.first.wpilibj.simulation.SimHooks;
+import frccourse.grader.api.Chapter;
+import frccourse.grader.api.DsScript;
+import frccourse.grader.api.Graph;
+import frccourse.grader.api.Measurement;
+import frccourse.grader.api.Metric;
+import frccourse.grader.api.RunContext;
+import frccourse.grader.api.ScenarioSpec;
+import frccourse.grader.api.Variation;
+import frccourse.grader.instrument.CallCounter;
+import frccourse.grader.log.WpilogData;
+import frccourse.grader.sim.MotorIOBridge;
+import frccourse.world.World;
+import frccourse.world.io.PhoenixTalonPort;
+import frccourse.world.io.SteppedTalon;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * One scenario run in its own JVM (launched by {@link frccourse.grader.GradeMain}, one fresh
+ * working directory per run, spike pitfall 1). Starts the student's robot program headless next to
+ * the world, plays the driver-station script, stops the program, reads its WPILOG back, computes
+ * the requested checks' metrics and writes {@code run.json}:
+ *
+ * <pre>{@code
+ * {"scenario": "deploy", "seed": 1, "variation": null, "error": null, "stackTrace": null,
+ *  "simTime": 7.3, "checks": {"1.1.2-angle": {"value": 0.21, "window": [0.5, 3.0],
+ *  "pattern": null, "graph": {...}}}}
+ * }</pre>
+ *
+ * Args: {@code --folder ch1_1 --scenario deploy --seed 1 --hidden false --runDir <dir> --checks
+ * a,b [--event id] [--timeoutS 90]}. Exit 0 = ran (checks may still fail), 2 = error, 3 = timeout.
+ */
+public final class ScenarioMain {
+  private final Map<String, String> args;
+  private final Path runDir;
+  private final Map<String, Object> out = new LinkedHashMap<>();
+  private final Map<String, Long> marks = Collections.synchronizedMap(new LinkedHashMap<>());
+  private final List<RunContext.LoopSample> loops = Collections.synchronizedList(new ArrayList<>());
+
+  private volatile World world;
+  private volatile RobotProgram program;
+  private volatile long enableUs = -1;
+  private volatile double stallOnceMs;
+  private volatile double stallPeriodS;
+  private volatile double stallMs;
+  private volatile long nextStallUs;
+  private boolean instrument;
+  private long lastLoopUs = -1;
+  private boolean lastEnabled;
+  private int loopIndex;
+
+  private ScenarioMain(Map<String, String> args) throws Exception {
+    this.args = args;
+    this.runDir = Path.of(args.getOrDefault("runDir", ".")).toAbsolutePath();
+    Files.createDirectories(runDir);
+  }
+
+  public static void main(String[] argv) {
+    Map<String, String> a = new LinkedHashMap<>();
+    for (int i = 0; i + 1 < argv.length; i += 2) a.put(argv[i].replaceFirst("^--", ""), argv[i + 1]);
+    ScenarioMain sm;
+    try {
+      sm = new ScenarioMain(a);
+    } catch (Exception e) {
+      e.printStackTrace();
+      Runtime.getRuntime().halt(2);
+      return;
+    }
+    long timeoutMs = (long) (Double.parseDouble(a.getOrDefault("timeoutS", "90")) * 1000);
+    Thread watchdog =
+        new Thread(
+            () -> {
+              try {
+                Thread.sleep(timeoutMs);
+              } catch (InterruptedException e) {
+                return;
+              }
+              StringBuilder dump = new StringBuilder();
+              Thread.getAllStackTraces().forEach((th, st) -> {
+                if (!th.getName().equals("robot main")) return;
+                dump.append("Thread \"robot main\" was here when the scenario timed out:\n");
+                for (var e : st) dump.append("\tat ").append(e).append('\n');
+              });
+              sm.fail("timed out after " + timeoutMs / 1000 + " s", dump.toString(), 3);
+            },
+            "course-watchdog");
+    watchdog.setDaemon(true);
+    watchdog.start();
+    int code;
+    try {
+      sm.run();
+      code = 0;
+    } catch (Throwable t) {
+      Throwable root = t;
+      if (sm.program != null && sm.program.crash() != null) root = sm.program.crash();
+      sm.fail(root.toString(), stack(root), 2);
+      code = 2;
+    }
+    System.out.flush();
+    Runtime.getRuntime().halt(code); // Phoenix and NT leave non-daemon threads
+  }
+
+  static String stack(Throwable t) {
+    StringWriter sw = new StringWriter();
+    t.printStackTrace(new PrintWriter(sw));
+    String s = sw.toString();
+    return s.length() > 6000 ? s.substring(0, 6000) + "\n\t..." : s;
+  }
+
+  private synchronized void fail(String message, String stackTrace, int exit) {
+    out.put("error", message);
+    out.put("stackTrace", stackTrace);
+    out.put("simTime", simTime());
+    write();
+    System.err.println("[course] " + message);
+    if (exit == 3) {
+      System.out.flush();
+      Runtime.getRuntime().halt(3);
+    }
+  }
+
+  private Double simTime() {
+    if (enableUs < 0) return null;
+    try {
+      return Math.round((RobotController.getFPGATime() - enableUs) / 1e4) / 100.0;
+    } catch (Throwable t) {
+      return null;
+    }
+  }
+
+  private synchronized void write() {
+    try {
+      ObjectMapper m = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+      Files.writeString(runDir.resolve("run.json"), m.writeValueAsString(out));
+    } catch (Exception e) {
+      e.printStackTrace();
+    }
+  }
+
+  private void run() throws Exception {
+    String folder = args.get("folder");
+    String name = args.get("scenario");
+    long seed = Long.parseLong(args.getOrDefault("seed", "1"));
+    boolean hidden = Boolean.parseBoolean(args.getOrDefault("hidden", "false"));
+    Variation v = new Variation(seed, hidden, args.get("event"));
+    Chapter ch = Chapter.load(folder);
+    Chapter.ScenarioFactory f = ch.scenarios().get(name);
+    if (f == null) throw new IllegalArgumentException("chapter " + folder + " has no scenario " + name);
+    ScenarioSpec spec = new ScenarioSpec();
+    f.build(spec, v);
+    out.put("scenario", name);
+    out.put("seed", seed);
+    out.put("mode", spec.mode().name().toLowerCase());
+    out.put("error", null);
+    out.put("stackTrace", null);
+    out.put("simTime", null);
+
+    System.setProperty("course.harness", "1");
+    Path logPath = runDir.resolve("robot.wpilog");
+    System.setProperty("course.logPath", logPath.toString());
+    RobotProgram.initHal();
+    instrument = spec.instrumentPackage() != null;
+    if (instrument && !CallCounter.agentLoaded) {
+      throw new IllegalStateException("refresh counting needs the grader's -javaagent");
+    }
+    StudentHooks.setLoopHook(this::loopHook);
+    program = new RobotProgram(spec.robotClass());
+    World.Builder wb = World.builder().seed(seed);
+    spec.worldConfig().accept(wb);
+    DsScript script = spec.buildScript();
+
+    if (spec.mode() == World.Mode.REALTIME) {
+      program.construct();
+      world = wb.mode(World.Mode.REALTIME).build().makeCurrent();
+      world.start();
+      waitForPhoenix();
+      program.start();
+      CallCounter.watch(program.thread(), spec.instrumentPackage());
+      runRealtime(script);
+    } else {
+      SimHooks.pauseTiming();
+      SimHooks.restartTiming();
+      SimHooks.stepTimingAsync(1.0); // never run the robot at FPGA time 0 (spike pitfall 2)
+      world = wb.mode(World.Mode.STEPPED).startUs(RobotController.getFPGATime()).build().makeCurrent();
+      var devices = world.steppedDevices();
+      String iface = spec.motorIOInterface();
+      StudentHooks.setMotorIOFactory(
+          id -> {
+            SteppedTalon t = devices.talon(id);
+            if (t == null) throw new IllegalArgumentException("no motor with CAN ID " + id + " in the world");
+            return MotorIOBridge.create(iface, t);
+          });
+      program.construct();
+      program.start();
+      SimHooks.stepTiming(0.0);
+      CallCounter.watch(program.thread(), spec.instrumentPackage());
+      runStepped(script);
+    }
+    for (String note : world.bootNotes()) v.note(note);
+    out.put("variation", v.description());
+    out.put("simTime", simTime());
+
+    RobotProgram.setEnabled(false, false);
+    if (spec.mode() == World.Mode.REALTIME) Thread.sleep(60);
+    else stepLoops(3);
+    StudentHooks.setLoopHook(() -> {});
+    if (spec.mode() == World.Mode.STEPPED) SimHooks.resumeTiming();
+    program.stop();
+    world.stop();
+    world.truth().writeCsv(runDir.resolve("truth.csv"), 10);
+
+    WpilogData log = WpilogData.read(logPath.toString());
+    RunContext ctx = new RunContext(world, log, enableUs, new LinkedHashMap<>(marks), List.copyOf(loops), v);
+    Map<String, Object> checks = new LinkedHashMap<>();
+    for (String id : args.getOrDefault("checks", "").split(",")) {
+      if (id.isBlank()) continue;
+      Metric m = ch.metrics().get(id);
+      Map<String, Object> c = new LinkedHashMap<>();
+      if (m == null) {
+        c.put("error", "no metric registered for " + id + " in frccourse.scenarios." + folder);
+      } else {
+        try {
+          Measurement r = m.measure(ctx);
+          c.put("value", Double.isFinite(r.value()) ? r.value() : null);
+          c.put("window", r.window() == null ? null : List.of(round(r.window()[0]), round(r.window()[1])));
+          c.put("pattern", r.pattern());
+          c.put("note", r.note());
+          c.put("graph", graphJson(r.graph()));
+        } catch (Throwable t) {
+          c.put("error", "metric failed: " + t);
+          c.put("stackTrace", stack(t));
+        }
+      }
+      checks.put(id, c);
+    }
+    out.put("checks", checks);
+    out.put("marks", marksS());
+    out.put("events", world.truth().events().stream().map(e -> Map.of(
+        "t", round(ctx.toS(e.timeUs())), "type", e.type(), "detail", e.detail())).toList());
+    out.put("worldMeanTickMs", world.meanTickMs());
+    out.put("worldMaxTickMs", world.maxTickMs());
+    write();
+    System.out.println("[course] " + name + " seed " + seed + ": " + checks.keySet());
+  }
+
+  private Map<String, Double> marksS() {
+    Map<String, Double> m = new LinkedHashMap<>();
+    marks.forEach((k, us) -> m.put(k, round((us - enableUs) / 1e6)));
+    return m;
+  }
+
+  static double round(double x) {
+    return Math.round(x * 1000) / 1000.0;
+  }
+
+  static Map<String, Object> graphJson(Graph g) {
+    if (g == null) return null;
+    Map<String, Object> o = new LinkedHashMap<>();
+    o.put("title", g.title());
+    o.put("yLabel", g.yLabel());
+    o.put("limitLine", g.limitLine());
+    List<Map<String, Object>> series = new ArrayList<>();
+    for (Graph.Series s : g.series()) {
+      int n = s.t().length;
+      int step = Math.max(1, n / 1500);
+      List<Double> t = new ArrayList<>(), val = new ArrayList<>();
+      for (int i = 0; i < n; i += step) {
+        if (Double.isFinite(s.v()[i])) {
+          t.add(round(s.t()[i]));
+          val.add(Math.round(s.v()[i] * 1e4) / 1e4);
+        }
+      }
+      series.add(Map.of("label", s.label(), "style", s.style().name().toLowerCase(), "t", t, "v", val));
+    }
+    o.put("series", series);
+    return o;
+  }
+
+  // ---------------------------------------------------------------- the robot thread hook
+
+  private void loopHook() {
+    long now = RobotController.getFPGATime();
+    boolean en = DriverStation.isEnabled();
+    if (instrument) {
+      int[] c = CallCounter.takeCounts();
+      if (lastLoopUs >= 0 && loopIndex > 0 && enableUs >= 0) {
+        loops.add(new RunContext.LoopSample((lastLoopUs - enableUs) / 1e6, lastEnabled, c[0], c[1]));
+      }
+    }
+    loopIndex++;
+    lastLoopUs = now;
+    lastEnabled = en;
+    if (!en) return;
+    double sleepMs = 0;
+    if (stallOnceMs > 0) {
+      sleepMs = stallOnceMs;
+      stallOnceMs = 0;
+    }
+    if (stallPeriodS > 0 && now >= nextStallUs) {
+      nextStallUs = now + (long) (stallPeriodS * 1e6);
+      sleepMs = Math.max(sleepMs, stallMs);
+    }
+    if (sleepMs > 0 && world.mode() == World.Mode.REALTIME) {
+      try {
+        Thread.sleep((long) sleepMs);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- script runners
+
+  private void waitForPhoenix() throws InterruptedException {
+    var port = (PhoenixTalonPort) world.arm().motor();
+    var rotor = port.talon().getRotorPosition(false);
+    rotor.setUpdateFrequency(50); // robot code may have optimized the bus already
+    long deadline = System.nanoTime() + 15_000_000_000L;
+    while (true) {
+      rotor.refresh();
+      if (rotor.getStatus().isOK()) break;
+      if (System.nanoTime() > deadline) throw new IllegalStateException("Phoenix sim never came up");
+      Thread.sleep(2);
+    }
+    if (!world.awaitDevices(15)) throw new IllegalStateException("Phoenix sim devices never answered");
+    Thread.sleep(100); // let every device see the world's first frames
+  }
+
+  private void common(DsScript.Step s) {
+    if (s instanceof DsScript.Enable e) {
+      RobotProgram.setEnabled(e.on(), e.autonomous());
+      if (e.on() && enableUs < 0) {
+        enableUs = RobotController.getFPGATime();
+        nextStallUs = enableUs;
+      }
+    } else if (s instanceof DsScript.Button b) {
+      RobotProgram.setButton(b.port(), b.button(), b.pressed());
+    } else if (s instanceof DsScript.Axis a) {
+      RobotProgram.setAxis(a.port(), a.axis(), a.value());
+    } else if (s instanceof DsScript.Mark m) {
+      marks.put(m.name(), RobotController.getFPGATime());
+    } else if (s instanceof DsScript.StallOnce so) {
+      stallOnceMs = so.ms();
+    } else if (s instanceof DsScript.StallEvery se) {
+      stallMs = se.ms();
+      nextStallUs = RobotController.getFPGATime() + (long) (se.periodS() * 1e6);
+      stallPeriodS = se.periodS();
+    } else if (s instanceof DsScript.ApplyFault af) {
+      if (af.apply()) world.apply(af.fault());
+      else world.clear(af.fault());
+    } else if (s instanceof DsScript.WorldAction wa) {
+      wa.action().accept(world);
+    }
+  }
+
+  private void runRealtime(DsScript script) throws InterruptedException {
+    for (DsScript.Step s : script.steps()) {
+      program.checkAlive();
+      if (s instanceof DsScript.Wait w) {
+        sleepUntil(RobotController.getFPGATime() + (long) (w.seconds() * 1e6));
+      } else if (s instanceof DsScript.WaitUntil wu) {
+        long end = RobotController.getFPGATime() + (long) (wu.timeoutS() * 1e6);
+        while (!wu.condition().test(world)) {
+          if (RobotController.getFPGATime() > end) {
+            marks.put(wu.what() + ":timeout", RobotController.getFPGATime());
+            break;
+          }
+          program.checkAlive();
+          Thread.sleep(1);
+        }
+        marks.putIfAbsent(wu.what(), RobotController.getFPGATime());
+      } else {
+        common(s);
+      }
+    }
+  }
+
+  private void sleepUntil(long targetUs) throws InterruptedException {
+    long now;
+    while ((now = RobotController.getFPGATime()) < targetUs) {
+      Thread.sleep(Math.max(1, Math.min(20, (targetUs - now) / 1000)));
+      program.checkAlive();
+    }
+  }
+
+  private void stepLoops(int n) {
+    for (int i = 0; i < n; i++) {
+      world.step(0.02); // the robot is parked on its notifier: safe to move the world
+      SimHooks.stepTiming(0.02); // runs exactly one robot loop
+      program.checkAlive();
+    }
+  }
+
+  private void runStepped(DsScript script) {
+    for (DsScript.Step s : script.steps()) {
+      program.checkAlive();
+      if (s instanceof DsScript.Wait w) {
+        stepLoops((int) Math.round(w.seconds() / 0.02));
+      } else if (s instanceof DsScript.WaitUntil wu) {
+        int max = (int) Math.round(wu.timeoutS() / 0.02);
+        int i = 0;
+        while (!wu.condition().test(world) && i++ < max) stepLoops(1);
+        if (i > max) marks.put(wu.what() + ":timeout", RobotController.getFPGATime());
+        marks.putIfAbsent(wu.what(), RobotController.getFPGATime());
+      } else {
+        common(s);
+      }
+    }
+  }
+}

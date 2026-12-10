@@ -1,0 +1,104 @@
+"""Prove a chapter end to end (DESIGN §8 items 1-3, AUTHORING.md step 7).
+
+Assembles the chapter's start state, its reference and every wrong/<name>, grades each with the
+course's init script, and checks:
+
+* the start state builds and the chapter's own checks are not all green;
+* the reference passes every check (public, and hidden with --hidden);
+* each wrong solution fails exactly the checks its WRONG.yml names (public set).
+
+    PYTHONPATH=automation python tools/prove_chapter.py --chapter 1.1 --work <scratch dir>
+        [--template ../template] [--hidden] [--states start,reference,wrong:no-current-limit]
+
+Prints one line per check and state, the time each grade took, and exits 1 on any mismatch.
+Results stay in <work>/<state>-<set>/ (results.json, graphs, logs) for tools/render_checklist.py.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "automation"))
+
+from courseauto import assemble, results  # noqa: E402
+from courseauto.chapters import Course  # noqa: E402
+
+
+def grade(repo: Path, chapter: str, set_: str, out: Path) -> tuple[dict, float]:
+    init = ROOT / "gradle" / "course-init.gradle"
+    exe = str(repo / ("gradlew.bat" if os.name == "nt" else "gradlew"))
+    out.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    with open(out.parent / (out.name + ".gradle.log"), "w", encoding="utf-8") as log:
+        subprocess.run([exe, "-q", "-I", str(init), "courseGrade", f"-Pchapter={chapter}", f"-Pset={set_}",
+                        f"-Pout={out}"], cwd=repo, stdout=log, stderr=subprocess.STDOUT, check=False)
+    return results.load_or_build_failure(out, chapter, set_, str(out.parent / (out.name + ".gradle.log"))), \
+        time.time() - t0
+
+
+def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--chapter", required=True)
+    ap.add_argument("--work", required=True)
+    ap.add_argument("--template", default=str(ROOT.parent / "template"))
+    ap.add_argument("--hidden", action="store_true", help="also grade the reference's hidden set")
+    ap.add_argument("--states", default=None, help="comma list: start, reference, wrong:<name>")
+    args = ap.parse_args()
+    course = Course(ROOT)
+    ch = course.chapter(args.chapter)
+    work = Path(args.work)
+    wrongs = assemble.wrong_names(course, ch.id)
+    states = args.states.split(",") if args.states else ["start", "reference"] + [f"wrong:{w}" for w in wrongs]
+    ok = True
+    for st in states:
+        kind, _, name = st.partition(":")
+        repo = work / ("repo-" + st.replace(":", "-"))
+        stage = "reference" if kind == "reference" else "start"
+        assemble.assemble(course, Path(args.template), ch.id, stage, repo, name or None, False, True)
+        sets = ["public", "hidden"] if (kind == "reference" and args.hidden) else ["public"]
+        for set_ in sets:
+            res, secs = grade(repo, ch.id, set_, work / f"{st.replace(':', '-')}-{set_}")
+            print(f"== {ch.id} {st} {set_}: {secs:.0f} s (grader {res.get('durationSec')} s)")
+            if not (res.get("build") or {}).get("ok", True):
+                print("   BUILD FAILED:\n" + str(res["build"].get("message"))[:2000])
+                ok = False
+                continue
+            failed = []
+            for c in res["checks"]:
+                print(f"   {c['status']:<7} {c['id']:<22} {c.get('value')!s:<12} {c.get('comparator')} {c.get('limit')}"
+                      + (f"   ({c['variation']})" if c.get("variation") else "")
+                      + (f"   pattern={c['pattern']}" if c.get("pattern") else ""))
+                if c["status"] in ("fail", "error"):
+                    failed.append(c["id"])
+            if res.get("contract", {}).get("proFeatures"):
+                print("   proFeatures: " + ", ".join(res["contract"]["proFeatures"]))
+            if kind == "reference":
+                bad = [c["id"] for c in res["checks"] if c["status"] != "pass"]
+                if bad:
+                    print(f"   MISMATCH: the reference doesn't pass {bad}")
+                    ok = False
+            elif kind == "start":
+                if not failed:
+                    print("   MISMATCH: the start state passes every check (nothing for the student to do?)")
+                    ok = False
+            else:
+                expect = sorted(str(x) for x in assemble.wrong_meta(course, ch.id, name).get("fails") or [])
+                if sorted(failed) != expect:
+                    print(f"   MISMATCH: fails {sorted(failed)}, WRONG.yml says {expect}")
+                    ok = False
+                else:
+                    print(f"   ok: fails exactly {expect}")
+    print("PROVED" if ok else "NOT PROVED")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

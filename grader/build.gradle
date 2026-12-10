@@ -1,0 +1,31 @@
+// frccourse:grader: the scenario harness, the check API, the grade orchestrator, and every
+// chapter's scenarios (package frccourse.scenarios.<folder>). See grader/README.md.
+dependencies {
+    api project(':world')
+    implementation 'org.yaml:snakeyaml:2.2'
+    implementation 'org.ow2.asm:asm:9.7'
+    compileOnly wpilibJava
+    compileOnly phoenixJava
+    testImplementation wpilibJava
+    testImplementation phoenixJava
+}
+
+jar {
+    manifest {
+        // The call-counting agent (frccourse.grader.instrument.Agent), see grader/README.md.
+        attributes('Premain-Class': 'frccourse.grader.instrument.Agent',
+                   'Implementation-Version': project.version)
+    }
+}
+
+// GraderVersion.VERSION must match the course version (results.json "graderVersion").
+tasks.register('checkGraderVersion') {
+    def src = file('src/main/java/frccourse/grader/GraderVersion.java')
+    inputs.file src
+    doLast {
+        if (!src.text.contains("\"${project.version}\"")) {
+            throw new GradleException("GraderVersion.VERSION != ${project.version} (build.gradle courseVersion)")
+        }
+    }
+}
+tasks.named('check') { dependsOn 'checkGraderVersion' }

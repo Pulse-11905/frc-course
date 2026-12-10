@@ -1,0 +1,114 @@
+package frccourse.grader.log;
+
+import edu.wpi.first.util.datalog.DataLogReader;
+import edu.wpi.first.util.datalog.DataLogRecord;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * Numeric, boolean and string series from a WPILOG (as AdvantageKit writes it), keyed by entry
+ * name. Pure Java (WPILib's DataLogReader), so it works outside a robot JVM too.
+ */
+public final class WpilogData {
+  /** One series: FPGA µs timestamps and values (booleans as 0/1). */
+  public static final class Series {
+    public final List<Long> t = new ArrayList<>();
+    public final List<Double> v = new ArrayList<>();
+
+    /** Last value at or before {@code us}, NaN before the first. */
+    public double at(long us) {
+      int lo = 0, hi = t.size() - 1, ans = -1;
+      while (lo <= hi) {
+        int mid = (lo + hi) >>> 1;
+        if (t.get(mid) <= us) {
+          ans = mid;
+          lo = mid + 1;
+        } else hi = mid - 1;
+      }
+      return ans < 0 ? Double.NaN : v.get(ans);
+    }
+  }
+
+  private final Map<String, Series> series = new HashMap<>();
+  private final Map<String, String> types = new TreeMap<>();
+  private final Map<String, String> strings = new HashMap<>();
+
+  public static WpilogData read(String path) throws IOException {
+    WpilogData d = new WpilogData();
+    DataLogReader reader = new DataLogReader(path);
+    if (!reader.isValid()) throw new IOException("not a valid WPILOG: " + path);
+    Map<Integer, String[]> entries = new HashMap<>();
+    for (DataLogRecord r : reader) {
+      if (r.isStart()) {
+        var s = r.getStartData();
+        entries.put(s.entry, new String[] {s.name, s.type});
+        d.types.put(s.name, s.type);
+        continue;
+      }
+      if (r.isControl()) continue;
+      String[] e = entries.get(r.getEntry());
+      if (e == null) continue;
+      double value;
+      switch (e[1]) {
+        case "double" -> value = r.getDouble();
+        case "float" -> value = r.getFloat();
+        case "int64" -> value = r.getInteger();
+        case "boolean" -> value = r.getBoolean() ? 1.0 : 0.0;
+        case "string" -> {
+          d.strings.put(e[0], r.getString());
+          continue;
+        }
+        default -> {
+          continue;
+        }
+      }
+      d.series.computeIfAbsent(e[0], k -> new Series()).t.add(r.getTimestamp());
+      d.series.get(e[0]).v.add(value);
+    }
+    return d;
+  }
+
+  public Series get(String name) {
+    Series s = series.get(name);
+    if (s == null) throw new IllegalArgumentException("no entry " + name + " in the log");
+    return s;
+  }
+
+  public boolean has(String name) {
+    return series.containsKey(name);
+  }
+
+  /**
+   * The entry name for a key as students write it: tries {@code /RealOutputs/<key>}, {@code
+   * /<key>}, then {@code <key>}. Null if none is logged.
+   */
+  public String resolve(String key) {
+    String k = key.startsWith("/") ? key.substring(1) : key;
+    for (String c : new String[] {"/RealOutputs/" + k, "/" + k, k, "/ReplayOutputs/" + k}) {
+      if (series.containsKey(c)) return c;
+    }
+    return null;
+  }
+
+  /** Last string value of an entry (metadata: {@code /RealMetadata/GitSHA}), or null. */
+  public String string(String name) {
+    return strings.get(name);
+  }
+
+  /**
+   * Start time of every robot loop (AdvantageKit's {@code /Timestamp}). AdvantageKit writes a value
+   * only when it changes, so sample other series at these times (spike pitfall 4).
+   */
+  public List<Long> loopTimes() {
+    return has("/Timestamp") ? get("/Timestamp").t : List.of();
+  }
+
+  /** Every entry name with its type. */
+  public Map<String, String> entries() {
+    return types;
+  }
+}

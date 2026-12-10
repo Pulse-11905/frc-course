@@ -1,0 +1,224 @@
+# `frccourse:grader`: scenarios, checks and the grade orchestrator
+
+The grader runs a chapter's **scenarios** against a student's robot project (unchanged, in its own
+repo), measures each **check** against the world's truth, and writes `results.json` (DESIGN §4),
+one PNG graph per check and the runs' WPILOG logs. `courseauto` turns that into the PR checklist.
+
+Read `course/AUTHORING.md` for the whole recipe of a chapter; this file is the grader's reference.
+The worked examples are `src/main/java/frccourse/scenarios/ch0_1` (one real-time scenario, two
+checks, two patterns) and `.../ch1_1` (three scenarios, a fault, instrumented call counting,
+patterns recognized from the data).
+
+```
+src/main/java/frccourse/
+  grader/GradeMain.java          the orchestrator (one JVM per grade, no HAL)
+  grader/run/ScenarioMain.java   one scenario run (its own JVM: HAL + robot + world)
+  grader/api/                    what chapter authors use (Chapter, ScenarioSpec, DsScript, ...)
+  grader/instrument/             the call-counting Java agent
+  grader/sim/MotorIOBridge.java  stepped mode: fake MotorIO for the student's interface
+  grader/graph/, log/, source/   PNGs, WPILOG reading, source scans
+  scenarios/<folder>/Scenarios.java   one class per chapter
+```
+
+## Running it
+
+The init script `course/gradle/course-init.gradle` adds the tasks to any robot project (the
+course repo is included as a composite build, so the grader and world always come from this
+checkout):
+
+```
+./gradlew -I <course>/gradle/course-init.gradle courseGrade -Pchapter=1.1 -Pset=public -Pout=<dir>
+         [-Pseed=N] [-Pevent=<failureId>] [-Pparallel=N] [-Pbaseline=<checked-out materials commit>]
+./gradlew -I <course>/gradle/course-init.gradle courseGrade -Pchapter=M1 -Pset=robot -Plog=<file> -Pout=<dir>
+./gradlew -I <course>/gradle/course-init.gradle courseScenario -Pchapter=1.1 -Pscenario=jam [-Pseed=1001 -Pset=hidden]
+```
+
+In a student repo (the template) the same work is one command, no `-I`:
+`./gradlew courseGrade -Pchapter=1.1` (and `courseScenario`); the template's `build.gradle`
+finds a course checkout (`-PcourseDir`, `COURSE_DIR`, `.course`, `../course`; else it clones the
+course repo named in `.github/workflows/grade.yml` into `.course/`) and runs a nested build with
+the init script.
+
+What `courseGrade` does: builds the robot once, writes `build/course/java.args` (classpath + the
+desktop natives' `java.library.path`), then `GradeMain`:
+
+1. reads `chapters/<folder>/chapter.yml` (checks, limits, `calibration.seeds`) and the chapter's
+   `Scenarios` class;
+2. **public set**: every non-`pr` check, seed 1, nominal variation. **hidden set**: the checks with
+   `hidden: true`, every seed in `calibration.seeds` (default 1001–1005), or only `-Pseed`. Each
+   check reports its worst seed;
+3. one JVM per (scenario, seed), each in a fresh working directory
+   `build/course/runs/<folder>-<set>/<scenario>-s<seed>/` (Phoenix keeps device config in
+   `<cwd>/ctre_sim`), `-Pparallel` at a time (default: cores / 4, 1 to 4);
+4. compares each value with its limit. A **real-time ✗ is re-run once**: both fail = `fail`, they
+   disagree = `unsure` (the student isn't blocked; `runs` lists both values). A crash, a timeout or
+   a metric exception = `error`, with the stack trace and the sim time;
+5. source-only contract checks, and `contract.proFeatures` (Pro-only classes and flags in
+   `src/main/java`, skipped for the `pro` chapter);
+6. **regression**: the latest milestone before this chapter (order.yml) whose chapter.yml exists
+   is graded on its public set; `{milestone, status, failed}`;
+7. graphs (`graphs/<checkId>.png`), logs (`logs/<scenario>-s<seed>.wpilog`, relative paths) and
+   `results.json`. With `-Pbaseline=<dir>` and `baselineGraphs: true`, the baseline (the
+   materials commit, checked out in `<dir>`) runs each scenario once and its series are drawn
+   faded as "before: ...".
+
+`graderVersion` is `GraderVersion.VERSION` (= `courseVersion` in `course/build.gradle`; `./gradlew
+check` fails if they differ).
+
+## Writing a chapter's scenarios
+
+One class, `frccourse.scenarios.<folder>.Scenarios implements ChapterScenarios`:
+
+```java
+public final class Scenarios implements ChapterScenarios {
+  @Override
+  public void define(Chapter c) {
+    c.scenario("jam", (s, v) -> {                          // name = chapter.yml `scenario:`
+      double at = v.uniform(60, 40, 85, "jammed at %.0f°"); // public: 60; hidden: random + described
+      s.realtime()                                         // or .stepped()
+          .world(w -> w.gamePieces(false))                 // only features taught so far
+          .script(ds -> ds
+              .enable().waitS(0.5)
+              .fault(new Fault.ArmJam(at))
+              .mark("deploy").press(Xbox.A)
+              .waitS(3.0).mark("end"));
+    });
+    c.metric("1.1.3-current", run -> {                     // = chapter.yml check id
+      double[] p = Metrics.sustainedPeakAbs(run, "Arm/StatorCurrentAmps", run.markS("deploy"), run.markS("end"), 0.1);
+      Measurement m = Measurement.of(p[0])
+          .window(p[1] - 0.4, p[1] + 0.4)                  // where to look (s since enable)
+          .graph(new Graph("Arm stator current", "current (A)")
+              .add(run.truth("Arm/StatorCurrentAmps"), Graph.Style.TRUTH)
+              .limitLine(true));
+      return p[0] > 100 ? m.pattern("no-limit") : m;       // chapter.yml patterns: id
+    });
+  }
+}
+```
+
+**Java declares the metric and the comparator's direction; chapter.yml holds the limit.**
+Calibration rewrites limits in chapter.yml without recompiling.
+
+### `ScenarioSpec`
+
+| Method | Meaning |
+|---|---|
+| `realtime()` | Phoenix 6 sim, the Talon's own onboard control, physics on its own 1 ms thread. Small run-to-run variation. Default. |
+| `stepped()` | Deterministic: WPILib simulated time, the world steps between robot loops, mechanisms on fake `MotorIO`s (see below). |
+| `world(b -> ...)` | `World.Builder` feature flags (world/README.md). The seed is set for you. |
+| `script(ds -> ...)` | The driver-station timeline. |
+| `countRefreshesFrom("frc.robot.subsystems.arm")` | Count `refreshAll`/`refresh` calls from that package per robot loop (`run.loops()`). |
+| `motorIO("frc.robot.util.MotorIO")` | Stepped: the interface to fake (default shown). |
+| `timeoutS(90)` | Hard limit for the whole run (→ `error`, "timed out", with where the robot thread was). |
+| `robotClass("frc.robot.Robot")` | The robot class to construct. |
+
+### `DsScript` (times are seconds; in stepped mode waits are whole 20 ms loops)
+
+`enable()`, `enableAutonomous()`, `disable()`, `waitS(s)`, `waitUntil(what, world -> bool,
+timeoutS)` (on timeout the mark `"<what>:timeout"` is set and the script goes on), `press(button)`
+(held 0.1 s), `hold(button)`, `release(button)`, `hold(port, button)`, `axis(port, axis, value)`,
+`mark(name)`, `stallOnce(ms)`, `stallEvery(periodS, ms)` (main-loop stalls, real time),
+`fault(Fault)`, `clearFault(Fault)`, `world(what, world -> ...)`. Buttons and axes: `Xbox.*`
+(driver = port 0, operator = port 1). The controller layout is fixed by the course (template
+`RobotContainer` javadoc, `MechanismBindings`).
+
+### `Variation` (hidden sets)
+
+The same factory builds the public and the hidden runs. `v.uniform(nominal, lo, hi, format)`,
+`v.pick(format, nominal, options...)`, `v.chance(p, note)`, `v.note(text)`: public runs get the
+nominal value; hidden runs draw from the seed and add a few English words each, joined into
+`variation` ("jammed at 72°, button held 1.4 s"). World randomizations (e.g. `randomBoot`) add
+their own words ("arm booted at 37°"). Draw in a fixed order. `v.event()` is 5.3's `-Pevent`.
+
+### `RunContext` (what a metric sees; times in seconds since the first enable)
+
+* Truth: `run.truth(channel)` (10 ms), `run.truth(channel, from, to, step)`, `run.truthAt(channel,
+  t)`. Channels: world/README.md. **Grade against truth**; the robot's own log is late and
+  sampled every 20 ms.
+* The robot's WPILOG: `run.logged("Arm/PositionDegrees")` (a key as the student logs it; null if
+  absent), `run.log()` for anything else.
+* `run.markS(name)`, `run.hasMark(name)`, `run.endS()`, `run.events("shot")`, `run.loops()`
+  (per-loop `refreshAllCalls`, `refreshCalls`, `enabled`), `run.world()` (the world after the run),
+  `run.variation()`.
+* `TimeSeries`: `max()`, `min()`, `maxAbs()`, `mean()`, `at(t)`, `window(a, b)`, `map(label, f)`.
+* `Metrics`: `maxLaggedError(run, measured, channel, maxLagS, from, to)` (reported vs truth,
+  allowing latency), `sustainedPeakAbs(run, channel, from, to, averageS)`, `peakAbs(...)`,
+  `slope(x, y)` (pattern recognition: ±1 = right units, −1 = inverted, ≈ gear ratio = rotor units).
+
+### `Measurement` and `Graph`
+
+`Measurement.of(value)` (`+∞`/NaN = "couldn't measure" → fail) `.window(a, b)` `.pattern(id)`
+`.graph(g)` `.note(text)` (console only). A graph is series against sim time with a style:
+`MEASURED` (solid blue: what the robot reports), `TRUTH` (black dashed), `SETPOINT` (green
+dashed), `OTHER`. `limitLine(true)` draws the check's limit (only when the y axis is the measured
+quantity). The grader titles it with the check id, PASS/FAIL, value vs limit, seed and variation,
+and shades the window.
+
+### Patterns (common mistakes)
+
+A metric may return `pattern("<id>")`; the grader reports it only if the check's `patterns:` in
+chapter.yml has that id and the check didn't pass, and courseauto shows its text at hint level 1.
+Recognize mistakes from the data, the way each planted wrong solution leaves a signature: e.g. the
+reported angle moves 60× faster than truth = `no-gear-ratio`; slope −1 = `inverted`; peak current
+far above any limit = `no-limit`. Every `wrong/<name>/WRONG.yml` `pattern:` should be recognized.
+
+### Contract checks
+
+Kind `contract` in chapter.yml = structure, not behavior (plan 08 §1). Two flavors:
+
+* **Counted in a scenario** (has `scenario:`): a metric like any other, usually over
+  `run.loops()` (instrumentation) or a given file's own counter in the log. 1.1's `1.1.4-refresh`
+  ("one refreshAll per loop") and `1.1.4-slow` (calls to the given slow getters while enabled).
+* **Source only** (no `scenario:`): `c.contract(id, src -> Measurement.of(...))` with
+  `SourceTree`: `src.find(regex, glob)` / `src.count(...)` (comments stripped), `src.files(glob)`,
+  `src.code(path)`. Runs in `GradeMain`, no simulation. E.g. "enum `GamePiece` has these states".
+
+The Pro-feature scan (`source/ProFeatures`) is automatic.
+
+### Instrumentation (counting calls)
+
+`ScenarioMain` runs with `-javaagent:<grader jar>`. The agent (`instrument/Agent`, ASM) adds one
+static call at the start of Phoenix's `BaseStatusSignal.refreshAll`/`waitForAll` and
+`StatusSignal.refresh`. `CallCounter` counts only calls made on the robot's main thread from the
+package named by `countRefreshesFrom`, attributing Phoenix-internal calls (a refreshing getter, an
+overload delegating) once to the student code that started them. The harness snapshots the counts
+at the top of every `robotPeriodic` (`CourseHooks.loopHook`). To count something else that is
+**given** code (a slow helper, a planted hotspot), put the counter in the given code itself and
+log it under `Course/...` (see 1.1's `ArmSlowReads`): plan 08 §4, "count calls, don't time them".
+
+### Stepped mode and `MotorIO`
+
+In a stepped scenario the grader sets `CourseHooks.motorIOFactory` to `canId -> fake MotorIO`
+backed by the world's `SteppedTalon` for that CAN ID, built as a `java.lang.reflect.Proxy` of the
+student's interface (`motorIO(...)`, default `frc.robot.util.MotorIO`), matched **by method
+name**. Chapter 1.3's given `MotorIO` must use these names (`MotorIOBridge` javadoc has the
+table): `updateInputs(inputs)` (fills public fields `connected, positionRot, velocityRps,
+appliedVolts, statorCurrentAmps, supplyCurrentAmps, tempCelsius` when present), `setVoltage`,
+`setDutyCycle`, `setPosition(rot[, slot[, ffVolts]])`, `setVelocity(...)`,
+`setMotionMagic(...)`, `stop()`, `follow(leaderId, opposed)`, `resetPosition(rot)`,
+`configure(SteppedTalon.Config)` and `stepped()` (escape hatches for given code). Mechanisms must
+create their MotorIO through `CourseHooks.motorIOFactory` when it is set. Configuration the
+robot would normally apply to the Talon (ratios, gains, Motion Magic limits, current limit) reaches
+the fake through `configure(...)`: the given 1.3 `MotorIOTalonFX`/config record decides how.
+
+Stepped results are bit-identical per seed (calibration checks this).
+
+## Robot mode (`-Pset=robot`)
+
+Milestones' optional robot runs: `c.robotLog(checkId, log -> Measurement)` measures the robot's
+own WPILOG (no truth). The limit is chapter.yml `robotLimit` if present (looser), else `limit`.
+Checks without a robot metric are left out of the robot results.
+
+## How calibration calls it
+
+`courseauto.calibrate` assembles the reference and each `wrong/<name>` (DESIGN §3), runs
+`courseGrade -Pset=hidden -Pseed=<seed> -Pout=<dir>` round-robin over `calibration.seeds`, and
+writes `chapters/<folder>/calibration.json`: the reference must pass everything, each wrong
+must fail what its WRONG.yml names, stepped values must be identical per seed, and it proposes a
+limit = reference extreme + margin. Copy the proposed limits into chapter.yml and the docs table
+(see AUTHORING.md).
+
+## Tests
+
+`./gradlew :grader:test` (API pieces that don't need HAL). The end-to-end proof is grading the
+assembled reference and wrong solutions (AUTHORING.md, "Prove it").

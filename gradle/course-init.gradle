@@ -1,0 +1,158 @@
+// The course's Gradle init script: grades a student's robot project without anything course-side
+// living in the student repo (except the template's CourseHooks).
+//
+//   ./gradlew -I <course>/gradle/course-init.gradle courseGrade -Pchapter=1.1 -Pset=public|hidden|robot
+//             -Pout=<dir> [-Pseed=N] [-Pevent=<failureId>] [-Plog=<robot .wpilog>] [-Pbaseline=<dir>]
+//             [-Pparallel=N]
+//   ./gradlew -I <course>/gradle/course-init.gradle courseScenario -Pchapter=1.1 -Pscenario=deploy
+//             [-Pseed=1] [-Pset=public|hidden] [-Pout=build/course/scenario]       (one run, debugging)
+//   ./gradlew -I <course>/gradle/course-init.gradle courseArgfile
+//             (writes build/course/java.args: compile once, then `java @java.args ...` many times)
+//
+// What it does:
+// 1. Includes the course repo as a composite build (beforeSettings), so the course's OWN world and
+//    grader are built from this checkout and substitute any frccourse:world the student build
+//    already depends on (the template uses it for simulateJava): exactly one copy, always the
+//    grader's pinned one. The template's settings.gradle skips its own includeBuild when this init
+//    script is active.
+// 2. Adds a `courseGrader` configuration (frccourse:grader + its two small deps from Maven Central)
+//    next to the robot's runtime classpath.
+// 3. courseGrade runs frccourse.grader.GradeMain once (after the robot is compiled once); GradeMain
+//    starts every scenario run as its own JVM from build/course/java.args, each in a fresh working
+//    directory under build/course/runs/ (Phoenix sim keeps device config in <cwd>/ctre_sim, spike
+//    pitfall 1), with the desktop natives set up like GradleRIO's simulateJava/test tasks
+//    (extractReleaseNative, java.library.path, PATH or LD_LIBRARY_PATH; HALSIM_EXTENSIONS unset).
+// 4. Windows: paths with non-ASCII characters are passed in 8.3 form (the JDK 17 launcher reads
+//    its command line in the ANSI code page). Natives still need an ASCII path: chapter 0.1's
+//    setup check tells students to use one.
+
+def courseHome = buildscript.sourceFile.parentFile.parentFile
+
+beforeSettings { settings ->
+    settings.includeBuild(courseHome)
+}
+
+rootProject { p ->
+    p.afterEvaluate {
+        if (!p.plugins.hasPlugin('edu.wpi.first.GradleRIO')) {
+            if (p.projectDir.canonicalPath != courseHome.canonicalPath) {
+                p.logger.warn("[course] ${p.name} is not a GradleRIO robot project; course tasks not added")
+            }
+            return
+        }
+        def main = p.sourceSets.main
+        def extract = p.tasks.named('extractReleaseNative')
+        def isWindows = org.gradle.internal.os.OperatingSystem.current().isWindows()
+
+        p.repositories { mavenCentral() }
+        def graderConf = p.configurations.maybeCreate('courseGrader')
+        graderConf.canBeConsumed = false
+        p.dependencies.add('courseGrader', 'frccourse:grader:1.0.0')
+
+        def shortPath = { File f ->
+            def s = f.absolutePath
+            if (!isWindows || s.every { (it as char) < 128 } || !f.exists()) {
+                return s
+            }
+            def out = ['cmd', '/c', "for %I in (\"${s}\") do @echo %~sI"].execute().text.trim()
+            return (out && out.every { (it as char) < 128 }) ? out : s
+        }
+        // grader + world (included build) + the robot's runtime classpath, each file once
+        def courseClasspath = {
+            def seen = new LinkedHashSet<String>()
+            def files = []
+            (graderConf.files + main.runtimeClasspath.files).each { f ->
+                if (seen.add(f.canonicalPath)) {
+                    files << f
+                }
+            }
+            files
+        }
+        def agentJar = {
+            graderConf.files.find { it.name.startsWith('grader') && it.name.endsWith('.jar') && !it.name.contains('sources') }
+        }
+        def argfile = p.layout.buildDirectory.file('course/java.args')
+
+        def courseArgfile = p.tasks.register('courseArgfile') {
+            group = 'course'
+            description = 'Writes build/course/java.args (classpath + natives) for running scenarios.'
+            dependsOn extract, main.classesTaskName, graderConf
+            outputs.file argfile
+            outputs.upToDateWhen { false }
+            doLast {
+                def lib = shortPath(extract.get().destinationDirectory.get().asFile)
+                def cp = courseClasspath().collect { shortPath(it) }.join(File.pathSeparator)
+                def q = { s -> '"' + s.replace('\\', '\\\\') + '"' }
+                def f = argfile.get().asFile
+                f.parentFile.mkdirs()
+                f.text = "-cp\n${q(cp)}\n-Djava.library.path=${q(lib)}\n"
+                println "[course] wrote ${f}"
+            }
+        }
+
+        def configureGrade = { JavaExec t, boolean single ->
+            t.group = 'course'
+            t.dependsOn courseArgfile
+            t.mainClass = 'frccourse.grader.GradeMain'
+            t.workingDir = p.projectDir
+            t.doFirst {
+                t.classpath = p.files(courseClasspath().collect { shortPath(it) })
+                def prop = { String k -> p.findProperty(k)?.toString() }
+                def chapter = prop('chapter')
+                if (!chapter) {
+                    throw new GradleException('[course] say which chapter: -Pchapter=1.1')
+                }
+                def outDir = p.file(prop('out') ?: (single ? 'build/course/scenario' : 'build/course/results'))
+                def lib = shortPath(extract.get().destinationDirectory.get().asFile)
+                def args = ['--course', shortPath(courseHome), '--chapter', chapter,
+                            '--set', prop('set') ?: 'public', '--out', outDir.absolutePath,
+                            '--project', shortPath(p.projectDir),
+                            '--argfile', shortPath(argfile.get().asFile), '--nativeDir', lib,
+                            '--agentJar', shortPath(agentJar())]
+                ['seed', 'event', 'parallel'].each { k ->
+                    if (prop(k)) {
+                        args += ["--${k}", prop(k)]
+                    }
+                }
+                if (prop('log')) {
+                    args += ['--log', p.file(prop('log')).absolutePath]
+                }
+                if (single) {
+                    if (!prop('scenario')) {
+                        throw new GradleException('[course] say which scenario: -Pscenario=<name>')
+                    }
+                    args += ['--scenario', prop('scenario')]
+                }
+                if (prop('baseline')) {
+                    // The materials commit, checked out elsewhere: build it once with this same
+                    // init script and point GradeMain at its argfile.
+                    def bdir = p.file(prop('baseline'))
+                    def wrapper = new File(bdir, isWindows ? 'gradlew.bat' : 'gradlew')
+                    def cmd = [wrapper.absolutePath, '-I', buildscript.sourceFile.absolutePath, 'courseArgfile', '-q']
+                    if (!isWindows) {
+                        cmd = ['sh'] + cmd
+                    }
+                    def proc = new ProcessBuilder(cmd).directory(bdir).redirectErrorStream(true).start()
+                    proc.inputStream.eachLine { println "[baseline] ${it}" }
+                    if (proc.waitFor() != 0) {
+                        throw new GradleException("[course] the baseline at ${bdir} didn't build")
+                    }
+                    args += ['--baseline', shortPath(bdir),
+                             '--baselineArgfile', shortPath(new File(bdir, 'build/course/java.args'))]
+                }
+                t.args = args
+                t.environment.remove('HALSIM_EXTENSIONS')
+                t.systemProperty 'java.awt.headless', 'true'
+            }
+        }
+
+        p.tasks.register('courseGrade', JavaExec) { t ->
+            t.description = 'Grades one chapter (results.json, graphs, logs). See the course grader README.'
+            configureGrade(t, false)
+        }
+        p.tasks.register('courseScenario', JavaExec) { t ->
+            t.description = 'Runs one scenario of a chapter and grades only its checks (debugging).'
+            configureGrade(t, true)
+        }
+    }
+}
