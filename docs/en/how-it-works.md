@@ -28,7 +28,10 @@ chapter unlocks → its files land on main
 ## The checklist {#checklist}
 
 On every push the grader runs the chapter's **public scenarios** in the simulator and posts one
-**checklist** comment on your PR. It updates the same comment on every push. It looks like this:
+**checklist** comment on your PR. It updates the same comment on every push. You can read it a
+little sooner: in the PR's checks, click **Details** next to `grade / run the grader`, then
+**Summary**. The same checklist (without the graphs) is there the moment the run ends; the
+comment and the check `course / grade` follow within a minute. It looks like this:
 
 ```
 Chapter 1.2 — Control on the motor          push 4 · public scenarios · grader v1.2.0

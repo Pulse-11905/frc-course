@@ -45,7 +45,9 @@ tests that need recorded grader output skip with a note until `tests/record_grad
   `api.anthropic.com` → a fake Claude, attachment URLs → bytes the test registers. **Any other URL
   fails the test.** In-process CLI calls use `offline()`; the workflow's subprocesses reach the same
   fake through `NetServer` (127.0.0.1) and a `sitecustomize.py` shim that also blocks every other
-  `urlopen`. The fake records which token made each call, so tests assert e.g. "main was updated
+  `urlopen` (and, with `WFRUN_FAKE_CLOCK`, gives the step a virtual clock: `time.sleep` returns at
+  once and moves `time.time` on, so `course-ops`'s polling schedule runs in a moment). The fake
+  records which token made each call, so tests assert e.g. "main was updated
   with the bot token" or "the bot token was never used".
 - **`tests/stub_gradle.py`** stands in for `./gradlew courseGrade` in the fast tests: it records
   the arguments (so tests see `-Pbaseline`, `-Pevent`, `-Pset`, `-Pseed`) and copies a recorded
@@ -63,7 +65,8 @@ tests that need recorded grader output skip with a note until `tests/record_grad
   runs the student side and then does GitHub's part: registers the run (event, path, head SHA,
   `referenced_workflows` at the course's `v1` commit, PR numbers), its artifacts (zipped) and the
   workflow files at that commit; `Actions.ops` runs the course repo's `course-ops.yml` once
-  (`workflow_dispatch`, the `course-ops` environment, the App token); `Actions.event` does both.
+  (`workflow_dispatch`, the `course-ops` environment, the App token; or `event_name="schedule"`
+  with repo variables on a virtual clock); `Actions.event` does both.
   `inject_artifact` adds an artifact on a run that passes every provenance check (what code inside
   the real grade job could write).
 - **The fake GitHub** also has workflow runs, artifacts (list, zip, delete), check runs with the
@@ -77,6 +80,8 @@ tests that need recorded grader output skip with a note until `tests/record_grad
 | Path | Test | How |
 |---|---|---|
 | Grade, before/after graphs | `GradeWorkflowTest.test_baseline_graphs_through_the_workflow`; slow: `RealGraderWorkflowTest.test_grade_with_baseline` | A student repo with the bot's "Unlock chapter 1.2" commit and a student branch on top. The template `grade` caller runs on a `synchronize` payload: `prepare` must output the materials commit (not the student's), the baseline step must make a worktree whose files equal `chapters/ch1_2/materials` (outside the artifact), the grader must get `-Pbaseline=<that dir>`. The student job is read-only and writes nothing; `course-ops` posts the checklist and graphs and a green `course / grade` from the App, and every write uses the App token; the artifact is consumed. Recorded output: 1.2's reference graded with `-Pbaseline` (`baseline-runs.json` lists the grader's "before" runs). Slow: the same with the real grader and init script. |
+| Checklist preview (the run's Summary) | `GradeWorkflowTest.assertPreview` (in the baseline, build-failure and description-edit tests); `GradeTest.test_preview_is_the_report_without_github` | The `grade` job's Summary has the checklist the course then posts, line for line (push, sets, every check and PR-check line), minus graph/log links and the state marker; the preview step's env has no token; `prepare` read the PR's files/commits before the build (the empty template's PR-check ✗ lines show); its log notice links to the run; skipped on a description edit; `preview.json` isn't uploaded. Unit: `preview()` equals `report()`'s comment without touching GitHub or the caller's state. |
+| course-ops polling schedule | `CourseOpsScheduleTest` (virtual clock); `OpsPollTest` | The scheduled run at 10:02:30 polls every 10 s until 10:09:00 (39 passes, one artifact listing each) and handles the student's artifact once; inside `COURSE_OPS_CLASS_HOURS` until the half hour + 4 min; a hand-run is one pass. A simulation of GitHub's schedule and concurrency group (one waiting run, newer replaces older): with the cycle the polling never stops for more than a run's setup, also with the cron up to 3.5 min late, and nothing is cancelled (the old 4-minute runs left 1-minute gaps, over 2 minutes when late); class hours give half-hour runs. The loop re-checks a repo whose run is still finishing after 5 s and slows to a minute after a 403/429; the interval keeps listings within 3000 an hour at any roster size. |
 | Grade, no baseline / build failure | `test_no_baseline_for_chapters_without_baseline_graphs` | 0.1 has no `baselineGraphs`: empty output, step skipped, no flag. The stub's compiler error becomes the "build failed" checklist and a red `course / grade`; the ruleset's required check fails. |
 | Grade, description edit | `test_description_edit_rechecks_only_the_pr` | `opened` (public + hidden on real 0.1 output) then `edited` with `changes.body`: `pr_only`, no Gradle, the separate concurrency group, an artifact with only `handoff.json`; the course side re-checks from the view stored in its own check run; same push count, the checklist and the check go green. |
 | Regression | `RegressionTest` | Real output: 1.1's reference with 0.1's indexer broken again, graded with a course copy whose `order.yml` marks 0.1 a milestone (no milestone is written yet), so the grader's own regression run fails `0.1.2-stops`. The report must fail the job and say so. |
@@ -173,7 +178,12 @@ also 6 h). Before relying on the nightly job, split each chapter's matrix entry 
   actor can update `main`.
 - That `GET /repos/{repo}/commits/{sha}/check-runs` returns `output.text` (the stored view).
 - That `course-ops`'s 5-minute schedule fires reliably enough; GitHub delays scheduled runs under
-  load (the job polls for 4 minutes per run, so a late start costs a few minutes, nothing more).
+  load (each run polls past the next one's start by 4 minutes, so a start up to 4 minutes late
+  costs nothing; later than that, the difference). That the waiting run starts as soon as the
+  previous one ends (concurrency group, `cancel-in-progress: false`), and how long a run's setup
+  takes (the only gap between two runs).
+- That the `::notice` from the grade job's preview step shows on the run's page and the job
+  summary renders the checklist (GitHub's step summary is markdown, up to 1 MiB).
 - That the App's installation token with `actions: write` may re-run a student's grade run
   (`/event-start`) and download/delete its artifacts.
 - Attachment downloads from issue forms and PR bodies with the App's token (private-repo

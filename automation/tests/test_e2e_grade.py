@@ -148,8 +148,27 @@ class GradeWorkflowTest(unittest.TestCase):
         self.assertIn("public/results.json", job.uploads[0]["files"])
         self.assertIn("handoff.json", job.uploads[0]["files"])
         self.assertFalse(any(f.startswith("baseline-src/") for f in job.uploads[0]["files"]))
+        self.assertNotIn("preview.json", job.uploads[0]["files"])  # the course re-reads the PR itself
         self.assertEqual(self.fake.artifacts[s.repo], [])          # consumed
+        self.assertPreview(job, body)
         self.assertNoStrayNetwork()
+
+    PREVIEW_STEP = "Checklist preview (this run's Summary page)"
+
+    def assertPreview(self, job, posted: str):
+        """The grade run's Summary has the checklist the course posted (same lines, push and sets,
+        minus graph/log links), written with no token, and the log's notice links to it."""
+        import re
+        step = job.step(self.PREVIEW_STEP)
+        self.assertEqual(step.outcome, "success", job.log())
+        self.assertFalse(any("TOKEN" in k for k in step.env), step.env)
+        self.assertIn("Checklist preview from this run.", job.summary)
+        unlink = lambda t: re.sub(r" · \[(graph|log)\]\([^)]*\)( \[log\]\([^)]*\))?", "", t)
+        lines = lambda t: [unlink(l) for l in st.strip(t).splitlines() if l.startswith(("- ", "push ", "**"))]
+        self.assertEqual(lines(job.summary.split("\n\n", 1)[1]), lines(posted))
+        self.assertNotIn("courseauto:state", job.summary)
+        self.assertRegex(step.stdout, r"::notice title=Checklist preview::.*"
+                                      r"https://github\.com/pulse-test/noa-robot/actions/runs/\d+")
 
     def test_no_baseline_for_chapters_without_baseline_graphs(self):
         s = E.Student(self.tmp, self.fake)
@@ -176,6 +195,7 @@ class GradeWorkflowTest(unittest.TestCase):
         body = E.checklist_body(self.fake, s.repo, 3)
         self.assertIn("The build failed", body)
         self.assertIn("';' expected", body)
+        self.assertIn("The build failed", job.summary)               # the run's Summary says it first
         self.assertNoStrayNetwork()
 
     # ------------------------------------------------------------------ description edits
@@ -201,6 +221,9 @@ class GradeWorkflowTest(unittest.TestCase):
         self.assertEqual(E.course_check(self.fake, s.repo, head)["conclusion"], "failure")
         state1 = E.checklist_state(self.fake, s.repo, 3)
         self.assertTrue(all(c_["status"] == "pass" for c_ in state1["view"]["checks"]))
+        # the run's own Summary already said so (the empty template's PR-check ✗ lines included)
+        self.assertPreview(job, E.checklist_body(self.fake, s.repo, 3))
+        self.assertIn("to fix", job.summary)
         # the student fills in the description: an `edited` event, no Gradle, same push
         filled = fill_template(empty, "Only the indexer's stop changed: B released now stops the roller.")
         self.fake.pulls[(s.repo, 3)]["body"] = filled
@@ -213,6 +236,7 @@ class GradeWorkflowTest(unittest.TestCase):
         self.assertEqual(job2.concurrency["group"], f"grade-{s.repo}-3-edit")
         self.assertEqual(job2.result, "success", job2.log())
         self.assertEqual(job2.uploads[0]["files"], ["handoff.json"])
+        self.assertEqual(job2.step(self.PREVIEW_STEP).outcome, "skipped")      # nothing new to show
         self.assertEqual(E.course_check(self.fake, s.repo, head)["conclusion"], "success")
         self.assertTrue(self.fake.required_checks_pass(s.repo, head))
         state2 = E.checklist_state(self.fake, s.repo, 3)

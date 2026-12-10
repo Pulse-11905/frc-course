@@ -566,6 +566,7 @@ class Runner:
             "run_attempt": self.ctx.run_attempt, "token": self.ctx.token, "workspace": str(self.ctx.workspace),
             "ref": event.get("ref") or "refs/heads/main", "sha": (event.get("after") or ""),
             "action": "__run", "actor": (event.get("sender") or {}).get("login", ""),
+            "server_url": "https://github.com",
         }
         if event_name == "schedule":
             gh["schedule"] = event.get("schedule")
@@ -705,6 +706,7 @@ class Runner:
             "GITHUB_EVENT_PATH": str(event_path), "GITHUB_REPOSITORY": self.ctx.repository,
             "GITHUB_REPOSITORY_OWNER": self.ctx.repository.split("/")[0],
             "GITHUB_RUN_ID": self.ctx.run_id, "GITHUB_RUN_ATTEMPT": self.ctx.run_attempt,
+            "GITHUB_SERVER_URL": "https://github.com",
             "GITHUB_WORKSPACE": str(self.ctx.workspace), "GITHUB_OUTPUT": str(out_file),
             "GITHUB_ENV": str(env_file), "GITHUB_STEP_SUMMARY": str(summary),
             "RUNNER_TEMP": str(self.tmp / "runner-temp"), "RUNNER_OS": "Linux",

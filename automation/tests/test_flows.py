@@ -75,6 +75,37 @@ class GradeTest(unittest.TestCase):
         grade.report(fake.client(), view=view, **kw)
         self.assertEqual(len(botfake.issues["test-org/course"]), 1)       # already notified
 
+    def test_preview_is_the_report_without_github(self):
+        """The grade run's own Summary shows the checklist the course will post: same lines, push
+        count and hint lines, minus graph/log links and the state marker; nothing is written."""
+        import re
+        c = course()
+        fake = FakeGitHub()
+        files = [{"filename": "src/main/java/frc/robot/subsystems/arm/ArmControl.java"},
+                 {"filename": "src/main/java/frc/robot/Robot.java"}]
+        commits = [{"sha": "a" * 40, "commit": {"message": "Add kG"}, "parents": [{}]}]
+        self.run_report(fake, run_id=1, files=files)               # an earlier push on this PR
+        state = st.decode(fake.comments[(REPO, 7)][0]["body"])
+        before = json.dumps(state, sort_keys=True)
+        pr = dict(pr_payload(), head={"ref": "ch1_2", "sha": "b" * 40})
+        view = dict(grade.build_view(c, "1.2", str(RESULTS / "public"), str(RESULTS / "hidden")), commit="b" * 40)
+        body, failed = grade.preview(c, "1.2", "en", view, pr, files, commits, state, "2027-02-01T13:00:00Z", 2)
+        self.assertEqual(json.dumps(state, sort_keys=True), before)        # the caller's state untouched
+        fake2 = FakeGitHub()
+        fake2.comments[(REPO, 7)] = [dict(fake.comments[(REPO, 7)][0])]
+        view2 = dict(grade.build_view(c, "1.2", str(RESULTS / "public"), str(RESULTS / "hidden")), commit="b" * 40)
+        posted, failed2, _ = grade.report(
+            fake2.client(), repo=REPO, pr_number=7, course=c, chapter_id="1.2", lang="en", view=view2,
+            dirs={"public": str(RESULTS / "public"), "hidden": str(RESULTS / "hidden")}, pr=pr, files=files,
+            commits=commits, run_id=2, at="2027-02-01T13:00:00Z", commit_assets=False)
+        self.assertEqual(failed, failed2)
+        self.assertNotIn("courseauto:state", body)
+        self.assertIn("push `2`", body)
+        self.assertIn("Robot.java", body)                                   # the PR checks ran on the files
+        self.assertEqual(body.splitlines(), st.strip(posted).splitlines())
+        self.assertIsNone(re.search(r"\[(graph|log)\]\(", body))
+        self.assertEqual(len(fake.comments[(REPO, 7)]), 1)                 # preview wrote nothing
+
     def test_build_failure_from_gradle_log(self):
         import tempfile, os
         with tempfile.TemporaryDirectory() as d:
@@ -380,6 +411,147 @@ class ReviewTest(unittest.TestCase):
         from courseauto.common import CourseError
         with self.assertRaises(CourseError):
             review.parse_answer({"stop_reason": "refusal", "content": []})
+
+
+def utc(hhmmss: str, day: str = "2027-02-01") -> float:
+    import datetime as dt
+    return dt.datetime.fromisoformat(f"{day}T{hhmmss}+00:00").timestamp()
+
+
+class OpsPollTest(unittest.TestCase):
+    """course-ops' polling schedule (courseauto.ops: poll_until, poll_loop): how long a run polls,
+    how often, and that GitHub's 5-minute schedule then covers every minute without cancelling."""
+
+    def test_until(self):
+        from courseauto import ops
+        self.assertEqual(ops.poll_until(utc("10:02:30"), cycle=5, overlap=4), utc("10:09:00"))
+        self.assertEqual(ops.poll_until(utc("10:09:20"), cycle=5, overlap=4), utc("10:14:00"))
+        self.assertEqual(ops.poll_until(utc("10:02:30"), minutes=0), utc("10:02:30"))     # one pass
+        self.assertEqual(ops.poll_until(utc("10:02:30"), minutes=4), utc("10:06:30"))
+        hours = ops.parse_hours("13-19")
+        self.assertEqual(ops.poll_until(utc("14:03:00"), cycle=5, class_hours=hours, class_cycle=30), utc("14:34:00"))
+        self.assertEqual(ops.poll_until(utc("12:59:00"), cycle=5, class_hours=hours, class_cycle=30), utc("13:04:00"))
+        # never past the App token's hour
+        self.assertEqual(ops.poll_until(utc("10:00:10"), cycle=120, overlap=4), utc("10:50:10"))
+        wrap = ops.parse_hours("6-8, 22-2")
+        self.assertTrue(all(ops.in_hours(wrap, utc(t)) for t in ("06:00:00", "07:59:59", "22:00:00", "01:30:00")))
+        self.assertFalse(any(ops.in_hours(wrap, utc(t)) for t in ("08:00:00", "02:00:00", "13:00:00")))
+        for bad in ("13", "13-25", "1pm-3pm", "13-19;20-21"):
+            with self.assertRaises(Exception):
+                ops.parse_hours(bad)
+
+    def test_interval_scales_with_the_roster(self):
+        from courseauto import ops
+        self.assertEqual([ops.auto_interval(n) for n in (1, 6, 8, 20, 60)], [10, 10, 10, 24, 72])
+        # what a full hour of passes costs stays within the budget at any roster size
+        for n in (1, 6, 20, 60, 200):
+            self.assertLessEqual(n * 3600 / ops.auto_interval(n), ops.LIST_BUDGET)
+
+    def simulate(self, *, cycle=0, minutes=0, class_cycle=0, class_hours="", delays=lambda k: 0, setup=40,
+                 hours=6):
+        """GitHub's side: a cron tick every 5 min (each possibly late), one concurrency group with
+        cancel-in-progress false (one run, at most one waiting; a newer waiting run cancels the
+        older one); a started run polls from `setup` seconds after its start until poll_until.
+        Returns (polling intervals, cancelled runs)."""
+        from courseauto import ops
+        hrs = ops.parse_hours(class_hours)
+        t0 = utc("08:00:00")
+        ticks = sorted(t0 + k * 300 + delays(k) for k in range(hours * 12))
+        running_until, pending, cancelled, polls = None, None, 0, []
+
+        def start(at):
+            begin = at + setup
+            end = ops.poll_until(begin, minutes=minutes, cycle=cycle, overlap=4, class_hours=hrs,
+                                 class_cycle=class_cycle)
+            polls.append((begin, end))
+            return end
+        for t in ticks:
+            while running_until is not None and pending is not None and running_until <= t:
+                running_until, pending = start(running_until), None
+            if running_until is not None and running_until <= t:
+                running_until = None
+            if running_until is None:
+                running_until = start(t)
+            else:
+                cancelled += pending is not None
+                pending = t
+        return polls, cancelled
+
+    @staticmethod
+    def gaps(polls):
+        return [b[0] - a[1] for a, b in zip(polls, polls[1:])]
+
+    def test_schedule_covers_every_minute_without_cancelling(self):
+        late = lambda k: (k * 97) % 211                      # cron up to 3.5 min late, irregularly
+        polls, cancelled = self.simulate(cycle=5)
+        self.assertEqual(cancelled, 0)
+        self.assertEqual(max(self.gaps(polls)), 40)           # only each new run's own setup
+        polls, cancelled = self.simulate(cycle=5, delays=late)
+        self.assertEqual(cancelled, 0)
+        self.assertEqual(max(self.gaps(polls)), 40)
+        # the old schedule (4 minutes from each start): a 1-minute gap every 5 minutes on time,
+        # and more than 2 minutes with the same late cron
+        old, _ = self.simulate(minutes=4)
+        self.assertEqual(min(self.gaps(old)), 60)
+        old, _ = self.simulate(minutes=4, delays=late)
+        self.assertGreater(max(self.gaps(old)), 120)
+
+    def test_class_hours_keep_one_runner(self):
+        polls, cancelled = self.simulate(cycle=5, class_cycle=30, class_hours="9-11")
+        long_runs = [p for p in polls if p[1] - p[0] > 20 * 60]
+        self.assertGreaterEqual(len(long_runs), 3)              # 09:00-11:00 in half-hour runs
+        self.assertGreater(cancelled, 0)                       # waiting 5-minute runs replaced
+        self.assertLessEqual(max(self.gaps(polls)), 40)
+
+    def test_loop_rechecks_a_finishing_run_and_backs_off_when_throttled(self):
+        from courseauto import ops
+
+        class FakeOps:
+            def __init__(self):
+                self.calls, self.waiting, self.throttled = [], set(), False
+                self.finishing_until = 7.0       # the repo's artifact's run completes at t=7
+
+            def poll_once(self, only=None, repos=None):
+                self.calls.append((now[0], None if repos is None else list(repos)))
+                self.waiting = {"o/noa-robot"} if now[0] < self.finishing_until else set()
+                return [("o/noa-robot", "course-grade", 1, "graded")] if now[0] >= self.finishing_until \
+                    and not any(c[0] >= self.finishing_until for c in self.calls[:-1]) else []
+        now = [0.0]
+
+        def sleep(s):
+            now[0] += s
+        f = FakeOps()
+        done, passes = ops.poll_loop(f, None, 30.0, 10.0, clock=lambda: now[0], sleep=sleep)
+        self.assertEqual([c[0] for c in f.calls], [0.0, 5.0, 10.0, 20.0])
+        self.assertEqual(f.calls[1][1], ["o/noa-robot"])        # a quick look at that repo only
+        self.assertEqual((len(done), passes), (1, 4))
+        # GitHub throttles: the next full pass waits a minute, with no quick looks meanwhile
+        f2 = FakeOps()
+        f2.finishing_until = 1e9
+        now[0] = 0.0
+        orig = f2.poll_once
+
+        def throttled(only=None, repos=None):
+            r = orig(only, repos)
+            f2.throttled = True
+            return r
+        f2.poll_once = throttled
+        ops.poll_loop(f2, None, 100.0, 10.0, clock=lambda: now[0], sleep=sleep)
+        self.assertEqual([c[0] for c in f2.calls], [0.0, 60.0])
+
+    def test_unfinished_runs_are_kept_and_looked_at_again(self):
+        from courseauto import ops
+        fake = FakeGitHub()
+        fake.add_run(REPO, {"id": 5, "status": "in_progress", "event": "pull_request"}, {"course-grade": b"zip"})
+        o = ops.Ops(fake.client(), RESULTS.parent / "course", {"org": "test-org", "students": [
+            {"github": "noa"}, {"github": "dan"}]}, course_repo="test-org/course")
+        self.assertEqual(o.poll_once(), [])
+        self.assertEqual(o.waiting, {REPO})
+        self.assertEqual(len(fake.artifacts[REPO]), 1)                       # kept
+        fake.auth.clear()
+        o.poll_once(repos=sorted(o.waiting))
+        self.assertEqual([p for m, p, _ in fake.auth if p.endswith("/actions/artifacts")],
+                         [f"/repos/{REPO}/actions/artifacts"])               # only that repo
 
 
 if __name__ == "__main__":

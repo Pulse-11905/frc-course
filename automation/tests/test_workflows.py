@@ -160,7 +160,7 @@ class WorkflowTest(unittest.TestCase):
                     run = step.get("run") or ""
                     for m in re.finditer(r"python (?:-P )?-m courseauto\.(\w+)((?:[^\n|&;]|\n(?!\s*\n))*)", run):
                         module, rest = m.group(1), m.group(2)
-                        rest = re.sub(r"\$\{\{[^}]*\}\}", "X", rest)
+                        rest = re.sub(r"\$\{\{[^}]*\}\}", "X", rest).replace("\\\n", " ")   # bash line continuation
                         rest = re.sub(r"\"\$\{?[\w@\[\]]+\}?[^\"]*\"|\$\{?[\w@\[\]]+\}?", "1", rest)
                         argv = [a for a in shlex.split(rest) if a not in ("\\",)]
                         if module == "mentor_page":

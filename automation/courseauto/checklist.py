@@ -71,6 +71,13 @@ S = {
         "footer": "Reply `/hint <task>` (for example `/hint 3`) for a hint on a ✗ line. Measured "
                   "values come from the course world's truth, not from your logs.",
         "event_line": "Event mode: failure {f} injected at {t}.",
+        # the grade run's own Summary page (courseauto.grade preview)
+        "preview_head": "**Checklist preview from this run.** The course checks this result, then posts the "
+                        "checklist on your PR (with graphs and logs) and the check `course / grade`, usually "
+                        "within a minute. That check is the one that counts.",
+        "preview_pass": "All checks pass.",
+        "preview_fix": "{n} to fix.",
+        "preview_where": "The checklist is on this run's Summary page: {url}",
     },
     "he": {
         "header": "פרק {id} — {title}",
@@ -119,6 +126,12 @@ S = {
         "footer": "הגיבו `/hint <task>` (למשל `/hint 3`) כדי לקבל רמז על שורה עם ✗. הערכים "
                   "הנמדדים באים מהאמת של עולם הקורס, לא מהלוגים שלכם.",
         "event_line": "מצב אירוע: התקלה {f} הוזרקה ב־{t}.",
+        "preview_head": "**תצוגה מקדימה של הרשימה מהריצה הזו.** הקורס בודק את התוצאה, ואז מפרסם את הרשימה "
+                        "ב־PR שלכם (עם גרפים ולוגים) ואת הבדיקה `course / grade`, בדרך כלל תוך דקה. "
+                        "הבדיקה הזו היא הקובעת.",
+        "preview_pass": "כל הבדיקות עוברות.",
+        "preview_fix": "{n} לתיקון.",
+        "preview_where": "הרשימה נמצאת בעמוד ה־Summary של הריצה הזו: {url}",
     },
 }
 

@@ -10,7 +10,10 @@
 # - hands everything to the course as the artifact `course-grade`. The course side
 #   (course-ops.yml, `courseauto.ops`) checks where it came from, validates it as untrusted data,
 #   posts the checklist, commits graphs to `grader-assets`, alerts on "grader unsure" and sets
-#   the required check `course / grade` (a check run only the course App can write).
+#   the required check `course / grade` (a check run only the course App can write);
+# - and shows the student the same checklist at once, on this run's Summary page (the PR's
+#   "Details" link next to this job, then "Summary"; the log's last notice has the link). A
+#   preview only, written with no token: the verdict is `course / grade`.
 # This job's own result is not the verdict: it fails only if the runner itself breaks.
 name: grade
 
@@ -42,7 +45,8 @@ jobs:
       group: grade-${{ github.repository }}-${{ github.event.pull_request.number }}-${{ github.event.action == 'edited' && 'edit' || 'run' }}
       cancel-in-progress: true
     # Read-only: nothing here writes to GitHub. The token is given only to `prepare` (it reads
-    # the PR's comments for 5.3's event mode), never to the Gradle steps.
+    # the PR's comments for 5.3's event mode, and the PR's files and commits for the preview),
+    # never to the Gradle steps or the preview.
     permissions:
       contents: read
       pull-requests: read
@@ -81,7 +85,8 @@ jobs:
         run: |
           rm -rf build/course
           mkdir -p build/course
-          python -m courseauto.grade prepare --course-root .course --student-root . --handoff build/course/handoff.json
+          python -m courseauto.grade prepare --course-root .course --student-root . --handoff build/course/handoff.json \
+            --preview build/course/preview.json
 
       - name: Set up Java 17
         if: steps.prep.outputs.pr_only != 'true'
@@ -142,6 +147,17 @@ jobs:
           ./gradlew --no-daemon -I .course/gradle/course-init.gradle courseGrade \
             "-Pchapter=$CHAPTER" -Pset=hidden -Pout=build/course/hidden "${EXTRA[@]}" \
             2>&1 | tee build/course/gradle-hidden.log
+
+      # The checklist as this run sees it, on this run's Summary page the moment grading ends (the
+      # course's answer on the PR follows within a minute or so). A preview only: the student's
+      # build ran in this job, so nothing here is trusted, and nothing is written to GitHub (no
+      # token; prepare saved the PR data it needs). Before the upload, so the run ends right after.
+      - name: Checklist preview (this run's Summary page)
+        if: ${{ !cancelled() && steps.prep.outputs.pr_only == 'false' }}
+        continue-on-error: true
+        env:
+          CHAPTER: ${{ steps.prep.outputs.chapter }}
+        run: python -m courseauto.grade preview --course-root .course --student-root . --chapter "$CHAPTER" --dir build/course
 
       # The course side reads this, verifies it came from this workflow at the pinned course tag,
       # and treats every byte in it as untrusted. It is deleted once handled. Only what the course

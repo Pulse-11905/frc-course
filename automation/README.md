@@ -50,6 +50,7 @@ the real CLI).
 | `COURSE_ADMIN_TOKEN` | the mentor's own token, on the mentor's machine only (default for `mentor_setup`: `gh auth token`) | `mentor_setup`, `setup_student`, `materials deliver` | creating repos, rulesets, writing the caller workflows |
 | `COURSE_APP_LOGIN` | optional env | | limits "our" comments to that author (`ops` and `mentor_page` take it from `roster.yml` `appSlug`) |
 | `COURSE_APP_ID` | repo **variable** | course repo | the App's ID for `create-github-app-token` (also `appId` in `roster.yml`) |
+| `COURSE_OPS_CLASS_HOURS`, `COURSE_OPS_CLASS_CYCLE`, `COURSE_OPS_CYCLE`, `COURSE_OPS_INTERVAL` | repo **variables** (optional) | course repo | `course-ops.yml`'s polling: UTC hours (`13-19`) in which a run keeps its runner for `COURSE_OPS_CLASS_CYCLE` minutes (default 30); the cycle otherwise (default 5); seconds between passes (default `auto`) |
 | `GITHUB_TOKEN` | built in | every workflow | student repos: read only (`prepare` reads the PR's comments; `robot_run check` the compare API); course repo: `mentor-page`'s gh-pages push |
 | `GITHUB_REPOSITORY`, `GITHUB_EVENT_PATH`, `GITHUB_RUN_ID`, `GITHUB_OUTPUT`, `GITHUB_STEP_SUMMARY` | built in | | event payload, outputs, job summary |
 | `COURSE_REPO` | set by grade.yml from its input | | `owner/name` of the course repo, for unsure alerts |
@@ -67,13 +68,25 @@ bad roster, GitHub error).
 ### `grade` (grade.yml)
 ```
 python -m courseauto.grade prepare --course-root .course --student-root . [--event FILE] [--chapter ID]
+        [--handoff FILE] [--preview FILE]
+python -m courseauto.grade preview --course-root .course --student-root . [--chapter ID] [--dir build/course]
 python -m courseauto.grade report  --course-root .course --student-root . [--chapter ID]
         --public DIR [--public-log FILE] [--hidden DIR] [--hidden-log FILE] [--from-state]
 ```
 - `prepare` works out the chapter (PR-body marker `<!-- courseauto:chapter=1.2 -->` > branch name
   like `ch1_2`/`m1`/`pro` > the lowest unlocked unmerged chapter in `.github/course-progress.yml`)
   and sets outputs `chapter`, `folder`, `exists`, `run_hidden` (PR not a draft), `event_failure`
-  (5.3 event mode), `language`, `pr`, `pr_only` (the event is a description edit).
+  (5.3 event mode), `language`, `pr`, `pr_only` (the event is a description edit). `--preview`
+  also saves what `preview` needs and can't read later (it gets no token): the PR's files and
+  commits and the checklist state, read before the student's build runs.
+- `preview` (grade.yml's last step before the upload) writes the checklist exactly as the course
+  will post it (`add_pr_checks` + `checklist.render`: same lines, push count, hint lines), minus
+  graphs and logs, to the run's **Summary** page, and a `::notice` with the link to the log. The
+  student reads it the moment grading ends; the course's comment and `course / grade` follow
+  within a minute or so. A preview only: the student's build ran in that job, so nothing in it is
+  trusted, and it writes nothing to GitHub. (A check run from the grade job would need
+  `checks: write` there, which the student's code could then use too; it would only be the
+  `github-actions` app's, never the required check, so it adds nothing the Summary doesn't.)
 - `report` (in the course: `courseauto.ops` calls `report()` on the artifact) loads `results.json` (or synthesizes a build failure from the Gradle log when the
   grader never wrote one), merges public + hidden (a check shows its hidden run when that run is
   worse), adds the PR checks, updates the state, commits graphs (every check) and logs (failing,
@@ -87,8 +100,22 @@ python -m courseauto.grade report  --course-root .course --student-root . [--cha
 
 ### `ops` (course-ops.yml): the course's privileged side
 ```
-python -P -m courseauto.ops poll --course-root .course --roster roster.yml [--minutes 4] [--interval 20] [--repo ORG/x-robot]
+python -P -m courseauto.ops poll --course-root .course --roster roster.yml [--repo ORG/x-robot]
+        [--minutes M | --cycle 5 [--overlap 4] [--class-hours 13-19 --class-cycle 30]] [--interval auto]
 ```
+How long: `--minutes` (0 = one pass: a hand-run, a `repository_dispatch`); on the schedule
+`--cycle 5`: until the next 5-minute mark (UTC) plus `--overlap` 4 minutes, so the next scheduled
+run, already waiting in the concurrency group, takes over as this one ends (no gap while GitHub's
+cron is less than 4 minutes late, never two runs waiting, nothing cancelled); inside
+`--class-hours` the `--class-cycle` (a runner kept for 30 minutes: no new queue wait behind
+author jobs; the 5-minute runs waiting meanwhile replace each other). Never more than 50 minutes
+(the App token's hour). How often: `--interval auto` = 10 s for up to 8 repos, then the roster's
+size × 3600 / 3000 (artifact listings stay within 3000 an hour of the installation's 5000); a
+repo whose artifact's run is still finishing is looked at again after 5 s; after a 403/429 the
+next pass waits a minute. Why polling at all: a student repo holds no token, and nothing triggers
+a workflow in another repo without one (`workflow_run` is same-repo only; an App webhook needs a
+server).
+
 For every roster repo: lists the Actions artifacts `course-grade`, `course-robot-run`,
 `course-event`, handles each one whose run has finished, then deletes it (consumed). Runner
 artifacts must come from the course's runner: event `pull_request`/`issues`, path
