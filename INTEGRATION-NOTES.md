@@ -122,3 +122,96 @@ limits unchanged) and the variance gate PASSED
 (recovery 0.035 s, gate 0 %, 3/3), burst-as-given gate 5.89-6.07 %, burst 1-2. One reference and
 one burst-as-given shard (5 runs each) didn't build: GradleRIO couldn't resolve gson from Maven on
 the runner, an infrastructure hiccup, which is why that run's calibration line says FAILED.
+
+## Phase 3 on main (branch `integrate/phase3`)
+
+3.1 and 3.2 came from `draft/phase3` (2b0975a, 536e622, c2e71d4, d1cb536; f2e95bb, a69038f,
+230ef66) without `b5e797b` (the draft assembly skip). 3.3 came from `chapter/ch3_3` (final
+`1b6e298`) without `chapters/.draft-skip-missing`, its assemble/prove_chapter changes and
+`tools/draft_skip_missing.py`. M3 came from `chapter/m3` (final `146b533`), its own files only:
+3.3's final versions win over M3's copies. Every overlay file was carried onto the new base with a
+3-way merge (overlay against the draft's assembled base and the new one); the RobotContainers were
+rewritten by hand, each chapter's reference = the previous reference + the chapter's own change,
+each wrong = its reference + its mistake. What changed under them:
+
+- **Infrastructure** (additive): `WpilogData` decodes `struct:ChassisSpeeds` (3.2),
+  `GradeMain` runs a check-less helper scenario under courseScenario (3.3),
+  `MapleSimDrive.droppedS()` / `Drive/DroppedSeconds` (3.3), and new: `DsScript.pov(port, deg)`,
+  `Xbox.POV_*`, the POV centred (-1) at HAL init (the sim's default reads 0 = up).
+- **Buttons.** Phases 0-2 take every driver button and trigger, so Phase 3's moved:
+  3.1's snap: driver left trigger (2.1's intake) → **driver POV up, held**. 3.2's slow mode:
+  driver right trigger held (2.1's shoot) → **driver POV down, on / off** (a held d-pad direction
+  can't be combined with the held snap, and 3.2 grades slow mode *while* snapping). 3.2's automation
+  switch: operator Back (1.5's SysId) → **operator right stick click**. 3.2's manual arm stays on
+  the operator's left stick Y (M2's cycle is the left stick *click*). Scenarios, chapter.yml texts,
+  both pages, the javadocs and AUTHORING's layout follow. The 3.1 page says the d-pad shares the
+  driver's left thumb with the stick (snap, let go, drive: heading hold keeps the angle).
+- **3.2 on Phase 2.** `GamePieceSensor` is gone (it opened a second CANrange on the indexer's ID):
+  the LEDs follow 2.2's debounced `hasPiece` trigger, graphed as `Triggers/HasPiece`. The arrival
+  rumble already exists (2.2's `Feedback.pieceArrived`), so check `3.2.3-rumble` and the
+  `rumble-forever` wrong are dropped, and the pain box / task 3 are about the LEDs. The materials
+  `MechanismBindings` is 2.4's plus the `Automation` gate on the auto-stow and
+  `DriverCourse.install()`. `Arm` is M2's (1.5 tunables, 1.6 hold-on-enable) plus
+  `manual(DoubleSupplier stick, DoublePredicate allowed)`: every manual step asks 2.4's interlock
+  (`degrees -> superstructure.checkArm(degrees).isEmpty()`). The overrides scenario starts with
+  `Phase2.startSafe` (the auto-stow to 105° needs a homed elevator and the carriage up).
+- **3.3**: unchanged apart from the RobotContainers (3.2's + `DriveCharacterization.addTo`). Its
+  materials replace the template's `Drive`, `Module`, `ModuleIOTalonFX` (config applies retried
+  10 × 0.5 s, CANcoder included) and `RobotSpecTest` (the wheel radius isn't pinned). **For the
+  template** (Pulse-11905/robot-template main, not touched here): the same `ModuleIOTalonFX`
+  retries belong in the template's file, so students before 3.3 get them too.
+- **M3**: RobotContainers = 3.3's + `autoChooser.addOption(SquareTest.NAME, SquareTest.m3(drive))`.
+  From 4.1 on, M3's public scenario is every PR's regression line (it picks "Square Test" in the
+  "Auto Choices" chooser and enables autonomous).
+
+## What Phase 4 must change to stack on this
+
+Phase 4 is on `chapter/ch4_3`, `chapter/ch4_4`, `chapter/ch4_5`, `chapter/m4` and
+`draft/phase4` (all from `64f0660`, with stand-ins and skip markers), and partly restacked on main's
+end of Phase 2 in `integrate/phase4pre` (4.1, 4.2, 4.3 so far, with `chapters/.skip-unwritten`
+listing 3.1, 3.2, 3.3, M3).
+
+1. **Drop the markers.** Delete `chapters/.skip-unwritten` and the TEMPORARY `unwritten_ok` in
+   `automation/courseauto/assemble.py` (`cf95835`), and any `SKIP_UNWRITTEN` / `draftSkipMissing` /
+   `.draft-skip-missing` variant on the chapter branches. `069f8fc` (DsScript.pov) is the same
+   hunks as this branch's `57c6058`: on a rebase it's already applied.
+2. **Every Phase 4 RobotContainer** (reference and every wrong) starts from M3's reference
+   RobotContainer, not M2's: 3.1's snap (driver POV up) and `AllianceFlip` Start reset, 3.2's slow
+   mode (the `slow` field, `driver.povDown()`, the `slowMode` trigger passed to both drive
+   commands; `DriveCommands.joystickDrive` now takes 5 arguments and `snapToNearest` 4), the
+   `Leds` field and its three bindings, `operator.rightStick()` = `Automation.toggle`, the manual
+   arm on the operator's left stick Y, 3.3's `DriveCharacterization.addTo(autoChooser, drive)` and
+   M3's "Square Test" option. Keep `driver.back()` = `SelfTest.m1(...)` (M1) and every Phase 2
+   binding. 4.4/M4's chooser rebuild ("Do nothing" + PathPlanner autos) must keep the Square Test
+   option and DriveCharacterization's entries: the regression line (M3) picks "Square Test".
+3. **Buttons left**: driver POV left / right (phase4pre gives 4.3's shoot-from-anywhere driver POV
+   left; 4.5's auto-align can take driver POV right instead of driver Back, which is M1's), operator
+   POV (phase4pre: 4.3's sweep on operator POV up), operator right stick axes. Driver right trigger
+   is 2.1's shoot, operator B is 2.1's spin-up: the chapter branches' `driver.rightTrigger()`
+   (4.3-M4), `operator.b()` (4.3 sweep) and `driver.back()` (4.5) all collide.
+4. **4.3's `StandInSuperstructure` / `StandInShooter`**: drop them (phase4pre already did) and use
+   the student's `Superstructure` and Phase 2's `Shooter` / `MechanismBindings`. If 4.3's materials
+   replace `MechanismBindings`, start from 3.2's (2.4's guards + the `Automation` gate +
+   `DriverCourse.install()`).
+5. **4.4's `StandInAlliance`**: replace with 3.1's `frc.robot.util.AllianceFlip` (`isRed()`, read
+   every call). `AutoBuilder.configure(..., AllianceFlip::isRed, ...)`, and set
+   `FlippingUtil.symmetryType = FlippingUtil.FieldSymmetry.kRotational` with 8.0 × 6.0 m: 3.1's
+   convention is (x, y, θ) → (8 − x, 6 − y, θ + 180°).
+6. **4.4's materials `Drive`** replaces the file whole: rebuild it from 3.3's materials `Drive`
+   (keeps `runSteerCharacterization`, `getSteerFFCharacterizationVelocity`) plus `AutoBuilder`,
+   `PP_CONFIG` and a non-private `getChassisSpeeds()`. `PP_CONFIG` reads `TunerConstants`, which is
+   the student's characterized file from 3.3 (wheel radius 0.0521 m, the measured gains and slip
+   current), not the template's nominal one; no Phase 4 overlay should carry a `TunerConstants`.
+7. **Any Phase 4 overlay of `Arm.java`** keeps 3.2's `manual(stick, allowed)`; of
+   `DriveCommands.java`, 3.1/3.2's (heading hold, snap, the driver profile, the automation switch).
+   A new automatic feature (auto-align, shoot-from-anywhere's heading control) should stand down
+   while `Automation.enabled()` is false, like 3.1's heading hold and snap.
+8. **Stick-driven scenarios change speed.** From 3.2 the sticks go through `DriverProfile`
+   (deadband 0.1, exponent 3, 6 m/s² acceleration limit): a 0.5 stick now asks for ~9 % of top
+   speed, not the template's 25 %. Phase 4 scenarios that drive with sticks (4.1, 4.2, 4.3 use
+   `ds.axis(Xbox.DRIVER, ...)`) need their stick values or timings checked.
+9. **Re-prove and recalibrate 4.1-M4** (`ci_prove.py --calibrate`): the drive has characterized
+   gains (3.3), the request curve and acceleration limit (3.2), and the JVM runs the CANdle too. The
+   regression line becomes M3 (a real-time drive run) instead of M2.
+10. **AUTHORING.md**: the Phase 4 rows and the controller layout continue from this branch's
+   (driver POV up / down and the operator's right stick click are taken).
