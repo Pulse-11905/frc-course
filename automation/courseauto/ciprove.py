@@ -155,15 +155,76 @@ def java_version(*build_files: Path) -> int:
     return max(found, default=DEFAULT_JAVA)
 
 
+# Rough seconds of a prove on a GitHub runner (one scenario JVM at a time): what packing goes by.
+SECS_REALTIME, SECS_STEPPED, SECS_STATE, SECS_JOB = 30, 8, 20, 90
+PACK_MIN_SECS = 600     # a packed job may run this long, or as long as the longest chapter
+
+
+def expected_prove_secs(course: Course, chapter_id: str) -> int:
+    """Pure, rough: a prove of ``chapter_id`` as tools/prove_chapter.py runs it (reference public +
+    its regression line + hidden seeds, the start state to its first ✗, each wrong solution's public
+    set), without the job's own setup (SECS_JOB)."""
+    def scenarios(cid: str, hidden: bool) -> tuple[int, int]:
+        kinds: dict[str, str] = {}
+        for c in course.chapter(cid).checks:
+            if c.get("scenario") and c.get("kind") != "pr" and (c.get("hidden") or not hidden):
+                kinds[c["scenario"]] = "realtime" if c.get("kind") == "realtime" or kinds.get(c["scenario"]) == "realtime" \
+                    else "stepped"
+        rt = sum(1 for k in kinds.values() if k == "realtime")
+        return rt, len(kinds) - rt
+
+    def secs(rt: int, st: int, times: int = 1) -> int:
+        return times * (rt * SECS_REALTIME + st * SECS_STEPPED) + SECS_STATE
+
+    ch = course.chapter(chapter_id)
+    rt, st = scenarios(chapter_id, False)
+    total = secs(rt, st)                                             # reference public
+    m = course.latest_milestone_before(chapter_id)
+    if m and course.chapter(m).exists:
+        total += secs(*scenarios(m, False)) - SECS_STATE             # its regression line
+    hrt, hst = scenarios(chapter_id, True)
+    total += secs(hrt, hst, len(calibrate.seeds_for(ch)))            # reference hidden
+    total += secs(min(rt, 1), min(st, 1))                            # start: to the first ✗
+    total += len(wrong_names(course, chapter_id)) * secs(rt, st)     # each wrong, public
+    if ch.data.get("event"):
+        n = len((ch.data["event"] or {}).get("failures") or [])
+        total += 4 * n * secs(rt, st)                                # 5.3: reference + fixed, both sets
+    return total
+
+
+def pack(course: Course, chapters: list[str], min_secs: int = PACK_MIN_SECS) -> list[str]:
+    """Pure: chapters into prove jobs (comma lists), first-fit decreasing on expected seconds: small
+    chapters share a job (one checkout, JDK and Gradle setup, one queue slot) as long as the job isn't
+    longer than the longest chapter alone (or ``min_secs``). Job order follows the course."""
+    est = {c: expected_prove_secs(course, c) for c in chapters}
+    cap = max([min_secs, *est.values()])
+    bins: list[list[str]] = []
+    load: list[int] = []
+    for c in sorted(chapters, key=lambda x: -est[x]):
+        for i, b in enumerate(bins):
+            if load[i] + est[c] <= cap:
+                b.append(c)
+                load[i] += est[c]
+                break
+        else:
+            bins.append([c])
+            load.append(est[c])
+    for b in bins:
+        b.sort(key=chapters.index)
+    bins.sort(key=lambda b: chapters.index(b[0]))
+    return [",".join(b) for b in bins]
+
+
 def plan_for(course: Course, chapters: list[str], mode: str, calibrate: bool, runs: int, wrong_runs: int,
-             shard_size: int) -> dict:
-    """Pure: the jobs for resolved chapters: ``prove`` (one job per chapter) and calibration
-    ``shards``. Also what tools/ci_prove.py sends as prove.yml's ``plan`` input (no plan job)."""
+             shard_size: int, packed: bool = False) -> dict:
+    """Pure: the jobs for resolved chapters: ``prove`` (one job per chapter, or with ``packed`` per
+    comma list of chapters, see ``pack``) and calibration ``shards``. Also what tools/ci_prove.py
+    sends as prove.yml's ``plan`` input (no plan job; it packs)."""
     if mode == "variance":
         if len(chapters) != 1:
             raise CourseError("variance: give exactly one chapter")
         return {"prove": [], "shards": plan_shards(course, chapters, runs, runs, shard_size)}
-    return {"prove": list(chapters),
+    return {"prove": pack(course, chapters) if packed else list(chapters),
             "shards": plan_shards(course, chapters, runs, wrong_runs, shard_size) if calibrate else []}
 
 
@@ -251,10 +312,20 @@ def _check(c: dict) -> dict:
 
 
 def cmd_prove(args) -> int:
+    """One chapter, or a packed comma list of chapters one after the other (each in <work>/<id>/)."""
+    chapters = [c.strip() for c in args.chapter.split(",") if c.strip()]
+    if len(chapters) == 1:
+        return prove_one(args, chapters[0], Path(args.work), Path(args.out))
+    for cid in chapters:
+        prove_one(args, cid, Path(args.work) / cid, Path(args.out).with_name(f"prove-{cid}.json"))
+    return 0
+
+
+def prove_one(args, chapter: str, work: Path, out: Path) -> int:
     course_root = Path(args.course_root).resolve()
-    work = Path(args.work).resolve()
+    work = work.resolve()
     env = dict(os.environ, PYTHONPATH=str(course_root / "automation"), PYTHONUTF8="1")
-    cmd = [sys.executable, "-u", str(course_root / "tools" / "prove_chapter.py"), "--chapter", args.chapter,
+    cmd = [sys.executable, "-u", str(course_root / "tools" / "prove_chapter.py"), "--chapter", chapter,
            "--work", str(work), "--template", str(Path(args.template).resolve())]
     if not args.public_only:
         cmd.append("--hidden")
@@ -269,9 +340,9 @@ def cmd_prove(args) -> int:
     rc = proc.wait()
     secs = time.time() - t0
     last = next((ln.strip() for ln in reversed(lines) if ln.strip()), "")
-    report = {"chapter": args.chapter, "rc": rc, "proved": rc == 0 and last == "PROVED", "secs": round(secs, 1),
+    report = {"chapter": chapter, "rc": rc, "proved": rc == 0 and last == "PROVED", "secs": round(secs, 1),
               "log": "\n".join(lines), "states": collect_prove(work)}
-    write_json(args.out, report)
+    write_json(out, report)
     return 0   # the verdict is the aggregate job's; this job only fails if it couldn't run at all
 
 

@@ -219,6 +219,7 @@ jobs:
           path: |
             ${{ runner.temp }}/prove
             !${{ runner.temp }}/prove/repo-*
+            !${{ runner.temp }}/prove/*/repo-*
           if-no-files-found: ignore
           retention-days: 7
 

@@ -232,7 +232,10 @@ def client_plan(top: str, repo: str, sha: str, template_sha: str | None, spec: s
             extract_chapters(top, repo, sha, Path(d))
             course = Course(d)
             chapters = ciprove.resolve_chapters(course, spec, None, False)
-            jobs = ciprove.plan_for(course, chapters, "prove", calibrate, runs, wrong_runs, shard_size)
+            try:
+                jobs = ciprove.plan_for(course, chapters, "prove", calibrate, runs, wrong_runs, shard_size, packed=True)
+            except TypeError:     # an older courseauto: one job per chapter
+                jobs = ciprove.plan_for(course, chapters, "prove", calibrate, runs, wrong_runs, shard_size)
     except Exception as e:   # noqa: BLE001 - any trouble: the workflow plans, as before
         log(f"(planning on GitHub instead: {type(e).__name__}: {str(e)[:200]})")
         return None
@@ -404,7 +407,8 @@ def main() -> int:
                 args.runs or 6, args.wrong_runs, args.shard_size or 3)
             if plan:
                 extra["plan"] = json.dumps(plan, separators=(",", ":"))
-                log(f"planned here: prove {', '.join(plan['prove']) or '-'}; {len(plan['shards'])} calibration shard(s)")
+                log(f"planned here: prove jobs {' | '.join(plan['prove']) or '-'}; "
+                    f"{len(plan['shards'])} calibration shard(s)")
         wf_ref = ref if args.workflow_ref == "pushed" else args.workflow_ref
         if wf_ref != "main" and not wf_ref.startswith("ci/"):
             ap.error("--workflow-ref: main, pushed, or a ci/* branch")
