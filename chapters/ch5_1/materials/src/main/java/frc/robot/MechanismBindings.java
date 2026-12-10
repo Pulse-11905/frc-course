@@ -7,6 +7,7 @@ import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.commands.ArmAutoStow;
 import frc.robot.commands.ArmSysId;
+import frc.robot.commands.DriverCourse;
 import frc.robot.commands.PrepareShot;
 import frc.robot.commands.ShotSelector;
 import frc.robot.subsystems.arm.Arm;
@@ -16,6 +17,7 @@ import frc.robot.subsystems.elevator.ElevatorConstants;
 import frc.robot.subsystems.intake.IntakeRoller;
 import frc.robot.subsystems.shooter.Shooter;
 import frc.robot.superstructure.Interlock;
+import frc.robot.util.Automation;
 import frc.robot.util.CommandTimeline;
 import java.lang.reflect.Method;
 import java.util.Optional;
@@ -53,6 +55,11 @@ import org.littletonrobotics.junction.Logger;
  * shot, right stick click = high shot). The arm's SysId tests (operator Back) stay unguarded: run
  * them with the carriage up.
  *
+ * <p>Since chapter 3.2: the auto-stow only runs while {@link Automation#enabled()}, and the timed
+ * {@link DriverCourse} runs in SIM. The new buttons (driver POV down = slow mode on / off, operator
+ * right stick click = automation off / on, operator left stick Y = the arm by hand) are yours, in
+ * {@link RobotContainer}. Chapter 3.1's snap (driver POV up) is yours too.
+ *
  * <p>Since chapter 5.1, operator B (held) spins the shooter up for the selected shot (the triggers
  * above), at the speed in the shot table ({@link PrepareShot}; the table is the deploy folder's
  * {@code shot-table.json}); until 5.1 it was always the high shot's speed. The robot boots with the
@@ -83,9 +90,13 @@ public final class MechanismBindings {
     // left down only once the arm is free again. Since 2.4 it asks the interlock too.
     ArmAutoStow autoStow = new ArmAutoStow(arm);
     Trigger armFree = new Trigger(() -> arm.getCurrentCommand() == null);
+    // Since 3.2 it stands down while automation is off (the driver's way out, Automation)
     new Trigger(autoStow::shouldStow)
         .and(armFree)
+        .and(Automation::enabled)
         .onTrue(guardArm(ArmConstants.STOWED_DEG, arm::stow));
+    // Since 3.2: the timed driver course (SIM only)
+    DriverCourse.install();
 
     // Course instrumentation: the angle the arm's own code sees, every loop (in replay it must be
     // the recorded one; chapter 1.3's grader compares them)

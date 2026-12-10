@@ -1,6 +1,7 @@
 package frc.robot.subsystems.arm;
 
 import com.ctre.phoenix6.hardware.TalonFX;
+import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.Alert.AlertType;
 import edu.wpi.first.wpilibj.DriverStation;
@@ -8,6 +9,8 @@ import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.util.LoggedTunableNumber;
+import java.util.function.DoublePredicate;
+import java.util.function.DoubleSupplier;
 import org.littletonrobotics.junction.Logger;
 
 /**
@@ -17,6 +20,9 @@ import org.littletonrobotics.junction.Logger;
 public class Arm extends SubsystemBase {
   /** "Arrived" for commands that wait for the arm. */
   private static final double AT_GOAL_TOLERANCE_DEG = 1.5;
+
+  /** Manual control: the fastest the operator's stick moves the arm (degrees per second). */
+  private static final double MANUAL_DEG_PER_S = 60.0;
 
   // Chapter 1.5: the closed-loop gain and the Motion Magic limits, live-tunable in tuning mode
   // (Constants.tuningMode) under /Tuning/Arm/..., in the Talon's units. The defaults are the values
@@ -97,6 +103,27 @@ public class Arm extends SubsystemBase {
   /** Swing down onto the bumper. */
   public Command deploy() {
     return goTo(ArmConstants.DEPLOYED_DEG).withName("Arm.deploy");
+  }
+
+  /**
+   * Manual control (chapter 3.2's override): the stick (-1 to 1, positive = up) moves the goal at
+   * up to {@value #MANUAL_DEG_PER_S}°/s, between deployed and stowed, starting from where the arm
+   * is. The Talon's Motion Magic follows the moving goal. Every new goal is asked of {@code
+   * allowed} first (the superstructure's interlock): a refused step leaves the goal where it was.
+   */
+  public Command manual(DoubleSupplier stick, DoublePredicate allowed) {
+    return run(() -> {
+          double step = MathUtil.clamp(stick.getAsDouble(), -1.0, 1.0) * MANUAL_DEG_PER_S * 0.02;
+          double next =
+              MathUtil.clamp(
+                  goalDegrees + step, ArmConstants.DEPLOYED_DEG, ArmConstants.STOWED_DEG);
+          if (allowed.test(next)) {
+            goalDegrees = next;
+          }
+          io.setGoal(goalDegrees);
+        })
+        .beforeStarting(() -> goalDegrees = inputs.positionDegrees)
+        .withName("Arm.manual");
   }
 
   /** Swing up to stowed. */

@@ -82,7 +82,7 @@ public final class Scenarios implements ChapterScenarios {
    * (driver X), mark "ready". (Phase2's 0.1 s presses were missed on a loaded runner: the first
    * enabled loops are slow.)
    */
-  static DsScript startSafe(DsScript ds) {
+  public static DsScript startSafe(DsScript ds) {
     ds.enable().waitS(1.0).hold(Xbox.A);
     ds.waitUntil("arm down", w -> w.arm().angleDeg() < 0, 3.0).release(Xbox.A).waitS(0.2);
     ds.hold(Xbox.OPERATOR, Xbox.X).waitS(0.4);

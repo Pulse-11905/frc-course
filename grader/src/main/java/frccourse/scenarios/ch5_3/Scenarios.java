@@ -11,7 +11,6 @@ import frccourse.grader.api.Measurement;
 import frccourse.grader.api.RunContext;
 import frccourse.grader.api.RunContext.TimeSeries;
 import frccourse.grader.api.Xbox;
-import frccourse.scenarios.ch2_1.Phase2;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -56,8 +55,8 @@ import java.util.Set;
 public final class Scenarios implements ChapterScenarios {
   static final String CHOOSER = "/SmartDashboard/Auto Choices/selected";
   static final String OPTIONS = "/SmartDashboard/Auto Choices/options";
-  /** Preferred when the chooser offers it (the reference's stand-in until chapter 4.4's autos). */
-  static final String GOOD_AUTO = "Arm check";
+  /** Selected only if the chooser offers nothing but "Do nothing" (then it stays "no auto"). */
+  static final String GOOD_AUTO = "any auto";
   static final String NO_AUTO = "Do nothing";
   static final double INJECT_S = 2.0;
   static final double SETTLE_S = 1.5;
@@ -87,25 +86,24 @@ public final class Scenarios implements ChapterScenarios {
   }
 
   /**
-   * Select a real auto: {@link #GOOD_AUTO} if the chooser offers it, else the first option that
-   * isn't {@link #NO_AUTO}. The student's own chooser names its routines, so none is hard-coded.
+   * Select a real auto: the first option the chooser offers that isn't {@link #NO_AUTO} (M3's
+   * square test, 3.3's characterization runs, 4.4's autos). The student's own chooser names its
+   * routines, so none is hard-coded.
    */
   static void selectGoodAuto() {
     String[] offered = NetworkTableInstance.getDefault().getEntry(OPTIONS).getStringArray(new String[0]);
     String pick = GOOD_AUTO;
-    if (!java.util.Arrays.asList(offered).contains(GOOD_AUTO)) {
-      for (String o : offered) {
-        if (!o.equals(NO_AUTO)) {
-          pick = o;
-          break;
-        }
+    for (String o : offered) {
+      if (!o.equals(NO_AUTO)) {
+        pick = o;
+        break;
       }
     }
     selectAuto(pick);
   }
 
   static DsScript op(DsScript ds, int button) {
-    return ds.hold(Xbox.OPERATOR, button).waitS(0.1).release(Xbox.OPERATOR, button);
+    return ds.hold(Xbox.OPERATOR, button).waitS(0.3).release(Xbox.OPERATOR, button);
   }
 
   @Override
@@ -123,8 +121,11 @@ public final class Scenarios implements ChapterScenarios {
                     ds.world("battery " + good + " V", w -> RoboRioSim.setVInVoltage(good));
                     ds.world("select an auto", w -> selectGoodAuto());
                     ds.waitS(0.5).mark("inject:homing").waitS(INJECT_S);
-                    // In the pits, chapter 2.4's safe start: arm down, home, the superstructure's stow
-                    Phase2.startSafe(ds);
+                    // In the pits, chapter 2.4's safe start (3.2's, every button held until it acted): arm
+                    // down, home, the superstructure's stow
+                    frccourse.scenarios.ch3_2.Scenarios.startSafe(ds);
+                    // the chooser is surely up by now: select again (the first may have come too early)
+                    ds.world("select an auto", w -> selectGoodAuto());
                     ds.disable().mark("restore:homing").waitS(SETTLE_S + QUIET_S);
                     for (String p : autoFirst ? new String[] {"auto", "battery"} : new String[] {"battery", "auto"}) {
                       if (p.equals("battery")) {
@@ -165,14 +166,15 @@ public final class Scenarios implements ChapterScenarios {
                     // In the pits: power on, then chapter 2.4's safe start (arm down, home the
                     // elevator, the superstructure's stow), waiting on the world's state
                     ds.waitS(0.5);
-                    Phase2.startSafe(ds).waitS(pits);
+                    frccourse.scenarios.ch3_2.Scenarios.startSafe(ds).waitS(pits);
+                    ds.world("select an auto", w -> selectGoodAuto());
                     // In the queue and on the field: disabled, the pre-match check has its say
                     ds.disable().mark("queue").waitS(queue);
                     // The match
                     ds.enable().mark("match").waitS(0.5);
                     op(ds, Xbox.Y).waitS(2.2).mark("high");
-                    ds.mark("deploy").press(Xbox.A).waitS(1.7).mark("deployed");
-                    ds.mark("stow").press(Xbox.Y).waitS(2.0).mark("end");
+                    ds.mark("deploy").hold(Xbox.A).waitS(0.3).release(Xbox.A).waitS(1.5).mark("deployed");
+                    ds.mark("stow").hold(Xbox.Y).waitS(0.3).release(Xbox.Y).waitS(1.8).mark("end");
                   });
         });
 

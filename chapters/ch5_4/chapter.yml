@@ -14,12 +14,13 @@
 # the next WPILib season: kits/<name>/ holds its rehearsal on this chapter's real start (the 5.3
 # reference on the old stack) and the API changes it found.
 #
-# BASE: proved on the end of M2 + 5.1-5.3, with 3.1-M4 left out by assemble's TEMPORARY
+# BASE: proved on the end of M3 + 5.1-5.3, with 4.1-M4 left out by assemble's TEMPORARY
 # TEMP_SKIP_UNWRITTEN (INTEGRATION-NOTES.md, "5.3 and 5.4 on main"). The draft's stand-in (0.1's
 # raw-TalonFX indexer moved onto MotorIO in the reference) is gone: 2.1's given indexer is on
-# MotorIO, so nothing outside the seam owns a vendor device at this chapter's start. Once Phases
-# 3-4 land, add any given file that owns a vendor device (3.2's CANdle wrapper, 4.1's vision IO
-# if its name has no "IO") to `seam`, then re-prove and recalibrate on the end of M4.
+# MotorIO. The only given file outside the IO layer that owns a vendor device is 3.2's CANdle
+# wrapper (Leds.java), listed in `seam`. Once Phase 4 lands, add any given file of it that owns a
+# vendor device (4.1's vision, if its name has no "IO") to `seam`, then re-prove and recalibrate on
+# the end of M4.
 #
 # REFERENCE and START with a dry-run kit: the reference is the applied kit (its vendordeps, the
 # same files as the template's), so the start already is the reference and passes every check:
@@ -44,9 +45,10 @@ seam:
   - "src/main/java/frc/robot/pro/**"                      # the optional Pro chapter's IO
   - "src/main/java/frc/robot/subsystems/arm/ArmSlowReads.java"   # 1.1's given slow-getter variant
   - "src/main/java/frc/robot/subsystems/arm/ArmPidOnRio.java"    # 1.2's given pain variant
-  # Phase 2's given IO (both also match the *IO* glob; listed so a rename can't drop them)
+  # Given files of Phases 2-3 (the two IO files also match the *IO* glob; listed so a rename can't drop them)
   - "src/main/java/frc/robot/subsystems/indexer/PieceSensorIO.java"  # 2.1: the CANrange
   - "src/main/java/frc/robot/subsystems/arm/ArmIOMotorIO.java"       # 2.1: the stepped arm
+  - "src/main/java/frc/robot/subsystems/leds/Leds.java"              # 3.2: the given CANdle wrapper
 allowedFiles:
   - build.gradle
   - settings.gradle

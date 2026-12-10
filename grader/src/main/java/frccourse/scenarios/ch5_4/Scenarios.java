@@ -10,7 +10,6 @@ import frccourse.grader.api.SourceTree;
 import frccourse.grader.api.Xbox;
 import frccourse.scenarios.ch1_2.ArmMoves;
 import frccourse.scenarios.ch1_2.ArmMoves.Target;
-import frccourse.scenarios.ch2_1.Phase2;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -94,7 +93,7 @@ public final class Scenarios implements ChapterScenarios {
           if (v.hidden()) v.note(n + " moves, deploy and stow in turn");
           s.realtime()
               .world(w -> w.gamePieces(false))
-              .script(ds -> ArmMoves.run(Phase2.startSafe(ds).waitS(0.5), "move", seq, 2.0));
+              .script(ds -> ArmMoves.run(frccourse.scenarios.ch3_2.Scenarios.startSafe(ds).waitS(0.5), "move", seq, 2.0));
         });
   }
 
@@ -134,7 +133,7 @@ public final class Scenarios implements ChapterScenarios {
   }
 
   static DsScript op(DsScript ds, int button) {
-    return ds.hold(Xbox.OPERATOR, button).waitS(0.1).release(Xbox.OPERATOR, button);
+    return ds.hold(Xbox.OPERATOR, button).waitS(0.3).release(Xbox.OPERATOR, button);
   }
 
   /** An earlier chapter's metric, unchanged, under this chapter's check id. */

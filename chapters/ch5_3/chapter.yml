@@ -1,14 +1,14 @@
 # Chapter 5.3: Event day. Schema: DESIGN.md §3 (+ `event`, DESIGN §9.5). Hebrew = MACHINE DRAFT,
 # NEEDS A HUMAN CHECK.
 #
-# BASE: proved on the end of M2 + 5.1 + 5.2, with 3.1-M4 left out by assemble's TEMPORARY
+# BASE: proved on the end of M3 + 5.1 + 5.2, with 4.1-M4 left out by assemble's TEMPORARY
 # TEMP_SKIP_UNWRITTEN (INTEGRATION-NOTES.md, "5.3 and 5.4 on main"). The reference's
-# RobotContainer is M2's plus the "Do nothing" field, the "Arm check" auto and the PreMatchCheck.
-# STAND-IN: the "Arm check" auto (the superstructure's INTAKE then STOW) stands in for chapter
-# 4.4's autos; once 4.4 lands, the reference keeps 4.4's chooser and the self-check's "auto
-# selected" compares against 4.4's "do nothing" option. The scenarios select "Do nothing" by that
-# name and otherwise the first other option the chooser offers ("Arm check" while it exists), so
-# 4.4's do-nothing option must keep the name "Do nothing". Re-prove and recalibrate on the end of M4.
+# RobotContainer is M3's plus the "Do nothing" field and the PreMatchCheck. The draft's "Arm check"
+# stand-in auto is gone: M3's chooser already offers real routines (3.3's characterization runs,
+# M3's "Square Test"). Once 4.4 lands, the reference takes 4.4's RobotContainer and the
+# self-check's "auto selected" compares against 4.4's "do nothing" option. The scenarios select
+# "Do nothing" by that name and otherwise the first other option the chooser offers, so 4.4's
+# do-nothing option must keep the name "Do nothing". Re-prove and recalibrate on the end of M4.
 #
 # Since chapter 2.4 the interlock couples the mechanisms, so each event failure fails both match
 # checks: a frozen arm reading (always "up") refuses the elevator's homing, and an elevator reading
