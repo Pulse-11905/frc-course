@@ -38,6 +38,34 @@ def overlay(src: Path, dest: Path, skip_names: set[str] = frozenset()) -> list[s
     return copied
 
 
+def template_files(template: Path) -> list[str] | None:
+    """The template's files as git sees them (tracked + new, minus .gitignore'd), or None when
+    it isn't a git checkout. A template working copy that has been built or simulated holds
+    ctre_sim/, logs/, networktables.json, ...: those must not leak into assembled states."""
+    import subprocess
+    if not (template / ".git").exists():
+        return None
+    try:
+        r = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                           cwd=template, capture_output=True, check=False)
+    except OSError:
+        return None
+    if r.returncode != 0:
+        return None
+    return [p for p in r.stdout.decode("utf-8").split("\0") if p and (template / p).is_file()]
+
+
+def copy_template(template: Path, dest: Path) -> None:
+    files = template_files(template)
+    if files is None:
+        overlay(template, dest)
+        return
+    for rel in files:
+        target = dest / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(template / rel, target)
+
+
 def layers(course: Course, upto: str, stage: str, wrong: str | None = None,
            pro: bool = False) -> list[tuple[str, Path]]:
     """The ordered overlays (label, dir) for a state. Raises CourseError on anything missing."""
@@ -93,7 +121,7 @@ def assemble(course: Course, template: Path, upto: str, stage: str, out: Path, w
             raise CourseError(f"{out} is not empty (use --force to replace it)")
         shutil.rmtree(out)
     out.mkdir(parents=True, exist_ok=True)
-    overlay(template, out)
+    copy_template(template, out)
     applied = ["template"]
     for label, d in plan:
         overlay(d, out, WRONG_META if "wrong/" in label else frozenset())
