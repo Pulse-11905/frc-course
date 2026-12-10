@@ -25,8 +25,8 @@ import org.wpilib.command2.button.Trigger;
  * goTo(45°), X = goTo(20°), left bumper = goTo(75°) (the angles are in {@link ArmConstants}); since
  * 1.3: the arm stows itself when it's left deployed ({@link ArmAutoStow}; since 2.1 only while no
  * command owns the arm), and the arm comes from {@link RobotContainer}, built with the IO for the
- * current mode. The right bumper (held) runs the indexer and Back runs the M1 self-test: those are
- * your own bindings (chapter 0.1, milestone M1), in {@link RobotContainer}.
+ * current mode. The right bumper (held) runs the indexer and View (Back) runs the M1 self-test:
+ * those are your own bindings (chapter 0.1, milestone M1), in {@link RobotContainer}.
  *
  * <p>Operator (port 1), since chapter 1.4: the elevator. A = low shot height, Y = high shot height,
  * X = home, right bumper (held) = push up by hand. Since chapter 1.5: View (Back) = the arm's SysId

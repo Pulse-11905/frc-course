@@ -1,7 +1,5 @@
 package frc.robot.superstructure;
 
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
 import frc.robot.gamepiece.ShotSetpoint;
 import frc.robot.subsystems.arm.Arm;
 import frc.robot.subsystems.arm.ArmConstants;
@@ -9,6 +7,8 @@ import frc.robot.subsystems.elevator.Elevator;
 import java.util.Optional;
 import java.util.Set;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
 
 /**
  * The arm and the elevator as one mechanism (chapter 2.4). They share space: below {@value
