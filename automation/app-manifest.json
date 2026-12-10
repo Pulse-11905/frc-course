@@ -1,0 +1,19 @@
+{
+  "name": "PULSE 11905 course",
+  "url": "https://pulse-11905.github.io/frc-course/",
+  "description": "The FRC production-code course: grades student PRs (the check course / grade), posts hints, unlocks chapters and assigns reviewers. Runs from the course-ops workflow; no webhook. See automation/MENTOR-SETUP.md, section 3.",
+  "public": false,
+  "hook_attributes": {
+    "url": "https://pulse-11905.github.io/frc-course/",
+    "active": false
+  },
+  "default_permissions": {
+    "actions": "write",
+    "checks": "write",
+    "contents": "write",
+    "issues": "write",
+    "pull_requests": "write",
+    "metadata": "read"
+  },
+  "default_events": []
+}
