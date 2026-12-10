@@ -10,6 +10,7 @@ import edu.wpi.first.wpilibj2.command.Commands;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.shooter.ShotConstants;
 import frc.robot.subsystems.shooter.ShotTable;
+import frc.robot.util.Automation;
 import org.littletonrobotics.junction.Logger;
 
 /**
@@ -70,6 +71,9 @@ public final class ShootFromAnywhere {
 
     return Commands.runOnce(() -> aimed.calculate(false))
         .andThen(Commands.deadline(shoot, Commands.none()))
+        // An automatic feature (it turns the robot by itself): it stands down while the driver has
+        // automation off (chapter 3.2), like the heading hold and the snap
+        .onlyIf(Automation::enabled)
         .withName("ShootFromAnywhere");
   }
 

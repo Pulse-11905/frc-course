@@ -17,6 +17,8 @@ import frc.robot.subsystems.vision.Vision;
  * <p>The shot is your {@link HighShot} (chapter 4.3): {@code at(rpm, alsoReady)} gets the
  * superstructure and the flywheel ready on the way and feeds the ball only once {@code alsoReady}
  * (here: every gate) is true. The flywheel's gate is your shooter's {@code ready()} (chapter 2.5).
+ * Like every automatic feature, it stands down while the driver has automation off ({@code
+ * frc.robot.util.Automation}, chapter 3.2).
  */
 public final class AutoAlign {
   private AutoAlign() {}

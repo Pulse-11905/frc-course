@@ -13,6 +13,7 @@ import frc.robot.subsystems.shooter.Shooter;
 import frc.robot.subsystems.shooter.ShotConstants;
 import frc.robot.subsystems.shooter.ShotTable;
 import frc.robot.subsystems.vision.Vision;
+import frc.robot.util.Automation;
 import org.littletonrobotics.junction.Logger;
 
 /**
@@ -116,6 +117,9 @@ public final class AutoAlign {
     double rpm = ShotTable.rpmFor(target.getTranslation().getDistance(ShotConstants.GOAL));
     return Commands.runOnce(() -> ready[0] = false)
         .andThen(Commands.deadline(highShot.at(rpm, () -> ready[0]), driveToPose, gates))
+        // An automatic feature (it drives the robot by itself): it stands down while the driver has
+        // automation off (chapter 3.2), like the heading hold and the snap
+        .onlyIf(Automation::enabled)
         .withName("AutoAlign");
   }
 }

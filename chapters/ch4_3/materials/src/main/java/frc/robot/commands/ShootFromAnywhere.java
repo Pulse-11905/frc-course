@@ -6,7 +6,9 @@ import frc.robot.subsystems.shooter.ShotConstants;
 
 /**
  * Aim at the goal and shoot the high shot from wherever the robot is (chapter 4.3). You write it;
- * bind it to the driver's POV left (held) in {@code RobotContainer}.
+ * bind it to the driver's POV left (held) in {@code RobotContainer}. Like every automatic feature,
+ * it stands down while the driver has automation off ({@code frc.robot.util.Automation}, chapter
+ * 3.2).
  */
 public final class ShootFromAnywhere {
   private ShootFromAnywhere() {}
