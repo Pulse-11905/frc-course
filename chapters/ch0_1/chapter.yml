@@ -41,7 +41,7 @@ checks:
       - en: "While the right bumper is held, which command is running on the indexer? Does anything tell the motor to turn?"
         he: "בזמן שה־right bumper לחוץ, איזו פקודה רצה על ה־indexer? האם משהו אומר למנוע להסתובב?"
       - en: "A binding connects a button to a command. Check which button, and which trigger method: the course wants the indexer to run while the button is held."
-        he: "binding מחבר כפתור לפקודה. בדקו איזה כפתור, ואיזו מתודת trigger: הקורס רוצה שה־indexer ירוץ כל עוד הכפתור לחוץ."
+        he: "‏binding מחבר כפתור לפקודה. בדקו איזה כפתור, ואיזו מתודה של הטריגר: הקורס רוצה שה־indexer ירוץ כל עוד הכפתור לחוץ."
       - en: "Read the binding part of the chapter page, and compare your roller from basicsim26."
         he: "קראו את החלק על bindings בעמוד הפרק, והשוו לגלגלת שלכם מ־basicsim26."
         link: "chapters/ch0_1.md#bindings"
