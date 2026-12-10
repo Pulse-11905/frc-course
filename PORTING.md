@@ -85,13 +85,25 @@ here; the compiler finds most of it, but some changes compile silently.
   failed once). `ScenarioMain` now steps the clock to the next whole second
   (`SimulatorJNI.stepTimingAsync(ns)`) before its usual 1 s. Any other harness that pauses sim
   time (a student's JUnit `SimTime` doesn't compare absolute times) should do the same.
+* **POV (d-pad) is a direction bitmask** (`POVDirection`: UP 1, RIGHT 2, DOWN 4, LEFT 8, CENTER 0),
+  not an angle. Scenarios keep degrees (`Xbox.POV_*`); `RobotProgram.setPov` maps them.
+* **AdvantageKit 27's `LoggedNetworkChooser`** publishes at `/<key>/` (`/Auto Choices/options`,
+  `selected/tune` for a dashboard's pick, `selected/value` for the robot's), not
+  `/SmartDashboard/<key>/`: scenarios that pick an auto use `frccourse.grader.api.AutoChooser`.
+* **WPILib's importer renames `ChassisSpeeds` inside strings too**, log keys included: the
+  template still logs `SwerveChassisSpeeds/Setpoints` and `/Measured`. port2027 restores that key
+  (3.2's grader had looked for `SwerveChassisVelocities/Setpoints` and found nothing).
+* **`MathUtil.interpolate(a, b, t)` clamped t to [0, 1]; 2027's `MathUtil.lerp` extrapolates.**
+  Port it as `MathUtil.lerp(a, b, Math.clamp(t, 0.0, 1.0))` (5.2's TurnLimit).
+* `Rotation2d` wrapping changes what a "long way round" heading controller does: it still
+  arrives, so 3.1's `long-way` wrong fails only `3.1.3-short` on 2027.
 * `TalonFX`/`CANcoder`/`Pigeon2` have no bus-less constructor: `new TalonFX(id, new CANBus())`.
   The world's devices and the robot's must be on the **same** bus object kind: everything uses
   the default `new CANBus()` (the template's `TunerConstants.kCANBus` too; 2026's `"rio"` name is
   gone with the roboRIO).
 
 ### What to expect
-On a real end-of-5.3 student repo (the 5.4 rehearsal, `kits/2027/REHEARSAL.md` on
+On a real end-of-5.3 student repo (the 2026 → 2027 rehearsal, `kits/2027/REHEARSAL.md` in commit `6c30bc1`, on
 `chapter/ch5_4`) the package moves alone break 30 of 48 Java files; after `tools/port2027.py`
 the first build stops at about 9 errors in 3 files, all from the "By hand" list below.
 
@@ -137,6 +149,13 @@ CANBus()`.
   `RIGHT_TRIGGER_RUMBLE`; the tool renames `kLeftRumble`/`kRightRumble`): set both motors with two
   calls. And `CommandXboxController` no longer extends `CommandGenericHID`: rumble through
   `driver.getHID().setRumble(...)` (2.2's `Feedback`).
+* `CommandXboxController.povUp()` etc.: on its `getHID()` (the tool rewrites `driver.pov*()` and
+  `driver.setRumble()` for the usual controller names).
+* `Pose2d`: `a.log(b)` → `b.minus(a).log()`; `pose.exp(twist)` → `pose.plus(twist.exp())`.
+* The four-argument `ChassisSpeeds.fromFieldRelativeSpeeds(vx, vy, omega, angle)` →
+  `new ChassisVelocities(vx, vy, omega).toRobotRelative(angle)` (the tool only rewrites the
+  two-argument form).
+* `AllianceStationID.Red1` → `RED_1` etc. (tool).
 * SmartDashboard/SendableChooser are gone (Telemetry/Tunables). Robot code here logs through
   AdvantageKit, so nothing used them.
 * Usage reporting, `RuntimeType` values are `SYSTEMCORE`/`SIMULATION` (courseauto's robot-run
@@ -448,39 +467,54 @@ evenly in the jam (wider spread, a higher sustained peak in some seeds). The gap
   robot page's free speed), kS 0.03 → 0.04 V (the 0.05 N·m coulomb friction shared by two motors:
   0.025 / Kt × R); kP 0.8 kept (recovery 0.035–0.045 s, limit 0.1 s).
 
-### What to expect in 3.1–5.4 (not ported yet)
+### What the second merge, Phase 3 and 5.1–5.4 needed (ported 2026-12-11)
 
-Foreseen from the 2026 plans and what 0.1–2.5 needed; check each when its chapter comes:
+* **Playtest fixes on ported chapters** (1.5 `io-renamed`, M1 `logged-at-build` / `unsafe-order`,
+  2.4 `shot-bypasses`): new wrongs through `port_rebase` (only those wrongs: rebasing a chapter's
+  other wrongs again would copy 2026 files over port-only edits, see the vendordep note below).
+* **1.7**: M1's new step order changed the stand-in robot log; re-recorded on 2027
+  (`tools/make_robot_log.py`) and refitted (`tools/fit_arm_sysid.py`). SysId's kG reads lower on
+  this log (7.59 kg vs the stand-in's true ~8.1 kg equivalent), so the reference is 2.35° off and
+  the limit moved 1.5 → 3.0° (§5).
+* **3.1**: POV through `getHID()`, alliance station names, `long-way`'s WRONG.yml.
+* **3.2**: the docs explain the gamepad's built-in 0.1 deadband; the grader's setpoint key (§2).
+* **3.3**: the drive world is the non-FOC Kraken, so the characterized gains moved: the given
+  characterization run on 2027 measures drive kS 0.162 / kV 0.906, steer kS 0.218 / kV 2.611
+  (2026's 2.73 would be 6.3 % off DriveTruth at 4 rot/s, over the 6 % limit). Wheel radius and the
+  ~61 A slip point are unchanged. `courseScenario -Pchapter=3.3 -Pscenario=drive-ff|steer-ff|wheel-radius`
+  on the reference prints them.
+* **M3**: the four-argument field-relative conversion by hand.
+* **5.1**: nothing beyond renames (the hotspots time with `System.nanoTime`).
+* **5.2**: the 6328 excerpts on 2027's math API (`log`/`exp`, `lerp` + clamp; package-info says
+  so); the grader compiles the course's copies at its own JDK's release (it said 17).
+* **5.3**: `event-fixes/` are whole files and `port_rebase` doesn't know them: 3-way merge each
+  onto the port's file by hand (`git merge-file`, base = main's file in the layer below). CI's
+  prove doesn't run the event mode; `tools/prove_event.py` does (laptop).
+* **5.4**: rewritten for the 2027-only course: the active kit is a 2027 → 2027 dry run
+  (`upgrade_kit.py make --from <2027 template> --to <2027 template>`), the reference's vendordeps
+  are the template's, `kits/2027/` (the 2026 → 2027 rehearsal) is gone (git history `6c30bc1`),
+  and `kits/README.md` says the first real kit is 2027 → 2028. **Careful:** `port_rebase --parts
+  materials,reference` copies 2026 files that are new in a layer (the kit's 2026 vendordeps) over
+  the port's: regenerate the kit after it.
+* **Template (2027)**: ModuleIOTalonFX retries the CANcoder's configuration too, and
+  `Drive.getChassisVelocities()` (2026: `getChassisSpeeds()`) is public for path following.
 
-* **The next merge of main** brings playtest fixes to ported chapters: M1's reference runs its
-  steps in a new order (`M1.1-safe`), so 1.7's stand-in robot log (`reference-robot-m1.wpilog`,
-  `tools/make_robot_log.py`) must be re-recorded **on 2027** and 1.7 recalibrated; 1.5 gains a
-  contract check (`1.5.3-io-names`, wrong `io-renamed`), 2.4 a wrong (`shot-bypasses`). Port
-  those through §4 like a new chapter's files (port_rebase for the new wrongs).
-* **3.1–3.3, M3 (drive).** `ChassisSpeeds` → `ChassisVelocities`, module states → velocities,
-  immutable `optimize()`/`desaturateWheelVelocities()` (build error if the result is dropped),
-  Xbox axes renumbered (triggers are axes 4/5 now; sticks 0–3) and the 0.1 built-in deadband
-  (3.2's deadband/slew lessons: the four `set*Deadband(0.0)` lines must stay), the non-FOC drive
-  model (`DriveTruth`: 3.3's true kS/kV/kA and top speed differ; SysId's `Direction` rename),
-  odometry error and slip bounds (§5 devtest numbers). `CommandXboxController` is no longer a
-  `CommandGenericHID` (raw axes, rumble: through `getHID()`/`getController()`), and a driver
-  binding that reads `ButtonValues` from a log uses bit i (§2).
+### What to expect in Phase 4 (4.1–4.5, M4; not ported yet)
+
 * **4.1–4.3 (vision).** PhotonLib's dev vendordep (§1) plus WPILib's `AprilTag.json` and
   `CameraServer.json` vendordeps in the materials; `captureTimestampNanos` (ns) vs
   `getTimestampSeconds()`; `Field`/`FieldTag` getters instead of `AprilTagFieldLayout`
   (`getTagPose` → check), the deployed `course-field-tags.json` in 2026's shape.
   `addVisionMeasurement` timestamps are seconds on both stacks.
-* **4.4 (autonomous).** PathPlannerLib above; `.path`/`.auto` files are unchanged.
+* **4.4 (autonomous).** PathPlannerLib 2027.0.0-alpha-4.1 (untested here); `.path`/`.auto` files
+  are unchanged. AutoBuilder wants a `Supplier<ChassisVelocities>`: the template's public
+  `getChassisVelocities()`; the port tool turns 2026's `getChassisSpeeds` into it. Autos picked
+  by scenarios go through `AutoChooser` (§2).
 * **4.5, M4.** `Translation2d.getAngle()` is `Optional` (aim-at-target code), wrapped
   `Rotation2d` angles in heading control.
-* **5.1 (performance).** Loop timing: `Logger.getTimestamp()`/`RobotController.getTime()` are
-  **ns** now; a "loop took N µs" lesson must divide by 1000; AdvantageKit 27's
-  `/RealOutputs/LoggedRobot/*` keys and units — check before writing a check on them.
-* **5.3 (event day).** `DriverStation` match data → `MatchState`/`RobotState` (tool); FMS-based
-  scenarios use `DriverStationSim.setRobotMode`.
-* **5.4 (season upgrade).** On the 2027 course this chapter's premise flips: the student
-  upgrades 2027 → 2028 (or alpha → release), and the 2026 → 2027 REHEARSAL kit
-  (`kits/2027/REHEARSAL.md`) is history. Rewrite it at the port rather than porting text.
+* **After Phase 4 lands**, 5.1–5.4 sit on the end of M4: re-prove, recalibrate, drop
+  `TEMP_SKIP_UNWRITTEN`, and do INTEGRATION-NOTES' "Left for when 4.4 / 4.5 land" list (5.3's
+  RobotContainers, 5.4's `seam`).
 * **GitHub runners** prove and calibrate the port (§5): `actions/setup-java` with Java 25 (from
   `.java-version`), Ubuntu 24.04 (`ubuntu-latest`); no WPILib install (GradleRIO comes from the
   Gradle plugin portal, WPILib from frcmaven, vendor libraries from their own Maven repos;
@@ -492,4 +526,4 @@ Foreseen from the 2026 plans and what 0.1–2.5 needed; check each when its chap
   CAN frame not received" stack traces until the device is up, and Phoenix 26.70's signal logger
   auto-starts in simulation (`<run dir>/logs/*.hoot`).
 * The simulated monotonic clock starts at the OS's steady clock, not 0 (truth `fpgaUs` values
-  around 1e11 µs). Nothing depends on it starting at 0.
+  around 1e11 µs). Stepped runs align it to a whole second (§2); nothing else depends on it.
