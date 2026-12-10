@@ -1,8 +1,0 @@
-# TEMPORARY (automation/courseauto/assemble.py, unwritten_ok): these chapters may be missing when a
-# later chapter's state is assembled. Phase 4 was stacked on main's end of Phase 2 while Phase 3
-# (3.1-M3) is integrated on its own branch; delete this file when Phase 3 lands, then re-prove and
-# recalibrate 4.1-M4 (INTEGRATION-NOTES.md, "Phase 4 on main before Phase 3").
-3.1
-3.2
-3.3
-M3
