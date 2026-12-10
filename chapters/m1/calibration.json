@@ -8,10 +8,10 @@
       "proposedLimit": 24.8,
       "reference": {
         "n": 6,
-        "min": 20.8291,
-        "max": 22.5866,
-        "mean": 21.772199999999998,
-        "std": 0.6778872669306208
+        "min": 20.839,
+        "max": 22.5606,
+        "mean": 21.572533333333336,
+        "std": 0.7009988365816947
       },
       "wrong": {
         "logged-at-build": {
@@ -31,13 +31,13 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.02,
-      "proposedLimit": 0.0094,
+      "proposedLimit": 0.0091,
       "reference": {
         "n": 6,
-        "min": 0.005897,
-        "max": 0.008229,
-        "mean": 0.006910333333333333,
-        "std": 0.0008184101796912245
+        "min": 0.00211,
+        "max": 0.006767,
+        "mean": 0.004683333333333334,
+        "std": 0.0017276517460285668
       },
       "wrong": {
         "logged-at-build": {
@@ -61,13 +61,13 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.6,
-      "proposedLimit": 0.28,
+      "proposedLimit": 0.215,
       "reference": {
         "n": 6,
-        "min": 0.158994,
-        "max": 0.239689,
-        "mean": 0.1776955,
-        "std": 0.028321906355034322
+        "min": 0.152146,
+        "max": 0.193775,
+        "mean": 0.16936083333333332,
+        "std": 0.014815226192633339
       },
       "wrong": {
         "logged-at-build": {
@@ -140,18 +140,18 @@
       "wrong": {
         "no-homing": {
           "n": 3,
-          "min": 18.03,
-          "max": 28.385,
-          "mean": 24.49666666666667,
-          "std": 4.603792518734479,
+          "min": 11.82,
+          "max": 16.25,
+          "mean": 13.515,
+          "std": 1.9523362073850565,
           "failedAll": true
         },
         "unsafe-order": {
           "n": 3,
-          "min": 23.89,
-          "max": 27.635,
-          "mean": 26.06833333333333,
-          "std": 1.588890248639667,
+          "min": 11.835,
+          "max": 13.665,
+          "mean": 12.871666666666668,
+          "std": 0.7666521737760577,
           "failedAll": true
         }
       },
@@ -205,6 +205,77 @@
     }
   },
   "ok": true,
+  "hostStalls": {
+    "reference": {
+      "results": 6,
+      "realtimeRuns": 8,
+      "discardedRuns": 2,
+      "worstGapMs": 132.7,
+      "unsureHostStalled": 0,
+      "cpus": 4,
+      "cpuMax": 0.687,
+      "cpuMean": 0.108,
+      "loadMax": 2.461
+    },
+    "wrong": {
+      "logged-at-build": {
+        "results": 3,
+        "realtimeRuns": 7,
+        "discardedRuns": 1,
+        "worstGapMs": 233.8,
+        "unsureHostStalled": 0,
+        "cpus": 4,
+        "cpuMax": 0.421,
+        "cpuMean": 0.092,
+        "loadMax": 1.953
+      },
+      "no-homing": {
+        "results": 3,
+        "realtimeRuns": 6,
+        "discardedRuns": 0,
+        "worstGapMs": 0.0,
+        "unsureHostStalled": 0,
+        "cpus": 4,
+        "cpuMax": 0.422,
+        "cpuMean": 0.071,
+        "loadMax": 1.354
+      },
+      "no-sysid": {
+        "results": 3,
+        "realtimeRuns": 7,
+        "discardedRuns": 1,
+        "worstGapMs": 154.0,
+        "unsureHostStalled": 0,
+        "cpus": 4,
+        "cpuMax": 0.391,
+        "cpuMean": 0.11,
+        "loadMax": 1.73
+      },
+      "not-bound": {
+        "results": 3,
+        "realtimeRuns": 6,
+        "discardedRuns": 0,
+        "worstGapMs": 0.0,
+        "unsureHostStalled": 0,
+        "cpus": 4,
+        "cpuMax": 0.651,
+        "cpuMean": 0.108,
+        "loadMax": 1.634
+      },
+      "unsafe-order": {
+        "results": 3,
+        "realtimeRuns": 7,
+        "discardedRuns": 1,
+        "worstGapMs": 383.6,
+        "unsureHostStalled": 0,
+        "cpus": 4,
+        "cpuMax": 0.482,
+        "cpuMean": 0.097,
+        "loadMax": 1.431
+      }
+    },
+    "discardedRuns": 5
+  },
   "seeds": [
     1001,
     1002,
@@ -213,9 +284,9 @@
   "runs": 6,
   "wrongRuns": 3,
   "graderVersion": "1.0.0",
-  "shardSecsMax": 302.8,
-  "shardSecsSum": 1818.5,
-  "runSecsMean": 86.5,
+  "shardSecsMax": 353.8,
+  "shardSecsSum": 1540.7,
+  "runSecsMean": 73.3,
   "wrongFails": {
     "logged-at-build": [
       "M1.1-complete",
@@ -243,12 +314,12 @@
   "attempts": {
     "M1.1-complete": {
       "reference": [
-        22.0989,
-        22.5866,
-        21.2181,
-        20.8291,
-        22.5533,
-        21.3472
+        20.868,
+        22.5606,
+        21.3878,
+        20.839,
+        22.4824,
+        21.2974
       ],
       "wrong": {
         "logged-at-build": [],
@@ -257,12 +328,12 @@
     },
     "M1.1-elevator": {
       "reference": [
-        0.007692,
-        0.005897,
-        0.008229,
-        0.006947,
-        0.006417,
-        0.00628
+        0.005634,
+        0.005298,
+        0.00211,
+        0.002551,
+        0.006767,
+        0.00574
       ],
       "wrong": {
         "logged-at-build": [],
@@ -272,12 +343,12 @@
     },
     "M1.1-arm": {
       "reference": [
-        0.16275,
-        0.165555,
-        0.158994,
-        0.161919,
-        0.239689,
-        0.177266
+        0.159487,
+        0.155801,
+        0.179866,
+        0.152146,
+        0.193775,
+        0.17509
       ],
       "wrong": {
         "logged-at-build": [],
@@ -331,20 +402,20 @@
       ],
       "wrong": {
         "no-homing": [
-          28.385,
-          28.38,
-          18.03,
-          18.1,
-          27.075,
-          27.055
+          11.82,
+          11.82,
+          16.25,
+          16.305,
+          12.475,
+          12.48
         ],
         "unsafe-order": [
-          23.89,
-          25.65,
-          26.68,
-          26.855,
-          27.635,
-          27.55
+          11.835,
+          11.76,
+          13.115,
+          13.245,
+          13.665,
+          13.67
         ]
       }
     }
