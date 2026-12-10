@@ -7,7 +7,10 @@ package frccourse.grader.api;
  *   <li>{@link #window(double, double)}: the sim-time window (seconds since enable) to look at;
  *   <li>{@link #pattern(String)}: a recognized common mistake, an id from the check's {@code
  *       patterns} in chapter.yml (ignored if chapter.yml doesn't define it);
- *   <li>{@link #graph(Graph)}: what to draw (measured vs truth/setpoint).
+ *   <li>{@link #graph(Graph)}: what to draw (measured vs truth/setpoint);
+ *   <li>{@link #graded(double, double)}: optional, the sim-time span the value was computed over.
+ *       A host stall (the machine paused, {@code HostStalls}) inside it discards the run; default:
+ *       the whole enabled run.
  * </ul>
  *
  * The limit and comparator come from chapter.yml; the grader decides pass/fail.
@@ -18,6 +21,7 @@ public final class Measurement {
   private String pattern;
   private Graph graph;
   private String note;
+  private double[] graded;
 
   private Measurement(double value) {
     this.value = value;
@@ -39,6 +43,15 @@ public final class Measurement {
 
   public Measurement graph(Graph g) {
     graph = g;
+    return this;
+  }
+
+  /**
+   * The sim-time span (seconds since enable) this value depends on. Only narrows where a host stall
+   * discards the run; leave it out unless a stall elsewhere truly can't change the value.
+   */
+  public Measurement graded(double fromS, double toS) {
+    graded = new double[] {fromS, toS};
     return this;
   }
 
@@ -66,5 +79,10 @@ public final class Measurement {
 
   public String note() {
     return note;
+  }
+
+  /** {from, to} or null (the whole enabled run). */
+  public double[] graded() {
+    return graded;
   }
 }

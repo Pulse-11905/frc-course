@@ -61,6 +61,8 @@ public final class World implements AutoCloseable {
   }
 
   public static final double TICK_S = 0.001;
+  /** A real-time tick this late (ms since the one before) is kept in {@link #tickGaps()}. */
+  public static final double TICK_GAP_RECORD_MS = 20;
   private static volatile World current;
 
   private final Builder cfg;
@@ -99,6 +101,8 @@ public final class World implements AutoCloseable {
   private long ticks;
   private long sumDtNanos;
   private long maxDtNanos;
+  /** The physics thread's late ticks (host stalls), real time only. */
+  private final TickGaps tickGaps = new TickGaps(TICK_GAP_RECORD_MS, 500);
 
   private World(Builder b) {
     this.cfg = b;
@@ -333,10 +337,11 @@ public final class World implements AutoCloseable {
                 if (next < now) next = now + periodNanos; // fell behind: don't burst
                 long dt = now - last;
                 last = now;
-                tick(Math.min(dt, 20_000_000L) / 1e9);
+                tick(Math.min(dt, TickGaps.MAX_STEP_NANOS) / 1e9);
                 ticks++;
                 sumDtNanos += dt;
                 maxDtNanos = Math.max(maxDtNanos, dt);
+                tickGaps.tick(clock.getAsLong(), dt);
               }
             },
             "course-world-physics");
@@ -627,6 +632,11 @@ public final class World implements AutoCloseable {
 
   public double maxTickMs() {
     return maxDtNanos / 1e6;
+  }
+
+  /** Real time: ticks that came {@value #TICK_GAP_RECORD_MS} ms or more after the one before. */
+  public TickGaps tickGaps() {
+    return tickGaps;
   }
 
   // ---------------------------------------------------------------- builder

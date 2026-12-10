@@ -38,8 +38,13 @@ import java.util.Map;
  * <pre>{@code
  * {"scenario": "deploy", "seed": 1, "variation": null, "error": null, "stackTrace": null,
  *  "simTime": 7.3, "checks": {"1.1.2-angle": {"value": 0.21, "window": [0.5, 3.0],
- *  "pattern": null, "graph": {...}}}}
+ *  "pattern": null, "graph": {...}, "hostStall": {...}}}, "hostStall": {...},
+ *  "injectedStalls": [[2.5, 2.6]]}
  * }</pre>
+ *
+ * Real time only, {@code hostStall} ({@link HostStalls}): the physics thread's and the robot loop's
+ * unexplained gaps, over the whole enabled run and per check over its graded window; {@code
+ * GradeMain} discards a check's measurement when its {@code hostStall.hostStall} is true.
  *
  * Args: {@code --folder ch1_1 --scenario deploy --seed 1 --hidden false --runDir <dir> --checks
  * a,b [--event id] [--timeoutS 90]}. Exit 0 = ran (checks may still fail), 2 = error, 3 = timeout.
@@ -62,6 +67,14 @@ public final class ScenarioMain {
   private long lastLoopUs = -1;
   private boolean lastEnabled;
   private int loopIndex;
+  /** Robot-loop gaps of at least {@link #LOOP_GAP_RECORD_US}: {from, to} FPGA µs. */
+  private final List<long[]> loopGaps = Collections.synchronizedList(new ArrayList<>());
+  /** Stalls this harness injected on purpose (DsScript.stallOnce/stallEvery): {from, to} FPGA µs. */
+  private final List<long[]> injected = Collections.synchronizedList(new ArrayList<>());
+  private final List<Long> enables = Collections.synchronizedList(new ArrayList<>());
+
+  static final long LOOP_GAP_RECORD_US = 40_000;
+  static final int MAX_GAPS = 2000;
 
   private ScenarioMain(Map<String, String> args) throws Exception {
     this.args = args;
@@ -125,6 +138,17 @@ public final class ScenarioMain {
     out.put("error", message);
     out.put("stackTrace", stackTrace);
     out.put("simTime", simTime());
+    try {
+      // a run that crashed or timed out while the machine paused is discarded like any other
+      HostStalls.Run sr = stallRun();
+      Double t = simTime();
+      if (sr != null && t != null) {
+        out.put("hostStall", sr.stats(0, t).json());
+        out.put("injectedStalls", injectedS());
+      }
+    } catch (Throwable ignored) {
+      // the error itself matters more
+    }
     write();
     System.err.println("[course] " + message);
     if (exit == 3) {
@@ -235,6 +259,7 @@ public final class ScenarioMain {
 
   /** Compute the requested checks' metrics on a finished run and write run.json. */
   private void measure(Chapter ch, RunContext ctx, String folder, String name, long seed) {
+    HostStalls.Run stalls = ctx.isReplay() ? null : stallRun();
     Map<String, Object> checks = new LinkedHashMap<>();
     for (String id : args.getOrDefault("checks", "").split(",")) {
       if (id.isBlank()) continue;
@@ -250,14 +275,24 @@ public final class ScenarioMain {
           c.put("pattern", r.pattern());
           c.put("note", r.note());
           c.put("graph", graphJson(r.graph()));
+          if (stalls != null) {
+            double[] g = r.graded();
+            c.put("hostStall", (g != null ? stalls.stats(g[0], g[1]) : stalls.stats(0, ctx.endS())).json());
+          }
         } catch (Throwable t) {
           c.put("error", "metric failed: " + t);
           c.put("stackTrace", stack(t));
+          if (stalls != null) c.put("hostStall", stalls.stats(0, ctx.endS()).json());
         }
       }
       checks.put(id, c);
     }
     out.put("checks", checks);
+    if (stalls != null) {
+      out.put("hostStall", stalls.stats(0, ctx.endS()).json());
+      out.put("injectedStalls", injectedS());
+      out.put("worldLostMs", HostStalls.r1(world.tickGaps().lostMs()));
+    }
     out.put("marks", marksS());
     out.put("events", world.truth().events().stream().map(e -> Map.of(
         "t", round(ctx.toS(e.timeUs())), "type", e.type(), "detail", e.detail())).toList());
@@ -340,6 +375,39 @@ public final class ScenarioMain {
     return loops.isEmpty() ? 0 : loops.get(loops.size() - 1);
   }
 
+  /** Real time: this run's gaps and injected stalls, in seconds since enable (null otherwise). */
+  private HostStalls.Run stallRun() {
+    World w = world;
+    if (w == null || w.mode() != World.Mode.REALTIME || enableUs < 0) return null;
+    List<HostStalls.Gap> physics = new ArrayList<>();
+    for (var g : w.tickGaps().gaps()) {
+      physics.add(new HostStalls.Gap(HostStalls.Source.PHYSICS, s(g.startUs()), s(g.endUs())));
+    }
+    List<HostStalls.Gap> loop = new ArrayList<>();
+    List<HostStalls.Window> inj = new ArrayList<>();
+    List<Double> en = new ArrayList<>();
+    synchronized (loopGaps) {
+      for (long[] g : loopGaps) loop.add(new HostStalls.Gap(HostStalls.Source.LOOP, s(g[0]), s(g[1])));
+    }
+    synchronized (injected) {
+      for (long[] g : injected) inj.add(new HostStalls.Window(s(g[0]), s(g[1])));
+    }
+    synchronized (enables) {
+      for (long e : enables) en.add(s(e));
+    }
+    return new HostStalls.Run(physics, loop, inj, en);
+  }
+
+  private double s(long fpgaUs) {
+    return (fpgaUs - enableUs) / 1e6;
+  }
+
+  private List<List<Double>> injectedS() {
+    synchronized (injected) {
+      return injected.stream().map(g -> List.of(round(s(g[0])), round(s(g[1])))).toList();
+    }
+  }
+
   private Map<String, Double> marksS() {
     Map<String, Double> m = new LinkedHashMap<>();
     marks.forEach((k, us) -> m.put(k, round((us - enableUs) / 1e6)));
@@ -385,6 +453,9 @@ public final class ScenarioMain {
       }
     }
     loopIndex++;
+    if (lastLoopUs >= 0 && now - lastLoopUs >= LOOP_GAP_RECORD_US && loopGaps.size() < MAX_GAPS) {
+      loopGaps.add(new long[] {lastLoopUs, now});
+    }
     lastLoopUs = now;
     lastEnabled = en;
     if (!en) return;
@@ -398,11 +469,14 @@ public final class ScenarioMain {
       sleepMs = Math.max(sleepMs, stallMs);
     }
     if (sleepMs > 0 && world.mode() == World.Mode.REALTIME) {
+      long from = RobotController.getFPGATime();
       try {
         Thread.sleep((long) sleepMs);
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
       }
+      // marked so HostStalls never takes the scenario's own stall for the machine pausing
+      injected.add(new long[] {from, RobotController.getFPGATime()});
     }
   }
 
@@ -426,6 +500,7 @@ public final class ScenarioMain {
   private void common(DsScript.Step s) {
     if (s instanceof DsScript.Enable e) {
       RobotProgram.setEnabled(e.on(), e.autonomous());
+      if (e.on()) enables.add(RobotController.getFPGATime());
       if (e.on() && enableUs < 0) {
         enableUs = RobotController.getFPGATime();
         nextStallUs = enableUs;
