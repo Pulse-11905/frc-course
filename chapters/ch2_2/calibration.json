@@ -42,26 +42,26 @@
       "wrong": {
         "no-debounce": {
           "n": 3,
-          "min": 2,
+          "min": 3,
           "max": 7,
-          "mean": 5.0,
-          "std": 2.160246899469287,
+          "mean": 5.333333333333333,
+          "std": 1.699673171197595,
           "failedAll": true
         },
         "periodic-if": {
           "n": 3,
           "min": 12,
-          "max": 17,
-          "mean": 14.666666666666666,
-          "std": 2.0548046676563256,
+          "max": 18,
+          "mean": 15.0,
+          "std": 2.449489742783178,
           "failedAll": true
         },
         "rising-debounce": {
           "n": 3,
-          "min": 2,
+          "min": 3,
           "max": 5,
-          "mean": 3.3333333333333335,
-          "std": 1.247219128924647,
+          "mean": 4.0,
+          "std": 0.816496580927726,
           "failedAll": true
         }
       },
@@ -96,6 +96,16 @@
       "ok": true
     }
   },
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48658638491",
+  "date": "2026-12-10T22:16:27Z",
+  "graderVersion": "1.0.0",
+  "ok": true,
+  "runs": 6,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
   "wrong": {
     "field-toggle": {
       "fails": [
@@ -127,94 +137,5 @@
       "unknownChecks": []
     }
   },
-  "ok": true,
-  "seeds": [
-    1001,
-    1002,
-    1003
-  ],
-  "runs": 6,
-  "wrongRuns": 3,
-  "graderVersion": "1.0.0",
-  "shardSecsMax": 193.6,
-  "shardSecsSum": 1103.5,
-  "runSecsMean": 61.2,
-  "wrongFails": {
-    "field-toggle": [
-      "2.2.3-toggle"
-    ],
-    "no-debounce": [
-      "2.2.3-noisy"
-    ],
-    "periodic-if": [
-      "2.2.2-once",
-      "2.2.3-noisy"
-    ],
-    "rising-debounce": [
-      "2.2.3-noisy"
-    ]
-  },
-  "attempts": {
-    "2.2.2-once": {
-      "reference": [
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-      ],
-      "wrong": {
-        "periodic-if": [
-          18,
-          15,
-          12
-        ]
-      }
-    },
-    "2.2.3-noisy": {
-      "reference": [
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-      ],
-      "wrong": {
-        "no-debounce": [
-          7,
-          6,
-          2
-        ],
-        "periodic-if": [
-          17,
-          15,
-          12
-        ],
-        "rising-debounce": [
-          3,
-          5,
-          2
-        ]
-      }
-    },
-    "2.2.3-toggle": {
-      "reference": [
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-      ],
-      "wrong": {
-        "field-toggle": [
-          2,
-          2,
-          2
-        ]
-      }
-    }
-  }
+  "wrongRuns": 3
 }

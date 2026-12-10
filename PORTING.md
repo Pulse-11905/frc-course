@@ -79,6 +79,12 @@ here; the compiler finds most of it, but some changes compile silently.
   record times must too: main's `Text`/`TextArray` readers (SysId states, alerts) didn't, and
   every text-based check saw its events ~1e8 s late (1.5.2-sysid read 0 tests on a working
   routine). `grep -n getTimestamp grader/src` after a merge.
+* **The paused sim clock starts at the OS's steady clock** (any nanosecond; 2026 started at 0).
+  With µs truncation everywhere, every stepped run had a different sub-µs phase, and stepped
+  checks stopped being deterministic (2.3.3-safe read 0.10 or 0.12 s for one seed, M2.1-drop
+  failed once). `ScenarioMain` now steps the clock to the next whole second
+  (`SimulatorJNI.stepTimingAsync(ns)`) before its usual 1 s. Any other harness that pauses sim
+  time (a student's JUnit `SimTime` doesn't compare absolute times) should do the same.
 * `TalonFX`/`CANcoder`/`Pigeon2` have no bus-less constructor: `new TalonFX(id, new CANBus())`.
   The world's devices and the robot's must be on the **same** bus object kind: everything uses
   the default `new CANBus()` (the template's `TunerConstants.kCANBus` too; 2026's `"rio"` name is
@@ -252,7 +258,53 @@ predecessors are ported (merge those first), or on independent parts (grader sce
 
 ## 5. Re-proved chapters and recalibrated limits
 
-### On GitHub's runners (the port of current main, 2026-12-10)
+### On GitHub's runners: the second port of main (Phase 1's real-time fixes and Phase 2)
+
+Full chain 0.1 → M2, `--calibrate` (prove `--hidden` + 6 reference / 3 per-wrong runs, Ubuntu,
+Temurin 25): [run 48620823646](https://github.com/Pulse-11905/frc-course/actions/runs/48620823646):
+16 of 17 PROVED (2.5 NOT PROVED: the open-loop wrongs, §6), calibration OK for 0.1, 1.1, 1.4, Pro,
+1.5, 1.6, Robot prep, M1, 1.7, 2.1, 2.2, 2.4; 2.3 and M2 flagged non-deterministic stepped checks
+(§2, the sim clock). After the fixes (`90c1acb`):
+[run 48647880311](https://github.com/Pulse-11905/frc-course/actions/runs/48647880311) for 1.2, 1.3
+and 2.1–M2: ALL PROVED, calibration OK for 2.1, 2.4, 2.5, M2; 1.2, 1.3, 2.2 and 2.3 each lost one
+wrong's calibration shard to Maven Central rate limiting (HTTP 429 resolving Spotless's jgit; the
+shard's three runs ended in 4–13 s with a Gradle resolution error),
+recalibrated in [run 48655334708](https://github.com/Pulse-11905/frc-course/actions/runs/48655334708)
+(1.2, 1.3, 2.3 OK; 2.2 hit the 429 again) and [run 48658638491](https://github.com/Pulse-11905/frc-course/actions/runs/48658638491)
+(2.2: ALL PROVED AND CALIBRATED). Every Phase 1–2 chapter's calibration.json is now a 2027 CI result.
+Maven Central's 429s hit whole shards (three runs in 4–13 s): when a wrong "reported no runs", read
+the shard's `gradle.log` artifact before suspecting the chapter, and rerun.
+Every limit kept; "2026" = main's calibration.json.
+
+| Chapter | Check | 2026 reference | 2027 reference → proposed | Limit |
+|---|---|---|---|---|
+| 1.2 | `1.2.2-hold` (≤, °) | 0.14–0.30 | 0.33 → 0.36 (18 of 18 reference runs, no "unsure") | 1.0 |
+| | `1.2.3-overshoot` (≤, °) | 0–0.004 | 0.30–0.42 → 0.38–0.48 (aggressive-mm ≥ 5.1) | 1.0 |
+| | `1.2.3-tracking` (≤, °) | 0.09–0.96 | 0.09–1.82 → 1.96–2.69 (aggressive-mm ≥ 4.8) | 3.0 |
+| 1.4 | `1.4.2-retry` (≤, °; new) | 0.004–0.02 | 0.004–0.02 → 0.034 (apply-once 88–4081, no-cancoder 24–88) | 0.5 |
+| | `1.4.4-fault` (≤, s) | 4.04–4.06 | 4.04–4.06 → 4.46 | 6 |
+| 1.7 | `1.7.2-match` (≤, °) | | 1.17 → 1.28 | 1.5 |
+| M1 | `M1.1-complete` (≤, s) | | 21.2–21.7 → 23.9 | 30 |
+| 2.1 | `2.1.2-intake` (≤, s) | 1.76–2.16 | 1.74–2.14 → 2.35 | 2.5 |
+| | `2.1.4-select` (≤, m) | 0.001 | 0.0027 → 0.003 (no-defer 0.40, no-wait 0.57) | 0.05 |
+| 2.2 | `2.2.3-noisy` (≤) | 0 | 0 (no-debounce 3–7, rising-debounce 3–5) | 0 |
+| 2.3 | `2.3.3-safe` (≤, s) | 0.10–0.12 | 0.10–0.12 → 0.13 (no-drop-detect 1.04–1.30) | 0.2 |
+| | `2.3.4-tests` (≥) | 5 | 5 (few-tests 2) | 4 |
+| 2.4 | `2.4.4-interlock` (≤) | 0 | 0 (no-interlock 6, position-only 3, parallel-routes 1) | 0 |
+| 2.5 | `2.5.2-recovery` (≤, s) | 0.035 | 0.04 → 0.05 (open-loop, burst-as-given 0.14) | 0.1 |
+| | `2.5.3-gate` (≤, %) | 0 | 0–0.19 → 0.28 (burst-as-given 6.5–6.8, no-spinup-wait 75–79) | 1.5 |
+| | `2.5.4-burst` (≥, balls) | 3 | 3 (burst-as-given 1, no-kv 0, no-spinup-wait 0) | 3 |
+| M2 | `M2.1-drop` (≤, s) | 0 | 0 (shoot-no-check 0.36–0.41) | 0.1 |
+| | `M2.1-jam` (≤, s) | 0 | 0 (no-feed-timeout 4.8) | 0.1 |
+
+Checks not listed: same as the table below, or 0 → 0 with every wrong failing them.
+
+**The 1.2 flake is gone.** In 1.2's three CI calibrations here and three proves (18 reference
+scenario runs a calibration), no reference run had a dead Talon or an "unsure" check. Main's
+harness order (the world and Phoenix's sim devices answering before the robot constructs) and the
+retried configuration are the fix; the "Open: a 1.2 flake" note below is history.
+
+### On GitHub's runners (the first port of main, 2026-12-10)
 
 `tools/ci_prove.py --calibrate` (prove `--hidden` + 6 reference / 3 per-wrong calibration runs,
 Ubuntu, Temurin 25): [run 48571458196](https://github.com/Pulse-11905/frc-course/actions/runs/48571458196)
@@ -293,7 +345,7 @@ others, laptop for 1.5–M1). Every chapter's calibration.json is the 2027 CI re
 Contract checks not listed are 0 → 0 everywhere, with every wrong failing them. Only 1.7's limit
 moved. 1.5's gains changed (the non-FOC model), 1.7's log and reference fit were redone.
 
-**Open: a 1.2 flake.** In both CI calibrations of 1.2, one of the 18 reference scenario runs
+**Was open: a 1.2 flake** (fixed by main's harness order and config retries, above). In both CI calibrations of 1.2, one of the 18 reference scenario runs
 (`moves` the first time, `hold` the second) ran with the arm's Talon dead from the start: the
 robot read 0° and a 0° closed-loop reference, applied 0 V, and the world's arm lay on its stop,
 while the loop, the commands and the goals ran normally (so `apply`/`setPosition` at boot had
@@ -384,20 +436,27 @@ evenly in the jam (wider spread, a higher sustained peak in some seeds). The gap
   nothing beyond the tool (`HAL.initialize()`, `Timer.getTimestamp()`; `SimHooks.stepTiming` still
   takes seconds; no `DriverStationSim` in them) and pass on 2027. The grader's `LoggedStrings`
   (2.3's state history from the log) divides record times by 1000 like `WpilogData`.
-* **Stepped runs keep the FOC motor constants.** The stepped Talon model (`SteppedDevices`,
-  `MotorPort.foc()` defaults to true) still uses the Kraken X60 FOC set, so the numbers stepped
-  chapters were built on stay right there: `ArmIOMotorIO`'s kG 0.18, and the given open-loop
-  shooter's `12 V / 5800 rpm` (`ShooterConstants.OPEN_LOOP_VOLTS_PER_RPS`, 2.1; with 6000 rpm it
-  would settle ~100 rpm short, outside `AT_SPEED_TOLERANCE_RPM`). Only **real-time** mechanisms
-  follow the Talon's FOC flag. A chapter that moves a mechanism from stepped to real time (4.3?)
-  must re-derive its gains on the non-FOC motor.
+* **Stepped runs use the non-FOC motor now.** Every `MotorIO` request is a core one (FOC off), and
+  Phoenix 26.70 models those with the non-FOC Kraken, so the stepped world does too
+  (`SteppedTalon.foc()` is false, `SteppedDevices` builds `Motor.krakenX60(false)`). At first the
+  stepped model kept the FOC set, and the given open-loop shooter (2.1's `ShooterConstants`, 12 V /
+  5800 rpm) matched it but ran ~3.6 % hot on the real-time (non-FOC) flywheel of 2.5: 2.5's
+  `burst-as-given` scored 3/3 and `open-loop` never got within 30 rpm (CI run 48620823646, NOT
+  PROVED). Given code re-derived: open loop 12 V / 6000 rpm and 0.04 V friction, `ArmIOMotorIO`'s
+  kG 0.18 → 0.24 (1.2's derivation). Every Phase 2 limit held.
 * **2.5 (real time).** The shooter's gains moved to the non-FOC Kraken: kV `12/(6000/60)` (the
-  robot page's free speed), kS 0.03 → 0.04 V; kP 0.8 kept (§5).
+  robot page's free speed), kS 0.03 → 0.04 V (the 0.05 N·m coulomb friction shared by two motors:
+  0.025 / Kt × R); kP 0.8 kept (recovery 0.035–0.045 s, limit 0.1 s).
 
 ### What to expect in 3.1–5.4 (not ported yet)
 
 Foreseen from the 2026 plans and what 0.1–2.5 needed; check each when its chapter comes:
 
+* **The next merge of main** brings playtest fixes to ported chapters: M1's reference runs its
+  steps in a new order (`M1.1-safe`), so 1.7's stand-in robot log (`reference-robot-m1.wpilog`,
+  `tools/make_robot_log.py`) must be re-recorded **on 2027** and 1.7 recalibrated; 1.5 gains a
+  contract check (`1.5.3-io-names`, wrong `io-renamed`), 2.4 a wrong (`shot-bypasses`). Port
+  those through §4 like a new chapter's files (port_rebase for the new wrongs).
 * **3.1–3.3, M3 (drive).** `ChassisSpeeds` → `ChassisVelocities`, module states → velocities,
   immutable `optimize()`/`desaturateWheelVelocities()` (build error if the result is dropped),
   Xbox axes renumbered (triggers are axes 4/5 now; sticks 0–3) and the 0.1 built-in deadband
