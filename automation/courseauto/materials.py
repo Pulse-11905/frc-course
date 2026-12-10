@@ -48,7 +48,7 @@ S = {  # Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK
         "done": "That was the last chapter. Well done.",
     },
     "he": {
-        "unlocked": "**פרק {id} ({title}) נפתח.** החומרים שלו נמצאים ב־`main`: עשו pull, ואז "
+        "unlocked": "**פרק {id} ({title}) נפתח.** החומרים שלו נמצאים ב־`main`: משכו אותם (pull), ואז "
                     "צרו ענף חדש מ־`main` לפרק החדש.",
         "optional": "**גם פרק הרשות {id} ({title}) נפתח.** פתחו את ה־PR שלו עם התבנית "
                     "`{folder}.md`; הוא אף פעם לא חוסם את פרקי הליבה.",

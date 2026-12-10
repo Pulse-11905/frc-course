@@ -58,7 +58,7 @@ person who checks a Hebrew page checks it against this list too; if a word here 
 | peer-review checklist | רשימת השאלות ל־review | the chapter section title; its id stays `peer-review` |
 | scenario | תרחיש | |
 | public / hidden (scenarios) | פומבי / נסתר | as the grader says. Not "ציבורי" |
-| run (noun) / to run | ריצה / להריץ | grader strings use "הרצה": see the end |
+| run (noun) / to run | ריצה / להריץ | a grader run, a scenario run. Only the robot run (below) is הרצה |
 | seed | seed | |
 | limit | גבול | |
 | hint / hint ladder | רמז / סולם הרמזים | |
@@ -76,10 +76,13 @@ person who checks a Hebrew page checks it against this list too; if a word here 
 | AI-use checkbox | תיבת השימוש ב־AI | |
 | course robot / course world | רובוט הקורס / עולם הקורס | |
 | simulator / simulation / in sim | סימולטור / סימולציה / בסימולציה | |
+| simulated (Talon, arm, time) | מסומלץ, מסומלצת | not "מדומה" |
 | materials (a chapter's files) | החומרים | |
 | unlocks (a chapter) | נפתח | |
 | optional | רשות | "פרק רשות". Not "אופציונלי" |
 | setup | התקנה | |
+| the robot-side guide | המדריך לעבודה על הרובוט | its title; not "המדריך לצד הרובוט" |
+| spotter | צופה (spotter) | as the robot-side guide |
 
 ## Git and GitHub
 
@@ -112,12 +115,14 @@ person who checks a Hebrew page checks it against this list too; if a word here 
 | command | פקודה | the class stays `Command` |
 | command factory | command factory | |
 | trigger | טריגר, טריגרים | order.yml 2.2 "טריגרים כמצב". Method names stay code |
-| binding | binding | |
+| binding | binding | the noun: ה־binding, ה־bindings; the verb: לחבר ... ל־ |
 | composition (of commands) | הרכבת פקודות | order.yml 2.1 |
 | state machine | מכונת מצבים | |
 | superstructure | סופרסטרקצ'ר | order.yml 2.4 |
 | game piece | פריט המשחק | order.yml 2.3. Not "כלי המשחק" |
 | interface | ממשק | Java primer: ממשקים (interfaces) |
+| Java (the language) | Java | primer headings "Java: ...". Not "ג'אווה" |
+| control request (Phoenix) | בקשת בקרה | |
 | annotation | אנוטציה | |
 | enum / record / generics | enum / record / generics | |
 | IO layer | שכבת ה־IO | |
@@ -142,7 +147,8 @@ person who checks a Hebrew page checks it against this list too; if a word here 
 | device | התקן | |
 | motor controller | בקר מנוע | |
 | main controller (the roboRIO) | הבקר הראשי | |
-| controller (gamepad) / driver | שלט / נהג | |
+| controller (gamepad) / driver / operator | שלט / נהג / מפעיל | "השלט של המפעיל"; the button mapping: מיפוי השלטים |
+| controller buttons | as is | A, B, X, Y, left bumper, Back, Start; the triggers: ההדק השמאלי / הימני; the sticks: הסטיק השמאלי / הימני |
 | CAN bus / CAN ID | CAN bus / מזהה CAN | |
 | breaker | מפסק | |
 | firmware | קושחה | |
@@ -161,6 +167,8 @@ person who checks a Hebrew page checks it against this list too; if a word here 
 | stator current / supply current | זרם ה־stator / זרם ה־supply | |
 | status signal | status signal | |
 | target (where a move should end) | יעד | |
+| target (the field goal a shot aims at) | מטרה | |
+| shot | ירייה, יריות; ירי for the act | "טבלת הירי", "כפתור הירי" |
 | setpoint (the loop's reference) | setpoint | |
 | error | שגיאה | |
 | control loop / the robot's main loop | לולאת בקרה / הלולאה של הרובוט | |
@@ -180,9 +188,9 @@ person who checks a Hebrew page checks it against this list too; if a word here 
 | soft limit | גבול רך, גבולות רכים | |
 | leader / follower | leader / follower | |
 | characterization | אפיון | order.yml 1.5 |
-| tuning | כיול | order.yml 1.5 "אפיון וכיול". Not "כיוונון" |
+| tuning | כיול | order.yml 1.5 "אפיון וכיול". Not "כיוונון". Verb: לכייל, כיילו. Tuning mode: מצב הכיול |
 | SysId | SysId | |
-| live tunables | ערכים שמכווננים בזמן ריצה | |
+| live tunables | ערכים שמכווננים בזמן ריצה | not "ניתנים לכיוונון" |
 | odometry | אודומטריה | |
 | pose | pose | |
 | pose estimator | pose estimator | |
@@ -204,7 +212,9 @@ person who checks a Hebrew page checks it against this list too; if a word here 
 | graph / to plot | גרף / לשרטט | |
 | build (noun / verb) | בנייה / לבנות | as the grader says. The command stays **WPILib: Build Robot Code** |
 | deploy | deploy | also the arm command `deploy()` |
-| enable / disable | enable / disable | the states: פעיל / מושבת |
+| enable / disable | enable / disable | the states: פעיל / מושבת. Not "מאופשר" |
+| loop overrun | חריגה (overrun) | 5.1 |
+| hotspot | נקודה חמה (hotspot) | 5.1 |
 | AdvantageScope, AdvantageKit, Phoenix Tuner X, Gradle, Spotless | as is | |
 | Sim GUI | Sim GUI | |
 | terminal | טרמינל | |
@@ -212,12 +222,9 @@ person who checks a Hebrew page checks it against this list too; if a word here 
 
 ## Not yet harmonized (needs the author or the owning agent)
 
-These use another word than the list above. They live in files this pass didn't change.
-
-- **`chapters/*/chapter.yml` `he:` fields** (PR checkboxes, review checklists and hints must match
-  the page word for word, so the page lines were left as they are):
-    - 0.1 hint: "trigger" in Latin letters (list: טריגר).
-- **`courseauto` Hebrew strings** (`automation/courseauto/*.py`): "הרצה"/"הרצות" for a run (list:
-  ריצה), "עשו pull" (list: למשוך), "רשימה" alone for the checklist (list: רשימת הבדיקה).
-- **Chapter pages 1.5–5.4 and the milestones** were being written while this list was made: check
-  them against it.
+- **Chapter pages 3.1–4.5, M3, M4, 5.3 and 5.4** (and their `chapter.yml` `he:` fields) were being
+  integrated on other branches during the second pass (1.5–2.5, Robot prep, M1, M2, 5.1, 5.2, the
+  0.1 hint and `courseauto`'s strings): check them against this list.
+- **Chapter materials** in Hebrew, such as `chapters/robot_prep/materials/robot-prep/quiz.he.md`
+  ("מדריך לצד הרובוט", "עשו commit").
+- **gearbox:** pages say both תיבת ההילוכים and תמסורת; not decided yet.
