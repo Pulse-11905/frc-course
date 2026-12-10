@@ -1,10 +1,10 @@
 package frc.robot.subsystems.arm;
 
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.util.LoggedTunableNumber;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.command2.SubsystemBase;
 
 /**
  * The intake arm. It decides where the arm goes; its {@link ArmIO} talks to the hardware (a TalonFX
@@ -19,10 +19,13 @@ public class Arm extends SubsystemBase {
   // tuned in the sim on the moves scenario.
   /** Volts per arm rotation of error. */
   private final LoggedTunableNumber kP = new LoggedTunableNumber("Arm/kP", 60.0);
+
   /** Volts per arm rotation per second of error change. */
   private final LoggedTunableNumber kD = new LoggedTunableNumber("Arm/kD", 2.0);
+
   /** Motion Magic cruise velocity, arm rotations per second (0.5 = 180°/s). */
   private final LoggedTunableNumber cruise = new LoggedTunableNumber("Arm/CruiseRotPerSec", 0.5);
+
   /** Motion Magic acceleration, arm rotations per second squared. */
   private final LoggedTunableNumber accel = new LoggedTunableNumber("Arm/AccelRotPerSec2", 1.5);
 

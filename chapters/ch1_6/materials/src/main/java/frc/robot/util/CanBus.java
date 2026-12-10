@@ -1,8 +1,8 @@
 package frc.robot.util;
 
 import com.ctre.phoenix6.StatusCode;
-import edu.wpi.first.wpilibj.RobotBase;
 import frccourse.world.World;
+import org.wpilib.framework.RobotBase;
 
 /**
  * What a CAN device's status really is (chapter 1.6). Given by the course: don't edit it.

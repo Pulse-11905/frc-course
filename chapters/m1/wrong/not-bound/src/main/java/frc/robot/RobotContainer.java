@@ -3,11 +3,6 @@
 
 package frc.robot;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import frc.robot.commands.DriveCommands;
 import frc.robot.generated.TunerConstants;
 import frc.robot.subsystems.arm.Arm;
@@ -19,7 +14,12 @@ import frc.robot.subsystems.drive.GyroIOPigeon2;
 import frc.robot.subsystems.drive.ModuleIO;
 import frc.robot.subsystems.drive.ModuleIOTalonFX;
 import frc.robot.subsystems.indexer.Indexer;
-import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
+import org.littletonrobotics.junction.networktables.LoggedNetworkChooser;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.command2.button.CommandXboxController;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
 
 /**
  * Where the robot is put together: subsystems, commands and controller bindings.
@@ -37,26 +37,28 @@ public class RobotContainer {
   private final CommandXboxController driver = new CommandXboxController(0);
   private final Drive drive;
   private final MechanismBindings mechanisms;
-  private final LoggedDashboardChooser<Command> autoChooser;
+  private final LoggedNetworkChooser<Command> autoChooser;
 
   private final Indexer indexer = new Indexer();
 
   public RobotContainer() {
     drive =
         switch (Constants.currentMode) {
-            // REAL and SIM run the same code: in SIM the course world drives the Phoenix devices
-          case REAL, SIM -> new Drive(
-              new GyroIOPigeon2(),
-              new ModuleIOTalonFX(TunerConstants.FrontLeft),
-              new ModuleIOTalonFX(TunerConstants.FrontRight),
-              new ModuleIOTalonFX(TunerConstants.BackLeft),
-              new ModuleIOTalonFX(TunerConstants.BackRight));
-          case REPLAY -> new Drive(
-              new GyroIO() {},
-              new ModuleIO() {},
-              new ModuleIO() {},
-              new ModuleIO() {},
-              new ModuleIO() {});
+          // REAL and SIM run the same code: in SIM the course world drives the Phoenix devices
+          case REAL, SIM ->
+              new Drive(
+                  new GyroIOPigeon2(),
+                  new ModuleIOTalonFX(TunerConstants.FrontLeft),
+                  new ModuleIOTalonFX(TunerConstants.FrontRight),
+                  new ModuleIOTalonFX(TunerConstants.BackLeft),
+                  new ModuleIOTalonFX(TunerConstants.BackRight));
+          case REPLAY ->
+              new Drive(
+                  new GyroIO() {},
+                  new ModuleIO() {},
+                  new ModuleIO() {},
+                  new ModuleIO() {},
+                  new ModuleIO() {});
         };
     // The arm's IO by mode: the TalonFX in REAL and SIM, nothing in REPLAY (the log has the inputs)
     Arm arm =
@@ -66,8 +68,8 @@ public class RobotContainer {
         };
     mechanisms = new MechanismBindings(driver, arm);
 
-    autoChooser = new LoggedDashboardChooser<>("Auto Choices");
-    autoChooser.addDefaultOption("Do nothing", Commands.none());
+    autoChooser = new LoggedNetworkChooser<>("Auto Choices");
+    autoChooser.addDefault("Do nothing", Commands.none());
 
     configureButtonBindings();
   }
@@ -79,12 +81,12 @@ public class RobotContainer {
 
     // Start: the way the robot faces now becomes "forward"
     driver
-        .start()
+        .menu()
         .onTrue(
             Commands.runOnce(
                     () ->
                         drive.setPose(
-                            new Pose2d(drive.getPose().getTranslation(), Rotation2d.kZero)),
+                            new Pose2d(drive.getPose().getTranslation(), Rotation2d.ZERO)),
                     drive)
                 .ignoringDisable(true));
 

@@ -1,13 +1,13 @@
 package frc.robot.subsystems.arm;
 
-import edu.wpi.first.wpilibj.Alert;
-import edu.wpi.first.wpilibj.Alert.AlertType;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.util.LoggedTunableNumber;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.command2.SubsystemBase;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.util.Alert;
+import org.wpilib.util.Alert.Level;
 
 /**
  * The intake arm. It decides where the arm goes; its {@link ArmIO} talks to the hardware (a TalonFX
@@ -22,20 +22,27 @@ public class Arm extends SubsystemBase {
   // tuned in the sim on the moves scenario.
   /** Volts per arm rotation of error. */
   private final LoggedTunableNumber kP = new LoggedTunableNumber("Arm/kP", 60.0);
+
   /** Volts per arm rotation per second of error change. */
   private final LoggedTunableNumber kD = new LoggedTunableNumber("Arm/kD", 2.0);
+
   /** Motion Magic cruise velocity, arm rotations per second (0.5 = 180°/s). */
   private final LoggedTunableNumber cruise = new LoggedTunableNumber("Arm/CruiseRotPerSec", 0.5);
+
   /** Motion Magic acceleration, arm rotations per second squared. */
   private final LoggedTunableNumber accel = new LoggedTunableNumber("Arm/AccelRotPerSec2", 1.5);
 
   // Chapter 1.6: what the drive team sees on the dashboard when the arm's motor drops off the bus
   private final Alert disconnectedAlert =
-      new Alert("Arm motor disconnected (CAN ID " + ArmConstants.MOTOR_ID + ")", AlertType.kError);
+      new Alert(
+          "Arm motor disconnected (CAN ID " + ArmConstants.MOTOR_ID + ")",
+          "Arm motor disconnected (CAN ID " + ArmConstants.MOTOR_ID + ")",
+          Level.HIGH);
 
   private final ArmIO io;
   private final ArmIOInputsAutoLogged inputs = new ArmIOInputsAutoLogged();
   private double goalDegrees = ArmConstants.BOOT_ANGLE_DEG;
+
   /** False until a goal has been sent since the robot was last disabled. */
   private boolean holding = false;
 
@@ -53,10 +60,10 @@ public class Arm extends SubsystemBase {
     // keeps the last request through a disable). Enabled before anyone asked for a move (also the
     // first enable after boot), hold where it is: never finish a move nobody wants any more, and
     // never go limp
-    if (DriverStation.isDisabled() || !holding) {
+    if (RobotState.isDisabled() || !holding) {
       goalDegrees = inputs.positionDegrees;
       io.setGoal(goalDegrees);
-      holding = DriverStation.isEnabled();
+      holding = RobotState.isEnabled();
     }
     Logger.recordOutput("Arm/GoalDegrees", goalDegrees);
 

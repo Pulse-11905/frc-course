@@ -1,8 +1,5 @@
 package frc.robot;
 
-import edu.wpi.first.wpilibj2.command.CommandScheduler;
-import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
-import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.commands.ArmAutoStow;
 import frc.robot.commands.ArmSysId;
 import frc.robot.subsystems.arm.Arm;
@@ -10,6 +7,9 @@ import frc.robot.subsystems.arm.ArmConstants;
 import frc.robot.subsystems.elevator.Elevator;
 import java.lang.reflect.Method;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.CommandScheduler;
+import org.wpilib.command2.button.CommandXboxController;
+import org.wpilib.command2.button.Trigger;
 
 /**
  * The course robot's mechanisms that chapters hand you, bound to the course controller layout.
@@ -56,7 +56,7 @@ public final class MechanismBindings {
     Method characterize = characterizationMethod();
     if (characterize != null) {
       ArmSysId sysId = new ArmSysId(arm, volts -> invoke(characterize, arm, volts));
-      operator.back().onTrue(sysId.all());
+      operator.view().onTrue(sysId.all());
     }
 
     operator.a().onTrue(elevator.low());

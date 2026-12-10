@@ -20,6 +20,7 @@ public interface ArmIO {
     public double statorCurrentAmps = 0.0;
     public double supplyCurrentAmps = 0.0;
     public double tempCelsius = 0.0;
+
     /** Where the Talon's Motion Magic profile is right now (its closed-loop reference). */
     public double setpointDegrees = 0.0;
   }

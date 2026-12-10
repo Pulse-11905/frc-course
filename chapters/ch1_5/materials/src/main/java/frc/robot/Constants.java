@@ -1,6 +1,6 @@
 package frc.robot;
 
-import edu.wpi.first.wpilibj.RobotBase;
+import org.wpilib.framework.RobotBase;
 
 /**
  * The runtime mode AdvantageKit uses, and the tuning switch. On a roboRIO the mode is always REAL.

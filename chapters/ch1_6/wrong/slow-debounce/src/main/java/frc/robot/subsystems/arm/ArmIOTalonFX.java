@@ -1,6 +1,7 @@
 package frc.robot.subsystems.arm;
 
 import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.configs.MotionMagicConfigs;
@@ -14,15 +15,15 @@ import com.ctre.phoenix6.signals.FeedbackSensorSourceValue;
 import com.ctre.phoenix6.signals.GravityTypeValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
-import edu.wpi.first.math.filter.Debouncer;
-import edu.wpi.first.math.filter.Debouncer.DebounceType;
-import edu.wpi.first.math.util.Units;
-import edu.wpi.first.units.measure.Angle;
-import edu.wpi.first.units.measure.AngularVelocity;
-import edu.wpi.first.units.measure.Current;
-import edu.wpi.first.units.measure.Temperature;
-import edu.wpi.first.units.measure.Voltage;
 import frc.robot.util.CanBus;
+import org.wpilib.math.filter.Debouncer;
+import org.wpilib.math.filter.Debouncer.DebounceType;
+import org.wpilib.math.util.Units;
+import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.units.measure.Current;
+import org.wpilib.units.measure.Temperature;
+import org.wpilib.units.measure.Voltage;
 
 /**
  * The arm on its TalonFX: chapter 1.1's configuration and reads, chapter 1.2's closed loop, (1.4)
@@ -41,10 +42,13 @@ public class ArmIOTalonFX implements ArmIO {
   // The 1.2 values worked out from the spec's CAD numbers were 0.013 / 7.4 / 0.05 / 0.18.
   /** Volts to overcome friction, in the direction of motion. */
   private static final double KS = 0.035;
+
   /** Volts per arm rotation per second. */
   private static final double KV = 7.42;
+
   /** Volts per arm rotation per second squared (SysId's fit; the 20 ms log barely sees it). */
   private static final double KA = 0.087;
+
   /** Volts that hold the arm level against gravity (scaled by the cosine of the angle). */
   private static final double KG = 0.317;
 
@@ -55,8 +59,8 @@ public class ArmIOTalonFX implements ArmIO {
    */
   private static final double DISCONNECTED_AFTER_S = 0.5;
 
-  private final TalonFX motor = new TalonFX(ArmConstants.MOTOR_ID);
-  private final CANcoder cancoder = new CANcoder(ArmConstants.CANCODER_ID);
+  private final TalonFX motor = new TalonFX(ArmConstants.MOTOR_ID, new CANBus());
+  private final CANcoder cancoder = new CANcoder(ArmConstants.CANCODER_ID, new CANBus());
   // EnableFOC defaults to true, a Phoenix Pro feature: the core course drives without it
   private final MotionMagicVoltage motionRequest =
       new MotionMagicVoltage(0).withSlot(0).withEnableFOC(false);
@@ -67,7 +71,7 @@ public class ArmIOTalonFX implements ArmIO {
 
   // Falling: true -> false only after DISCONNECTED_AFTER_S of failures; back to true at once
   private final Debouncer connectedDebounce =
-      new Debouncer(DISCONNECTED_AFTER_S, DebounceType.kFalling);
+      new Debouncer(DISCONNECTED_AFTER_S, DebounceType.FALLING);
 
   private final StatusSignal<Angle> position = motor.getPosition();
   private final StatusSignal<AngularVelocity> velocity = motor.getVelocity();
