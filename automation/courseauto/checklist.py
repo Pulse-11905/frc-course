@@ -68,10 +68,19 @@ S = {
         "nonblocking": "(doesn't block)",
         "hidden_pass": "hidden ✓",
         "hidden_waits": "The hidden scenarios haven't run yet: they run once every public check passes.",
+        "ready_waits": "This PR is a draft, so only the public scenarios ran. When every line is green, mark it "
+                       "**Ready for review**: the hidden scenarios run then, and they must pass too.",
         "proof": "Proof",
         "footer": "Reply `/hint <task>` (for example `/hint 3`) for a hint on a ✗ line. Measured "
                   "values come from the course world's truth, not from your logs.",
         "event_line": "Event mode: failure {f} injected at {t}.",
+        # the grade run's own Summary page (courseauto.grade preview)
+        "preview_head": "**Checklist preview from this run.** The course checks this result, then posts the "
+                        "checklist on your PR (with graphs and logs) and the check `course / grade`, usually "
+                        "within a minute. That check is the one that counts.",
+        "preview_pass": "All checks pass.",
+        "preview_fix": "{n} to fix.",
+        "preview_where": "The checklist is on this run's Summary page: {url}",
     },
     "he": {
         "header": "פרק {id} — {title}",
@@ -117,10 +126,18 @@ S = {
         "nonblocking": "(לא חוסם)",
         "hidden_pass": "נסתר ✓",
         "hidden_waits": "התרחישים הנסתרים עוד לא רצו: הם ירוצו ברגע שכל הבדיקות הפומביות עוברות.",
+        "ready_waits": "ה־PR הזה הוא טיוטה, ולכן רצו רק התרחישים הפומביים. כשכל השורות ירוקות, סמנו אותו "
+                       "**Ready for review**: אז ירוצו התרחישים הנסתרים, וגם הם צריכים לעבור.",
         "proof": "הוכחה",
         "footer": "הגיבו `/hint <task>` (למשל `/hint 3`) כדי לקבל רמז על שורה עם ✗. הערכים "
                   "הנמדדים באים מהאמת של עולם הקורס, לא מהלוגים שלכם.",
         "event_line": "מצב אירוע: התקלה {f} הוזרקה ב־{t}.",
+        "preview_head": "**תצוגה מקדימה של הרשימה מהריצה הזו.** הקורס בודק את התוצאה, ואז מפרסם את הרשימה "
+                        "ב־PR שלכם (עם גרפים ולוגים) ואת הבדיקה `course / grade`, בדרך כלל תוך דקה. "
+                        "הבדיקה הזו היא הקובעת.",
+        "preview_pass": "כל הבדיקות עוברות.",
+        "preview_fix": "{n} לתיקון.",
+        "preview_where": "הרשימה נמצאת בעמוד ה־Summary של הריצה הזו: {url}",
     },
 }
 
@@ -313,6 +330,9 @@ def render(view: dict, state: dict, chapter: Chapter | None, lang: str = "en",
         out.append("")
         if view.get("hiddenWaits"):
             out.append(s(lang, "hidden_waits"))
+            out.append("")
+        if view.get("readyWaits"):
+            out.append(s(lang, "ready_waits"))
             out.append("")
 
     contract = view.get("contract") or {}

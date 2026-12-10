@@ -12,7 +12,10 @@ roster repo it lists the artifacts and, for each one:
   the same repo whose head is the run's commit) and only after validation (zip entries and sizes,
   ``results.json`` schema, chapter, declared check ids, graph/log paths; every string
   neutralized). Then: the checklist comment, graphs on ``grader-assets``, "grader unsure" alerts,
-  and the required check ``course / grade``, a check run only this App can write.
+  and the required check ``course / grade``, a check run only this App can write. It is green only
+  for a result that includes the hidden set (or a chapter without one); a public-only result is
+  ``action_required`` ("mark Ready for review"), a cancelled run's result is ignored, and a
+  public-only result for a PR that is ready by now gets its run re-run (R31).
 - ``course-robot-run`` (``robot-run.yml`` runner): robot-mode grader output. The log checks are
   repeated here from the issue itself; only the behavior results come from the artifact.
 - ``course-event`` (``notify.yml``, called by ``hint.yml`` and ``next-chapter.yml``): the event
@@ -25,7 +28,24 @@ Then the artifact is deleted (consumed). Nothing here checks out, builds or runs
 artifact files are parsed as JSON or copied as data (graphs and logs to ``grader-assets``).
 
     python -P -m courseauto.ops poll --course-root .course --roster roster.yml \\
-        [--minutes 4] [--interval 20] [--repo ORG/name-robot]
+        [--minutes 4 | --cycle 5 [--overlap 4] [--class-hours 13-19 --class-cycle 30]] \\
+        [--interval auto] [--repo ORG/name-robot]
+
+How long a run polls (no student repo can ring the course: they hold no token, and GitHub can't
+trigger a workflow across repos without one, so the course polls):
+- ``--minutes M``: M minutes (0: one pass; a hand-run or ``repository_dispatch``);
+- ``--cycle C`` (the schedule, every 5 minutes): until the next wall-clock multiple of C minutes
+  (UTC) plus ``--overlap`` (< 5) minutes. The next scheduled run is then already waiting in the
+  workflow's concurrency group and starts as this one ends: polling never stops while GitHub's cron
+  is less than ``overlap`` late, and with C = 5 at most one run waits, so none is cancelled. With
+  ``--class-hours`` (UTC hours like ``13-19`` or ``6-8,13-19``), runs inside them use
+  ``--class-cycle`` (e.g. 30): one runner kept for half an hour (no new queue wait behind author
+  jobs every 5 minutes); the 5-minute runs that arrive meanwhile replace each other while waiting
+  (GitHub shows them as cancelled; harmless). A run never polls past ``MAX_RUN_MINUTES`` (the App
+  token lasts an hour).
+``--interval auto`` spaces the passes by the roster's size (each pass lists every repo's
+artifacts: ``LIST_BUDGET`` calls an hour, at least ``MIN_INTERVAL`` seconds apart); a repo whose
+artifact's run hasn't finished yet is looked at again after ``HOT_INTERVAL`` seconds.
 
 Env: COURSE_APP_TOKEN (the App's installation token), ANTHROPIC_API_KEY (optional),
 COURSE_REPO (default GITHUB_REPOSITORY), COURSE_DOCS_URL, GITHUB_STEP_SUMMARY.
@@ -37,7 +57,9 @@ import argparse
 import base64
 import hashlib
 import io
+import datetime as _dt
 import json
+import math
 import os
 import re
 import tempfile
@@ -81,6 +103,26 @@ MAX_PER_REPO = 25             # artifacts handled per repo per pass (a flood onl
 MAX_AI_REVIEWS = 5            # proof reviews per PR (each edit with a revise label is one)
 GIVE_UP_SECONDS = 3600        # an artifact that keeps failing for an unexpected reason is dropped
 MAX_CHECK_TEXT = 60_000       # check-run output fields are limited to 65535 characters
+# polling (see the module doc): the App installation's rate limit is 5000 requests an hour
+LIST_BUDGET = 3000            # artifact listings an hour, whatever the roster's size
+MIN_INTERVAL = 10.0           # seconds between full passes, at least
+HOT_INTERVAL = 5.0            # a repo whose artifact's run is still finishing, again after this
+MAX_RUN_MINUTES = 50.0        # never poll longer (the App token from create-github-app-token: 1 h)
+
+# The required check's title when a result is complete except for the hidden set (R31). Hebrew is a
+# MACHINE DRAFT and NEEDS A HUMAN CHECK.
+CHECK_TITLES = {
+    "en": {"pass": "All checks pass", "fix": "{n} to fix (see the checklist comment)",
+           "ready": "Public checks pass: mark Ready for review to run the hidden checks",
+           "running": "Public checks pass: the hidden checks are running"},
+    "he": {"pass": "כל הבדיקות עוברות", "fix": "{n} לתיקון (ראו את רשימת הבדיקה)",
+           "ready": "הבדיקות הפומביות עוברות: סמנו Ready for review כדי להריץ את הבדיקות הנסתרות",
+           "running": "הבדיקות הפומביות עוברות: הבדיקות הנסתרות רצות עכשיו"},
+}
+# A result that ran only the public set never passes the required check. Not "neutral": GitHub
+# counts neutral (and skipped) as a passing required check, so the merge wouldn't be blocked.
+WAITING_CONCLUSION = "action_required"
+MAX_RUN_ATTEMPTS = 3          # course-ops re-runs a ready PR's public-only run at most this often
 
 VIEW_PREFIX = "courseauto:view:v1"
 _VIEW_RE = re.compile(r"<!--\s*courseauto:view:v1\s+([A-Za-z0-9+/=]+)\s*-->")
@@ -263,6 +305,16 @@ def decode_view(text: str | None) -> dict | None:
         return None
 
 
+def has_hidden_set(chapter: Chapter) -> bool:
+    """The chapter has a hidden set: some check says ``hidden: true`` in chapter.yml."""
+    return any(c.get("hidden") for c in chapter.checks or [])
+
+
+def needs_hidden(chapter: Chapter, view: dict) -> bool:
+    """A result the hidden set should have been part of and wasn't (R31): it can't be green."""
+    return has_hidden_set(chapter) and "hidden" not in (view.get("sets") or [])
+
+
 def proof_hash(body: str | None) -> str:
     proof = (prchecks.section(body or "", "proof") or "").strip()
     return hashlib.sha256(proof.encode("utf-8")).hexdigest()[:16]
@@ -288,6 +340,8 @@ class Ops:
         self._course_sha: str | None = None
         self._students: dict[str, dict] = {}
         self._callers: dict[tuple[str, str, str], str | None] = {}
+        self.waiting: set[str] = set()       # repos with an artifact whose run hasn't finished yet
+        self.throttled = False               # GitHub said 403/429 during the last pass
 
     # -------------------------------------------------------------- roster
     def repos(self, only: str | None = None) -> list[str]:
@@ -357,12 +411,25 @@ class Ops:
                 raise Rejected(f"{path} (at {str(ref)[:10]}) was changed: {prob}")
 
     # -------------------------------------------------------------- check runs
-    def post_check(self, repo: str, sha: str, ok: bool, title: str, summary_md: str, view: dict | None = None) -> None:
-        self.gh.post(f"/repos/{repo}/check-runs", {
-            "name": CHECK_NAME, "head_sha": sha, "status": "completed",
-            "conclusion": "success" if ok else "failure",
-            "output": {"title": title[:200], "summary": st.strip(summary_md)[:MAX_CHECK_TEXT],
-                       "text": encode_view(view)}})
+    def post_check(self, repo: str, sha: str, ok: bool | str, title: str, summary_md: str,
+                   view: dict | None = None, details_url: str | None = None) -> None:
+        """``ok``: True (success), False (failure) or a conclusion (e.g. WAITING_CONCLUSION)."""
+        conclusion = ok if isinstance(ok, str) else ("success" if ok else "failure")
+        body = {"name": CHECK_NAME, "head_sha": sha, "status": "completed", "conclusion": conclusion,
+                "output": {"title": title[:200], "summary": st.strip(summary_md)[:MAX_CHECK_TEXT],
+                           "text": encode_view(view)}}
+        if details_url:
+            body["details_url"] = details_url
+        self.gh.post(f"/repos/{repo}/check-runs", body)
+
+    def hidden_run_coming(self, repo: str, run: dict) -> bool:
+        """Is a newer grade run for the same commit already there (queued, running, or finished
+        and waiting for a pass)? GitHub starts one on ready_for_review."""
+        r = self.gh.get(f"/repos/{repo}/actions/runs", params={"head_sha": run.get("head_sha"),
+                                                              "event": "pull_request", "per_page": 100})
+        path = RUNNERS[ARTIFACT_GRADE][0]
+        return any((x.get("id") or 0) > (run.get("id") or 0) and str(x.get("path") or "").split("@")[0] == path
+                   for x in (r or {}).get("workflow_runs", []))
 
     def trusted_view(self, repo: str, sha: str) -> dict | None:
         """The last graded view for this commit, from our own check run (students can edit our
@@ -395,6 +462,10 @@ class Ops:
             if (((pr.get(side) or {}).get("repo") or {}).get("full_name") or "").lower() != repo.lower():
                 raise Rejected("the PR comes from another repository (a fork)")
         sha = run.get("head_sha")
+        if run.get("conclusion") == "cancelled":
+            # a newer run of the same PR replaced it (concurrency group), e.g. Ready for review was
+            # clicked while a draft's public-only run was going: never let its leftovers count
+            return "superseded: the run was cancelled"
         if (pr.get("head") or {}).get("sha") != sha:
             return "stale: the PR has a newer commit"
         if pr.get("state") != "open":
@@ -434,9 +505,33 @@ class Ops:
             course_repo=self.course_repo, mentor=self.roster.get("mentor"),
             bot_logins=tuple(x for x in [self.app_login] if x), commit_assets=not pr_only)
         n_bad = len(results.failing_ids(view))
-        title = "All checks pass" if not failed else f"{max(n_bad, 1)} to fix (see the checklist comment)"
-        self.post_check(repo, sha, not failed, title, body, state.get("view"))
-        return ("re-checked the description: " if pr_only else "graded: ") + ("✗" if failed else "pass")
+        titles = CHECK_TITLES.get(data["cfg"]["language"], CHECK_TITLES["en"])
+        what = "re-checked the description: " if pr_only else "graded: "
+        if failed:
+            self.post_check(repo, sha, False, titles["fix"].format(n=max(n_bad, 1)), body, state.get("view"))
+            return what + "✗"
+        if not needs_hidden(chapter, view):
+            self.post_check(repo, sha, True, titles["pass"], body, state.get("view"))
+            return what + "pass"
+        # public set only (a draft, or a run that started before Ready for review): never green
+        note = "pass without the hidden set; "
+        if pr.get("draft", False):
+            title, note = titles["ready"], note + "waits for Ready for review"
+        else:
+            title = titles["running"]
+            if self.hidden_run_coming(repo, run):
+                note += "a newer run of this commit will bring it"
+            elif not pr_only and (run.get("run_attempt") or 1) < MAX_RUN_ATTEMPTS:
+                # the PR is ready but nothing will run the hidden set: re-run this run (its prepare
+                # reads the PR as it is now, so the re-run includes the hidden set)
+                self.gh.post(f"/repos/{repo}/actions/runs/{run['id']}/rerun", {})
+                note += "re-ran the grade run with the hidden set"
+            else:
+                title = titles["ready"]
+                note += "nothing will run the hidden set; the student pushes again"
+        self.post_check(repo, sha, WAITING_CONCLUSION, title, body, state.get("view"),
+                        details_url=pr.get("html_url") or f"https://github.com/{repo}/pull/{number}")
+        return what + note
 
     def reject_grade(self, repo: str, run: dict, why: str) -> None:
         """A grade artifact we refused: say so on the PR's required check, so it never sits at
@@ -583,6 +678,7 @@ class Ops:
         if not isinstance(run, dict) or "id" not in run:
             outcome = "its run is gone"
         elif run.get("status") != "completed":
+            self.waiting.add(repo)          # uploaded as the run's last step: done in seconds
             return None
         elif (art.get("size_in_bytes") or 0) > MAX_ZIP:
             outcome = "rejected: the artifact is too large"
@@ -601,6 +697,7 @@ class Ops:
             except GitHubError as e:
                 if e.status >= 500 or e.status in (403, 429):
                     print(f"{repo} artifact {art['id']}: GitHub {e.status}; will retry")
+                    self.throttled = self.throttled or e.status in (403, 429)
                     return None
                 outcome = f"failed: {e}"
             except Exception as e:      # a bug, or input we didn't foresee: keep for a while, then drop
@@ -612,16 +709,22 @@ class Ops:
         self.gh.request("DELETE", f"/repos/{repo}/actions/artifacts/{art['id']}", ok=(404,))
         return outcome
 
-    def poll_once(self, only: str | None = None) -> list[tuple[str, str, Any, str]]:
+    def poll_once(self, only: str | None = None, repos: list[str] | None = None) -> list[tuple[str, str, Any, str]]:
+        """One pass over the roster's repos (or just ``repos``, e.g. the ones in ``waiting``)."""
         done = []
         self._students.clear()
         self._callers.clear()
         self._course_sha = None
-        for repo in self.repos(only):
+        self.throttled = False
+        todo = self.repos(only) if repos is None else [r for r in self.repos(only) if r in set(repos)]
+        self.waiting -= set(todo)
+        for repo in todo:
             try:
                 listing = self.gh.get(f"/repos/{repo}/actions/artifacts", params={"per_page": 100})
             except CourseError as e:
                 print(f"{repo}: can't list artifacts: {e}")
+                if isinstance(e, GitHubError) and e.status in (403, 429):
+                    self.throttled = True
                 continue
             arts = [a for a in (listing or {}).get("artifacts", [])
                     if a.get("name") in KINDS and not a.get("expired")]
@@ -633,16 +736,87 @@ class Ops:
         return done
 
 
+# ------------------------------------------------------------------ how long and how often (pure)
+
+def parse_hours(spec: str | None) -> list[tuple[int, int]]:
+    """``"13-19"`` or ``"6-8,13-19"`` (UTC hours, end exclusive; ``"22-2"`` wraps midnight)."""
+    out = []
+    for part in (spec or "").replace(" ", "").split(","):
+        if not part:
+            continue
+        m = re.fullmatch(r"(\d{1,2})-(\d{1,2})", part)
+        if not m or not all(0 <= int(x) <= 24 for x in m.groups()):
+            raise CourseError(f"class hours must look like 13-19 or 6-8,13-19 (UTC hours), not {part!r}")
+        out.append((int(m.group(1)), int(m.group(2))))
+    return out
+
+
+def in_hours(hours: list[tuple[int, int]], t: float) -> bool:
+    h = _dt.datetime.fromtimestamp(t, _dt.timezone.utc).hour
+    return any((a <= h < b) if a <= b else (h >= a or h < b) for a, b in hours)
+
+
+def poll_until(start: float, *, minutes: float = 0, cycle: float = 0, overlap: float = 4,
+               class_hours: list[tuple[int, int]] | None = None, class_cycle: float = 0) -> float:
+    """When a run started at ``start`` (epoch seconds) stops polling (see the module doc)."""
+    if class_hours and class_cycle > 0 and in_hours(class_hours, start):
+        cycle = class_cycle
+    if cycle > 0:
+        c = cycle * 60
+        end = (math.floor(start / c) + 1) * c + overlap * 60
+    else:
+        end = start + minutes * 60
+    return min(end, start + MAX_RUN_MINUTES * 60)
+
+
+def auto_interval(n_repos: int) -> float:
+    """Seconds between full passes: each lists every repo's artifacts, within LIST_BUDGET an hour."""
+    return max(MIN_INTERVAL, math.ceil(max(n_repos, 1) * 3600 / LIST_BUDGET))
+
+
+def poll_loop(ops: "Ops", only: str | None, until: float, interval: float, *, hot_interval: float = HOT_INTERVAL,
+              clock=None, sleep=None) -> tuple[list, int]:
+    """Full passes every ``interval`` seconds until ``until``; in between, the repos whose artifact's
+    run was still finishing, every ``hot_interval``. Slows to a minute after GitHub throttles.
+    Returns (what was handled, passes)."""
+    clock, sleep = clock or time.time, sleep or time.sleep
+    done: list = []
+    passes = 0
+    next_full = clock()
+    hot: list[str] = []
+    while True:
+        now = clock()
+        if now >= next_full or not hot:
+            done += ops.poll_once(only)
+            next_full = now + (max(interval, 60.0) if ops.throttled else interval)
+        else:
+            done += ops.poll_once(only, repos=hot)
+        passes += 1
+        hot = sorted(ops.waiting)
+        wake = min(next_full, clock() + hot_interval) if hot and not ops.throttled else next_full
+        if wake >= until:
+            return done, passes
+        sleep(max(0.0, wake - clock()))
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="courseauto.ops", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("poll", help="handle every waiting student artifact (repeat for --minutes)")
+    p = sub.add_parser("poll", help="handle every waiting student artifact (repeat for --minutes or a --cycle)")
     p.add_argument("--course-root", default=".", help="the course checkout (chapters, at the pinned version)")
     p.add_argument("--roster", default=None, help="roster.yml (default: <course-root>/roster.yml)")
     p.add_argument("--minutes", type=float, default=0, help="keep polling this long (0: one pass)")
-    p.add_argument("--interval", type=float, default=20, help="seconds between passes")
+    p.add_argument("--cycle", type=float, default=0,
+                   help="poll until the next multiple of this many minutes (UTC) plus --overlap (0: use --minutes)")
+    p.add_argument("--overlap", type=float, default=4, help="minutes past the cycle's end (under 5)")
+    p.add_argument("--class-hours", default="", help="UTC hours that use --class-cycle, e.g. 13-19 or 6-8,13-19")
+    p.add_argument("--class-cycle", type=float, default=0, help="the cycle inside --class-hours (e.g. 30)")
+    p.add_argument("--interval", default="auto", help="seconds between passes, or auto (by the roster's size)")
     p.add_argument("--repo", default="", help="only this roster repo")
     args = ap.parse_args(argv)
+    hours = parse_hours(args.class_hours)
+    if not 0 <= args.overlap < 5:
+        raise CourseError("--overlap must be at least 0 and under 5 minutes (the schedule's period)")
     token = os.environ.get("COURSE_APP_TOKEN")
     if not token:
         raise CourseError("COURSE_APP_TOKEN (the course App's installation token) is not set")
@@ -653,16 +827,22 @@ def main(argv: list[str] | None = None) -> int:
     gh = GitHub(token, os.environ.get("GITHUB_API_URL", "https://api.github.com"))
     ops = Ops(gh, args.course_root, roster, course_repo=course_repo,
               anthropic_key=os.environ.get("ANTHROPIC_API_KEY") or None, docs_base=docs_base_from_env())
-    deadline = time.monotonic() + args.minutes * 60
-    done = []
-    while True:
-        done += ops.poll_once(args.repo or None)
-        if time.monotonic() + args.interval >= deadline:
-            break
-        time.sleep(args.interval)
+    only = args.repo or None
+    n_repos = len(ops.repos(only))
+    try:
+        interval = auto_interval(n_repos) if str(args.interval).strip() in ("", "auto") else float(args.interval)
+    except ValueError:
+        raise CourseError(f"--interval must be a number of seconds or auto, not {args.interval!r}")
+    start = time.time()
+    until = poll_until(start, minutes=args.minutes, cycle=args.cycle, overlap=args.overlap,
+                       class_hours=hours, class_cycle=args.class_cycle)
+    done, passes = poll_loop(ops, only, until, interval)
     lines = ["| repo | artifact | outcome |", "|---|---|---|"] + [
         f"| {r} | {k} #{i} | {o.replace('|', '/')} |" for r, k, i, o in done]
-    append_step_summary("\n".join(lines) if done else "Nothing waiting.")
+    end = _dt.datetime.fromtimestamp(until, _dt.timezone.utc).strftime("%H:%M:%S")
+    when = (f"{passes} passes over {n_repos} repos, every {interval:g} s until {end} UTC"
+            if passes > 1 else f"one pass over {n_repos} repos")
+    append_step_summary(("\n".join(lines) if done else "Nothing waiting.") + f"\n\n<sub>{when}</sub>")
     return 0
 
 

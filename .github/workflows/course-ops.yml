@@ -12,9 +12,21 @@
 # only jobs that name that environment, on main, ever receive them.
 name: course-ops
 
+#
+# How fast a student sees the result (MENTOR-SETUP.md §5.5): student repos can't ring this
+# workflow (no token there, and nothing triggers a workflow across repos without one), so it
+# polls. The schedule (GitHub's shortest: every 5 minutes) starts a run that polls until the next
+# 5-minute mark plus 4 minutes; by then the next scheduled run is already waiting in the
+# concurrency group below and starts the moment this one ends, so polling doesn't stop while
+# GitHub's cron is under 4 minutes late, and no run is cancelled. Passes are 10 s apart for a
+# small roster (`--interval auto`). Optional repo variables: COURSE_OPS_CLASS_HOURS (UTC hours,
+# e.g. `13-19`) with COURSE_OPS_CLASS_CYCLE (default 30): inside those hours a run keeps its
+# runner for 30 minutes, so it never queues again behind author jobs (the waiting 5-minute runs
+# replace each other and show as cancelled). COURSE_OPS_CYCLE (default 5), COURSE_OPS_INTERVAL
+# (seconds, default auto).
 on:
   schedule:
-    - cron: "*/5 * * * *"      # every 5 minutes; each run keeps polling for ~4 minutes
+    - cron: "*/5 * * * *"      # every 5 minutes (each run polls past the next one's start)
   workflow_dispatch:
     inputs:
       minutes:
@@ -39,7 +51,7 @@ jobs:
   ops:
     name: ops
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 55          # courseauto.ops stops polling within 50 minutes (the App token: 1 h)
     environment: course-ops
     permissions:
       contents: read
@@ -86,8 +98,13 @@ jobs:
         env:
           COURSE_APP_TOKEN: ${{ steps.app.outputs.token }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          MINUTES: ${{ github.event_name == 'schedule' && '4' || inputs.minutes || '0' }}
+          MINUTES: ${{ inputs.minutes || '0' }}
+          CYCLE: ${{ github.event_name == 'schedule' && (vars.COURSE_OPS_CYCLE || '5') || '0' }}
+          CLASS_HOURS: ${{ github.event_name == 'schedule' && vars.COURSE_OPS_CLASS_HOURS || '' }}
+          CLASS_CYCLE: ${{ vars.COURSE_OPS_CLASS_CYCLE || '30' }}
+          INTERVAL: ${{ vars.COURSE_OPS_INTERVAL || 'auto' }}
           ONLY_REPO: ${{ inputs.repo || github.event.client_payload.repo || '' }}
         run: >-
           python -P -m courseauto.ops poll --course-root .course --roster roster.yml
-          --minutes "$MINUTES" --repo "$ONLY_REPO"
+          --minutes "$MINUTES" --cycle "$CYCLE" --class-hours "$CLASS_HOURS" --class-cycle "$CLASS_CYCLE"
+          --interval "$INTERVAL" --repo "$ONLY_REPO"

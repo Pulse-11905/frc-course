@@ -8,6 +8,9 @@
     python -m courseauto.grade public-green --course-root .course --chapter 1.2 --public build/course/public \
         [--public-log gradle-public.log]
         -> step output green: the public grade has no ✗ (grade.yml runs the hidden set only then)
+    python -m courseauto.grade preview --course-root .course --student-root . --dir build/course
+        -> the checklist as this run sees it, on the run's Summary page (no token, writes
+           nothing to GitHub; ``prepare --preview`` saved the PR data it needs)
     python -m courseauto.grade report --course-root .course --student-root . \
         --public build/course/public [--hidden build/course/hidden] \
         [--public-log gradle-public.log] [--hidden-log gradle-hidden.log]
@@ -15,9 +18,12 @@
            ``grader-assets`` branch, upserts the checklist comment, pings the mentor on
            ``unsure``; exit 1 on any blocking ✗ (never on ``unsure``).
 
-In the course, ``prepare`` runs in the student repo (read-only token, no secrets) and the work of
-``report`` is done on the course side by ``courseauto.ops`` (``report()`` below) from the run's
-artifact. The ``report`` CLI stays for local runs.
+In the course, ``prepare`` and ``preview`` run in the student repo (read-only token, no secrets)
+and the work of ``report`` is done on the course side by ``courseauto.ops`` (``report()`` below)
+from the run's artifact. The ``report`` CLI stays for local runs. ``preview`` renders the same
+checklist ``report`` posts (``add_pr_checks``), minus graphs and logs, so the student reads it the
+moment grading ends; it is a preview only (the student's build ran in that job), the verdict is
+the course App's check ``course / grade``.
 
 Env: GITHUB_TOKEN, COURSE_APP_TOKEN (optional: unsure alerts on the course repo),
 GITHUB_REPOSITORY, GITHUB_EVENT_PATH, GITHUB_RUN_ID, COURSE_REPO (owner/name of the course
@@ -27,6 +33,7 @@ repo), COURSE_DOCS_URL (docs site base).
 from __future__ import annotations
 
 import argparse
+import copy
 import os
 import re
 import subprocess
@@ -36,7 +43,8 @@ from typing import Any
 from . import checklist, prchecks, results, state as st
 from .chapters import Course, normalize_id
 from .common import (docs_base_from_env, CourseError, app_login, append_step_summary, code, iso, load_course_yml,
-                     load_event, load_yaml, norm_lang, parse_time, run_cli, set_output, utcnow, write_json)
+                     load_event, load_json, load_yaml, norm_lang, parse_time, run_cli, set_output, utcnow,
+                     write_json)
 from .gh import GitHub
 
 ASSETS_BRANCH = "grader-assets"
@@ -188,6 +196,21 @@ def find_baseline(course: Course, chapter_id: str, student_root: str | os.PathLi
 
 # ------------------------------------------------------------------ prepare
 
+# The pull_request actions that grade code (template grade.yml's triggers; ``edited`` is a
+# description edit: no Gradle at all, the course re-checks the PR part).
+CODE_ACTIONS = ("opened", "synchronize", "reopened", "ready_for_review")
+
+
+def runs_hidden(action: str | None, draft_now: bool) -> bool:
+    """Whether a grade run includes the hidden set (R31), before the public result is known.
+    The PR must be *ready for review*: not a draft when the run starts (``draft_now``, read from
+    the API, so a re-run follows the PR's current state, not its old payload), and the run must
+    grade code. grade.yml then also waits for a public set with no ✗ (``public-green``). So: every
+    push runs the public set; the hidden set runs on the pushes that could be merged, i.e. a ready
+    PR whose public set passes, and on ``ready_for_review`` itself (public first, then hidden)."""
+    return action in CODE_ACTIONS and not draft_now
+
+
 def cmd_prepare(args) -> int:
     event = load_event(args.event)
     pr = event.get("pull_request") or {}
@@ -197,16 +220,33 @@ def cmd_prepare(args) -> int:
     ch = course.chapter(cid)
     cfg = load_course_yml(Path(args.student_root) / "course.yml")
     event_failure = ""
-    run_hidden = bool(pr) and not pr.get("draft", False)
     number = pr.get("number")
     repo = os.environ.get("GITHUB_REPOSITORY")
+    state = st.load(None, cid)
+    files: list = []
+    commits: list = []
     if number and repo and os.environ.get("GITHUB_TOKEN"):
         gh = GitHub.from_env("GITHUB_TOKEN")      # honors GITHUB_API_URL (GHES, tests)
+        try:
+            # the PR as it is now: a re-run (5.3's /event-start, "Re-run jobs") reuses the old payload
+            now = gh.request("GET", f"/repos/{repo}/pulls/{number}", ok=(404,))
+            if isinstance(now, dict) and isinstance(now.get("draft"), bool):
+                pr = dict(pr, draft=now["draft"], body=now.get("body", pr.get("body")))
+        except CourseError as e:
+            print(f"warning: couldn't read PR #{number}; using the event's draft flag: {e}")
         c = gh.find_comment(repo, number, st.CHECKLIST_MARKER)
         state = st.load(c.get("body") if c else None, cid)
         ev = state.get("event") or {}
         if ev.get("failure") and not ev.get("passedAt"):
             event_failure = ev["failure"]
+        if args.preview and event.get("action") != "edited":
+            # read now, before the student's build runs: the preview step gets no token
+            try:
+                files = gh.paginate(f"/repos/{repo}/pulls/{number}/files")
+                commits = gh.paginate(f"/repos/{repo}/pulls/{number}/commits")
+            except CourseError as e:
+                print(f"warning: the checklist preview won't have the PR's files and commits: {e}")
+    run_hidden = bool(pr) and runs_hidden(event.get("action"), bool(pr.get("draft", False)))
     set_output("chapter", cid)
     set_output("folder", ch.folder)
     set_output("exists", "true" if ch.exists else "false")
@@ -225,6 +265,10 @@ def cmd_prepare(args) -> int:
                                   "pr_only": event.get("action") == "edited", "run_hidden": run_hidden,
                                   "event_failure": event_failure, "head_sha": (pr.get("head") or {}).get("sha"),
                                   "baseline": baseline})
+    if args.preview:
+        # for ``preview`` only (never uploaded: the course re-reads all of it from the API)
+        write_json(args.preview, {"v": 1, "chapter": cid, "language": cfg["language"], "pr": pr, "files": files,
+                                  "commits": commits, "state": state})
     return 0
 
 
@@ -269,18 +313,18 @@ def view_from_state(state: dict, chapter_id: str, commit: str | None) -> dict:
     return view
 
 
-def report(gh: GitHub, *, repo: str, pr_number: int, course: Course, chapter_id: str, lang: str,
-           view: dict, dirs: dict, pr: dict, files: list, commits: list, run_id: Any,
-           at: str, docs_base: str | None = None, bot: GitHub | None = None,
-           course_repo: str | None = None, mentor: str | None = None,
-           bot_logins: tuple = (), commit_assets: bool = True) -> tuple[str, bool, dict]:
-    """Everything after the grader ran. Returns (comment body, job_failed, state)."""
+def add_pr_checks(view: dict, state: dict, chapter, pr: dict, files: list, commits: list, at: str,
+                  bot_logins: tuple = ()) -> None:
+    """The PR side of the checklist (files, PR template, commits; 5.3's event line) into the view,
+    in place, and the state's chapter. Shared by the course's report and the run's preview, so the
+    two show the same lines."""
     from . import event as event_mod
 
-    chapter = course.chapter(chapter_id)
     # grade.yml runs the hidden set on a ready PR only once the public one has no ✗: say why it's missing
     view["hiddenWaits"] = (not pr.get("draft", False) and "hidden" not in (view.get("sets") or ["hidden"])
                            and results.job_failed({k: v for k, v in view.items() if k != "prChecks"}))
+    # a draft never runs the hidden set (R31): say what makes it run
+    view["readyWaits"] = bool(pr.get("draft", False)) and "hidden" not in (view.get("sets") or ["hidden"])
     entries, outside = prchecks.run_all(chapter, pr.get("body") or "", files, commits,
                                         view.get("checks", []), bot_logins)
     view["prChecks"] = entries
@@ -289,14 +333,38 @@ def report(gh: GitHub, *, repo: str, pr_number: int, course: Course, chapter_id:
     for p in outside:
         if p not in con.setdefault("allowedFilesViolations", []):
             con["allowedFilesViolations"].append(p)
-
-    existing = gh.find_comment(repo, pr_number, st.CHECKLIST_MARKER)
-    state = st.load(existing.get("body") if existing else None, chapter_id)
-    state["chapter"] = chapter_id
-
+    state["chapter"] = chapter.id
     ev_entry = event_mod.evaluate(state, view, chapter, push_time=at)
     if ev_entry:
         view["prChecks"].append(ev_entry)
+
+
+def preview(course: Course, chapter_id: str, lang: str, view: dict, pr: dict, files: list, commits: list,
+            state: dict, at: str, run_id: Any = None, docs_base: str | None = None,
+            bot_logins: tuple = ()) -> tuple[str, bool]:
+    """The checklist exactly as ``report`` would render it for this run (same PR checks, push
+    count and hint lines from the state as it stood when the run started), without touching
+    GitHub: no graphs or logs (the course commits those), no state marker. Returns (markdown,
+    blocking ✗)."""
+    chapter = course.chapter(chapter_id)
+    state = copy.deepcopy(state) if state else st.load(None, chapter_id)
+    add_pr_checks(view, state, chapter, pr, files, commits, at, bot_logins)
+    st.record_run(state, view, view.get("commit") or (pr.get("head") or {}).get("sha") or "", at, run_id)
+    view["push"] = st.pushes(state)
+    body = checklist.render(view, state, chapter, lang, docs_base, include_state=False)
+    return body, results.job_failed(view)
+
+
+def report(gh: GitHub, *, repo: str, pr_number: int, course: Course, chapter_id: str, lang: str,
+           view: dict, dirs: dict, pr: dict, files: list, commits: list, run_id: Any,
+           at: str, docs_base: str | None = None, bot: GitHub | None = None,
+           course_repo: str | None = None, mentor: str | None = None,
+           bot_logins: tuple = (), commit_assets: bool = True) -> tuple[str, bool, dict]:
+    """Everything after the grader ran. Returns (comment body, job_failed, state)."""
+    chapter = course.chapter(chapter_id)
+    existing = gh.find_comment(repo, pr_number, st.CHECKLIST_MARKER)
+    state = st.load(existing.get("body") if existing else None, chapter_id)
+    add_pr_checks(view, state, chapter, pr, files, commits, at, bot_logins)
 
     sha = view.get("commit") or (pr.get("head") or {}).get("sha") or ""
     if commit_assets:
@@ -376,6 +444,48 @@ def cmd_report(args) -> int:
     return 1 if failed else 0
 
 
+def run_url() -> str:
+    """This run's page (its Summary tab shows the step summaries)."""
+    server = os.environ.get("GITHUB_SERVER_URL") or "https://github.com"
+    repo, run = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_RUN_ID")
+    return f"{server}/{repo}/actions/runs/{run}" if repo and run else ""
+
+
+def _command_text(s: str) -> str:
+    """Escape a workflow-command message (``::notice::``)."""
+    return s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def cmd_preview(args) -> int:
+    """Write the checklist preview to this run's Summary and a one-line notice to the log. Never
+    fails the job (the course side decides; a broken preview must not look like a verdict)."""
+    d = Path(args.dir)
+    data = load_json(d / "preview.json") if (d / "preview.json").is_file() else {}
+    event = load_event(args.event)
+    pr = data.get("pr") or event.get("pull_request") or {}
+    course = Course(args.course_root)
+    cid = args.chapter or data.get("chapter") or detect_chapter(
+        course, pr.get("body"), (pr.get("head") or {}).get("ref"), read_progress(args.student_root))
+    lang = norm_lang(data.get("language") or load_course_yml(Path(args.student_root) / "course.yml")["language"])
+    head = (pr.get("head") or {}).get("sha")
+    hid = d / "hidden"
+    view = build_view(course, cid, str(d / "public"), str(hid),
+                      str(d / "gradle-public.log"), str(d / "gradle-hidden.log"), head)
+    roster = _roster(args.course_root)
+    body, failed = preview(course, cid, lang, view, pr, data.get("files") or [], data.get("commits") or [],
+                           data.get("state") or {}, pr.get("updated_at") or iso(utcnow()),
+                           run_id=os.environ.get("GITHUB_RUN_ID", "local"), docs_base=docs_base_from_env(),
+                           bot_logins=tuple(x for x in [app_login(roster)] if x))
+    head_line = checklist.s(lang, "preview_head")
+    if lang == "he":
+        head_line = f'<div dir="rtl">\n\n{head_line}\n\n</div>'
+    append_step_summary(head_line + "\n\n" + body)
+    n_bad = len(results.failing_ids(view))
+    verdict = checklist.s(lang, "preview_fix", n=max(n_bad, 1)) if failed else checklist.s(lang, "preview_pass")
+    print(f"::notice title=Checklist preview::{_command_text(verdict + ' ' + checklist.s(lang, 'preview_where', url=run_url()))}")
+    return 0
+
+
 def _roster(course_root: str) -> dict:
     p = Path(course_root) / "roster.yml"
     return (load_yaml(p) or {}) if p.exists() else {}
@@ -384,7 +494,7 @@ def _roster(course_root: str) -> dict:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="courseauto.grade", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("prepare", "report"):
+    for name in ("prepare", "preview", "report"):
         p = sub.add_parser(name)
         p.add_argument("--course-root", default=".course")
         p.add_argument("--student-root", default=".")
@@ -394,6 +504,11 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--base", default=None,
                            help="the PR's base commit (default: from the event); for the baseline")
             p.add_argument("--handoff", default=None, help="also write the outputs here as JSON (for ops)")
+            p.add_argument("--preview", default=None,
+                           help="also save the PR data the checklist preview needs here (JSON)")
+        if name == "preview":
+            p.add_argument("--dir", default="build/course",
+                           help="the run's grader dir: public/, hidden/, gradle-*.log, preview.json")
         if name == "report":
             p.add_argument("--repo", default=None)
             p.add_argument("--public", default=None)
@@ -408,7 +523,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--public", required=True)
     p.add_argument("--public-log", default=None)
     args = ap.parse_args(argv)
-    return {"prepare": cmd_prepare, "report": cmd_report, "public-green": cmd_public_green}[args.cmd](args)
+    return {"prepare": cmd_prepare, "preview": cmd_preview, "report": cmd_report,
+            "public-green": cmd_public_green}[args.cmd](args)
 
 
 if __name__ == "__main__":

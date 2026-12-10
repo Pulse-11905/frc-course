@@ -28,7 +28,10 @@ chapter unlocks → its files land on main
 ## The checklist {#checklist}
 
 On every push the grader runs the chapter's **public scenarios** in the simulator and posts one
-**checklist** comment on your PR. It updates the same comment on every push. It looks like this:
+**checklist** comment on your PR. It updates the same comment on every push. You can read it a
+little sooner: in the PR's checks, click **Details** next to `grade / run the grader`, then
+**Summary**. The same checklist (without the graphs) is there the moment the run ends; the
+comment and the check `course / grade` follow within a minute. It looks like this:
 
 ```
 Chapter 1.2 — Control on the motor          push 4 · public scenarios · grader v1.2.0
@@ -97,6 +100,13 @@ When every line is green, mark the PR **Ready for review**. The grader then also
 A hidden ✗ tells you what was different ("arm booted at −30°"), never the exact values. Code that
 only passes the public runs isn't done yet. While a public line is ✗, the hidden scenarios wait: they
 run on the first push after every public line is green.
+
+Exactly when: every push runs the public scenarios. The hidden ones run on a push only when the PR
+is *not* a draft and every public line is green, and right after you click **Ready for review**.
+A PR you opened without "draft" counts as ready from the start. Each new push needs its own hidden
+run, because the check that lets you merge belongs to one commit. Until the hidden scenarios have
+run on your last commit, the check `course / grade` isn't green ("Public checks pass: mark Ready
+for review…"), so you can't merge yet.
 
 ## Merge = next chapter {#merge}
 

@@ -8,7 +8,9 @@
 - :class:`NetServer` serves the same FakeNetwork on 127.0.0.1 for *subprocesses* (the workflow
   runner's ``run:`` steps): :func:`write_shim` writes a ``sitecustomize.py`` that, when its dir is
   first on PYTHONPATH and ``COURSEAUTO_FAKE_NET`` is set, sends courseauto's requests to that
-  server (with the original URL in a header) and blocks every other urlopen.
+  server (with the original URL in a header) and blocks every other urlopen; with
+  ``WFRUN_FAKE_CLOCK`` set it also gives the process a virtual clock (``time.sleep`` returns at
+  once and moves ``time.time`` on), so ``course-ops``'s polling schedule runs in a moment.
 - :func:`cli` runs a courseauto CLI in-process the way a workflow step does (event file,
   ``GITHUB_*`` env, ``GITHUB_OUTPUT``) and returns (exit code, outputs, step summary, stdout).
 """
@@ -189,6 +191,18 @@ if _port:
         _rv.urllib_transport = _transport
     except ImportError:
         pass
+
+# WFRUN_FAKE_CLOCK=<epoch seconds>: time.time() starts there and time.sleep() only moves it on, so
+# a polling loop (courseauto.ops) runs its whole schedule in a moment
+_clock = os.environ.get("WFRUN_FAKE_CLOCK")
+if _clock:
+    import time as _time
+    _now = [float(_clock)]
+    _time.time = lambda: _now[0]
+
+    def _sleep(seconds):
+        _now[0] += max(0.0, float(seconds))
+    _time.sleep = _sleep
 ''' % {"hdr": ORIGINAL_URL}
 
 
