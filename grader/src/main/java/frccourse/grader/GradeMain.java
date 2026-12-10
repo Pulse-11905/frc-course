@@ -222,7 +222,14 @@ public final class GradeMain {
         List<Double> runs = new ArrayList<>(o1.runs);
         runs.addAll(o2.runs);
         String status = o2.status.equals("pass") ? "unsure" : o2.status.equals("error") ? "unsure" : "fail";
-        m.put(c.id(), new Outcome(c, o1.seed, status, o1.value, runs, o1.run, o1.error, o1.stackTrace, o1.simTime));
+        String why = o1.error;
+        if (o2.status.equals("error")) {
+          // keep the rerun's error: an "unsure" from a crashed rerun must be diagnosable
+          why = "rerun error: " + o2.error;
+          System.out.println("[course] " + c.id() + " seed " + r.seed + " rerun error: " + o2.error
+              + (o2.stackTrace == null ? "" : System.lineSeparator() + o2.stackTrace));
+        }
+        m.put(c.id(), new Outcome(c, o1.seed, status, o1.value, runs, o1.run, why, o1.stackTrace, o1.simTime));
       }
     }
     for (var e : eval.entrySet()) {
