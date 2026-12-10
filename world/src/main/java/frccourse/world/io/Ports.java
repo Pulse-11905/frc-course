@@ -16,6 +16,9 @@ public interface Ports {
   /** Called ~20×/s from the world's slow thread (Phoenix: neutral/control-mode polling). */
   default void pollSlow() {}
 
+  /** Read every device's configuration again (the robot has just configured the devices). */
+  default void requestConfigRefresh() {}
+
   /** True when every device's configuration the world depends on has been read. */
   default boolean ready() {
     return true;
@@ -51,6 +54,11 @@ public interface Ports {
       @Override
       public void pollSlow() {
         for (PhoenixTalonPort t : talons) t.poll();
+      }
+
+      @Override
+      public void requestConfigRefresh() {
+        for (PhoenixTalonPort t : talons) t.requestConfigRefresh();
       }
 
       @Override

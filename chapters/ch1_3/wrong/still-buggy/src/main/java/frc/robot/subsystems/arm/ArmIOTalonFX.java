@@ -14,6 +14,7 @@ import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.units.measure.Current;
 import edu.wpi.first.units.measure.Temperature;
 import edu.wpi.first.units.measure.Voltage;
+import frc.robot.util.PhoenixUtil;
 
 /** The arm on its TalonFX: chapter 1.1's configuration and reads, chapter 1.2's closed loop. */
 public class ArmIOTalonFX implements ArmIO {
@@ -74,10 +75,12 @@ public class ArmIOTalonFX implements ArmIO {
     config.Slot0.GravityType = GravityTypeValue.Arm_Cosine;
     config.MotionMagic.MotionMagicCruiseVelocity = CRUISE_RPS;
     config.MotionMagic.MotionMagicAcceleration = ACCEL_RPS2;
-    motor.getConfigurator().apply(config);
+    // Checked and retried: a device that doesn't answer at boot would silently keep its defaults
+    PhoenixUtil.tryUntilOk(5, () -> motor.getConfigurator().apply(config, 0.25));
 
     // Given: at power-on the arm rests on its stowed hard stop. Tell the Talon that's where it is.
-    motor.setPosition(Units.degreesToRotations(ArmConstants.BOOT_ANGLE_DEG));
+    PhoenixUtil.tryUntilOk(
+        5, () -> motor.setPosition(Units.degreesToRotations(ArmConstants.BOOT_ANGLE_DEG), 0.25));
 
     // Every signal the arm reads, at the loop's rate; nothing else on the bus
     BaseStatusSignal.setUpdateFrequencyForAll(

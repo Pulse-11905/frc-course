@@ -8,6 +8,7 @@ import com.ctre.phoenix6.signals.NeutralModeValue;
 import edu.wpi.first.math.util.Units;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import frc.robot.util.PhoenixUtil;
 import org.littletonrobotics.junction.Logger;
 
 /**
@@ -35,10 +36,11 @@ public class Arm extends SubsystemBase {
     config.MotorOutput.NeutralMode = NeutralModeValue.Brake;
     config.CurrentLimits.StatorCurrentLimit = STATOR_LIMIT_AMPS;
     config.CurrentLimits.StatorCurrentLimitEnable = true;
-    motor.getConfigurator().apply(config);
+    PhoenixUtil.tryUntilOk(5, () -> motor.getConfigurator().apply(config, 0.25));
 
     // Given: at power-on the arm rests on its stowed hard stop. Tell the Talon that's where it is.
-    motor.setPosition(Units.degreesToRotations(ArmConstants.BOOT_ANGLE_DEG));
+    PhoenixUtil.tryUntilOk(
+        5, () -> motor.setPosition(Units.degreesToRotations(ArmConstants.BOOT_ANGLE_DEG), 0.25));
   }
 
   @Override

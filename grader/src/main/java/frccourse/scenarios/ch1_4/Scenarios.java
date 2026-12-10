@@ -20,6 +20,9 @@ import frccourse.world.WorldEvent;
  * <ul>
  *   <li>{@code boot}: enable and wait. Check 1.4.2-boot-angle (the arm's reported angle against
  *       truth over the first second).
+ *   <li>{@code boot-config}: the same, with the arm's first TalonFX configuration apply lost (an
+ *       injected {@code RxTimeout}). Check 1.4.2-retry: only code that checks and retries reads
+ *       the right angle.
  *   <li>{@code homing}: Y before homing (must be refused), X (home), Y (to 0.60 m), right bumper
  *       held (soft limit), A. Checks 1.4.3-fight (leader vs follower current), 1.4.4-refuse,
  *       1.4.4-home (true height at the high goal; any homing fault fails it), 1.4.4-softlimit.
@@ -28,7 +31,9 @@ import frccourse.world.WorldEvent;
  * </ul>
  *
  * Hidden variations: every seed boots the arm and the elevator somewhere else (described as "arm
- * booted at 37°, elevator booted at 0.21 m"), and button timing varies.
+ * booted at 37°, elevator booted at 0.21 m"), and how long after the carriage bottoms out "high"
+ * is pressed. The homing script waits on the carriage itself (bottomed out, then at the goal), not
+ * on fixed times, so a slow runner doesn't press "high" mid-homing.
  */
 public final class Scenarios implements ChapterScenarios {
   static final String ARM = "Arm/AngleDegrees";
@@ -37,6 +42,8 @@ public final class Scenarios implements ChapterScenarios {
   static final String FOLLOWER_AMPS = "Elevator/FollowerCurrentAmps";
   static final double HIGH_M = 0.60;
   static final double SOFT_MAX_M = 0.63;
+  /** The carriage counts as on its bottom stop below this (m). */
+  static final double BOTTOM_M = 0.002;
 
   static DsScript op(DsScript ds, int button) {
     return ds.hold(Xbox.OPERATOR, button).waitS(0.1).release(Xbox.OPERATOR, button);
@@ -51,18 +58,41 @@ public final class Scenarios implements ChapterScenarios {
                 .world(w -> w.gamePieces(false).randomBoot(true))
                 .script(ds -> ds.enable().waitS(1.5).mark("end")));
 
+    // The same boot, but the arm's first TalonFX configuration apply is lost on the way to the
+    // device (grader instrumentation, ConfigFaults): code that checks the status and retries
+    // recovers, code that applies once keeps Phoenix's defaults (no remote CANcoder, no ratio).
+    c.scenario(
+        "boot-config",
+        (s, v) ->
+            s.realtime()
+                .property("course.failConfigApply", "frc.robot.subsystems.arm:1")
+                .world(w -> w.gamePieces(false).randomBoot(true))
+                .script(ds -> ds.enable().waitS(1.5).mark("end")));
+
     c.scenario(
         "homing",
         (s, v) -> {
-          double settle = v.uniform(5.0, 4.6, 5.4, "home given %.1f s");
+          // Event-driven, so a slow or loaded runner can't press "high" before homing is done:
+          // wait for the carriage to arrive on its bottom stop (or homing's own time is long over),
+          // then give the stop detection a margin; after "high", wait for the carriage to reach
+          // the goal (or a timeout) before measuring.
+          double margin = v.uniform(1.0, 0.8, 1.4, "high pressed %.1f s after the carriage bottoms out");
           s.realtime()
               .world(w -> w.gamePieces(false).randomBoot(true))
               .script(
                   ds -> {
                     ds.enable().waitS(0.5).mark("early");
                     op(ds, Xbox.Y).waitS(1.4).mark("home");
-                    op(ds, Xbox.X).waitS(settle).mark("high");
-                    op(ds, Xbox.Y).waitS(2.4).mark("settled").waitS(0.5).mark("manual");
+                    op(ds, Xbox.X)
+                        .waitUntil("bottomed out", w -> w.elevator().heightM() < BOTTOM_M, 8.0)
+                        .waitS(margin)
+                        .mark("high");
+                    op(ds, Xbox.Y)
+                        .waitUntil("reached high", w -> Math.abs(w.elevator().heightM() - HIGH_M) < 0.005, 4.0)
+                        .waitS(0.5)
+                        .mark("settled")
+                        .waitS(0.5)
+                        .mark("manual");
                     ds.hold(Xbox.OPERATOR, Xbox.RIGHT_BUMPER).waitS(1.5);
                     ds.release(Xbox.OPERATOR, Xbox.RIGHT_BUMPER).mark("afterManual").waitS(0.3);
                     op(ds, Xbox.A).waitS(2.0).mark("end");
@@ -89,6 +119,7 @@ public final class Scenarios implements ChapterScenarios {
                     }));
 
     c.metric("1.4.2-boot-angle", Scenarios::bootAngle);
+    c.metric("1.4.2-retry", Scenarios::bootRetry);
     c.metric("1.4.3-fight", Scenarios::fight);
     c.metric("1.4.4-refuse", Scenarios::refuse);
     c.metric("1.4.4-home", Scenarios::home);
@@ -114,6 +145,15 @@ public final class Scenarios implements ChapterScenarios {
     double truth = run.truthAt(ARM, 0.1);
     if (worst[0] > 2 && Math.abs(reported - 112.0) < 1.5 && Math.abs(truth - 112.0) > 2) m.pattern("boot-stop");
     return m;
+  }
+
+  /** 1.4.2-retry: the boot angle again, with the arm's first configuration apply lost. */
+  static Measurement bootRetry(RunContext run) {
+    Measurement m = bootAngle(run);
+    // bootAngle already recognizes "assumes the stowed stop" (boot-stop); anything else that's
+    // wrong here is the lost configuration
+    if (m.value() > 2 && m.pattern() == null) m.pattern("config-lost");
+    return m.note("the arm's first TalonFX configuration apply was made to fail");
   }
 
   // ---------------------------------------------------------------- elevator
@@ -209,6 +249,17 @@ public final class Scenarios implements ChapterScenarios {
     return m;
   }
 
+  /** Over most of the window, both motors carry real current in opposite directions. */
+  static boolean motorsFight(RunContext run, double a, double b) {
+    TimeSeries l = run.truth(LEADER_AMPS, a, b, 0.002), f = run.truth(FOLLOWER_AMPS, a, b, 0.002);
+    int n = Math.min(l.v().length, f.v().length), opposed = 0;
+    for (int i = 0; i < n; i++) {
+      double x = l.v()[i], y = f.v()[i];
+      if (Math.abs(x) > 3 && Math.abs(y) > 3 && x * y < 0) opposed++;
+    }
+    return n > 0 && opposed > 0.3 * n;
+  }
+
   /** Seconds from the home press until the robot reports Elevator/HomingFault, with the carriage jammed. */
   static Measurement fault(RunContext run) {
     double a = run.markS("home"), b = run.markS("end");
@@ -218,6 +269,17 @@ public final class Scenarios implements ChapterScenarios {
     if (f != null) g.add(f.window(0, b), Graph.Style.MEASURED);
     TimeSeries v = run.logged("Elevator/Leader/VelocityRps");
     if (v != null) g.add(v.map("Elevator/Leader/VelocityRps (m/s)", x -> x).window(0, b), Graph.Style.OTHER);
+    // The check needs both motors pushing the carriage down. If they fight each other (currents
+    // of opposite sign while homing), whether the jammed rotors creep or stall is luck, not the
+    // robot's timeout: the scenario couldn't set up what it measures, so it fails loudly.
+    if (motorsFight(run, a, Math.min(b, a + 3.5))) {
+      return Measurement.of(Double.POSITIVE_INFINITY)
+          .window(a, Math.min(b, a + 3.5))
+          .graph(g.add(run.truth(LEADER_AMPS, 0, b, 0.005).map("World/Elevator/LeaderCurrentAmps", x -> x), Graph.Style.OTHER)
+              .add(run.truth(FOLLOWER_AMPS, 0, b, 0.005).map("World/Elevator/FollowerCurrentAmps", x -> x), Graph.Style.OTHER))
+          .pattern("motors-fight")
+          .note("the elevator's motors fight each other during homing (see 1.4.3-fight)");
+    }
     double when = Double.POSITIVE_INFINITY;
     if (f != null) {
       for (int i = 0; i < f.t().length; i++) {
