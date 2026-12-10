@@ -6,6 +6,7 @@ import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.commands.ArmAutoStow;
+import frc.robot.commands.ArmSysId;
 import frc.robot.commands.ShotSelector;
 import frc.robot.subsystems.arm.Arm;
 import frc.robot.subsystems.arm.ArmConstants;
@@ -16,6 +17,7 @@ import frc.robot.subsystems.shooter.Shooter;
 import frc.robot.subsystems.shooter.ShooterConstants;
 import frc.robot.superstructure.Interlock;
 import frc.robot.util.CommandTimeline;
+import java.lang.reflect.Method;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -28,12 +30,15 @@ import org.littletonrobotics.junction.Logger;
  *
  * <p>Driver (port 0), since chapter 1.1: the intake arm. A = deploy, Y = stow (chapter 1.2's B, X
  * and left bumper test angles are retired in chapter 2.4: those buttons are yours now); since 1.3:
- * the arm stows itself when it's left deployed ({@link ArmAutoStow}), and the arm comes from {@link
- * RobotContainer}, built with the IO for the current mode. The right bumper (held) runs the
- * indexer: that's your own binding from chapter 0.1, in {@link RobotContainer}.
+ * the arm stows itself when it's left deployed ({@link ArmAutoStow}; since 2.1 only while no
+ * command owns the arm), and the arm comes from {@link RobotContainer}, built with the IO for the
+ * current mode. The right bumper (held) runs the indexer and Back runs the M1 self-test: those are
+ * your own bindings (chapter 0.1, milestone M1), in {@link RobotContainer}.
  *
  * <p>Operator (port 1), since chapter 1.4: the elevator. A = low shot height, Y = high shot height,
- * X = home, right bumper (held) = push up by hand.
+ * X = home, right bumper (held) = push up by hand. Since chapter 1.5: Back = the arm's SysId tests
+ * ({@link ArmSysId#all()}), once your {@code Arm} has {@code public void runCharacterization(double
+ * volts)}.
  *
  * <p>Since chapter 2.1, one button per mechanism (operator): left bumper (held) = intake roller, B
  * (held) = spin the shooter up to the high shot's speed; left trigger / right trigger = select the
@@ -43,8 +48,10 @@ import org.littletonrobotics.junction.Logger;
  *
  * <p>Since chapter 2.4 the arm and the elevator can collide, and every direct button above (arm
  * deploy / stow, elevator low / high / home / manual) is still bound: your superstructure's
- * interlock decides whether each one may run. The superstructure's own requests are yours to bind
- * (driver X = stow, B = intake, left bumper = low shot, right stick click = high shot).
+ * interlock decides whether each one may run, and the auto-stow too ({@link ArmAutoStow}). The
+ * superstructure's own requests are yours to bind (driver X = stow, B = intake, left bumper = low
+ * shot, right stick click = high shot). The arm's SysId tests (operator Back) stay unguarded: run
+ * them with the carriage up.
  */
 public final class MechanismBindings {
   private final Arm arm;
@@ -66,8 +73,14 @@ public final class MechanismBindings {
 
     driver.a().onTrue(guardArm(ArmConstants.DEPLOYED_DEG, arm::deploy));
     driver.y().onTrue(guardArm(ArmConstants.STOWED_DEG, arm::stow));
+    // Since chapter 2.1 the auto-stow waits while a command owns the arm (your intake, waiting at
+    // the floor for a ball, or a superstructure route: those require the arm): it stows an arm
+    // left down only once the arm is free again. Since 2.4 it asks the interlock too.
     ArmAutoStow autoStow = new ArmAutoStow(arm);
-    new Trigger(autoStow::shouldStow).onTrue(guardArm(ArmConstants.STOWED_DEG, arm::stow));
+    Trigger armFree = new Trigger(() -> arm.getCurrentCommand() == null);
+    new Trigger(autoStow::shouldStow)
+        .and(armFree)
+        .onTrue(guardArm(ArmConstants.STOWED_DEG, arm::stow));
 
     // Course instrumentation: the angle the arm's own code sees, every loop (in replay it must be
     // the recorded one; chapter 1.3's grader compares them)
@@ -78,6 +91,14 @@ public final class MechanismBindings {
     CommandScheduler.getInstance()
         .getDefaultButtonLoop()
         .bind(() -> Logger.recordOutput("Superstructure/Refusals", refusals));
+
+    // Chapter 1.5: the SysId tests, through your Arm's runCharacterization(volts). Looked up by
+    // name so the project builds before you've written it; until then Back does nothing.
+    Method characterize = characterizationMethod();
+    if (characterize != null) {
+      ArmSysId sysId = new ArmSysId(arm, volts -> invoke(characterize, arm, volts));
+      operator.back().onTrue(sysId.all());
+    }
 
     operator.a().onTrue(guardElevator(ElevatorConstants.LOW_M, elevator::low));
     operator.y().onTrue(guardElevator(ElevatorConstants.HIGH_M, elevator::high));
@@ -133,6 +154,22 @@ public final class MechanismBindings {
           Logger.recordOutput("Superstructure/Refusals", refusals);
           Logger.recordOutput("Superstructure/RefusedReason", what + ": " + why);
         });
+  }
+
+  private static Method characterizationMethod() {
+    try {
+      return Arm.class.getMethod("runCharacterization", double.class);
+    } catch (NoSuchMethodException e) {
+      return null;
+    }
+  }
+
+  private static void invoke(Method m, Arm arm, double volts) {
+    try {
+      m.invoke(arm, volts);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException("Arm.runCharacterization failed", e);
+    }
   }
 
   public Arm arm() {

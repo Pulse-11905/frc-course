@@ -15,6 +15,7 @@ import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.commands.Burst;
 import frc.robot.commands.DriveCommands;
 import frc.robot.commands.Scoring;
+import frc.robot.commands.SelfTest;
 import frc.robot.gamepiece.GamePieceTracker;
 import frc.robot.generated.TunerConstants;
 import frc.robot.subsystems.arm.Arm;
@@ -43,6 +44,7 @@ import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
  * <ul>
  *   <li>left stick: drive (field relative); right stick X: turn; Start: reset the heading;
  *   <li>right bumper (held): the indexer (chapter 0.1);
+ *   <li>Back: the arm and elevator self-test (milestone M1);
  *   <li>left trigger: the intake command; right trigger: the shoot command (chapter 2.1);
  *   <li>left stick click: flywheel on/off (chapter 2.2);
  *   <li>X / B / left bumper / right stick click: the superstructure to stow / intake / low shot /
@@ -130,6 +132,9 @@ public class RobotContainer {
 
     // The indexer runs while the right bumper is held
     driver.rightBumper().whileTrue(indexer.run());
+
+    // M1: Back runs the arm and elevator self-test (a disable stops it)
+    driver.back().onTrue(SelfTest.m1(mechanisms.arm(), mechanisms.elevator()));
 
     // Scoring: one trigger each, the whole job
     driver.leftTrigger().onTrue(Scoring.intake(superstructure, mechanisms.intakeRoller(), tracker));

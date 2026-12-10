@@ -75,23 +75,6 @@ public final class Scenarios implements ChapterScenarios {
     return op(ds, Xbox.LEFT_STICK);
   }
 
-  /**
-   * Enable, deploy the arm (driver A), home the elevator (operator X) and wait until it's down and
-   * has had time to call itself homed, then ask the superstructure for STOW (driver X) and wait
-   * until the arm is up: mark "ready". (Like Phase2.startSafe, but waiting on the world instead of
-   * fixed times: with collisions on, the carriage boots resting on the stowed arm at 0.25 m, and
-   * homing from there takes longer than a second.)
-   */
-  static DsScript startHomed(DsScript ds) {
-    ds.enable().waitS(0.5).press(Xbox.A);
-    ds.waitUntil("arm down", w -> w.arm().angleDeg() < 0, 3.0).waitS(0.2);
-    op(ds, Xbox.X);
-    ds.waitUntil("carriage on its bottom stop", w -> w.elevator().heightM() < 0.005, 5.0).waitS(0.6);
-    ds.press(Xbox.X);
-    ds.waitUntil("stowed", w -> w.arm().angleDeg() > 100, 5.0).waitS(0.5);
-    return ds.mark("ready");
-  }
-
   @Override
   public void define(Chapter c) {
     c.scenario(
@@ -105,7 +88,7 @@ public final class Scenarios implements ChapterScenarios {
               .world(w -> w.collisions(true).noisySensor(NOISE_STD_M, FLICKER).piecesAvailable(1))
               .script(
                   ds -> {
-                    startHomed(ds);
+                    startSafe(ds);
                     // 1. clean: the low shot selected after boot, one ball in reach
                     select(ds, false).waitS(0.3).mark("clean");
                     cycle(ds);
