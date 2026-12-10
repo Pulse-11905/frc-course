@@ -331,10 +331,13 @@ public final class GradeMain {
       hs.put("cpuMax", cpuMax < 0 ? null : Math.round(cpuMax * 1000) / 1000.0);
       hs.put("cpuMean", cpuMeanRuns == 0 ? null : Math.round(cpuMeanSum / cpuMeanRuns * 1000) / 1000.0);
       hs.put("loadMax", loadMax < 0 ? null : Math.round(loadMax * 1000) / 1000.0);
-      hs.put("jvmCoresMax", jvmCoresMax < 0 ? null : Math.round(jvmCoresMax * 1000) / 1000.0);
-      hs.put("jvmCoresMean", jvmCoresRuns == 0 ? null : Math.round(jvmCoresSum / jvmCoresRuns * 1000) / 1000.0);
-      hs.put("parallel", parallel);
       res.put("hostStalls", hs);
+      // hostStalls' keys are fixed (DESIGN §4): the scenario JVMs' own CPU goes next to it
+      Map<String, Object> machine = new LinkedHashMap<>();
+      machine.put("parallel", parallel);
+      machine.put("jvmCoresMax", jvmCoresMax < 0 ? null : Math.round(jvmCoresMax * 1000) / 1000.0);
+      machine.put("jvmCoresMean", jvmCoresRuns == 0 ? null : Math.round(jvmCoresSum / jvmCoresRuns * 1000) / 1000.0);
+      res.put("machine", machine);
       Map<String, Object> tw = warp.json();
       synchronized (warpRealRates) {
         tw.put("runs", warpRealRates.size());

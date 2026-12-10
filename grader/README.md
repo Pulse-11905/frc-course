@@ -384,7 +384,7 @@ sim-time guards can't see is a slowdown under their thresholds: robot code that 
 per loop takes 12 ms of simulated time at x4 (control latency, a later reaction). That is
 **real-time CPU headroom**: `run.json` `loopPeriod.userCodeMsP50/P95` and `fullCycleMsP50/P95` (the
 robot's own work per loop, in simulated ms) and `jvm.cores` (the JVM's real CPU from `/proc`, in
-cores), summed in `results.json` `hostStalls.jvmCoresMean/Max`, measure it; the A/B below decides
+cores), summed in `results.json` `machine` (`jvmCoresMean/Max`, `parallel`), measure it; the A/B below decides
 how much is safe.
 
 ## Replay mode (chapter 1.3)

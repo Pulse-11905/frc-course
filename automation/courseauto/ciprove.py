@@ -297,7 +297,7 @@ def collect_prove(work: Path) -> list[dict]:
         state = "wrong:" + state[len("wrong-"):] if state.startswith("wrong-") else state
         res = results.load_or_build_failure(d, "?", set_, str(d.parent / (d.name + ".gradle.log")))
         out.append({"state": state, "set": set_, "build": _build(res), "durationSec": res.get("durationSec"),
-                    "hostStalls": res.get("hostStalls"), "timewarp": res.get("timewarp"),
+                    "hostStalls": res.get("hostStalls"), "timewarp": res.get("timewarp"), "machine": res.get("machine"),
                     "checks": [_check(c) for c in res.get("checks") or []]})
     return out
 
@@ -378,7 +378,7 @@ def cmd_shard(args) -> int:
             res = runner(repo, ch.id, "hidden", seed, work / f"run{i}")
             run = {"index": i, "seed": seed, "secs": round(time.time() - r0, 1), "build": _build(res),
                    "durationSec": res.get("durationSec"), "graderVersion": res.get("graderVersion"),
-                   "hostStalls": res.get("hostStalls"), "timewarp": res.get("timewarp"),
+                   "hostStalls": res.get("hostStalls"), "timewarp": res.get("timewarp"), "machine": res.get("machine"),
                    "checks": [_check(c) for c in res.get("checks") or []]}
             report["runs"].append(run)
             hs = run["hostStalls"] or {}
