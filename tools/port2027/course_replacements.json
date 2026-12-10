@@ -184,6 +184,14 @@
         "to": "$1.distance"
       },
       {
+        "from": "RumbleType\\.kLeftRumble\\b",
+        "to": "RumbleType.LEFT_RUMBLE"
+      },
+      {
+        "from": "RumbleType\\.kRightRumble\\b",
+        "to": "RumbleType.RIGHT_RUMBLE"
+      },
+      {
         "from": "DebounceType\\.kFalling\\b",
         "to": "DebounceType.FALLING"
       },

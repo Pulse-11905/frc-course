@@ -1,10 +1,10 @@
 package frc.robot.util;
 
-import edu.wpi.first.wpilibj.GenericHID.RumbleType;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.command2.button.CommandXboxController;
+import org.wpilib.driverstation.GenericHID.RumbleType;
 
 /**
  * Feedback for the driver. Given by the course (chapter 2.2): don't edit it.
@@ -27,10 +27,16 @@ public final class Feedback {
             () -> {
               arrivals++;
               Logger.recordOutput("Feedback/PieceArrivals", arrivals);
-              driver.setRumble(RumbleType.kBothRumble, 1.0);
+              rumble(driver, 1.0);
             },
-            () -> driver.setRumble(RumbleType.kBothRumble, 0.0))
+            () -> rumble(driver, 0.0))
         .withTimeout(RUMBLE_S)
         .withName("Feedback.pieceArrived");
+  }
+
+  /** Both rumble motors (WPILib 2027 has no "both" value: one call per motor). */
+  private static void rumble(CommandXboxController driver, double strength) {
+    driver.getHID().setRumble(RumbleType.LEFT_RUMBLE, strength);
+    driver.getHID().setRumble(RumbleType.RIGHT_RUMBLE, strength);
   }
 }

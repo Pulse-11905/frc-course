@@ -20,9 +20,9 @@ import org.wpilib.math.util.Units;
  * with the course's own feedforward on the motor's encoder, starting from the stowed hard stop,
  * where the stepped scenarios boot it. Like your {@link ArmIOTalonFX} it takes kP / kD and the
  * Motion Magic limits from your {@code Arm}'s tunables (chapter 1.5), drives a plain voltage for
- * SysId, and debounces its connected flag (chapter 1.6). On the real robot and in {@code
- * ./gradlew run} your {@link ArmIOTalonFX} stays in charge: pick it with {@link #steppedGrading()}
- * (chapter 2.1 task 2).
+ * SysId, and debounces its connected flag (chapter 1.6). On the real robot and in {@code ./gradlew
+ * run} your {@link ArmIOTalonFX} stays in charge: pick it with {@link #steppedGrading()} (chapter
+ * 2.1 task 2).
  */
 public class ArmIOMotorIO implements ArmIO {
   private final MotorIO motor = MotorIO.create(ArmConstants.MOTOR_ID);
