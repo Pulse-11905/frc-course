@@ -1,0 +1,218 @@
+{
+  "chapter": "4.5",
+  "checks": {
+    "4.5.2-reach": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0.05,
+      "proposedLimit": 0.0429,
+      "reference": {
+        "n": 6,
+        "min": 0.010702,
+        "max": 0.032195,
+        "mean": 0.022464666666666664,
+        "std": 0.008643851334265814
+      },
+      "wrong": {
+        "no-pose-gate": {
+          "n": 3,
+          "min": 1.5045,
+          "max": 1.8432,
+          "mean": 1.6917666666666669,
+          "std": 0.14057606086702276,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "4.5.3-gates": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "no-pose-gate": {
+          "n": 3,
+          "min": 1,
+          "max": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "failedAll": true
+        },
+        "no-vision-gate": {
+          "n": 3,
+          "min": 1,
+          "max": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "4.5.4-time": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 3.5,
+      "proposedLimit": 4.08,
+      "reference": {
+        "n": 6,
+        "min": 1.8947,
+        "max": 3.3503,
+        "mean": 2.165383333333333,
+        "std": 0.5307412973589131
+      },
+      "wrong": {
+        "no-pose-gate": {
+          "n": 0,
+          "failedAll": true
+        },
+        "slow-profile": {
+          "n": 3,
+          "min": 6.93,
+          "max": 7.6085,
+          "mean": 7.2745,
+          "std": 0.27709595209361465,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "wrong": {
+    "no-pose-gate": {
+      "fails": [
+        "4.5.2-reach",
+        "4.5.3-gates",
+        "4.5.4-time"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "no-vision-gate": {
+      "fails": [
+        "4.5.3-gates"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "slow-profile": {
+      "fails": [
+        "4.5.4-time"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ok": true,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "graderVersion": "1.0.0",
+  "shardSecsMax": 173.6,
+  "shardSecsSum": 654.9,
+  "runSecsMean": 43.5,
+  "wrongFails": {
+    "no-pose-gate": [
+      "4.5.2-reach",
+      "4.5.3-gates",
+      "4.5.4-time"
+    ],
+    "no-vision-gate": [
+      "4.5.3-gates"
+    ],
+    "slow-profile": [
+      "4.5.4-time"
+    ]
+  },
+  "attempts": {
+    "4.5.2-reach": {
+      "reference": [
+        0.031144,
+        0.032195,
+        0.021172,
+        0.010702,
+        0.011916,
+        0.027659
+      ],
+      "wrong": {
+        "no-pose-gate": [
+          1.8432,
+          1.8569,
+          1.5045,
+          1.5033,
+          1.7276,
+          1.7481
+        ]
+      }
+    },
+    "4.5.3-gates": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "no-pose-gate": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "no-vision-gate": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "4.5.4-time": {
+      "reference": [
+        1.9732,
+        1.8959,
+        1.8947,
+        3.3503,
+        1.9598,
+        1.9184
+      ],
+      "wrong": {
+        "no-pose-gate": [],
+        "slow-profile": [
+          7.6085,
+          7.548,
+          6.93,
+          6.8086,
+          7.285,
+          7.2243
+        ]
+      }
+    }
+  },
+  "source": "https://github.com/Pulse-11905/frc-course/actions/runs/48570315047",
+  "ref": "35b013d9361797cf8ee57ab1e6f2ea7035463aee"
+}
