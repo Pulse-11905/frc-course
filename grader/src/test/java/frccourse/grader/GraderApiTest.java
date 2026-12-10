@@ -94,6 +94,30 @@ class GraderApiTest {
     assertEquals(List.of(
         "FOC left on by default (src/main/java/frc/robot/C.java:2)",
         "FOC left on by default (src/main/java/frc/robot/C.java:3)"), hits);
+    // the playtest's 1.1 and 1.2 arms: request fields used through with...() calls; and a fully
+    // qualified name
+    Files.writeString(f, String.join("\n",
+        "class C {",
+        "  private final VoltageOut voltageRequest = new VoltageOut(0);",
+        "  private final MotionMagicVoltage motionRequest = new MotionMagicVoltage(0);",
+        "  private final Object q = new com.ctre.phoenix6.controls.PositionVoltage(0);",
+        "  void set(double volts, double deg) {",
+        "    motor.setControl(voltageRequest.withOutput(volts));",
+        "    motor.setControl(",
+        "        motionRequest.withPosition(Units.degreesToRotations(deg)));",
+        "  }",
+        "}"));
+    assertEquals(List.of(
+        "FOC left on by default (src/main/java/frc/robot/C.java:2)",
+        "FOC left on by default (src/main/java/frc/robot/C.java:3)",
+        "FOC left on by default (src/main/java/frc/robot/C.java:4)"), ProFeatures.scan(src));
+    // ...and the same requests with FOC turned off (the student's fix)
+    Files.writeString(f, String.join("\n",
+        "class C {",
+        "  private final MotionMagicVoltage motionRequest = new MotionMagicVoltage(0).withEnableFOC(false);",
+        "  private final Object q = new com.ctre.phoenix6.controls.PositionVoltage(0).withEnableFOC(false);",
+        "}"));
+    assertTrue(ProFeatures.scan(src).isEmpty(), ProFeatures.scan(src).toString());
   }
 
   @Test

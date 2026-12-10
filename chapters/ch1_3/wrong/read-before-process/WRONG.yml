@@ -1,0 +1,3 @@
+# The arm copies its position out of the inputs before Logger.processInputs: in replay the copy is the previous loop's recorded value, so the code sees every angle one loop late.
+fails: ["1.3.3-replay"]
+pattern: one-loop-late

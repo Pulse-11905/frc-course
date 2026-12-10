@@ -39,10 +39,14 @@ public final class ProFeatures {
     PATTERNS.put("FOC differential request", "\\bDifferential\\w*FOC\\b");
   }
 
-  /** Phoenix 6 control requests with an {@code EnableFOC} field (default true). */
+  /**
+   * Phoenix 6 control requests with an {@code EnableFOC} field (default true), by simple or fully
+   * qualified name. A source scan can't see the requests TalonFX's own convenience setters build;
+   * chapter 1.2's {@code 1.2.2-no-foc} reads the Talon's control mode at run time for that.
+   */
   static final Pattern FOC_CAPABLE =
       Pattern.compile(
-          "\\bnew\\s+(VoltageOut|DutyCycleOut|PositionVoltage|PositionDutyCycle|VelocityVoltage"
+          "\\bnew\\s+(?:\\w+\\s*\\.\\s*)*(VoltageOut|DutyCycleOut|PositionVoltage|PositionDutyCycle|VelocityVoltage"
               + "|VelocityDutyCycle|MotionMagicVoltage|MotionMagicDutyCycle|MotionMagicVelocityVoltage"
               + "|MotionMagicVelocityDutyCycle|MotionMagicExpoVoltage|MotionMagicExpoDutyCycle"
               + "|DynamicMotionMagicVoltage|DynamicMotionMagicDutyCycle|DynamicMotionMagicExpoVoltage"
