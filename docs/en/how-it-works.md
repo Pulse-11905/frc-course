@@ -101,6 +101,12 @@ A hidden ✗ tells you what was different ("arm booted at −30°"), never the e
 only passes the public runs isn't done yet. While a public line is ✗, the hidden scenarios wait: they
 run on the first push after every public line is green.
 
+Exactly when: every push runs the public scenarios. The hidden ones run on a push only when the PR
+is *not* a draft and every public line is green, and right after you click **Ready for review**.
+A PR you opened without "draft" counts as ready from the start. Each new push needs its own hidden
+run, because the check that lets you merge belongs to one commit. Wait for the hidden result
+before you merge.
+
 ## Merge = next chapter {#merge}
 
 When every check is green and your proof section is filled in, **merge the PR yourself**. The next

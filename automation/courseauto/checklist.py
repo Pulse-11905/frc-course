@@ -68,6 +68,8 @@ S = {
         "nonblocking": "(doesn't block)",
         "hidden_pass": "hidden ✓",
         "hidden_waits": "The hidden scenarios haven't run yet: they run once every public check passes.",
+        "ready_waits": "This PR is a draft, so only the public scenarios ran. When every line is green, mark it "
+                       "**Ready for review**: the hidden scenarios run then, and they must pass too.",
         "proof": "Proof",
         "footer": "Reply `/hint <task>` (for example `/hint 3`) for a hint on a ✗ line. Measured "
                   "values come from the course world's truth, not from your logs.",
@@ -124,6 +126,8 @@ S = {
         "nonblocking": "(לא חוסם)",
         "hidden_pass": "נסתר ✓",
         "hidden_waits": "התרחישים הנסתרים עוד לא רצו: הם ירוצו ברגע שכל הבדיקות הפומביות עוברות.",
+        "ready_waits": "ה־PR הזה הוא טיוטה, ולכן רצו רק התרחישים הפומביים. כשכל השורות ירוקות, סמנו אותו "
+                       "**Ready for review**: אז ירוצו התרחישים הנסתרים, וגם הם צריכים לעבור.",
         "proof": "הוכחה",
         "footer": "הגיבו `/hint <task>` (למשל `/hint 3`) כדי לקבל רמז על שורה עם ✗. הערכים "
                   "הנמדדים באים מהאמת של עולם הקורס, לא מהלוגים שלכם.",
@@ -326,6 +330,9 @@ def render(view: dict, state: dict, chapter: Chapter | None, lang: str = "en",
         out.append("")
         if view.get("hiddenWaits"):
             out.append(s(lang, "hidden_waits"))
+            out.append("")
+        if view.get("readyWaits"):
+            out.append(s(lang, "ready_waits"))
             out.append("")
 
     contract = view.get("contract") or {}

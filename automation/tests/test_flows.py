@@ -106,6 +106,29 @@ class GradeTest(unittest.TestCase):
         self.assertIsNone(re.search(r"\[(graph|log)\]\(", body))
         self.assertEqual(len(fake.comments[(REPO, 7)]), 1)                 # preview wrote nothing
 
+    def test_when_the_hidden_set_runs(self):
+        """R31: public on every grade run; hidden only when the PR is ready for review (not a draft
+        when the run starts; the API wins over the payload) and the run grades code. (grade.yml
+        then also waits for a public set with no ✗.)"""
+        for action, draft, want in [("opened", False, True), ("opened", True, False),
+                                    ("synchronize", False, True), ("synchronize", True, False),
+                                    ("ready_for_review", False, True), ("reopened", False, True),
+                                    ("edited", False, False), ("labeled", False, False), (None, False, False)]:
+            self.assertEqual(grade.runs_hidden(action, draft), want, (action, draft))
+        import tempfile
+        from localgh import FakeNetwork, cli, offline
+        c = course()
+        for payload_draft, api_draft, want in [(True, False, "true"), (False, True, "false"),
+                                               (True, None, "false"), (False, None, "true")]:
+            fake = FakeGitHub()
+            pr = dict(pr_payload(), draft=payload_draft)
+            if api_draft is not None:
+                fake.pulls[(REPO, 7)] = dict(pr, draft=api_draft)
+            with tempfile.TemporaryDirectory() as d, offline(FakeNetwork(fake)):
+                code, out, _, log = cli(grade.main, ["prepare", "--course-root", str(c.root), "--student-root", d],
+                                        event={"action": "synchronize", "pull_request": pr}, repo=REPO)
+            self.assertEqual((code, out["run_hidden"]), (0, want), (payload_draft, api_draft, log))
+
     def test_build_failure_from_gradle_log(self):
         import tempfile, os
         with tempfile.TemporaryDirectory() as d:

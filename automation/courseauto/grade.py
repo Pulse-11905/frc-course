@@ -196,6 +196,21 @@ def find_baseline(course: Course, chapter_id: str, student_root: str | os.PathLi
 
 # ------------------------------------------------------------------ prepare
 
+# The pull_request actions that grade code (template grade.yml's triggers; ``edited`` is a
+# description edit: no Gradle at all, the course re-checks the PR part).
+CODE_ACTIONS = ("opened", "synchronize", "reopened", "ready_for_review")
+
+
+def runs_hidden(action: str | None, draft_now: bool) -> bool:
+    """Whether a grade run includes the hidden set (R31), before the public result is known.
+    The PR must be *ready for review*: not a draft when the run starts (``draft_now``, read from
+    the API, so a re-run follows the PR's current state, not its old payload), and the run must
+    grade code. grade.yml then also waits for a public set with no ✗ (``public-green``). So: every
+    push runs the public set; the hidden set runs on the pushes that could be merged, i.e. a ready
+    PR whose public set passes, and on ``ready_for_review`` itself (public first, then hidden)."""
+    return action in CODE_ACTIONS and not draft_now
+
+
 def cmd_prepare(args) -> int:
     event = load_event(args.event)
     pr = event.get("pull_request") or {}
@@ -205,7 +220,6 @@ def cmd_prepare(args) -> int:
     ch = course.chapter(cid)
     cfg = load_course_yml(Path(args.student_root) / "course.yml")
     event_failure = ""
-    run_hidden = bool(pr) and not pr.get("draft", False)
     number = pr.get("number")
     repo = os.environ.get("GITHUB_REPOSITORY")
     state = st.load(None, cid)
@@ -213,6 +227,13 @@ def cmd_prepare(args) -> int:
     commits: list = []
     if number and repo and os.environ.get("GITHUB_TOKEN"):
         gh = GitHub.from_env("GITHUB_TOKEN")      # honors GITHUB_API_URL (GHES, tests)
+        try:
+            # the PR as it is now: a re-run (5.3's /event-start, "Re-run jobs") reuses the old payload
+            now = gh.request("GET", f"/repos/{repo}/pulls/{number}", ok=(404,))
+            if isinstance(now, dict) and isinstance(now.get("draft"), bool):
+                pr = dict(pr, draft=now["draft"], body=now.get("body", pr.get("body")))
+        except CourseError as e:
+            print(f"warning: couldn't read PR #{number}; using the event's draft flag: {e}")
         c = gh.find_comment(repo, number, st.CHECKLIST_MARKER)
         state = st.load(c.get("body") if c else None, cid)
         ev = state.get("event") or {}
@@ -225,6 +246,7 @@ def cmd_prepare(args) -> int:
                 commits = gh.paginate(f"/repos/{repo}/pulls/{number}/commits")
             except CourseError as e:
                 print(f"warning: the checklist preview won't have the PR's files and commits: {e}")
+    run_hidden = bool(pr) and runs_hidden(event.get("action"), bool(pr.get("draft", False)))
     set_output("chapter", cid)
     set_output("folder", ch.folder)
     set_output("exists", "true" if ch.exists else "false")
@@ -301,6 +323,8 @@ def add_pr_checks(view: dict, state: dict, chapter, pr: dict, files: list, commi
     # grade.yml runs the hidden set on a ready PR only once the public one has no ✗: say why it's missing
     view["hiddenWaits"] = (not pr.get("draft", False) and "hidden" not in (view.get("sets") or ["hidden"])
                            and results.job_failed({k: v for k, v in view.items() if k != "prChecks"}))
+    # a draft never runs the hidden set (R31): say what makes it run
+    view["readyWaits"] = bool(pr.get("draft", False)) and "hidden" not in (view.get("sets") or ["hidden"])
     entries, outside = prchecks.run_all(chapter, pr.get("body") or "", files, commits,
                                         view.get("checks", []), bot_logins)
     view["prChecks"] = entries

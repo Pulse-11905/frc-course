@@ -126,6 +126,7 @@ class GradeWorkflowTest(unittest.TestCase):
         body = E.checklist_body(self.fake, s.repo, 7)
         self.assertIn("### Chapter 1.2 — Control on the motor", body)
         self.assertIn("**All checks pass.**", body)
+        self.assertIn("This PR is a draft, so only the public scenarios ran.", body)    # R31
         check = E.course_check(self.fake, s.repo, head)
         self.assertEqual((check["conclusion"], check["app"]["id"]), ("success", E.APP_ID))
         self.assertTrue(self.fake.required_checks_pass(s.repo, head))
@@ -221,6 +222,7 @@ class GradeWorkflowTest(unittest.TestCase):
         self.assertEqual(E.course_check(self.fake, s.repo, head)["conclusion"], "failure")
         state1 = E.checklist_state(self.fake, s.repo, 3)
         self.assertTrue(all(c_["status"] == "pass" for c_ in state1["view"]["checks"]))
+        self.assertNotIn("Ready for review", E.checklist_body(self.fake, s.repo, 3))  # opened ready: hidden ran
         # the run's own Summary already said so (the empty template's PR-check ✗ lines included)
         self.assertPreview(job, E.checklist_body(self.fake, s.repo, 3))
         self.assertIn("to fix", job.summary)
@@ -242,6 +244,61 @@ class GradeWorkflowTest(unittest.TestCase):
         state2 = E.checklist_state(self.fake, s.repo, 3)
         self.assertEqual(st.pushes(state2), 1)
         self.assertIn("**All checks pass.**", E.checklist_body(self.fake, s.repo, 3))
+        self.assertNoStrayNetwork()
+
+
+    # ------------------------------------------------------------------ draft / ready for review (R31)
+    @unittest.skipUnless(E.have_graded("ch0_1-reference"), "run record_graded.py first")
+    def test_hidden_set_runs_only_when_ready_for_review(self):
+        """Draft pushes: public only, and the checklist says what makes the hidden set run. Ready
+        for review: public then hidden on the same commit. A re-run of the draft-time run after the
+        PR became ready follows the PR as it is now (the API), not the old payload."""
+        s = E.Student(self.tmp, self.fake)
+        s.write_state("0.1", "start", progress={"unlocked": ["0.1"], "merged": []})
+        base = s.commit("Set up course settings")
+        E.git(s.dir, "checkout", "-q", "-b", "ch0_1")
+        s.write_state("0.1", "reference", progress={"unlocked": ["0.1"], "merged": []})
+        head = s.commit("Stop the indexer when B is released")
+        c = E.real_course()
+        body = fill_template(prchecks.render_pr_template(c.chapter("0.1"), "en"),
+                             "Only the indexer's stop changed: B released now stops the roller.")
+        pr = publish_pr(self.fake, s, 3, body, base, head, ref="ch0_1", draft=True)
+        act = E.Actions(self.tmp, self.net, s.dir, s.repo)
+        act.stub_gradle(s.dir, E.graded("ch0_1-reference"))
+        sets = lambda: [x["props"]["set"] for x in act.grader_calls()]
+        nudge = "mark it **Ready for review**"
+        # a draft push
+        run, ops = act.event("grade", "pull_request", E.pr_event("synchronize", pr, s.repo))
+        self.assertOps(ops)
+        job = run.jobs["grade/grade"]
+        self.assertEqual(job.step("prep").outputs["run_hidden"], "false")
+        self.assertEqual(sets(), ["public"])
+        posted = E.checklist_body(self.fake, s.repo, 3)
+        self.assertIn("**All checks pass.**", posted)
+        self.assertIn(nudge, posted)
+        self.assertIn(nudge, job.summary)                          # the run's own preview says it too
+        self.assertPreview(job, posted)
+        # Ready for review: public, then hidden, on the same commit
+        self.fake.pulls[(s.repo, 3)]["draft"] = False
+        run, ops = act.event("grade", "pull_request", E.pr_event("ready_for_review", dict(pr, draft=False), s.repo))
+        self.assertOps(ops)
+        self.assertEqual(run.jobs["grade/grade"].step("prep").outputs["run_hidden"], "true")
+        self.assertEqual(sets(), ["public", "public", "hidden"])
+        posted = E.checklist_body(self.fake, s.repo, 3)
+        self.assertIn("public + hidden scenarios", posted)
+        self.assertNotIn(nudge, posted)
+        self.assertEqual(E.course_check(self.fake, s.repo, head)["conclusion"], "success")
+        self.assertEqual(st.pushes(E.checklist_state(self.fake, s.repo, 3)), 1)   # one commit, one push
+        # "Re-run jobs" on the draft-time run: GitHub sends the old payload (draft: true)
+        run, ops = act.event("grade", "pull_request", E.pr_event("synchronize", pr, s.repo))
+        self.assertOps(ops)
+        self.assertEqual(run.jobs["grade/grade"].step("prep").outputs["run_hidden"], "true")
+        self.assertEqual(sets()[-2:], ["public", "hidden"])
+        # back to draft (converted_to_draft doesn't grade), then a push: public only again
+        self.fake.pulls[(s.repo, 3)]["draft"] = True
+        run, ops = act.event("grade", "pull_request", E.pr_event("synchronize", dict(pr, draft=False), s.repo))
+        self.assertEqual(run.jobs["grade/grade"].step("prep").outputs["run_hidden"], "false")
+        self.assertEqual(sets()[-1], "public")
         self.assertNoStrayNetwork()
 
 

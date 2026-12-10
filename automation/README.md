@@ -80,10 +80,20 @@ python -m courseauto.grade report  --course-root .course --student-root . [--cha
   ran with the public set); the checklist then says the hidden scenarios wait (`hiddenWaits`).
 - `prepare` works out the chapter (PR-body marker `<!-- courseauto:chapter=1.2 -->` > branch name
   like `ch1_2`/`m1`/`pro` > the lowest unlocked unmerged chapter in `.github/course-progress.yml`)
-  and sets outputs `chapter`, `folder`, `exists`, `run_hidden` (PR not a draft), `event_failure`
+  and sets outputs `chapter`, `folder`, `exists`, `run_hidden` (see below), `event_failure`
   (5.3 event mode), `language`, `pr`, `pr_only` (the event is a description edit). `--preview`
   also saves what `preview` needs and can't read later (it gets no token): the PR's files and
   commits and the checklist state, read before the student's build runs.
+- **When the hidden set runs** (`grade.runs_hidden` + `public-green`): every grade run (`opened`,
+  `synchronize`, `reopened`, `ready_for_review`; never `edited`) runs the public set. The hidden
+  set runs only when the PR is **ready for review**, i.e. not a draft *when the run starts*
+  (`prepare` reads the PR from the API; the payload's flag only if it can't, so a re-run follows
+  the PR's current state), **and** the public set has no ✗. A draft never runs it (the checklist
+  says to mark the PR Ready for review: `readyWaits`); `ready_for_review` runs public then hidden
+  on the same commit (nothing is reused); a push to a ready PR whose public set passes runs it
+  again, because `course / grade` is per commit. Not changed: a draft whose public set passes gets
+  a green `course / grade` (drafts can't be merged); between clicking Ready for review and the
+  hidden result, that check is still the draft run's (see MENTOR-SETUP "What is left").
 - `preview` (grade.yml's last step before the upload) writes the checklist exactly as the course
   will post it (`add_pr_checks` + `checklist.render`: same lines, push count, hint lines), minus
   graphs and logs, to the run's **Summary** page, and a `::notice` with the link to the log. The
