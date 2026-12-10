@@ -48,7 +48,9 @@ here; the compiler finds most of it, but some changes compile silently.
   B 1, X 2, Y 3, View(Back) 4, Xbox 5, Menu(Start) 6, LS 7, RS 8, LB 9, RB 10; axes LX 0, LY 1,
   RX 2, RY 3, LT 4, RT 5. Scenarios use `frccourse.grader.api.Xbox` constants (updated), so a
   scenario that only uses those needs nothing. `CommandXboxController.start()`/`back()` are
-  `menu()`/`view()`.
+  `menu()`/`view()`. **Button bitmasks too:** a log's `DriverStation/Joystick<n>/ButtonValues`
+  (AdvantageKit 27 logs the HAL's mask) has button i in **bit i** (2026: button n in bit n−1). Grader
+  code that reads it uses `1L << Xbox.LEFT_STICK` (M2's robot-log reader).
 * **Gamepads apply a 0.1 stick deadband by default.** The template's `RobotContainer` sets the
   driver's four stick deadbands to 0 (DriveCommands applies the course's own). Every chapter's
   `RobotContainer` overlay must keep those four lines.
@@ -125,6 +127,10 @@ CANBus()`.
   `RobotProgram` does it).
 * maple-sim 2027: `getDriveWheelFinalSpeed()` → `getDriveWheelFinalVelocity()`,
   `getSteerAbsoluteEncoderSpeed()` → `getSteerAbsoluteEncoderVelocity()`.
+* `RumbleType.kBothRumble` is gone (`LEFT_RUMBLE`, `RIGHT_RUMBLE`, `LEFT_TRIGGER_RUMBLE`,
+  `RIGHT_TRIGGER_RUMBLE`; the tool renames `kLeftRumble`/`kRightRumble`): set both motors with two
+  calls. And `CommandXboxController` no longer extends `CommandGenericHID`: rumble through
+  `driver.getHID().setRumble(...)` (2.2's `Feedback`).
 * SmartDashboard/SendableChooser are gone (Telemetry/Tunables). Robot code here logs through
   AdvantageKit, so nothing used them.
 * Usage reporting, `RuntimeType` values are `SYSTEMCORE`/`SIMULATION` (courseauto's robot-run
@@ -161,8 +167,8 @@ maple-sim ships one.
 
 ## 4. Porting a chapter: the checklist
 
-This is how 1.5, 1.6, Robot prep, M1 and 1.7 were ported (2026-12-10), step for step. Chapters 2.1
-onward go the same way.
+This is how 1.5, 1.6, Robot prep, M1 and 1.7 were ported (2026-12-10), step for step, and then
+2.1–2.5 and M2 (the second port of main, same day). Chapters 3.1 onward go the same way.
 
 **Setup (once per worktree).** A course worktree of the port branch, and a worktree of the
 template's port branch **beside it named `<course worktree>-template`** (e.g. `wt/portmain` and
@@ -183,6 +189,12 @@ predecessors are ported (merge those first), or on independent parts (grader sce
    steps below redo the port; conflicts in `calibration.json`: keep the port's (the CI
    calibration rewrites it); conflicts in `chapter.yml` limits: take the 2026 limit, revisit after
    calibration; workflows: take main's (they read `.java-version`, which says 25 here).
+   **A conflict hunk that is only imports** (nearly all of them: main added `PhoenixUtil` next to
+   imports the port renamed) needs the *union*: main's side alone drops the port's `org.wpilib`
+   imports when git placed them in the hunk (seen in 1.6 and Pro, 8 files). After resolving, add
+   back every import line `HEAD` had that's missing, then step 3 and Spotless sort it out. A chapter
+   main *added* to an already-ported chapter (1.4's `apply-once` wrong) goes through step 2, not
+   the plain port tool: it carried 1.2's kG 0.18 back in.
 2. **Replay the chapter on the port:**
    `python tools/port_rebase.py --chapter N --parts materials,reference`, fix the conflicts it
    lists, then `python tools/port_rebase.py --chapter N --parts wrong` (wrongs are diffed against
@@ -191,6 +203,10 @@ predecessors are ported (merge those first), or on independent parts (grader sce
    keep any port-only value in it (a re-derived gain); step 3 redoes the renames. Without this
    step the plain port tool silently drops what the port changed in files the chapter overwrites
    (seen: RobotContainer's four deadband lines in M1 and 1.3, 1.2's kG in new wrongs).
+   **Resolve the reference's conflicts before `--parts wrong`:** a wrong file that is "unchanged
+   from the layer below" is copied from the port's reference as it stands, markers included. A
+   Java snippet that isn't a `.java` file (2.3's `teammate/GamePieceTracker.java.txt`) is skipped
+   by step 3: copy it to a `.java` name, port it, copy it back.
 3. **Mechanical renames:** `python tools/port2027.py chapters/chX_Y
    grader/src/main/java/frccourse/scenarios/chX_Y` (and any world/grader file the chapter added).
    Idempotent.
@@ -198,16 +214,19 @@ predecessors are ported (merge those first), or on independent parts (grader sce
    course repo (Spotless formats every `chapters/**/*.java` with the students' setup: the renames
    change import order).
 5. **Compile every state** of the chapter (start, reference, each wrong):
-   `PYTHONPATH=automation python -m courseauto.assemble --upto N --stage start [--wrong W] --out D
-   --template <template worktree> --force`, then in D
-   `gradlew -q -I <course>/gradle/course-init.gradle compileJava spotlessCheck`. Fix what the
+   `python tools/port_compile.py --chapter N [test] --lock <pulse-course>/gradelock.py --who <you>`
+   assembles each state in a scratch folder (`courseauto.assemble --upto N --stage start [--wrong
+   W]`), runs `gradlew -I <course>/gradle/course-init.gradle compileJava compileTestJava
+   spotlessCheck` there and deletes it (about 6 s a state on a warm daemon); `test` also runs the
+   reference's unit tests (2.3's students write JUnit tests). Fix what the
    compiler reports (§2 "By hand"; an enum or method the tool doesn't know: read the upstream
    source at the tag, e.g. `gh api repos/wpilibsuite/allwpilib/contents/<path>?ref=v2027.0.0-alpha-8`,
    and add the rename to `tools/port2027/course_replacements.json` when it's mechanical).
 6. **The silent list** (§2), as greps over the chapter's code and scenarios:
    `getFPGATime|getTimestamp|Timer\.|Logger.getTimestamp` (µs vs ns; in the grader every record
    time is µs), `\.back\(\)|\.start\(\)|Button\.k|getRawButton|getRawAxis` and literal button or
-   axis numbers (2027 numbering; scenarios use `Xbox.*`), `krakenX60\(\)` / `resistanceOhms` /
+   axis numbers (2027 numbering; scenarios use `Xbox.*`; button **bitmasks** are bit i now),
+   `setRumble|RumbleType`, `krakenX60\(\)` / `resistanceOhms` /
    `ktNmPerAmp` in grader code (non-FOC: `Motor.krakenX60(false)`), any gain or number derived from
    the motor (kG, kV, stall current: ×366/483 resistance), `getDegrees|getRadians` past ±180°,
    `getAngle\(\)` on `Translation2d`, `new Alert(`, and `RobotContainer`'s four `set*Deadband(0.0)`
