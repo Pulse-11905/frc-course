@@ -55,7 +55,7 @@ public final class RobotProgram {
                 robot.startCompetition();
               } catch (Throwable t) {
                 crash = t;
-                t.printStackTrace();
+                if (!(t instanceof frccourse.grader.instrument.ReplayEnd.Finished)) t.printStackTrace();
               }
             },
             "robot main");

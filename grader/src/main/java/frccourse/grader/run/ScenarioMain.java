@@ -169,6 +169,11 @@ public final class ScenarioMain {
     out.put("stackTrace", null);
     out.put("simTime", null);
 
+    if (spec.replayLog() != null) {
+      runReplay(ch, spec, v, name, seed);
+      return;
+    }
+
     System.setProperty("course.harness", "1");
     Path logPath = runDir.resolve("robot.wpilog");
     System.setProperty("course.logPath", logPath.toString());
@@ -225,6 +230,11 @@ public final class ScenarioMain {
 
     WpilogData log = WpilogData.read(logPath.toString());
     RunContext ctx = new RunContext(world, log, enableUs, new LinkedHashMap<>(marks), List.copyOf(loops), v);
+    measure(ch, ctx, folder, name, seed);
+  }
+
+  /** Compute the requested checks' metrics on a finished run and write run.json. */
+  private void measure(Chapter ch, RunContext ctx, String folder, String name, long seed) {
     Map<String, Object> checks = new LinkedHashMap<>();
     for (String id : args.getOrDefault("checks", "").split(",")) {
       if (id.isBlank()) continue;
@@ -255,6 +265,79 @@ public final class ScenarioMain {
     out.put("worldMaxTickMs", world.maxTickMs());
     write();
     System.out.println("[course] " + name + " seed " + seed + ": " + checks.keySet());
+  }
+
+  // ---------------------------------------------------------------- replay
+
+  /**
+   * Replay mode: the robot program runs in AdvantageKit REPLAY on {@code --replaySource} (GradeMain
+   * copied the chapter's log there and set {@code AKIT_LOG_PATH}). AdvantageKit runs the loops as
+   * fast as it can; at the end of the log the agent turns its {@code System.exit(0)} into {@link
+   * frccourse.grader.instrument.ReplayEnd.Finished} on the robot thread, and the metrics run here
+   * on the replayed log it wrote ({@code <source>_sim.wpilog}, renamed robot.wpilog).
+   */
+  private void runReplay(Chapter ch, ScenarioSpec spec, Variation v, String name, long seed) throws Exception {
+    if (!CallCounter.agentLoaded) throw new IllegalStateException("replay needs the grader's -javaagent");
+    Path source = Path.of(args.get("replaySource"));
+    out.put("mode", "replay");
+    System.setProperty("course.harness", "1");
+    System.setProperty("course.simMode", "REPLAY");
+    spec.properties().forEach(System::setProperty);
+    frccourse.grader.instrument.ReplayEnd.active = true;
+    RobotProgram.initHal();
+    StudentHooks.setLoopHook(() -> {});
+    program = new RobotProgram(spec.robotClass());
+    // no physics: a world only so metrics have a RunContext (no truth in replay)
+    world = World.builder().seed(seed).mode(World.Mode.STEPPED).build();
+    program.construct();
+    Object mode = Class.forName("frc.robot.Constants").getField("currentMode").get(null);
+    if (!String.valueOf(mode).equals("REPLAY")) {
+      throw new IllegalStateException("the robot didn't start in REPLAY mode (Constants.currentMode = " + mode
+          + "): its Constants must read -Dcourse.simMode, as chapter 1.3's Constants does");
+    }
+    program.start();
+    Thread robot = program.thread();
+    while (robot.isAlive()) robot.join(50);
+    Throwable end = program.crash();
+    if (!(end instanceof frccourse.grader.instrument.ReplayEnd.Finished)) {
+      throw new IllegalStateException(end == null ? "the robot program stopped before the log ended"
+          : "robot code crashed during replay", end);
+    }
+    finishReplay(ch, v, args.get("folder"), name, seed, source);
+  }
+
+  private void finishReplay(Chapter ch, Variation v, String folder, String name, long seed, Path source)
+      throws Exception {
+    Path replayed;
+    try (var files = Files.list(runDir)) {
+      replayed = files.filter(p -> p.getFileName().toString().startsWith("replay-source_sim")
+          && p.getFileName().toString().endsWith(".wpilog"))
+          .findFirst().orElse(null);
+    }
+    if (replayed == null) throw new IllegalStateException("the replay wrote no log (AdvantageKit's <log>_sim.wpilog)");
+    Path logPath = runDir.resolve("robot.wpilog");
+    Files.move(replayed, logPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    WpilogData src = WpilogData.read(source.toString());
+    WpilogData log = WpilogData.read(logPath.toString());
+    enableUs = firstEnabledUs(src);
+    out.put("variation", v.description());
+    out.put("simTime", Math.round((lastUs(log) - enableUs) / 1e4) / 100.0);
+    RunContext ctx = new RunContext(world, log, enableUs, new LinkedHashMap<>(), List.of(), v, src);
+    measure(ch, ctx, folder, name, seed);
+  }
+
+  static long firstEnabledUs(WpilogData d) {
+    if (d.has("/DriverStation/Enabled")) {
+      WpilogData.Series e = d.get("/DriverStation/Enabled");
+      for (int i = 0; i < e.t.size(); i++) if (e.v.get(i) > 0.5) return e.t.get(i);
+    }
+    List<Long> loops = d.loopTimes();
+    return loops.isEmpty() ? 0 : loops.get(0);
+  }
+
+  static long lastUs(WpilogData d) {
+    List<Long> loops = d.loopTimes();
+    return loops.isEmpty() ? 0 : loops.get(loops.size() - 1);
   }
 
   private Map<String, Double> marksS() {

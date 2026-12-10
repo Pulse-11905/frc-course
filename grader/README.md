@@ -35,7 +35,10 @@ checkout):
 
 Chapter builders: `PYTHONPATH=automation python tools/prove_chapter.py --chapter 1.1 --hidden
 --work <dir>` assembles and grades the start state, the reference and every wrong solution and
-checks them against WRONG.yml; `tools/render_checklist.py` shows the resulting PR comment.
+checks them against WRONG.yml (for a `baselineGraphs` chapter it grades the reference with
+`-Pbaseline=<the start state>`, so the graphs show the before/after); `tools/render_checklist.py`
+shows the resulting PR comment. On a machine short of memory, run them with
+`ORG_GRADLE_PROJECT_parallel=1` (one scenario JVM at a time) and `JAVA_TOOL_OPTIONS=-Xms32m`.
 
 In a student repo (the template) the same work is one command, no `-I`:
 `./gradlew courseGrade -Pchapter=1.1` (and `courseScenario`); the template's `build.gradle`
@@ -58,7 +61,8 @@ desktop natives' `java.library.path`), then `GradeMain`:
    disagree = `unsure` (the student isn't blocked; `runs` lists both values). A crash, a timeout or
    a metric exception = `error`, with the stack trace and the sim time;
 5. source-only contract checks, and `contract.proFeatures` (Pro-only classes and flags in
-   `src/main/java`, skipped for the `pro` chapter);
+   `src/main/java` outside the Pro chapter's package `frc/robot/pro/`; the whole scan is skipped
+   for the `pro` chapter);
 6. **regression**: the latest milestone before this chapter (order.yml) whose chapter.yml exists
    is graded on its public set; `{milestone, status, failed}`;
 7. graphs (`graphs/<checkId>.png`), logs (`logs/<scenario>-s<seed>.wpilog`, relative paths) and
@@ -115,6 +119,8 @@ Calibration rewrites limits in chapter.yml without recompiling.
 | `motorIO("frc.robot.util.MotorIO")` | Stepped: the interface to fake (default shown). |
 | `timeoutS(90)` | Hard limit for the whole run (→ `error`, "timed out", with where the robot thread was). |
 | `robotClass("frc.robot.Robot")` | The robot class to construct. |
+| `property("course.pro", "true")` | A system property for the robot program (`-D` on the scenario JVM). The Pro chapter turns `ProMode` on with it. |
+| `replay("materials/replay/x.wpilog")` | Replay mode instead of a simulation (see "Replay mode" below); the path is relative to the chapter folder. |
 
 ### `DsScript` (times are seconds; in stepped mode waits are whole 20 ms loops)
 
@@ -141,9 +147,12 @@ their own words ("arm booted at 37°"). Draw in a fixed order. `v.event()` is 5.
   sampled every 20 ms.
 * The robot's WPILOG: `run.logged("Arm/PositionDegrees")` (a key as the student logs it; null if
   absent), `run.log()` for anything else.
-* `run.markS(name)`, `run.hasMark(name)`, `run.endS()`, `run.events("shot")`, `run.loops()`
+* `run.markS(name)`, `run.hasMark(name)`, `run.marks()` (every mark in order, e.g. 1.2's
+  `move:<i>:<deg>`), `run.endS()`, `run.events("shot")`, `run.loops()`
   (per-loop `refreshAllCalls`, `refreshCalls`, `enabled`), `run.world()` (the world after the run),
   `run.variation()`.
+* Replay runs: `run.sourceLog()` (the log that was replayed), `run.sourceLogged(key)`,
+  `run.logged(data, key)`, `run.isReplay()`; there's no truth.
 * `TimeSeries`: `max()`, `min()`, `maxAbs()`, `mean()`, `at(t)`, `window(a, b)`, `map(label, f)`.
 * `DriveMetrics` (Phases 3–4): `poseError(run, "Odometry/Robot", maxLagS)`, `maxPoseError(...)`,
   `poseErrorAt(...)`: a logged Pose2d vs the true pose. The log reader decodes AdvantageKit's
@@ -199,17 +208,41 @@ log it under `Course/...` (see 1.1's `ArmSlowReads`): plan 08 §4, "count calls,
 In a stepped scenario the grader sets `CourseHooks.motorIOFactory` to `canId -> fake MotorIO`
 backed by the world's `SteppedTalon` for that CAN ID, built as a `java.lang.reflect.Proxy` of the
 student's interface (`motorIO(...)`, default `frc.robot.util.MotorIO`), matched **by method
-name**. Chapter 1.3's given `MotorIO` must use these names (`MotorIOBridge` javadoc has the
-table): `updateInputs(inputs)` (fills public fields `connected, positionRot, velocityRps,
-appliedVolts, statorCurrentAmps, supplyCurrentAmps, tempCelsius` when present), `setVoltage`,
-`setDutyCycle`, `setPosition(rot[, slot[, ffVolts]])`, `setVelocity(...)`,
+name**. The given `MotorIO` (chapter 1.4's materials, `frc.robot.util`) uses these names
+(`MotorIOBridge` javadoc has the table): `updateInputs(inputs)` (fills public fields `connected,
+positionRot, velocityRps, appliedVolts, statorCurrentAmps, supplyCurrentAmps, tempCelsius` when
+present), `setVoltage`, `setDutyCycle`, `setPosition(rot[, slot[, ffVolts]])`, `setVelocity(...)`,
 `setMotionMagic(...)`, `stop()`, `follow(leaderId, opposed)`, `resetPosition(rot)`,
-`configure(SteppedTalon.Config)` and `stepped()` (escape hatches for given code). Mechanisms must
-create their MotorIO through `CourseHooks.motorIOFactory` when it is set. Configuration the
-robot would normally apply to the Talon (ratios, gains, Motion Magic limits, current limit) reaches
-the fake through `configure(...)`: the given 1.3 `MotorIOTalonFX`/config record decides how.
+`enableSoftLimits(enable)`, `configure(TalonFXConfiguration)` and `stepped()` (an escape hatch
+for given code). Mechanisms get their MotorIO from `MotorIO.create(canId)`, which uses
+`CourseHooks.motorIOFactory` when it is set. Configuration reaches the fake the way it reaches a
+real Talon, through `configure(TalonFXConfiguration)`: `sim/TalonConfigs` translates the parts
+the `SteppedTalon` models (ratio, inversion, neutral mode, stator limit, soft limits, Motion Magic,
+slots 0–2 with arm-cosine / elevator-static gravity); a `SteppedTalon.Config` is accepted too.
 
 Stepped results are bit-identical per seed (calibration checks this).
+
+## Replay mode (chapter 1.3)
+
+A scenario built with `s.replay("materials/replay/arm-autostow.wpilog")` runs the student's robot
+program in AdvantageKit **REPLAY** on that log instead of a simulation: no world, no script,
+deterministic (chapter.yml kind `stepped`; calibration checks the values are identical). How:
+
+1. `GradeMain` copies the chapter's own copy of the log (`chapters/<folder>/<path>`, never the
+   student's) into the run folder as `replay-source.wpilog` and sets `AKIT_LOG_PATH` to it
+   (AdvantageKit's `LogFileUtil.findReplayLog()` reads that variable).
+2. `ScenarioMain` sets `-Dcourse.simMode=REPLAY` (chapter 1.3's given `Constants` reads it; an
+   older `Constants` fails with a clear error), constructs the robot and starts it. AdvantageKit
+   runs the loops as fast as it can, replays the driver station and every logged input, and calls
+   `System.exit(0)` at the end of the log.
+3. A shutdown hook renames AdvantageKit's `replay-source_sim.wpilog` to `robot.wpilog` and runs the
+   metrics: `run.log()` is what the student's code wrote while replaying (its outputs are under
+   `/ReplayOutputs/`, the re-logged inputs at the root), `run.sourceLog()` the original (its
+   outputs under `/RealOutputs/`). Times are seconds since the first enable in the original.
+
+Students run the same thing with `./gradlew courseScenario -Pchapter=1.3 -Pscenario=replay` and
+open `logs/replay-s1.wpilog` next to the given log in AdvantageScope. The given log is recorded by
+`tools/make_replay_log.py` (1.3's `record` scenario on the course's own code).
 
 ## Robot mode (`-Pset=robot`)
 

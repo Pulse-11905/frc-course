@@ -1,0 +1,125 @@
+{
+  "chapter": "1.3",
+  "checks": {
+    "1.3.2-sim": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 1.0,
+      "proposedLimit": 0.322,
+      "reference": {
+        "n": 6,
+        "min": 0.237894,
+        "max": 0.292353,
+        "mean": 0.2734371666666667,
+        "std": 0.020644606958530893
+      },
+      "wrong": {
+        "forgot-motion-magic": {
+          "n": 3,
+          "min": 92,
+          "max": 92,
+          "mean": 92.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "1.3.3-replay": {
+      "kind": "stepped",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "renamed-input": {
+          "n": 3,
+          "min": 823,
+          "max": 823,
+          "mean": 823.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "1.3.4-fix": {
+      "kind": "stepped",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "renamed-input": {
+          "n": 3,
+          "min": 2,
+          "max": 2,
+          "mean": 2.0,
+          "std": 0.0,
+          "failedAll": true
+        },
+        "still-buggy": {
+          "n": 3,
+          "min": 2,
+          "max": 2,
+          "mean": 2.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "wrong": {
+    "forgot-motion-magic": {
+      "fails": [
+        "1.3.2-sim"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "renamed-input": {
+      "fails": [
+        "1.3.3-replay",
+        "1.3.4-fix"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "still-buggy": {
+      "fails": [
+        "1.3.4-fix"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ok": true,
+  "date": "2026-12-10T07:13:32Z",
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "graderVersion": "1.0.0"
+}

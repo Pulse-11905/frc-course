@@ -437,16 +437,30 @@ public final class GradeMain {
       cmd.add("@" + argfile);
       if (a.containsKey("agentJar")) cmd.add("-javaagent:" + a.get("agentJar"));
       cmd.add("-Djava.awt.headless=true");
+      spec.properties().forEach((k, val) -> cmd.add("-D" + k + "=" + val));
       cmd.add("frccourse.grader.run.ScenarioMain");
       cmd.addAll(List.of("--folder", t.cf.entry.folder(), "--scenario", t.scenario, "--seed", String.valueOf(t.seed),
           "--hidden", String.valueOf(t.hidden), "--runDir", dir.toString(), "--timeoutS",
           String.valueOf(spec.timeoutS()),
           "--checks", String.join(",", t.checks.stream().map(Check::id).toList())));
       if (t.event != null) cmd.addAll(List.of("--event", t.event));
+      Path replaySource = null;
+      if (spec.replayLog() != null) {
+        // the grader's own copy of the log, next to the run (AdvantageKit writes <name>_sim.wpilog)
+        Path original = course.resolve("chapters").resolve(t.cf.entry.folder()).resolve(spec.replayLog());
+        if (!Files.isRegularFile(original)) {
+          return new Run(t.scenario, t.seed, dir, null, "the replay log " + original + " is missing");
+        }
+        replaySource = dir.resolve("replay-source.wpilog");
+        Files.copy(original, replaySource, StandardCopyOption.REPLACE_EXISTING);
+        cmd.addAll(List.of("--replaySource", replaySource.toString()));
+      }
       ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile()).redirectErrorStream(true)
           .redirectOutput(dir.resolve("console.log").toFile());
       Map<String, String> env = pb.environment();
       env.remove("HALSIM_EXTENSIONS");
+      if (replaySource != null) env.put("AKIT_LOG_PATH", replaySource.toString());
+      else env.remove("AKIT_LOG_PATH");
       String lib = a.get("nativeDir");
       if (lib != null) {
         if (isWindows()) {

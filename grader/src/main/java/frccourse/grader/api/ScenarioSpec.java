@@ -15,6 +15,8 @@ public final class ScenarioSpec {
   private String motorIOInterface;
   private double timeoutS = 90;
   private String robotClass = "frc.robot.Robot";
+  private String replayLog;
+  private final java.util.Map<String, String> properties = new java.util.LinkedHashMap<>();
 
   /** Phoenix 6 sim with the Talon's onboard control; physics on its own 1 ms thread. */
   public ScenarioSpec realtime() {
@@ -28,6 +30,25 @@ public final class ScenarioSpec {
    */
   public ScenarioSpec stepped() {
     mode = World.Mode.STEPPED;
+    return this;
+  }
+
+  /**
+   * Replay mode: run the robot program in AdvantageKit REPLAY on a log instead of a simulation
+   * (deterministic, no world; check kind {@code stepped}). {@code logPath} is relative to the
+   * chapter's folder ({@code chapters/<folder>/}), e.g. {@code "materials/replay/arm.wpilog"}: the
+   * grader always replays its own copy. The robot must honour {@code -Dcourse.simMode=REPLAY}
+   * (chapter 1.3's {@code Constants}). AdvantageKit writes the replayed log; metrics read it as
+   * {@link RunContext#log()} and the original as {@link RunContext#sourceLog()}. No script.
+   */
+  public ScenarioSpec replay(String logPath) {
+    replayLog = logPath;
+    return this;
+  }
+
+  /** A Java system property for the robot program, set before it is constructed. */
+  public ScenarioSpec property(String key, String value) {
+    properties.put(key, value);
     return this;
   }
 
@@ -96,5 +117,14 @@ public final class ScenarioSpec {
 
   public String robotClass() {
     return robotClass;
+  }
+
+  /** The log to replay (relative to the chapter folder), or null for a simulation. */
+  public String replayLog() {
+    return replayLog;
+  }
+
+  public java.util.Map<String, String> properties() {
+    return properties;
   }
 }

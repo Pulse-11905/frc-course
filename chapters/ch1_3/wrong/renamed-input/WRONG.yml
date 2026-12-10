@@ -1,0 +1,3 @@
+# The position input is named angleDegrees instead of the fixed positionDegrees: in replay it stays at 0, and ArmAutoStow sees an arm that is always deployed.
+fails: ["1.3.3-replay", "1.3.4-fix"]
+pattern: renamed-inputs

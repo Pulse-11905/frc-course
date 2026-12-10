@@ -14,7 +14,9 @@ import org.objectweb.asm.Opcodes;
  * It adds one static call at the start of Phoenix 6's {@code BaseStatusSignal.refreshAll},
  * {@code BaseStatusSignal.waitForAll} and {@code StatusSignal.refresh}, so the grader can count
  * how the student's code reads its signals ("one refreshAll per loop", plan 08 §4) without timing
- * anything. Nothing else is changed.
+ * anything. And in AdvantageKit's {@code Logger.periodicBeforeUser()} it routes the end-of-replay
+ * {@code System.exit} to {@link ReplayEnd#exit(int)} (replay mode, grader/README.md). Nothing else
+ * is changed.
  */
 public final class Agent {
   private Agent() {}
@@ -30,6 +32,9 @@ public final class Agent {
     @Override
     public byte[] transform(Module module, ClassLoader loader, String name, Class<?> cls,
         ProtectionDomain pd, byte[] bytes) {
+      if ("org/littletonrobotics/junction/Logger".equals(name)) {
+        return replayExit(name, bytes);
+      }
       if (!"com/ctre/phoenix6/BaseStatusSignal".equals(name) && !"com/ctre/phoenix6/StatusSignal".equals(name)) {
         return null;
       }
@@ -52,6 +57,35 @@ public final class Agent {
               public void visitCode() {
                 super.visitCode();
                 super.visitMethodInsn(Opcodes.INVOKESTATIC, COUNTER, h, "()V", false);
+              }
+            };
+          }
+        }, 0);
+        return w.toByteArray();
+      } catch (Throwable t) {
+        System.err.println("[course] instrumentation of " + name + " failed: " + t);
+        return null;
+      }
+    }
+
+    /** Logger.periodicBeforeUser: System.exit(I)V becomes ReplayEnd.exit(I)V. */
+    static byte[] replayExit(String name, byte[] bytes) {
+      try {
+        ClassReader r = new ClassReader(bytes);
+        ClassWriter w = new ClassWriter(r, ClassWriter.COMPUTE_MAXS);
+        r.accept(new ClassVisitor(Opcodes.ASM9, w) {
+          @Override
+          public MethodVisitor visitMethod(int access, String m, String desc, String sig, String[] ex) {
+            MethodVisitor mv = super.visitMethod(access, m, desc, sig, ex);
+            if (!m.equals("periodicBeforeUser")) return mv;
+            return new MethodVisitor(Opcodes.ASM9, mv) {
+              @Override
+              public void visitMethodInsn(int op, String owner, String mn, String d, boolean itf) {
+                if (op == Opcodes.INVOKESTATIC && owner.equals("java/lang/System") && mn.equals("exit")) {
+                  super.visitMethodInsn(op, "frccourse/grader/instrument/ReplayEnd", "exit", d, false);
+                } else {
+                  super.visitMethodInsn(op, owner, mn, d, itf);
+                }
               }
             };
           }
