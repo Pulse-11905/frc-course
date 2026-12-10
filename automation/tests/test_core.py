@@ -137,6 +137,16 @@ class ResultsTest(unittest.TestCase):
             self.assertIn("cannot find symbol", r["build"]["message"])
             self.assertTrue(results.job_failed(r))
 
+    def test_a_build_that_died_downloading_dependencies_is_transient(self):
+        log = ("> Could not resolve org.eclipse.jgit:org.eclipse.jgit:6.7.0.\n"
+               "   > Could not GET 'https://repo.maven.apache.org/maven2/x.pom'. Received status code 429 from "
+               "server: Too Many Requests")
+        failed = {"build": {"ok": False}}
+        self.assertTrue(results.transient_resolution_failure(failed, log))
+        self.assertTrue(results.transient_resolution_failure(failed, "Could not GET 'x'. Received status code 503"))
+        self.assertFalse(results.transient_resolution_failure(failed, "Arm.java:3: error: cannot find symbol"))
+        self.assertFalse(results.transient_resolution_failure({"build": {"ok": True}}, log))
+
     def test_hidden_set_waits_for_a_green_public_set(self):
         # grade.yml's public-green step: the hidden set runs on a ready PR only when the public has no ✗
         import contextlib, io, json, os, tempfile

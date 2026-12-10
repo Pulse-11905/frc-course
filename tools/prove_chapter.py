@@ -48,11 +48,21 @@ def grade(repo: Path, chapter: str, set_: str, out: Path, extra: list[str] | Non
     exe = str(repo / ("gradlew.bat" if os.name == "nt" else "gradlew"))
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    with open(out.parent / (out.name + ".gradle.log"), "w", encoding="utf-8") as log:
-        subprocess.run([exe, "-q", "-I", str(init), "courseGrade", f"-Pchapter={chapter}", f"-Pset={set_}",
-                        f"-Pout={out}"] + (extra or []), cwd=repo, stdout=log, stderr=subprocess.STDOUT, check=False)
-    return results.load_or_build_failure(out, chapter, set_, str(out.parent / (out.name + ".gradle.log"))), \
-        time.time() - t0
+    log_path = out.parent / (out.name + ".gradle.log")
+    for pause in (30, 90, 180, None):
+        with open(log_path, "w", encoding="utf-8") as log:
+            subprocess.run([exe, "-q", "-I", str(init), "courseGrade", f"-Pchapter={chapter}", f"-Pset={set_}",
+                            f"-Pout={out}"] + (extra or []), cwd=repo, stdout=log, stderr=subprocess.STDOUT,
+                           check=False)
+        res = results.load_or_build_failure(out, chapter, set_, str(log_path))
+        # a build that died downloading dependencies (Maven Central's HTTP 429, a 5xx) says nothing
+        # about the chapter: build again after a pause
+        if pause is None or not results.transient_resolution_failure(
+                res, log_path.read_text(encoding="utf-8", errors="replace")):
+            break
+        print(f"   (the build failed downloading dependencies; building again in {pause} s)", flush=True)
+        time.sleep(pause)
+    return res, time.time() - t0
 
 
 def main() -> int:
