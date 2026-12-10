@@ -235,8 +235,46 @@ public final class ScenarioMain {
     world.truth().writeCsv(runDir.resolve("truth.csv"), 10);
 
     WpilogData log = WpilogData.read(logPath.toString());
+    if (spec.mode() == World.Mode.REALTIME) loopHealth(log, spec.slowLoopAllowed());
     RunContext ctx = new RunContext(world, log, enableUs, new LinkedHashMap<>(marks), List.copyOf(loops), v);
     measure(ch, ctx, folder, name, seed);
+  }
+
+  /** A real-time run is "starved" when the robot loop was this slow (ms) ... */
+  static final double STARVED_MEDIAN_MS = 35;
+  /** ... or this share of its enabled loops took longer than 60 ms. */
+  static final double STARVED_SLOW_SHARE = 0.2;
+
+  /**
+   * Real time: how regularly the robot loop ran while enabled (from the robot's own log). On an
+   * overloaded machine the loop can run every 100 ms or worse; then Phoenix's simulated devices
+   * stop enabling their outputs and the mechanisms stall, whatever the code. Such a run is marked
+   * {@code starved} in run.json, and GradeMain runs it again instead of trusting it.
+   */
+  private void loopHealth(WpilogData log, boolean slowAllowed) {
+    List<Long> ts = log.loopTimes();
+    List<Double> periods = new ArrayList<>();
+    long from = enableUs + 500_000;
+    for (int i = 1; i < ts.size(); i++) {
+      if (ts.get(i - 1) >= from) periods.add((ts.get(i) - ts.get(i - 1)) / 1000.0);
+    }
+    if (periods.isEmpty()) return;
+    List<Double> sorted = new ArrayList<>(periods);
+    Collections.sort(sorted);
+    double median = sorted.get(sorted.size() / 2);
+    double p95 = sorted.get(Math.min(sorted.size() - 1, (int) (sorted.size() * 0.95)));
+    double slowShare = periods.stream().filter(p -> p > 60).count() / (double) periods.size();
+    boolean starved = !slowAllowed && (median > STARVED_MEDIAN_MS || slowShare > STARVED_SLOW_SHARE);
+    Map<String, Object> h = new LinkedHashMap<>();
+    h.put("medianMs", round(median));
+    h.put("p95Ms", round(p95));
+    h.put("slowShare", round(slowShare));
+    out.put("loopPeriod", h);
+    out.put("starved", starved);
+    if (starved) {
+      System.out.println("[course] the robot loop was starved: median " + round(median) + " ms, "
+          + Math.round(slowShare * 100) + "% of loops over 60 ms");
+    }
   }
 
   /** Compute the requested checks' metrics on a finished run and write run.json. */

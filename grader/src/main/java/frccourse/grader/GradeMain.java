@@ -79,6 +79,17 @@ public final class GradeMain {
       JsonNode v = json == null ? null : json.get("variation");
       return v == null || v.isNull() ? null : v.asText();
     }
+
+    /** Real time: the robot loop ran far too slowly for the run to mean anything. */
+    boolean starved() {
+      return json != null && json.path("starved").asBoolean(false);
+    }
+
+    String loopNote() {
+      JsonNode h = json == null ? null : json.get("loopPeriod");
+      return h == null ? "?" : "median " + h.path("medianMs").asText() + " ms, "
+          + Math.round(h.path("slowShare").asDouble() * 100) + "% over 60 ms";
+    }
   }
 
   /** The outcome of one check on one seed (both runs when rerun). */
@@ -203,10 +214,11 @@ public final class GradeMain {
     for (Task t : tasks) {
       Map<String, Outcome> m = new LinkedHashMap<>();
       boolean rerun = false;
+      boolean starved = first.get(t) != null && first.get(t).starved();
       for (Check c : t.checks) {
         Outcome o = evaluate(c, t.seed, first.get(t));
         m.put(c.id(), o);
-        if (o.status.equals("fail") && c.kind().equals("realtime")) rerun = true;
+        if (c.kind().equals("realtime") && (o.status.equals("fail") || starved)) rerun = true;
       }
       eval.put(t, m);
       if (rerun) reruns.add(t.rerun());
@@ -215,10 +227,28 @@ public final class GradeMain {
     for (Task r : reruns) {
       Task orig = tasks.stream().filter(t -> t.scenario.equals(r.scenario) && t.seed == r.seed).findFirst().orElseThrow();
       Map<String, Outcome> m = eval.get(orig);
+      Run firstRun = first.get(orig), secondRun = second.get(r);
+      boolean starved1 = firstRun != null && firstRun.starved();
+      boolean starved2 = secondRun != null && secondRun.starved();
       for (Check c : r.checks) {
         Outcome o1 = m.get(c.id());
-        if (!o1.status.equals("fail") || !c.kind().equals("realtime")) continue;
-        Outcome o2 = evaluate(c, r.seed, second.get(r));
+        if (!c.kind().equals("realtime")) continue;
+        if (starved1) {
+          // the first run doesn't count: the machine was too slow for real time
+          Outcome o2 = evaluate(c, r.seed, secondRun);
+          if (starved2) {
+            m.put(c.id(), new Outcome(c, o2.seed, o2.status.equals("pass") && o1.status.equals("pass") ? "pass" : "unsure",
+                o2.value, o2.runs, o2.run, "the grading machine was too slow for a real-time run twice (robot loop "
+                + secondRun.loopNote() + "); this result can't be trusted", o2.stackTrace, o2.simTime));
+          } else {
+            m.put(c.id(), o2);
+          }
+          System.out.println("[course] " + c.id() + " seed " + r.seed + ": first run starved (" + firstRun.loopNote()
+              + "), rerun " + (starved2 ? "starved too" : "used"));
+          continue;
+        }
+        if (!o1.status.equals("fail")) continue;
+        Outcome o2 = evaluate(c, r.seed, secondRun);
         List<Double> runs = new ArrayList<>(o1.runs);
         runs.addAll(o2.runs);
         String status = o2.status.equals("pass") ? "unsure" : o2.status.equals("error") ? "unsure" : "fail";

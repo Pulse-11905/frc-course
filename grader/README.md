@@ -63,6 +63,12 @@ desktop natives' `java.library.path`), then `GradeMain`:
    fail silently), then has the world re-read the devices' configuration. `run.json` records each
    mechanism Talon's configuration as the script starts (`devices`), and the grader keeps every
    run's `console.log` and `run.json` next to its log (`logs/<scenario>-s<seed>.*`);
+   A real-time run also measures its own robot-loop period: on an overloaded machine the loop can
+   run every 100 ms or worse, and then Phoenix's simulated devices stop enabling their outputs and
+   the mechanisms stall whatever the code. Such a run is **starved** (median loop over 35 ms, or
+   over 20 % of loops longer than 60 ms; `run.json` `loopPeriod`, `starved`) and is re-run instead
+   of trusted; starved twice = `unsure`, with the reason. A scenario that slows the loop on
+   purpose says `allowSlowLoop()`;
 4. compares each value with its limit. A **real-time ✗ is re-run once**: both fail = `fail`, they
    disagree = `unsure` (the student isn't blocked; `runs` lists both values). A crash, a timeout or
    a metric exception = `error`, with the stack trace and the sim time;
@@ -124,6 +130,7 @@ Calibration rewrites limits in chapter.yml without recompiling.
 | `script(ds -> ...)` | The driver-station timeline. |
 | `countRefreshesFrom("frc.robot.subsystems.arm")` | Count `refreshAll`/`refresh` calls from that package per robot loop (`run.loops()`). |
 | `motorIO("frc.robot.util.MotorIO")` | Stepped: the interface to fake (default shown). |
+| `allowSlowLoop()` | Real time: the loop is slow on purpose (planted hotspots), so don't treat it as an overloaded machine. |
 | `timeoutS(90)` | Hard limit for the whole run (→ `error`, "timed out", with where the robot thread was). |
 | `robotClass("frc.robot.Robot")` | The robot class to construct. |
 | `property("course.pro", "true")` | A system property for the robot program (`-D` on the scenario JVM). The Pro chapter turns `ProMode` on with it. |
