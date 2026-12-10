@@ -101,16 +101,24 @@ public final class RunContext {
   private final Map<String, Long> marks;
   private final List<LoopSample> loops;
   private final Variation variation;
+  private final WpilogData sourceLog;
 
   public RunContext(
       World world, WpilogData log, long enableUs, Map<String, Long> marks, List<LoopSample> loops,
       Variation variation) {
+    this(world, log, enableUs, marks, loops, variation, null);
+  }
+
+  public RunContext(
+      World world, WpilogData log, long enableUs, Map<String, Long> marks, List<LoopSample> loops,
+      Variation variation, WpilogData sourceLog) {
     this.world = world;
     this.log = log;
     this.enableUs = enableUs;
     this.marks = marks;
     this.loops = loops;
     this.variation = variation;
+    this.sourceLog = sourceLog;
   }
 
   public World world() {
@@ -123,6 +131,20 @@ public final class RunContext {
 
   public WpilogData log() {
     return log;
+  }
+
+  /**
+   * Replay scenarios ({@link ScenarioSpec#replay}): the original log that was replayed (its inputs
+   * and its recorded outputs); {@link #log()} is what the robot wrote while replaying it. Null in
+   * simulated scenarios. Times in both are the original's, so the same {@link #toS} applies.
+   */
+  public WpilogData sourceLog() {
+    return sourceLog;
+  }
+
+  /** Replay: true when this run replayed a log (no world truth). */
+  public boolean isReplay() {
+    return sourceLog != null;
   }
 
   public Variation variation() {
@@ -151,6 +173,15 @@ public final class RunContext {
 
   public boolean hasMark(String name) {
     return marks.containsKey(name);
+  }
+
+  /** Every mark in script order, name → seconds since enable (e.g. to find "move:3:45" marks). */
+  public java.util.LinkedHashMap<String, Double> marks() {
+    java.util.LinkedHashMap<String, Double> m = new java.util.LinkedHashMap<>();
+    List<Map.Entry<String, Long>> es = new ArrayList<>(marks.entrySet());
+    es.sort(java.util.Comparator.comparingLong(Map.Entry::getValue));
+    for (var e : es) m.put(e.getKey(), toS(e.getValue()));
+    return m;
   }
 
   /** End of the run (last truth row), seconds since enable. */
@@ -200,11 +231,21 @@ public final class RunContext {
    * Sampled at every robot loop (AdvantageKit only writes changes). Null if the key isn't logged.
    */
   public TimeSeries logged(String key) {
-    String name = log.resolve(key);
+    return logged(log, key);
+  }
+
+  /** Replay: a key from the original (replayed) log, sampled at its loops; null if absent. */
+  public TimeSeries sourceLogged(String key) {
+    return sourceLog == null ? null : logged(sourceLog, key);
+  }
+
+  /** A key from any WPILOG, sampled at that log's robot loops (as {@link #logged(String)}). */
+  public TimeSeries logged(WpilogData data, String key) {
+    String name = data.resolve(key);
     if (name == null) return null;
-    WpilogData.Series s = log.get(name);
+    WpilogData.Series s = data.get(name);
     List<double[]> pts = new ArrayList<>();
-    for (long tUs : log.loopTimes()) {
+    for (long tUs : data.loopTimes()) {
       double v = s.at(tUs);
       if (!Double.isNaN(v)) pts.add(new double[] {toS(tUs), v});
     }

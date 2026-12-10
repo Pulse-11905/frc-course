@@ -1,0 +1,3 @@
+# Motion Magic limits beyond what the arm can do (1 rot/s cruise, 120 rot/s² acceleration): it can't brake as hard as its profile does and flies past the goal.
+fails: ["1.2.3-overshoot", "1.2.3-tracking", "1.2.4-stall"]
+pattern: aggressive-limits

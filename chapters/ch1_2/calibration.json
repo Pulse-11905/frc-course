@@ -1,0 +1,221 @@
+{
+  "chapter": "1.2",
+  "checks": {
+    "1.2.2-hold": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 1.0,
+      "proposedLimit": 0.334,
+      "reference": {
+        "n": 6,
+        "min": 0.143108,
+        "max": 0.270622,
+        "mean": 0.184331,
+        "std": 0.05829931271178645
+      },
+      "wrong": {
+        "missing-kg": {
+          "n": 3,
+          "min": 1.4966,
+          "max": 1.4966,
+          "mean": 1.4966,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "1.2.3-overshoot": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 1.0,
+      "proposedLimit": 0.00624,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0.004163,
+        "mean": 0.0027408333333333334,
+        "std": 0.0019384914595862652
+      },
+      "wrong": {
+        "aggressive-mm": {
+          "n": 3,
+          "min": 5.0509,
+          "max": 6.0344,
+          "mean": 5.585233333333334,
+          "std": 0.4060033524765799,
+          "failedAll": true
+        },
+        "rio-pid-kg": {
+          "n": 3,
+          "min": 12.0015,
+          "max": 18.9379,
+          "mean": 16.21923333333333,
+          "std": 3.0236635497723983,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "1.2.3-settle": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 1.2,
+      "proposedLimit": 1.05,
+      "reference": {
+        "n": 6,
+        "min": 0.804027,
+        "max": 0.951054,
+        "mean": 0.8546816666666667,
+        "std": 0.0681552422138035
+      },
+      "wrong": {
+        "missing-kg": {
+          "n": 3,
+          "min": 2.0025,
+          "max": 2.0036,
+          "mean": 2.0029,
+          "std": 0.0004966554808583829,
+          "failedAll": true
+        },
+        "no-kv": {
+          "n": 3,
+          "min": 1.3932,
+          "max": 1.5817,
+          "mean": 1.4616,
+          "std": 0.08519675267676978,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "1.2.3-tracking": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 3.0,
+      "proposedLimit": 0.63,
+      "reference": {
+        "n": 6,
+        "min": 0.120659,
+        "max": 0.46041,
+        "mean": 0.196837,
+        "std": 0.11869697981835932
+      },
+      "wrong": {
+        "aggressive-mm": {
+          "n": 3,
+          "min": 5.2101,
+          "max": 7.4503,
+          "mean": 6.4745333333333335,
+          "std": 0.9370593518496517,
+          "failedAll": true
+        },
+        "no-kv": {
+          "n": 3,
+          "min": 19.3546,
+          "max": 22.8625,
+          "mean": 20.5909,
+          "std": 1.608358411548869,
+          "failedAll": true
+        },
+        "rio-pid-kg": {
+          "n": 3,
+          "min": 73.5553,
+          "max": 97.5713,
+          "mean": 81.63346666666666,
+          "std": 11.2701030484296,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "1.2.4-stall": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 1.5,
+      "proposedLimit": 0.00592,
+      "reference": {
+        "n": 6,
+        "min": 0.000817,
+        "max": 0.00422,
+        "mean": 0.003110166666666667,
+        "std": 0.001510124875263264
+      },
+      "wrong": {
+        "aggressive-mm": {
+          "n": 3,
+          "min": 4.1186,
+          "max": 5.1558,
+          "mean": 4.8099,
+          "std": 0.48882296045364615,
+          "failedAll": true
+        },
+        "rio-pid-kg": {
+          "n": 3,
+          "min": 46.8827,
+          "max": 86.5839,
+          "mean": 65.0007,
+          "std": 16.392112506527848,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "wrong": {
+    "aggressive-mm": {
+      "fails": [
+        "1.2.3-overshoot",
+        "1.2.3-tracking",
+        "1.2.4-stall"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "missing-kg": {
+      "fails": [
+        "1.2.2-hold",
+        "1.2.3-settle"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "no-kv": {
+      "fails": [
+        "1.2.3-settle",
+        "1.2.3-tracking"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "rio-pid-kg": {
+      "fails": [
+        "1.2.3-overshoot",
+        "1.2.3-tracking",
+        "1.2.4-stall"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ok": true,
+  "date": "2026-12-10T08:29:15Z",
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "graderVersion": "1.0.0"
+}

@@ -7,6 +7,9 @@ course's init script, and checks:
 * the reference passes every check (public, and hidden with --hidden);
 * each wrong solution fails exactly the checks its WRONG.yml names (public set).
 
+For a chapter with ``baselineGraphs: true`` the reference is graded with ``-Pbaseline=<the start
+state>`` (the materials commit), so its graphs show the "before" faded behind the "after".
+
     PYTHONPATH=automation python tools/prove_chapter.py --chapter 1.1 --work <scratch dir>
         [--template ../template] [--hidden] [--states start,reference,wrong:no-current-limit]
 
@@ -30,14 +33,14 @@ from courseauto import assemble, results  # noqa: E402
 from courseauto.chapters import Course  # noqa: E402
 
 
-def grade(repo: Path, chapter: str, set_: str, out: Path) -> tuple[dict, float]:
+def grade(repo: Path, chapter: str, set_: str, out: Path, extra: list[str] | None = None) -> tuple[dict, float]:
     init = ROOT / "gradle" / "course-init.gradle"
     exe = str(repo / ("gradlew.bat" if os.name == "nt" else "gradlew"))
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     with open(out.parent / (out.name + ".gradle.log"), "w", encoding="utf-8") as log:
         subprocess.run([exe, "-q", "-I", str(init), "courseGrade", f"-Pchapter={chapter}", f"-Pset={set_}",
-                        f"-Pout={out}"], cwd=repo, stdout=log, stderr=subprocess.STDOUT, check=False)
+                        f"-Pout={out}"] + (extra or []), cwd=repo, stdout=log, stderr=subprocess.STDOUT, check=False)
     return results.load_or_build_failure(out, chapter, set_, str(out.parent / (out.name + ".gradle.log"))), \
         time.time() - t0
 
@@ -64,8 +67,12 @@ def main() -> int:
         stage = "reference" if kind == "reference" else "start"
         assemble.assemble(course, Path(args.template), ch.id, stage, repo, name or None, False, True)
         sets = ["public", "hidden"] if (kind == "reference" and args.hidden) else ["public"]
+        extra = []
+        start_repo = work / "repo-start"
+        if kind == "reference" and ch.data.get("baselineGraphs") and start_repo.is_dir():
+            extra = [f"-Pbaseline={start_repo}"]
         for set_ in sets:
-            res, secs = grade(repo, ch.id, set_, work / f"{st.replace(':', '-')}-{set_}")
+            res, secs = grade(repo, ch.id, set_, work / f"{st.replace(':', '-')}-{set_}", extra if set_ == "public" else None)
             print(f"== {ch.id} {st} {set_}: {secs:.0f} s (grader {res.get('durationSec')} s)")
             if not (res.get("build") or {}).get("ok", True):
                 print("   BUILD FAILED:\n" + str(res["build"].get("message"))[:2000])

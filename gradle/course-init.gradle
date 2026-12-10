@@ -27,6 +27,8 @@
 //    setup check tells students to use one.
 
 def courseHome = buildscript.sourceFile.parentFile.parentFile
+// this file (inside project closures `buildscript` is the project's build script, not this one)
+def courseInitScript = buildscript.sourceFile
 
 beforeSettings { settings ->
     settings.includeBuild(courseHome)
@@ -128,7 +130,7 @@ rootProject { p ->
                     // init script and point GradeMain at its argfile.
                     def bdir = p.file(prop('baseline'))
                     def wrapper = new File(bdir, isWindows ? 'gradlew.bat' : 'gradlew')
-                    def cmd = [wrapper.absolutePath, '-I', buildscript.sourceFile.absolutePath, 'courseArgfile', '-q']
+                    def cmd = [wrapper.absolutePath, '-I', courseInitScript.absolutePath, 'courseArgfile', '-q']
                     if (!isWindows) {
                         cmd = ['sh'] + cmd
                     }

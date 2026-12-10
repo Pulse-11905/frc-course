@@ -1,0 +1,167 @@
+# Chapter 1.2: Control on the motor. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# Limits: from courseauto.calibrate (calibration.json, 6 reference runs + 3 per wrong solution over
+# seeds 1001-1003; nightly calibration revisits them), rounded to readable numbers that keep each
+# wrong solution failing only what its WRONG.yml names: hold 1.0° (the plan's; ref <= 0.28°),
+# overshoot 1.0° (ref <= 0.004°, wrongs >= 4.7°), settle 1.2 s (ref <= 0.95 s, no-kv >= 1.39 s),
+# tracking 3.0° (ref <= 0.91°, missing-kg ~1.4-1.9° must pass, aggressive-mm >= 4.5°), stall 1.5°
+# (ref <= 0.004°, wrongs >= 5°). The docs' grader-checks tables repeat them.
+id: "1.2"
+folder: ch1_2
+title: {en: Control on the motor, he: "בקרה על המנוע"}
+hours: 2
+phase: 1
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/subsystems/arm/Arm.java
+proofKeys: [World/Arm/AngleDegrees, Arm/PositionDegrees, Arm/SetpointDegrees]
+# The proof's before/after: the grader runs the materials commit (the given main-controller PID)
+# on the same stall scenario and draws it faded behind the student's run.
+baselineGraphs: true
+tasks:
+  - n: 1
+    title: {en: "Feel it: the loop on the main controller", he: "להרגיש: הלולאה על הבקר הראשי"}
+    pain: true
+    painCheckboxes:
+      - {id: sag, en: "with no stalls, the arm settles a little below 45° and stays there", he: "בלי עצירות, הזרוע מתייצבת קצת מתחת ל־45° ונשארת שם", required: true}
+      - {id: stall, en: "when the loop stalls during a move, the arm overshoots its goal or bounces", he: "כשהלולאה נעצרת באמצע תנועה, הזרוע עוברת את היעד או קופצת", required: true}
+      - {id: voltage, en: "during a stall the voltage stays frozen at its last value", he: "בזמן עצירה המתח נשאר קפוא בערך האחרון שלו", required: true}
+      - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
+  - n: 2
+    title: {en: "The loop on the Talon", he: "הלולאה על ה־Talon"}
+  - n: 3
+    title: {en: "Smooth moves with Motion Magic", he: "תנועות חלקות עם Motion Magic"}
+  - n: 4
+    title: {en: "Proof: the same stalls, on the Talon", he: "הוכחה: אותן עצירות, על ה־Talon"}
+checks:
+  - id: "1.2.2-hold"
+    task: 2
+    kind: realtime
+    scenario: hold
+    title: {en: "Holds its goals", he: "מחזיקה את היעדים"}
+    unit: deg
+    comparator: "<="
+    limit: 1.0
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, Arm/PositionDegrees, Arm/SetpointDegrees]}
+    whereToLook:
+      en: "`World/Arm/AngleDegrees` in the last second of each hold (the shaded part), against the goal: 45°, 20° and 75°."
+      he: "`World/Arm/AngleDegrees` בשנייה האחרונה של כל החזקה (החלק הצבוע), מול היעד: `45°`, `20°` ו־`75°`."
+    hints:
+      - en: "When the arm sits still at its goal, the error is zero. What does a loop that only reacts to error send to the motor then, and is that enough to hold the arm up?"
+        he: "כשהזרוע עומדת ביעד, השגיאה היא אפס. מה לולאה שמגיבה רק לשגיאה שולחת אז למנוע, והאם זה מספיק כדי להחזיק את הזרוע?"
+      - en: "Gravity needs a steady push that depends on the angle: biggest when the arm is level, nothing when it's vertical. The Talon's slot can add that push by itself, before any error appears."
+        he: "כוח הכובד דורש דחיפה קבועה שתלויה בזווית: הכי גדולה כשהזרוע אופקית, אפס כשהיא אנכית. ה־slot של ה־Talon יכול להוסיף את הדחיפה הזאת בעצמו, לפני שמופיעה שגיאה."
+      - en: "Read the chapter page's section on gravity feedforward."
+        he: "קראו בעמוד הפרק את החלק על feedforward לכוח הכובד."
+        link: "chapters/ch1_2.md#gravity"
+    patterns:
+      missing-kg: {en: "This looks like the arm isn't compensating for gravity: it sags below every goal, most at 20° and least at 75°.", he: "נראה שהזרוע לא מפצה על כוח הכובד: היא שוקעת מתחת לכל יעד, הכי הרבה ב־`20°` והכי מעט ב־`75°`."}
+  - id: "1.2.3-overshoot"
+    task: 3
+    kind: realtime
+    scenario: moves
+    title: {en: "Moves without overshoot", he: "תנועות בלי לעבור את היעד"}
+    unit: deg
+    comparator: "<="
+    limit: 1.0
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, Arm/PositionDegrees, Arm/SetpointDegrees]}
+    whereToLook:
+      en: "`World/Arm/AngleDegrees` against the goal on the shaded move: how far past the goal does it go?"
+      he: "`World/Arm/AngleDegrees` מול היעד בתנועה הצבועה: כמה רחוק אחרי היעד היא מגיעה?"
+    hints:
+      - en: "When the arm arrives at the target, how fast is it still moving?"
+        he: "כשהזרוע מגיעה ליעד, כמה מהר היא עדיין זזה?"
+      - en: "Motion Magic plans the move. Which of its limits sets how hard the arm brakes, and can the arm actually brake that hard with its current limit?"
+        he: "Motion Magic מתכנן את התנועה. איזו מהמגבלות שלו קובעת כמה חזק הזרוע בולמת, והאם הזרוע באמת יכולה לבלום כל כך חזק עם הגבלת הזרם שלה?"
+      - en: "Read the chapter page's section on Motion Magic."
+        he: "קראו בעמוד הפרק את החלק על Motion Magic."
+        link: "chapters/ch1_2.md#motion-magic"
+    patterns:
+      no-profile: {en: "The setpoint jumps straight to the goal: the arm is sent there in one step, with no profile.", he: "ה־setpoint קופץ ישר ליעד: הזרוע נשלחת לשם בצעד אחד, בלי פרופיל."}
+      aggressive-limits: {en: "The profile asks for more than the arm can do: the arm falls behind the setpoint, then flies past the goal.", he: "הפרופיל מבקש יותר ממה שהזרוע יכולה: הזרוע מפגרת אחרי ה־setpoint ואז עוברת את היעד."}
+  - id: "1.2.3-settle"
+    task: 3
+    kind: realtime
+    scenario: moves
+    title: {en: "Settles quickly", he: "מתייצבת מהר"}
+    unit: s
+    comparator: "<="
+    limit: 1.2
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, Arm/SetpointDegrees]}
+    whereToLook:
+      en: "The shaded move: the time from the button press until `World/Arm/AngleDegrees` stays within 1° of the goal."
+      he: "התנועה הצבועה: הזמן מהלחיצה על הכפתור עד ש־`World/Arm/AngleDegrees` נשארת בטווח `1°` מהיעד."
+    hints:
+      - en: "Is the arm slow the whole way, or does it get close quickly and then creep the last degree?"
+        he: "האם הזרוע איטית כל הדרך, או שהיא מתקרבת מהר ואז זוחלת במעלה האחרונה?"
+      - en: "The profile's speed and acceleration set how long a move takes at best. What's left at the end is for the gains: the push that holds the arm up, and the push per degree of error."
+        he: "המהירות והתאוצה של הפרופיל קובעות כמה זמן תנועה לוקחת במקרה הטוב. מה שנשאר בסוף הוא עניין של ה־gains: הדחיפה שמחזיקה את הזרוע, והדחיפה לכל מעלה של שגיאה."
+      - en: "Read the chapter page's sections on Motion Magic and on gravity feedforward."
+        he: "קראו בעמוד הפרק את החלקים על Motion Magic ועל feedforward לכוח הכובד."
+        link: "chapters/ch1_2.md#motion-magic"
+    patterns:
+      slow-profile: {en: "The arm follows its profile closely, but the profile itself is slow: look at its cruise velocity and acceleration.", he: "הזרוע עוקבת היטב אחרי הפרופיל, אבל הפרופיל עצמו איטי: בדקו את ה־cruise velocity וה־acceleration שלו."}
+      never-settles: {en: "One move never got within 1° of its goal.", he: "אחת התנועות אף פעם לא הגיעה לטווח `1°` מהיעד."}
+  - id: "1.2.3-tracking"
+    task: 3
+    kind: realtime
+    scenario: moves
+    title: {en: "Follows its profile", he: "עוקבת אחרי הפרופיל"}
+    unit: deg
+    comparator: "<="
+    limit: 3.0
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, Arm/SetpointDegrees]}
+    whereToLook:
+      en: "`World/Arm/AngleDegrees` against `Arm/SetpointDegrees` (the Talon's closed-loop reference) while the arm moves, around the shaded time."
+      he: "`World/Arm/AngleDegrees` מול `Arm/SetpointDegrees` (ה־closed-loop reference של ה־Talon) בזמן שהזרוע זזה, סביב הזמן הצבוע."
+    hints:
+      - en: "While the arm cruises at a steady speed, what voltage does it need, even with no error at all?"
+        he: "כשהזרוע נעה במהירות קבועה, איזה מתח היא צריכה, גם בלי שום שגיאה?"
+      - en: "If only the error makes voltage, the arm has to fall behind to move at all. A feedforward that's proportional to the profile's speed gives that voltage up front."
+        he: "אם רק השגיאה יוצרת מתח, הזרוע חייבת לפגר כדי לזוז בכלל. feedforward שיחסי למהירות הפרופיל נותן את המתח הזה מראש."
+      - en: "Read the chapter page's section on kS and kV, and check that you log the setpoint as the page describes."
+        he: "קראו בעמוד הפרק את החלק על kS ו־kV, ובדקו שאתם רושמים ללוג את ה־setpoint כמו שהעמוד מתאר."
+        link: "chapters/ch1_2.md#feedforward"
+    patterns:
+      lags-profile: {en: "The arm runs well behind its setpoint during every move: nothing gives it the voltage its speed needs.", he: "הזרוע מפגרת הרבה אחרי ה־setpoint שלה בכל תנועה: שום דבר לא נותן לה את המתח שהמהירות שלה דורשת."}
+  - id: "1.2.4-stall"
+    task: 4
+    kind: realtime
+    scenario: stall
+    title: {en: "Holds through the loop stalls", he: "מחזיקה למרות עצירות הלולאה"}
+    unit: deg
+    comparator: "<="
+    limit: 1.5
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, Arm/PositionDegrees, Arm/SetpointDegrees]}
+    whereToLook:
+      en: "`World/Arm/AngleDegrees` on the shaded move, which starts just before a 100 ms stall of the main loop. The faded lines are the given main-controller PID on the same scenario."
+      he: "`World/Arm/AngleDegrees` בתנועה הצבועה, שמתחילה רגע לפני עצירה של `100 ms` בלולאה הראשית. הקווים הדהויים הם ה־PID שקיבלתם על הבקר הראשי, באותו תרחיש."
+    hints:
+      - en: "For 100 ms the robot loop doesn't run. Which part of your arm's control needs the robot loop to keep working?"
+        he: "במשך `100 ms` הלולאה של הרובוט לא רצה. איזה חלק מהבקרה של הזרוע צריך את הלולאה של הרובוט כדי להמשיך לעבוד?"
+      - en: "The Talon runs its own loop a thousand times a second. Anything you hand it (the goal, the gains, the profile) keeps working while the main controller is busy."
+        he: "ה־Talon מריץ לולאה משלו אלף פעמים בשנייה. כל מה שתמסרו לו (היעד, ה־gains, הפרופיל) ממשיך לעבוד כשהבקר הראשי עסוק."
+      - en: "Read the chapter page's section on why the loop belongs on the Talon."
+        he: "קראו בעמוד הפרק את החלק על למה הלולאה שייכת ל־Talon."
+        link: "chapters/ch1_2.md#loop-on-the-talon"
+    patterns:
+      loop-on-rio: {en: "The arm flies past its goal right after a stall: something in its loop still runs on the main controller.", he: "הזרוע עפה מעבר ליעד מיד אחרי עצירה: משהו בלולאה שלה עדיין רץ על הבקר הראשי."}
+proof:
+  task: 4
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show the arm's true angle on the stall scenario, the given main-controller PID against the Talon? 2. Does the text say why the main-controller loop overshoots when the robot loop stalls and why the Talon's doesn't (the cause, not just the symptom)? 3. Is any difference left unexplained, for example the small difference between the setpoint and the true angle while moving?"
+    he: "1. האם הגרף מראה את הזווית האמיתית של הזרוע בתרחיש העצירות, ה־PID על הבקר הראשי מול ה־Talon? 2. האם הטקסט אומר למה הלולאה על הבקר הראשי עוברת את היעד כשהלולאה של הרובוט נעצרת ולמה זו של ה־Talon לא (הסיבה, לא רק הסימפטום)? 3. האם נשאר הבדל לא מוסבר, למשל ההבדל הקטן בין ה־setpoint לזווית האמיתית בזמן תנועה?"
+summary:
+  en: "You proved the arm holds its goals against gravity, moves along a smooth profile without overshoot, and keeps doing it while the main loop stalls, because its loop now runs on the Talon."
+  he: "הוכחתם שהזרוע מחזיקה את היעדים שלה נגד כוח הכובד, נעה לאורך פרופיל חלק בלי לעבור את היעד, וממשיכה כך גם כשהלולאה הראשית נעצרת, כי הלולאה שלה רצה עכשיו על ה־Talon."
+reviewChecklist:
+  - {en: "Does every gain have a name and a unit (volts per what)?", he: "האם לכל gain יש שם ויחידה (וולט לכל מה)?"}
+  - {en: "Is the gravity type right for an arm, and is position 0 really level?", he: "האם סוג הכובד מתאים לזרוע, והאם מיקום 0 באמת אופקי?"}
+  - {en: "Do the commands say what they do (goTo, deploy, stow), and do they leave the Talon holding?", he: "האם הפקודות אומרות מה הן עושות (goTo, deploy, stow), והאם הן משאירות את ה־Talon מחזיק?"}
+  - {en: "Is anything left commented out?", he: "האם נשאר קוד בהערה?"}
+calibration: {seeds: [1001, 1002, 1003]}
