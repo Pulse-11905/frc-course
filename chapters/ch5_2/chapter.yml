@@ -16,6 +16,8 @@
 # compile the student's tests and write their classpath (build/course/test.classpath); the grader
 # (frccourse.grader.tests.StudentTests) runs each test class against the course's buggy copy and its
 # fixed copy, compiled in front of the student's own classes. Deterministic: limits are exact.
+# Calibrated on GitHub (calibration.json): every value identical across runs; 5.2.2-generic stays
+# at >= 2 of the 3 test classes (the reference uses it in all 3; the proposal 2.7 is the same rule).
 id: "5.2"
 folder: ch5_2
 title: {en: Find the bug, he: "למצוא את הבאג"}
