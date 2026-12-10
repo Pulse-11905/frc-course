@@ -133,7 +133,7 @@ checks:
     patterns:
       no-shot: {en: "No ball left the robot, so there's no 'after the shot' to check.", he: "אף כדור לא יצא מהרובוט, אז אין 'אחרי הירי' לבדוק."}
       shooter-left-on: {en: "The shooter is still powered after the shot.", he: "השוגר עדיין מקבל מתח אחרי הירי."}
-      not-lowered: {en: "The elevator stayed up after the shot.", he: "המעלית נשארה למעלה אחרי הירי."}
+      not-lowered: {en: "The elevator was still up (or on its way down) after the shot: does the feed end once the ball has gone, and does the shot lower the elevator?", he: "המעלית עדיין הייתה למעלה (או בדרך למטה) אחרי הירי: האם ההזנה נגמרת ברגע שהכדור יצא, והאם הירי מוריד את המעלית?"}
       indexer-left-on: {en: "The indexer is still turning after the shot.", he: "ה־indexer עדיין מסתובב אחרי הירי."}
   - id: "2.1.4-select"
     task: 4
