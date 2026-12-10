@@ -381,7 +381,7 @@ def main() -> int:
         rid = "req-" + uuid.uuid4().hex[:10]
         # a newer run of the same branch label, chapters and mode cancels an older one still going
         group = f"{args.label or label_of(top)}|{args.chapters}|" + (
-            f"variance{args.variance}" if args.variance else "calibrate" if args.calibrate else "prove")
+            f"variance{args.variance}p{args.parallel or ''}" if args.variance else "calibrate" if args.calibrate else "prove")
         extra: dict[str, str] = {}
         if args.variance:
             workflow = "variance.yml"
