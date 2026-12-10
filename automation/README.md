@@ -8,8 +8,18 @@ PYTHONPATH=<course>/automation python -m courseauto.<module> <command> [options]
 ```
 
 In the student-repo workflows the course repo is checked out at `.course`, so
-`PYTHONPATH=.course/automation`; in the course repo's own workflows it's `automation`.
-Nothing is installed (`pyproject.toml` is metadata only).
+`PYTHONPATH=.course/automation`; `course-ops.yml` also checks the pinned course version out at
+`.course`; the course repo's other workflows use `automation`. Nothing is installed
+(`pyproject.toml` is metadata only).
+
+**Two sides** (DESIGN §6, MENTOR-SETUP.md "Security"). Student repos have **no secrets**: their
+workflows (`grade`, `robot-run`, and `notify` for hints and merges) run with a read-only token,
+run the grader on the student's code and leave an artifact. Everything that writes to GitHub runs
+in the course repo's `course-ops.yml` (`courseauto.ops`) with the course GitHub App's installation
+token: it checks where each artifact came from, validates it as untrusted data and then calls the
+modules below as libraries (`grade.report`, `hints.handle_comment`, `materials.unlock_merged`,
+`summary.post`, `reviewers.assign`, `review.proof_flow`/`peer_flow`, `robot_run.check_issue`/
+`post_result`). The modules' CLIs stay for local runs and tests.
 
 Setting up the org for the first time: **[MENTOR-SETUP.md](MENTOR-SETUP.md)**.
 
@@ -34,9 +44,13 @@ the real CLI).
 
 | Name | Kind | Where | Used for |
 |---|---|---|---|
-| `COURSE_BOT_TOKEN` | org secret | student repos (via `secrets: inherit`), course repo | everything that crosses repos: materials commits to `main` (bypassing the ruleset), reading teammates' repos (reviewer rotation, mentor page), "grader unsure" issues on the course repo, `setup_student` |
-| `ANTHROPIC_API_KEY` | org secret | student repos | AI advice on proofs and peer reviews (`review`). Optional: without it the AI part is skipped with a note. Set a monthly spend cap in the Claude Console. |
-| `GITHUB_TOKEN` | built in | every workflow | the repo's own comments, labels, `grader-assets` branch, reading PR files/commits |
+| `COURSE_APP_PRIVATE_KEY` | **environment secret** of `course-ops` (course repo, `main` only) | `course-ops.yml`, `mentor-page.yml` | minted into `COURSE_APP_TOKEN` by `actions/create-github-app-token` with an explicit permission list |
+| `COURSE_APP_TOKEN` | the App's installation token (1 h) | `courseauto.ops`, `mentor_page` | everything that writes: comments, labels, the `course / grade` check run, `grader-assets`, materials commits to `main` (ruleset bypass), "grader unsure" issues, re-runs, deleting consumed artifacts |
+| `ANTHROPIC_API_KEY` | **environment secret** of `course-ops` | `course-ops.yml` only | AI advice on proofs and peer reviews (`review`). Optional: without it the AI part is skipped with a note. Set a monthly spend cap in the Claude Console. |
+| `COURSE_ADMIN_TOKEN` | the mentor's own token, on the mentor's machine only | `setup_student`, `materials deliver` | creating repos, rulesets, writing the caller workflows |
+| `COURSE_APP_LOGIN` | optional env | | limits "our" comments to that author (`ops` and `mentor_page` take it from `roster.yml` `appSlug`) |
+| `COURSE_APP_ID` | repo **variable** | course repo | the App's ID for `create-github-app-token` (also `appId` in `roster.yml`) |
+| `GITHUB_TOKEN` | built in | every workflow | student repos: read only (`prepare` reads the PR's comments; `robot_run check` the compare API); course repo: `mentor-page`'s gh-pages push |
 | `GITHUB_REPOSITORY`, `GITHUB_EVENT_PATH`, `GITHUB_RUN_ID`, `GITHUB_OUTPUT`, `GITHUB_STEP_SUMMARY` | built in | | event payload, outputs, job summary |
 | `COURSE_REPO` | set by grade.yml from its input | | `owner/name` of the course repo, for unsure alerts |
 | `COURSE_DOCS_URL` | set from the `docs-url` input | | base URL of the docs site; checklist and hint links go to `<base>/[he/]chapters/<folder>/#task-N`. Empty: `https://<owner>.github.io/<course-repo>` from `COURSE_REPO` |
@@ -60,7 +74,7 @@ python -m courseauto.grade report  --course-root .course --student-root . [--cha
   like `ch1_2`/`m1`/`pro` > the lowest unlocked unmerged chapter in `.github/course-progress.yml`)
   and sets outputs `chapter`, `folder`, `exists`, `run_hidden` (PR not a draft), `event_failure`
   (5.3 event mode), `language`, `pr`, `pr_only` (the event is a description edit).
-- `report` loads `results.json` (or synthesizes a build failure from the Gradle log when the
+- `report` (in the course: `courseauto.ops` calls `report()` on the artifact) loads `results.json` (or synthesizes a build failure from the Gradle log when the
   grader never wrote one), merges public + hidden (a check shows its hidden run when that run is
   worse), adds the PR checks, updates the state, commits graphs (every check) and logs (failing,
   unsure, error checks) to the orphan `grader-assets` branch at `<pr>/<run_id>/<set>/<path>`,
@@ -71,7 +85,27 @@ python -m courseauto.grade report  --course-root .course --student-root . [--cha
   from the state (no Gradle). If the full run for a newer commit hasn't finished, it exits 0 and
   leaves the result to that run.
 
-### `hints` (hint.yml)
+### `ops` (course-ops.yml): the course's privileged side
+```
+python -P -m courseauto.ops poll --course-root .course --roster roster.yml [--minutes 4] [--interval 20] [--repo ORG/x-robot]
+```
+For every roster repo: lists the Actions artifacts `course-grade`, `course-robot-run`,
+`course-event`, handles each one whose run has finished, then deletes it (consumed). Runner
+artifacts must come from the course's runner: event `pull_request`/`issues`, path
+`.github/workflows/grade.yml`/`robot-run.yml`, same repo (no fork), `referenced_workflows` = the
+course's workflow at the commit of `roster.yml` `courseRef` (default `v1`), and the caller file
+(at the run's commit and on `main`) one job calling exactly that, no secrets. Content is
+validated (`safe_extract`, `validate_results_dir`, `neutralize_all`); `course-event` payloads are
+pointers only (comment id, PR number, review id), re-read from the API. Grade results become the
+checklist comment and the check run `course / grade` (the last graded view rides in the check
+run's `output.text`, so a description edit re-checks from there, never from the student-editable
+comment); a refused grade artifact becomes a failing "Not graded" check. AI proof reviews: once per
+proof text (hash in the comment's hidden tag), re-reviews only with a `revise`/`revise-suggested`
+label, at most `MAX_AI_REVIEWS` (5) per PR; peer advice once per review id; each `/hint` comment
+answered once (`<!-- courseauto:reply-to=ID -->`). `--minutes 0`: one pass. Exit 2 only on setup
+errors (no token, unknown `--repo`); a bad artifact is logged in the job summary, never a failed job.
+
+### `hints` (hint.yml → notify.yml → ops)
 ```
 python -m courseauto.hints comment --course-root .course --student-root . [--event FILE]
 ```
@@ -81,7 +115,7 @@ failed on ≥ 2 pushes, level 3 after ≥ 3 (with the docs link), then the `need
 hint is recorded in the state; the checklist re-renders with the new hint status line.
 `/event-start` (chapter 5.3) starts event mode and re-runs the latest grade run.
 
-### `materials` (materials.yml)
+### `materials` (next-chapter.yml → notify.yml → ops; `deliver` by the mentor)
 ```
 python -m courseauto.materials unlock  --course-root .course --student-root . [--event FILE] [--dry-run]
 python -m courseauto.materials deliver --course-root . --repo ORG/student-robot --chapter 1.3 [--chapter ...]
@@ -94,14 +128,14 @@ else generated from chapter.yml in the student's language); optional chapters ge
 to `main` via the Git Data API; idempotent. A chapter that isn't written yet unlocks in the
 progress file and the student gets a note; `deliver` is the mentor's catch-up command.
 
-### `summary` (materials.yml)
+### `summary` (ops, on a merge)
 ```
 python -m courseauto.summary post --course-root .course --student-root . [--event FILE]
 ```
 The closing comment on a merged PR: what they proved (`summary` in chapter.yml), the graphs, hints
 used, pushes, and the on-robot status for milestones.
 
-### `reviewers` (materials.yml)
+### `reviewers` (ops, on a merge)
 ```
 python -m courseauto.reviewers assign --course-root .course --student-root . [--event FILE]
 ```
@@ -109,7 +143,7 @@ A teammate who has merged the chapter, in rotation (fewest reviews, then longest
 then roster order), never the author, never the author's previous reviewer again; else a note
 "AI review plus the mentor's weekly sample". History: `reviews:` in each student's progress file.
 
-### `review` (review.yml)
+### `review` (ops: on a merge, a proof edit, a submitted review)
 ```
 python -m courseauto.review proof --course-root .course --student-root . [--event FILE]
 python -m courseauto.review peer  --course-root .course --student-root . [--event FILE]
@@ -125,7 +159,7 @@ any rubric answer is "no" (proof images are fetched only from GitHub attachment 
 failure, `max_tokens` or refusal is a note in the job summary, never a failed job). Peer: counts line-tied review comments (< 2 is flagged in a comment
 carrying `<!-- courseauto:peer-review reviewer=... lineComments=N ok=... -->`).
 
-### `robot_run` (robot-run.yml)
+### `robot_run` (robot-run.yml runs `check` + the grader; ops repeats `check_issue` and posts)
 ```
 python -m courseauto.robot_run check  --course-root .course --student-root . --out DIR [--event FILE]
 python -m courseauto.robot_run report --course-root .course --student-root . --out DIR --results DIR
@@ -154,13 +188,14 @@ days on chapter > 2 × (hours × 7 / 4 h-per-week); no push in 7 days; hint 3 re
 
 ### `setup_student`
 ```
-python -m courseauto.setup_student --course-root . --github LOGIN --name "Name" [--language en|he] [--pro]
+COURSE_ADMIN_TOKEN=$(gh auth token) python -m courseauto.setup_student --course-root . --github LOGIN --name "Name" [--language en|he] [--pro]
         [--started YYYY-MM-DD] [--dry-run]
 ```
 Appends to `roster.yml` (text append; comments survive), generates `<org>/<login>-robot` from the
 template, sets merge-commits-only, gives the student write and the student team read, adds the
-ruleset (PR required, required status check `grade / grade`, merge method `merge` only, no
-force-push or deletion, bot team may bypass), commits `course.yml`, the first chapter's PR template
+ruleset (PR required, required status check `course / grade` from the course App only
+(`integration_id` = `appId`), merge method `merge` only, no force-push or deletion; the App and org
+owners may bypass), commits `course.yml`, the first chapter's PR template
 in the student's language and the four caller workflows with `COURSE_ORG/COURSE_REPO` replaced,
 creates the labels. `--dry-run` prints every API call and changes nothing.
 

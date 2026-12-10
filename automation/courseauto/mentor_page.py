@@ -33,7 +33,7 @@ from typing import Any
 
 from . import grade, prchecks, similarity, state as st
 from .chapters import Course
-from .common import iso, load_yaml, load_yaml_text, parse_time, run_cli, utcnow, write_text
+from .common import app_login, iso, load_yaml, load_yaml_text, parse_time, run_cli, utcnow, write_text
 from .gh import GitHub
 
 HOURS_PER_WEEK = 4.0     # plan 13: about 4 h of work per student per week
@@ -360,7 +360,8 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     course = Course(args.course_root)
     roster = load_yaml(Path(args.course_root) / "roster.yml") or {}
-    gh = GitHub.from_env("COURSE_BOT_TOKEN", "GITHUB_TOKEN")
+    gh = GitHub.from_env("COURSE_APP_TOKEN", "GITHUB_TOKEN")
+    gh.comment_author = gh.comment_author or app_login(roster)   # only the course's own checklist counts
     now = utcnow()
     rows, queue = collect(RepoReader(gh), roster, course, now)
     build = build_status(course, rows)

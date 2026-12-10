@@ -1,9 +1,12 @@
 # Reusable: the "Robot run" issue form (plan 07 Milestones, plan 08 §9). Never blocks anything.
-# Called from each student repo's .github/workflows/robot-run.yml (template).
+# Called from each student repo's .github/workflows/robot-run.yml (template). Runs in the student
+# repo with NO secrets and a read-only token (it builds the student's code).
 #
 # 1. download the zipped log from the issue, check REAL mode / SHA on main / clean build;
 # 2. check out that commit and run the grader's robot mode on the log (looser limits);
-# 3. comment the result; on a pass add `on-robot:<milestone>`.
+# 3. hand the verdict and the behavior results to the course as the artifact `course-robot-run`.
+#    The course side (course-ops.yml) repeats step 1 itself, takes only the behavior results from
+#    here (after checking where they came from), comments and adds `on-robot:<milestone>`.
 name: robot-run
 
 on:
@@ -27,7 +30,7 @@ jobs:
       cancel-in-progress: true
     permissions:
       contents: read        # checkout, "is this SHA on main" (compare API)
-      issues: write         # the result comment and the on-robot label
+      issues: read
     env:
       PYTHONPATH: .course/automation
     steps:
@@ -43,6 +46,7 @@ jobs:
           repository: ${{ inputs.course-repo }}
           ref: ${{ inputs.course-ref }}
           path: .course
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
@@ -54,7 +58,9 @@ jobs:
         id: check
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python -m courseauto.robot_run check --course-root .course --student-root . --out "$RUNNER_TEMP/robot-run"
+        run: |
+          mkdir -p "$RUNNER_TEMP/robot-run/out"
+          python -m courseauto.robot_run check --course-root .course --student-root . --out "$RUNNER_TEMP/robot-log" --handoff "$RUNNER_TEMP/robot-run/out/handoff.json"
 
       - name: Check out the commit the robot ran
         if: steps.check.outputs.ok == 'true'
@@ -82,12 +88,14 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon -I .course/gradle/course-init.gradle courseGrade \
-            "-Pchapter=$MILESTONE" -Pset=robot "-Plog=$LOG" "-Pout=$RUNNER_TEMP/robot-run/results"
+            "-Pchapter=$MILESTONE" -Pset=robot "-Plog=$LOG" "-Pout=$RUNNER_TEMP/robot-run/out/results"
 
-      - name: Comment the result
-        if: steps.check.outputs.ok == 'true'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: >-
-          python -m courseauto.robot_run report --course-root .course --student-root .
-          --out "$RUNNER_TEMP/robot-run" --results "$RUNNER_TEMP/robot-run/results"
+      - name: Hand the result to the course
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: course-robot-run
+          path: ${{ runner.temp }}/robot-run/out
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true

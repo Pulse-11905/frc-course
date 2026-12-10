@@ -10,9 +10,13 @@ students**.
 You need, once:
 
 - **A GitHub organization for the course,** holding the course repo and the template repo.
-- **Two organization secrets:**
-    - the **bot token** (`COURSE_BOT_TOKEN`), which handles everything that crosses repos: alerts
-      on the course repo, reviewer assignment, the mentor page;
+- **A GitHub App for the course** (`automation/MENTOR-SETUP.md` §3), installed on the org. It
+  does everything that needs more than a student's own repo: the checklist and the required check,
+  hints, unlocking chapters, reviewers, "grader unsure" alerts, the mentor page. It works from a
+  workflow in the course repo; student repos get **no secrets at all** (they're public, and a
+  student can change their own workflows).
+- **Two secrets, both in the course repo's `course-ops` environment** (never organization secrets):
+    - the App's **private key** (`COURSE_APP_PRIVATE_KEY`);
     - the **Claude API key** (`ANTHROPIC_API_KEY`) for the AI proof review. Without it the AI
       review is skipped with a note, and you read every proof yourself. Set a **monthly spend cap** on it in the
       Claude Console. Expect about $2 per student per month.
@@ -21,8 +25,9 @@ You need, once:
 
 ## Adding a student {#add-student}
 
-Run the setup script once per student, from the course repo's `automation/` folder, with
-`COURSE_BOT_TOKEN` set in your environment:
+Run the setup script once per student, from the course repo's `automation/` folder, with your
+own admin token in `COURSE_ADMIN_TOKEN` (for example `export COURSE_ADMIN_TOKEN=$(gh auth token)`;
+it stays on your machine):
 
 ```
 python -m courseauto.setup_student --course-root .. --github <their GitHub login> --name "Noa K" --language he
@@ -34,8 +39,9 @@ changing anything. It:
 - adds the student to `roster.yml` in the course repo;
 - creates `<org>/<student>-robot` from the template;
 - gives the student write access, and every teammate read access;
-- sets the repo rules: `main` changes only through a PR with the grader's check green, and merges
-  are merge commits only (so the student's commits stay on `main`);
+- sets the repo rules: `main` changes only through a PR with the course's `course / grade` check
+  green (only the course App can set it), and merges are merge commits only (so the student's
+  commits stay on `main`);
 - writes the student's `course.yml` (name, language, Pro) and creates the course labels.
 
 Then ask the student to:

@@ -310,7 +310,7 @@ class SetupStudentTest(unittest.TestCase):
         pr_rule = next(r for r in rules["rules"] if r["type"] == "pull_request")
         self.assertEqual(pr_rule["parameters"]["allowed_merge_methods"], ["merge"])
         rsc = next(r for r in rules["rules"] if r["type"] == "required_status_checks")
-        self.assertEqual(rsc["parameters"]["required_status_checks"], [{"context": "grade / grade"}])
+        self.assertEqual(rsc["parameters"]["required_status_checks"], [{"context": "course / grade"}])
         commit = next(c for c in dry.calls if c[0] == "COMMIT")
         self.assertIn("course.yml", commit[2])
         self.assertIn(".github/workflows/grade.yml", commit[2])

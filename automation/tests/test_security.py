@@ -1,6 +1,10 @@
 """Security checks on the workflows and on courseauto's handling of student-controlled input.
 
 Static (every workflow file, course + template callers):
+- student-side workflows (template callers, course grade/robot-run/notify): no secret, no
+  environment, no write permission; secrets appear only in course-repo jobs in the protected
+  `course-ops` environment, which never check out another repo or run Gradle; the App token is
+  minted with an explicit permission list without workflows/administration;
 - no ``${{ ... }}`` inside a ``run:`` script (expression injection): values reach the shell via env;
 - no ``pull_request_target`` / ``workflow_run`` (they run with secrets on untrusted refs);
 - every job has an explicit ``permissions:`` (job or workflow level), never ``write-all``;
@@ -99,6 +103,127 @@ class WorkflowStaticTest(unittest.TestCase):
                 (wfd / f"caller-{p.name}").write_text(text, encoding="utf-8")
             r = subprocess.run([exe, "-no-color"], cwd=d, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
+STUDENT_SIDE = ("grade", "robot-run", "notify")      # course workflows that run inside student repos
+PRIVILEGED_ENV = "course-ops"
+
+
+class SecretScopingTest(unittest.TestCase):
+    """Where secrets may appear at all (DESIGN §6, MENTOR-SETUP.md "Security")."""
+
+    def test_student_side_has_no_secrets_and_writes_nothing(self):
+        """Every workflow that runs in a student repo: no secret referenced or passed on, no
+        environment, and a token that can't write (the student controls these files anyway; the
+        point is that nothing worth stealing is ever there)."""
+        student = [(p, load(p)) for p in TEMPLATE_WF] + [(p, load(p)) for p in COURSE_WF if p.stem in STUDENT_SIDE]
+        for p, wf in student:
+            text = p.read_text(encoding="utf-8")
+            self.assertNotRegex(text, r"secrets\.|secrets:\s*inherit|COURSE_BOT_TOKEN|ANTHROPIC|PRIVATE_KEY", p.name)
+            self.assertNotIn("secrets", (on(wf).get("workflow_call") or {}), p.name)
+            levels = [wf.get("permissions") or {}]
+            for jid, job in wf["jobs"].items():
+                self.assertNotIn("environment", job, f"{p.name}:{jid}")
+                self.assertNotIn("secrets", job, f"{p.name}:{jid}")
+                levels.append(job.get("permissions") or {})
+            for perms in levels:
+                self.assertIsInstance(perms, dict, p.name)
+                self.assertNotIn("write", perms.values(), f"{p.name}: {perms}")
+
+    def test_secrets_only_in_the_course_ops_environment(self):
+        """In the course repo, a secret is referenced only by jobs that run in the protected
+        `course-ops` environment (branch main only), and those jobs never check out another repo or
+        run a Gradle build: no student code ever runs next to a secret."""
+        seen = set()
+        for p in COURSE_WF:
+            wf = load(p)
+            for jid, job in wf["jobs"].items():
+                text = yaml.safe_dump(job)
+                if "secrets." not in text:
+                    continue
+                seen.add(p.stem)
+                self.assertEqual(job.get("environment"), PRIVILEGED_ENV, f"{p.name}:{jid}")
+                for s in job.get("steps") or []:
+                    self.assertNotIn("gradlew", s.get("run") or "", f"{p.name}:{jid}")
+                    w = s.get("with") or {}
+                    if "actions/checkout" in str(s.get("uses")):
+                        self.assertIn(w.get("repository", "${{ github.repository }}"), ("${{ github.repository }}",),
+                                      f"{p.name}:{jid} checks out another repo")
+                        self.assertIs(w.get("persist-credentials"), False, f"{p.name}:{jid}")
+                    if "secrets." in yaml.safe_dump(s):
+                        uses = str(s.get("uses") or "")
+                        self.assertTrue(uses.startswith("actions/create-github-app-token@") or "courseauto.ops" in (s.get("run") or ""),
+                                        f"{p.name}:{jid}:{s.get('name')} gets a secret")
+        self.assertEqual(seen, {"course-ops", "mentor-page"})
+
+    def test_ops_runs_python_without_the_working_directory_on_sys_path(self):
+        steps = load(REAL_COURSE / ".github/workflows/course-ops.yml")["jobs"]["ops"]["steps"]
+        run = next(s["run"] for s in steps if "courseauto.ops" in (s.get("run") or ""))
+        self.assertIn("python -P -m courseauto.ops", run)
+
+    def test_no_bot_token_anywhere(self):
+        """The org-owner PAT is gone: nothing refers to it any more."""
+        for p in COURSE_WF + TEMPLATE_WF + sorted((REAL_COURSE / "automation" / "courseauto").glob("*.py")):
+            self.assertNotIn("COURSE_BOT_TOKEN", p.read_text(encoding="utf-8"), p.name)
+
+    def test_app_token_permissions_are_explicit(self):
+        """The App token is minted with an explicit list of permissions (never the App's full set),
+        and none of them can change workflow files or repo administration."""
+        for p in COURSE_WF:
+            for jid, job in load(p)["jobs"].items():
+                for s in job.get("steps") or []:
+                    if "create-github-app-token" in str(s.get("uses")):
+                        perms = {k: v for k, v in (s.get("with") or {}).items() if k.startswith("permission-")}
+                        self.assertTrue(perms, f"{p.name}:{jid}")
+                        for bad in ("permission-workflows", "permission-administration", "permission-secrets",
+                                    "permission-members", "permission-organization-administration"):
+                            self.assertNotIn(bad, perms, f"{p.name}:{jid}")
+
+
+class ProvenanceRulesTest(unittest.TestCase):
+    """courseauto.ops: what counts as the course's own runner, and what an artifact may contain."""
+
+    def caller(self, name):
+        text = (REAL_TEMPLATE / ".github" / "workflows" / f"{name}.yml").read_text(encoding="utf-8")
+        return setup_student.fill_placeholders(text, "pulse-test", "frc-course")
+
+    def test_the_template_callers_pass_and_any_change_to_what_runs_fails(self):
+        from courseauto import ops
+        for name in ("grade", "robot-run"):
+            self.assertIsNone(ops.caller_problem(self.caller(name).encode(), f"{name}.yml", "pulse-test/frc-course", "v1"))
+        good = self.caller("grade")
+        bad = {
+            "secrets: inherit": good + "    secrets: inherit\n",
+            "another job": good + "  extra:\n    runs-on: ubuntu-latest\n    steps: [{run: echo}]\n",
+            "another ref": good.replace("grade.yml@v1", "grade.yml@main"),
+            "another course": good.replace("course-repo: pulse-test/frc-course", "course-repo: noa/frc-course"),
+            "another version": good.replace("course-ref: v1", "course-ref: old"),
+            "unknown input": good.replace("course-ref: v1}", "course-ref: v1, evil: x}"),
+            "steps instead": "on: pull_request\njobs:\n  grade:\n    runs-on: ubuntu-latest\n    steps: [{run: echo}]\n",
+            "not yaml": "jobs: [",
+        }
+        for why, text in bad.items():
+            self.assertIsNotNone(ops.caller_problem(text.encode(), "grade.yml", "pulse-test/frc-course", "v1"), why)
+        self.assertIsNotNone(ops.caller_problem(None, "grade.yml", "pulse-test/frc-course", "v1"))
+
+    def test_artifact_paths(self):
+        from courseauto import ops
+        for ok in ("public/results.json", "public/graphs/0.1.2-spins.png", "gradle-public.log", "handoff.json"):
+            self.assertTrue(ops.safe_rel(ok), ok)
+        for bad in ("../x", "/etc/passwd", "a/../../b", "C:/x", "a\b", "", "a//b", "./a", ".", 5, None):
+            self.assertFalse(ops.safe_rel(bad), bad)
+
+    def test_ids_from_untrusted_json(self):
+        from courseauto import ops
+        self.assertEqual(ops.as_id(12), 12)
+        for bad in (True, 0, -3, 1.5, "12", None, 2 ** 60):
+            with self.assertRaises(ops.Rejected):
+                ops.as_id(bad)
+
+    def test_neutralize(self):
+        self.assertEqual(common.neutralize("<!-- courseauto:state:v1 x --> @mentor"),
+                         "&lt;!-- courseauto:state:v1 x --&gt; @\u200bmentor")
+        self.assertEqual(common.neutralize("a@b.c and `x`"), "a@\u200bb.c and `x`")
 
 
 class TokenHandlingTest(unittest.TestCase):

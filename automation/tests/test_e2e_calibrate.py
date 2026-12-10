@@ -92,7 +92,7 @@ class CalibrateWorkflowTest(unittest.TestCase):
         self.assertEqual(rep["runs"], 3)
         self.assertTrue(rep["wrong"]["no-stop"]["ok"] and rep["wrong"]["wrong-button"]["ok"])
         self.assertTrue(rep["checks"]["0.1.2-stops"]["wrong"]["no-stop"]["failedAll"])
-        self.assertEqual(job.uploads[0], {"name": "calibration-0.1", "files": ["calibration.json"]})
+        self.assertEqual({k: job.uploads[0][k] for k in ("name", "files")}, {"name": "calibration-0.1", "files": ["calibration.json"]})
 
     def test_nightly_schedule_runs_100(self):
         """The cron path: no inputs, so 100 reference runs and 50 per wrong solution."""

@@ -29,9 +29,9 @@ jobs:
     name: mentor-page
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    environment: course-ops       # the App key lives here (main only); no student code runs in this job
     env:
       PYTHONPATH: automation
-      COURSE_BOT_TOKEN: ${{ secrets.COURSE_BOT_TOKEN }}
       GITHUB_TOKEN: ${{ github.token }}
       MENTOR_PAGE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/mentor/
       # optional repo variable: a PRIVATE repo for the weekly similarity issue (the page and
@@ -39,6 +39,8 @@ jobs:
       MENTOR_PRIVATE_REPO: ${{ vars.MENTOR_PRIVATE_REPO }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
@@ -46,8 +48,21 @@ jobs:
 
       - run: python -m pip install --quiet "PyYAML>=6,<7"
 
+      # Reading the student repos (public) and the weekly issue in the private mentor repo.
+      - name: Get the course App's installation token (read-mostly)
+        id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.COURSE_APP_ID }}
+          private-key: ${{ secrets.COURSE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-contents: read
+          permission-issues: write
+          permission-pull-requests: read
+
       - name: Build the mentor page
         env:
+          COURSE_APP_TOKEN: ${{ steps.app.outputs.token }}
           WEEKLY: ${{ github.event.schedule == '0 6 * * 1' || inputs.weekly == true }}
         run: |
           ARGS=()

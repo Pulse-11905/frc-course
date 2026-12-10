@@ -6,7 +6,11 @@ step runs in bash with the env GitHub would give it (job env, step env, ``GITHUB
 ``GITHUB_EVENT_PATH``, ...), step outputs flow into later steps, and a template caller workflow
 is followed into the course's reusable workflow with its ``with:`` inputs and ``secrets:
 inherit``. ``uses:`` steps are emulated: checkouts copy/point at local directories the test
-prepares, setup-* steps are no-ops, upload-artifact records what it would upload.
+prepares, setup-* steps are no-ops, upload-artifact records what it would upload (with the
+bytes, so a test can hand them to the fake GitHub), ``actions/create-github-app-token`` returns
+the test's App token only when it got an app id and a private key. Secrets: ``Context.secrets``
+are the repo's own (for a student repo: none); a job with ``environment: X`` also gets
+``Context.env_secrets[X]``, as GitHub does.
 
 What it does NOT do: containers, real actions, network, ``pip install`` (PyYAML must be
 installed), GitHub's permission enforcement (the effective permissions are computed and
@@ -392,6 +396,9 @@ class Context:
     step_wrapper: Callable[[dict, list], list] | None = None   # (step, argv) -> argv (e.g. the gradle lock)
     temp: Path | None = None
     course_dir: Path | None = None                   # where `COURSE_ORG/COURSE_REPO/...@v1` resolves
+    env_secrets: dict = field(default_factory=dict)  # environment name -> its secrets
+    app_token: str | None = None                     # what create-github-app-token hands out
+    token_hook: Callable[[str, dict], None] | None = None   # (token, job permissions) at job start
 
 
 def bash() -> str | None:
@@ -455,9 +462,9 @@ def effective_permissions(caller: dict | str | None, job: dict | str | None) -> 
         if p is None:
             return None
         if p == "read-all":
-            return {k: "read" for k in ("contents", "pull-requests", "issues", "actions")}
+            return {k: "read" for k in ("contents", "pull-requests", "issues", "actions", "checks", "statuses")}
         if p == "write-all":
-            return {k: "write" for k in ("contents", "pull-requests", "issues", "actions")}
+            return {k: "write" for k in ("contents", "pull-requests", "issues", "actions", "checks", "statuses")}
         return dict(p)
     c, j = norm(caller), norm(job)
     if j is None:
@@ -504,13 +511,19 @@ class Runner:
         return run
 
     def run_caller(self, path: Path, event_name: str, event: dict) -> WorkflowRun:
-        """Run a template caller: evaluate each job's `if:`, then the reusable workflow it calls."""
+        """Run a template caller: evaluate each job's `if:`, then the reusable workflow it calls.
+        (A job with steps, e.g. one a student added, runs as an ordinary job.)"""
         wf = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
         out = WorkflowRun(Path(path))
         if not triggers(wf, event_name, event):
             return out
         for jid, job in (wf.get("jobs") or {}).items():
             ev = self._evaluator(event_name, event, {}, {}, {}, {})
+            if "uses" not in job:
+                out.jobs[jid] = self._run_job(jid, job, event_name, event, {}, {},
+                                              effective_permissions(None, job.get("permissions", wf.get("permissions"))),
+                                              wf_env=wf.get("env") or {})
+                continue
             cond = job.get("if")
             if cond is not None and not truthy(self._cond(cond, ev, job_level=True)):
                 out.jobs[jid] = JobResult(jid, jid, "skipped")
@@ -565,7 +578,8 @@ class Runner:
             "always": lambda: True,
             "cancelled": lambda: False,
         })
-        return Evaluator({"github": gh, "inputs": inputs, "secrets": self.ctx.secrets, "vars": self.ctx.vars,
+        return Evaluator({"github": gh, "inputs": inputs, "secrets": getattr(self, "_job_secrets", self.ctx.secrets),
+                          "vars": self.ctx.vars,
                           "steps": steps_ctx, "env": env, "needs": needs, "matrix": matrix or {},
                           "runner": {"temp": str(self.tmp / "runner-temp"), "os": "Linux"},
                           "job": {"status": job_status}, "strategy": {}}, funcs)
@@ -610,6 +624,19 @@ class Runner:
         return res
 
     def _run_one(self, jid, job, event_name, event, inputs, needs, permissions, wf_env, matrix) -> JobResult:
+        # the job's secrets: the repo's own, plus its environment's (GitHub creates an unknown
+        # environment empty, so naming one gives nothing)
+        env_name = job.get("environment")
+        env_name = env_name.get("name") if isinstance(env_name, dict) else env_name
+        self._job_secrets = dict(self.ctx.secrets, **(self.ctx.env_secrets.get(env_name) or {}))
+        if self.ctx.token_hook:
+            self.ctx.token_hook(self.ctx.token, permissions)
+        try:
+            return self._run_one_inner(jid, job, event_name, event, inputs, needs, permissions, wf_env, matrix)
+        finally:
+            del self._job_secrets
+
+    def _run_one_inner(self, jid, job, event_name, event, inputs, needs, permissions, wf_env, matrix) -> JobResult:
         name_ev = self._evaluator(event_name, event, inputs, {}, {}, needs, matrix)
         res = JobResult(jid, interpolate(str(job.get("name") or jid), name_ev), permissions=permissions)
         res.concurrency = deep_interpolate(job.get("concurrency"), name_ev)
@@ -670,8 +697,7 @@ class Runner:
         env_file.touch()
         full_env = dict(os.environ)
         for k in list(full_env):
-            if k.startswith("GITHUB_") or k in ("COURSE_BOT_TOKEN", "ANTHROPIC_API_KEY", "COURSE_REPO",
-                                                "COURSE_DOCS_URL"):
+            if k.startswith(("GITHUB_", "COURSE_")) or k in ("ANTHROPIC_API_KEY", "MENTOR_PRIVATE_REPO"):
                 del full_env[k]
         full_env.update(self.ctx.env)
         full_env.update({
@@ -722,11 +748,38 @@ class Runner:
             shutil.copytree(src, dest, ignore=shutil.ignore_patterns(".git", "build", ".gradle"))
             return True
         if name == "actions/upload-artifact":
-            path = self.ctx.workspace / to_str(with_.get("path"))
-            files = sorted(p.relative_to(path).as_posix() for p in path.rglob("*") if p.is_file()) \
-                if path.is_dir() else []
-            res.uploads.append({"name": to_str(with_.get("name")), "files": files})
+            # one path or several (one per line, `*` in the last part); names are relative to the
+            # least common ancestor of the search paths, as upload-artifact@v4 does
+            specs = [line.strip() for line in to_str(with_.get("path")).splitlines() if line.strip()]
+            found, anchors = [], []
+            for spec in specs:
+                full = self.ctx.workspace / spec
+                if "*" in spec:
+                    anchors.append(full.parent)
+                    found += [p for p in full.parent.glob(full.name) if p.is_file()]
+                elif full.is_dir():
+                    anchors.append(full if len(specs) == 1 else full.parent)
+                    found += [p for p in full.rglob("*") if p.is_file()]
+                else:
+                    anchors.append(full.parent)
+                    if full.is_file():
+                        found.append(full)
+            path = Path(os.path.commonpath([str(a) for a in anchors])) if anchors else self.ctx.workspace
+            files = sorted({p.relative_to(path).as_posix() for p in found})
+            if not files and to_str(with_.get("if-no-files-found")) == "error":
+                sr.stdout = f"upload {with_.get('name')}: no files found"
+                return False
+            res.uploads.append({"name": to_str(with_.get("name")), "files": files,
+                                "data": {f: (path / f).read_bytes() for f in files}})
             sr.stdout = f"upload {with_.get('name')}: {len(files)} files"
+            return True
+        if name == "actions/create-github-app-token":
+            res.app_token_requests = getattr(res, "app_token_requests", []) + [dict(with_)]  # type: ignore[attr-defined]
+            if not to_str(with_.get("app-id")) or not to_str(with_.get("private-key")) or not self.ctx.app_token:
+                sr.stdout = "create-github-app-token: no app id or private key"
+                return False
+            sr.outputs = {"token": self.ctx.app_token}
+            sr.stdout = "create-github-app-token: installation token"
             return True
         if name in ("actions/setup-python", "actions/setup-java", "gradle/actions/setup-gradle"):
             sr.stdout = f"{name}: using the local toolchain"

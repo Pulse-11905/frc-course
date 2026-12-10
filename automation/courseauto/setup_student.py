@@ -10,14 +10,17 @@ roster.yml):
 3. repo settings: merge commits only, delete branches on merge, issues on;
 4. access: the student gets write; the student team (all teammates) gets read; the student
    joins that team;
-5. branch ruleset on the default branch: PR required, required status check ``grade / grade``,
-   merge method ``merge`` only, no force-push/deletion; the bot team may bypass (materials);
+5. branch ruleset on the default branch: PR required, required status check ``course / grade``
+   **from the course App only** (``integration_id``: a check with that name from anything else,
+   e.g. a student's own workflow token, doesn't count), merge method ``merge`` only, no
+   force-push/deletion; the course App may bypass (it commits the materials to ``main``);
 6. one commit (Git Data API) writing ``course.yml`` (name, language, pro) and replacing the
    ``COURSE_ORG/COURSE_REPO`` placeholders in the 4 caller workflows;
 7. labels: need help, revise, revise-suggested, robot-run, on-robot:M1..M4.
 
-Needs COURSE_BOT_TOKEN (or GITHUB_TOKEN) with admin on the org's repos and the ``workflow``
-scope (it edits workflow files).
+Runs on the mentor's machine, never in a workflow: needs COURSE_ADMIN_TOKEN (the mentor's own
+token, e.g. ``gh auth token``: admin on the org's repos, the ``workflow`` scope because it edits
+workflow files, and team membership rights). No org secret holds such a token.
 """
 
 from __future__ import annotations
@@ -33,7 +36,8 @@ from .chapters import Course
 from .common import CourseError, dump_yaml, norm_lang, run_cli
 from .gh import GitHub
 
-REQUIRED_CHECK = "grade / grade"     # caller job "grade" -> reusable job "grade"
+# posted by the course App (courseauto.ops) on the PR head, never by a student-repo workflow
+REQUIRED_CHECK = "course / grade"
 CALLER_WORKFLOWS = [".github/workflows/grade.yml", ".github/workflows/next-chapter.yml",
                     ".github/workflows/robot-run.yml", ".github/workflows/hint.yml"]
 LABELS = [("need help", "d73a4a", "puts this PR in the mentor's queue"),
@@ -83,7 +87,12 @@ def course_yml(name: str, language: str, pro: bool) -> str:
     )
 
 
-def ruleset_body(bypass_team_id: int | None) -> dict:
+def ruleset_body(app_id: int | None) -> dict:
+    """The main-branch ruleset. ``app_id``: the course App, which alone may report the required
+    check and may bypass the PR rule (materials commits)."""
+    check: dict = {"context": REQUIRED_CHECK}
+    if app_id:
+        check["integration_id"] = int(app_id)
     body = {
         "name": "course-main",
         "target": "branch",
@@ -98,12 +107,13 @@ def ruleset_body(bypass_team_id: int | None) -> dict:
                 "required_review_thread_resolution": False, "allowed_merge_methods": ["merge"]}},
             {"type": "required_status_checks", "parameters": {
                 "strict_required_status_checks_policy": False,
-                "required_status_checks": [{"context": REQUIRED_CHECK}]}},
+                "required_status_checks": [check]}},
         ],
-        "bypass_actors": [],
+        # org owners (the mentor: `materials deliver`, fixing a repo by hand); never students
+        "bypass_actors": [{"actor_id": 1, "actor_type": "OrganizationAdmin", "bypass_mode": "always"}],
     }
-    if bypass_team_id:
-        body["bypass_actors"].append({"actor_id": bypass_team_id, "actor_type": "Team", "bypass_mode": "always"})
+    if app_id:
+        body["bypass_actors"].append({"actor_id": int(app_id), "actor_type": "Integration", "bypass_mode": "always"})
     return body
 
 
@@ -191,11 +201,6 @@ def setup(gh, roster: dict, *, github: str, name: str, language: str, pro: bool,
     if team:
         gh.put(f"/orgs/{org}/teams/{team}/memberships/{github}", {"role": "member"})
         gh.put(f"/orgs/{org}/teams/{team}/repos/{repo}", {"permission": "pull"})
-    bot_team_id = None
-    if roster.get("botTeam"):
-        t = gh.get(f"/orgs/{org}/teams/{roster['botTeam']}")
-        bot_team_id = (t or {}).get("id")
-        gh.put(f"/orgs/{org}/teams/{roster['botTeam']}/repos/{repo}", {"permission": "push"})
     # The setup commit goes to main BEFORE the ruleset exists: afterwards only a bypass actor may
     # update main directly, and the token running setup (e.g. a mentor's admin token) may not be one.
     files = {"course.yml": course_yml(name, language, pro).encode("utf-8")}
@@ -207,7 +212,9 @@ def setup(gh, roster: dict, *, github: str, name: str, language: str, pro: bool,
         if raw is not None:
             files[wf] = fill_placeholders(raw.decode("utf-8"), org, course_repo).encode("utf-8")
     gh.commit_files(repo, "main", files, "Set up course settings")
-    gh.post(f"/repos/{repo}/rulesets", ruleset_body(bot_team_id))
+    if not roster.get("appId"):
+        print("warning: roster.yml has no appId: the ruleset can't pin the required check to the course App")
+    gh.post(f"/repos/{repo}/rulesets", ruleset_body(roster.get("appId")))
     for lname, color, desc in LABELS:
         gh.ensure_label(repo, lname, color, desc)
     return repo
@@ -232,9 +239,10 @@ def main(argv: list[str] | None = None) -> int:
         setup(DryRun(), roster, github=args.github, name=args.name, language=norm_lang(args.language), pro=args.pro,
               course=Course(args.course_root))
         return 0
-    gh = GitHub.from_env("COURSE_BOT_TOKEN", "GITHUB_TOKEN")
+    gh = GitHub.from_env("COURSE_ADMIN_TOKEN")
     if not gh.token:
-        raise CourseError("set COURSE_BOT_TOKEN (admin on the org, with the workflow scope)")
+        raise CourseError("set COURSE_ADMIN_TOKEN to your own admin token (e.g. `gh auth token`; "
+                          "admin on the org, with the workflow scope)")
     repo = setup(gh, roster, github=args.github, name=args.name, language=norm_lang(args.language), pro=args.pro,
                  course=Course(args.course_root))
     roster_path.write_text(new_text, encoding="utf-8")

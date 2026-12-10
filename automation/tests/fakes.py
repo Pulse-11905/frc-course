@@ -44,17 +44,84 @@ class FakeGitHub:
         self.teams: dict[tuple[str, str], int] = {}
         self.rulesets: dict[str, list[dict]] = {}
         self.bypass_tokens: set[str] = set()       # tokens whose user is a ruleset bypass actor
+        # identities and scopes: which login a token writes as, which App it belongs to, and
+        # (for a workflow's GITHUB_TOKEN) the one repo and permissions it has
+        self.token_logins: dict[str, str] = {}
+        self.token_apps: dict[str, dict] = {}
+        self.scoped_tokens: dict[str, tuple[str, dict]] = {}
+        self.denied: list[tuple[str, str, str]] = []  # (method, path, why) refused by a scope
+        # Actions: workflow runs (by repo), artifacts (with their zip), check runs, refs to commits
+        self.artifacts: dict[str, list[dict]] = {}
+        self.check_runs: dict[str, list[dict]] = {}
+        self.commit_refs: dict[tuple[str, str], str] = {}
+        self.files_at: dict[tuple[str, str], dict[str, bytes]] = {}
+        self.reviews: dict[tuple[str, int, int], dict] = {}
         self._id = 1000
 
     def client(self) -> GitHub:
         return GitHub("fake-token", transport=self.transport)
 
     # ------------------------------------------------------------ helpers for tests
-    def add_comment(self, repo, number, body, login="github-actions[bot]"):
+    def add_comment(self, repo, number, body, login="github-actions[bot]", *, comment_id=None, user_type=None,
+                    association="NONE", created_at="2027-02-01T10:00:00Z"):
         self._id += 1
-        c = {"id": self._id, "body": body, "user": {"login": login}}
+        c = {"id": comment_id or self._id, "body": body,
+             "user": {"login": login, "type": user_type or ("Bot" if login.endswith("[bot]") else "User")},
+             "author_association": association, "created_at": created_at,
+             "issue_url": f"https://api.github.com/repos/{repo}/issues/{number}"}
         self.comments.setdefault((repo, number), []).append(c)
         return c
+
+    def add_run(self, repo, run: dict, artifacts: dict[str, bytes] | None = None) -> dict:
+        """Register a finished workflow run and its artifacts (name -> zip bytes)."""
+        self.runs.setdefault(repo, []).append(run)
+        for name, data in (artifacts or {}).items():
+            self._id += 1
+            self.artifacts.setdefault(repo, []).append({
+                "id": self._id, "name": name, "size_in_bytes": len(data), "expired": False,
+                "workflow_run": {"id": run["id"], "head_sha": run.get("head_sha")}, "_zip": data})
+        return run
+
+    def login_of(self, token):
+        return self.token_logins.get(token) or "github-actions[bot]"
+
+    def app_of(self, token):
+        return self.token_apps.get(token) or {"id": 15368, "slug": "github-actions"}
+
+    def required_checks_pass(self, repo, sha) -> bool:
+        """What the ruleset's required status checks say about a commit (GitHub: the latest check
+        run per name; with integration_id, only that App's)."""
+        for rs in self.rulesets.get(repo, []):
+            if rs.get("enforcement") != "active":
+                continue
+            for rule in rs["rules"]:
+                if rule["type"] != "required_status_checks":
+                    continue
+                for req in rule["parameters"]["required_status_checks"]:
+                    runs = [c for c in self.check_runs.get(repo, []) if c["head_sha"] == sha
+                            and c["name"] == req["context"]
+                            and (req.get("integration_id") is None or c["app"]["id"] == req["integration_id"])]
+                    if not runs or runs[-1]["conclusion"] != "success":
+                        return False
+        return True
+
+    def _scope_denies(self, method, repo, rest, token):
+        """A workflow token works on its own repo only, within its job's permissions."""
+        if token not in self.scoped_tokens:
+            return None
+        own, perms = self.scoped_tokens[token]
+        if method == "GET":
+            return None                     # every repo here is public
+        if repo.lower() != own.lower():
+            return f"a {own} workflow token can't write to {repo}"
+        need = ("checks" if rest.startswith("/check-runs") else
+                "actions" if rest.startswith("/actions") else
+                "contents" if rest.startswith(("/git/", "/contents")) else
+                "issues|pull-requests" if rest.startswith(("/issues", "/labels")) else
+                "pull-requests" if rest.startswith("/pulls") else "administration")
+        if not any(perms.get(n) == "write" for n in need.split("|")):
+            return f"the token lacks {need}: write"
+        return None
 
     def branch_files(self, repo, branch) -> dict[str, bytes]:
         sha = self.refs.get((repo, branch))
@@ -93,6 +160,12 @@ class FakeGitHub:
         self.log.append((method, path, data))
         auth = headers.get("Authorization") or ""
         self.auth.append((method, path, auth[7:] if auth.startswith("Bearer ") else None))
+        m = re.match(r"^/repos/([^/]+/[^/]+)(/.*)?$", path)
+        token = auth[7:] if auth.startswith("Bearer ") else None
+        why = self._scope_denies(method, m.group(1), m.group(2) or "", token) if m else None
+        if why:
+            self.denied.append((method, path, why))
+            return 403, {}, json.dumps({"message": "Resource not accessible by integration: " + why}).encode()
         status, out = self.route(method, path, q, data, headers)
         if isinstance(out, (bytes, bytearray)):
             return status, {}, bytes(out)
@@ -101,6 +174,11 @@ class FakeGitHub:
     def _page(self, items, q):
         page, per = int(q.get("page", 1)), int(q.get("per_page", 30))
         return items[(page - 1) * per: page * per]
+
+    @staticmethod
+    def _token(headers):
+        auth = headers.get("Authorization") or ""
+        return auth[7:] if auth.startswith("Bearer ") else None
 
     def tokens_for(self, method: str, path_re: str) -> set:
         return {t for m, p, t in self.auth if m == method and re.search(path_re, p)}
@@ -155,8 +233,27 @@ class FakeGitHub:
             n = int(mm.group(1))
             if method == "GET":
                 return 200, self._page(self.comments.get((repo, n), []), q)
-            c = self.add_comment(repo, n, data["body"])
+            c = self.add_comment(repo, n, data["body"], self.login_of(self._token(headers)))
             return 201, c
+        mm = re.match(r"^/issues/comments/(\d+)$", rest)
+        if mm and method == "GET":
+            for (r, _), lst in self.comments.items():
+                for c in lst:
+                    if r == repo and c["id"] == int(mm.group(1)):
+                        return 200, c
+            return 404, {"message": "Not Found"}
+        mm = re.match(r"^/issues/(\d+)$", rest)
+        if mm and method == "GET":
+            n = int(mm.group(1))
+            for i in self.issues.get(repo, []):
+                if i.get("number") == n:
+                    return 200, i
+            if (repo, n) in self.pulls:
+                p = self.pulls[(repo, n)]
+                return 200, {"number": n, "title": p.get("title"), "body": p.get("body"), "user": p.get("user"),
+                             "state": p.get("state"), "labels": p.get("labels", []),
+                             "pull_request": {"url": p.get("url")}}
+            return 404, {"message": "Not Found"}
         mm = re.match(r"^/issues/comments/(\d+)$", rest)
         if mm and method == "PATCH":
             cid = int(mm.group(1))
@@ -206,6 +303,10 @@ class FakeGitHub:
         mm = re.match(r"^/pulls/(\d+)/commits$", rest)
         if mm:
             return 200, self._page(self.pull_commits.get((repo, int(mm.group(1))), []), q)
+        mm = re.match(r"^/pulls/(\d+)/reviews/(\d+)$", rest)
+        if mm and method == "GET":
+            rv = self.reviews.get((repo, int(mm.group(1)), int(mm.group(2))))
+            return (200, rv) if rv else (404, {"message": "Not Found"})
         mm = re.match(r"^/pulls/(\d+)/reviews/(\d+)/comments$", rest)
         if mm:
             return 200, self._page(self.review_comments.get((repo, int(mm.group(1)), int(mm.group(2))), []), q)
@@ -222,7 +323,42 @@ class FakeGitHub:
 
         # actions
         if rest == "/actions/runs":
-            return 200, {"workflow_runs": self.runs.get(repo, [])}
+            runs = [r for r in self.runs.get(repo, []) if r.get("head_sha", q.get("head_sha")) == q.get("head_sha", r.get("head_sha"))]
+            return 200, {"workflow_runs": list(reversed(runs))}
+        mm = re.match(r"^/actions/runs/(\d+)$", rest)
+        if mm and method == "GET":
+            run = next((r for r in self.runs.get(repo, []) if r["id"] == int(mm.group(1))), None)
+            return (200, run) if run else (404, {"message": "Not Found"})
+        if rest == "/actions/artifacts" and method == "GET":
+            arts = [{k: v for k, v in a.items() if k != "_zip"} for a in reversed(self.artifacts.get(repo, []))
+                    if not q.get("name") or a["name"] == q["name"]]
+            return 200, {"total_count": len(arts), "artifacts": self._page(arts, q)}
+        mm = re.match(r"^/actions/artifacts/(\d+)(/zip)?$", rest)
+        if mm:
+            arts = self.artifacts.get(repo, [])
+            a = next((x for x in arts if x["id"] == int(mm.group(1))), None)
+            if a is None:
+                return 404, {"message": "Not Found"}
+            if method == "DELETE":
+                arts.remove(a)
+                return 204, None
+            if mm.group(2):
+                return 200, a["_zip"]
+            return 200, {k: v for k, v in a.items() if k != "_zip"}
+        if rest == "/check-runs" and method == "POST":
+            self._id += 1
+            cr = dict(data, id=self._id, app=self.app_of(self._token(headers)))
+            self.check_runs.setdefault(repo, []).append(cr)
+            return 201, cr
+        mm = re.match(r"^/commits/([^/]+)/check-runs$", rest)
+        if mm and method == "GET":
+            crs = [c for c in self.check_runs.get(repo, []) if c["head_sha"] == mm.group(1)
+                   and (not q.get("check_name") or c["name"] == q["check_name"])]
+            return 200, {"total_count": len(crs), "check_runs": crs}
+        mm = re.match(r"^/commits/([^/]+)$", rest)
+        if mm and method == "GET":
+            sha = self.commit_refs.get((repo, mm.group(1))) or self.refs.get((repo, mm.group(1)))
+            return (200, {"sha": sha}) if sha else (404, {"message": "No commit found"})
         mm = re.match(r"^/actions/runs/(\d+)/rerun$", rest)
         if mm:
             self.reruns.append(int(mm.group(1)))
@@ -231,7 +367,8 @@ class FakeGitHub:
         # contents
         mm = re.match(r"^/contents/(.+)$", rest)
         if mm and method == "GET":
-            files = self.branch_files(repo, q.get("ref", "main"))
+            ref = q.get("ref", "main")
+            files = self.files_at[(repo, ref)] if (repo, ref) in self.files_at else self.branch_files(repo, ref)
             p = urllib.parse.unquote(mm.group(1))
             if p not in files:
                 return 404, {"message": "nf"}
@@ -277,7 +414,9 @@ class FakeGitHub:
             token = auth[7:] if auth.startswith("Bearer ") else None
             protected = any(r.get("enforcement") == "active" and any(x["type"] == "pull_request" for x in r["rules"])
                             for r in self.rulesets.get(repo, []))
-            if protected and mm.group(1) == "main" and token not in self.bypass_tokens:
+            app_bypass = any(b.get("actor_type") == "Integration" and b.get("actor_id") == self.app_of(token)["id"]
+                             for r in self.rulesets.get(repo, []) for b in r.get("bypass_actors") or [])
+            if protected and mm.group(1) == "main" and token not in self.bypass_tokens and not app_bypass:
                 return 422, {"message": "Repository rule violations found\n\nChanges must be made through a pull request."}
             self.refs[(repo, mm.group(1))] = data["sha"]
             return 200, {"object": {"sha": data["sha"]}}

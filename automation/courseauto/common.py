@@ -278,6 +278,40 @@ def student_of_repo(roster: dict, repo: str | None) -> str | None:
     return None
 
 
+def app_login(roster: dict) -> str | None:
+    """The course App's bot login (``<appSlug>[bot]``): it authors every course comment and the
+    materials commits. Falls back to the older ``bot:`` key."""
+    slug = (roster or {}).get("appSlug")
+    if slug:
+        return f"{slug}[bot]"
+    return (roster or {}).get("bot") or None
+
+
+# ---------------------------------------------------------------- untrusted text
+
+def neutralize(text: Any) -> Any:
+    """Make student-controlled (or model-written) text safe to put into a course comment: it can't
+    open or close an HTML comment (so it can't forge a hidden ``<!-- courseauto:... -->`` marker
+    such as the checklist state) and it can't @-mention anyone."""
+    if not isinstance(text, str):
+        return text
+    text = text.replace("<!--", "&lt;!--").replace("-->", "--&gt;")
+    return re.sub(r"@(?=[A-Za-z0-9])", "@​", text)    # a zero-width space breaks the mention
+
+
+def neutralize_all(obj: Any, skip: tuple = ()) -> Any:
+    """``neutralize`` every string in a JSON-like value (keys starting with ``_`` and ``skip`` keys
+    are left alone: internal paths)."""
+    if isinstance(obj, str):
+        return neutralize(obj)
+    if isinstance(obj, list):
+        return [neutralize_all(x, skip) for x in obj]
+    if isinstance(obj, dict):
+        return {k: (v if (isinstance(k, str) and (k.startswith("_") or k in skip)) else neutralize_all(v, skip))
+                for k, v in obj.items()}
+    return obj
+
+
 TRUSTED_ASSOCIATIONS = ("OWNER", "MEMBER", "COLLABORATOR")
 
 
