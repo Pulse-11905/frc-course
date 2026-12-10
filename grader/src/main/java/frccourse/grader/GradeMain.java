@@ -267,7 +267,7 @@ public final class GradeMain {
       checks = gradeRobotLog(chapterId);
     } else {
       checks = gradeSet(chapterId, set, a.containsKey("seed") ? Long.parseLong(a.get("seed")) : null,
-          a.get("scenario"), true);
+          a.get("scenario"), true, true);
       // -Pregression=false: callers that don't read it (calibration, the hidden set of a student's
       // grade, a prove's start state and wrong solutions) skip the milestone's public scenarios
       if (!a.containsKey("scenario") && !"false".equalsIgnoreCase(a.get("regression"))) {
@@ -318,9 +318,11 @@ public final class GradeMain {
   /**
    * Grade one chapter's checks for a set. {@code onlySeed}: hidden {@code -Pseed}. {@code
    * onlyScenario}: courseScenario debugging. {@code withArtifacts}: graphs + logs into out/.
+   * {@code primary}: the chapter asked for (not the regression line's milestone): only it follows
+   * the prove-only switches {@code --rerun false}, {@code --noRerun <ids>} and {@code --failFast true}.
    */
   List<Map<String, Object>> gradeSet(String chapterId, String set, Long onlySeed, String onlyScenario,
-      boolean withArtifacts) throws Exception {
+      boolean withArtifacts, boolean primary) throws Exception {
     ChapterYaml.ChapterFile cf = yaml.chapter(chapterId);
     Chapter java = Chapter.load(cf.entry.folder());
     boolean hidden = set.equals("hidden");
@@ -362,7 +364,20 @@ public final class GradeMain {
       for (long seed : seeds) tasks.add(new Task(cf, onlyScenario, seed, hidden, event, List.of(), 1));
     }
     // every run of each scenario, again while a check has only runs the machine paused in
-    Map<Task, List<Run>> first = runClean(tasks, set, t -> t.checks);
+    Map<Task, List<Run>> first;
+    if (primary && failFast()) {
+      // a prove's start state only has to show one ✗: stop at the first (cheap scenarios first)
+      first = runUntilFirstFail(tasks, set, results);
+      Set<String> ran = new java.util.HashSet<>();
+      for (Task t : first.keySet()) for (Check c : t.checks) ran.add(c.id());
+      for (Task t : tasks) {
+        if (first.containsKey(t)) continue;
+        for (Check c : t.checks) if (!ran.contains(c.id()) && !inResults(results, c)) results.add(skipEntry(c, t.seed));
+      }
+      tasks.removeIf(t -> !first.containsKey(t));
+    } else {
+      first = runClean(tasks, set, t -> t.checks);
+    }
 
     for (Task t : tasks) {
       List<Run> rl = first.get(t);
@@ -393,7 +408,7 @@ public final class GradeMain {
             : evaluate(c, t.seed, clean);
         if (clean != null) o = o.with(o.status, o.runs, st, null);
         m.put(c.id(), o);
-        if (o.status.equals("fail") && c.kind().equals("realtime")) again.add(c);
+        if (o.status.equals("fail") && c.kind().equals("realtime") && (!primary || rerunAllowed(c))) again.add(c);
       }
       eval.put(t, m);
       if (!again.isEmpty()) {
@@ -451,6 +466,80 @@ public final class GradeMain {
     List<String> order = cf.checks.stream().map(Check::id).toList();
     results.sort(Comparator.comparingInt(r -> order.indexOf((String) r.get("id"))));
     return results;
+  }
+
+  /**
+   * The real-time ✗ rerun is on (the default, and always for a student) unless {@code --rerun
+   * false} (a prove's start state: its ✗ are expected) or the check is in {@code --noRerun} (a
+   * prove's wrong solution: the checks its WRONG.yml says fail). An unexpected ✗ is still rerun.
+   */
+  boolean rerunAllowed(Check c) {
+    if ("false".equalsIgnoreCase(a.get("rerun"))) return false;
+    String no = a.get("noRerun");
+    return no == null || !List.of(no.split(",")).contains(c.id());
+  }
+
+  /** {@code --failFast true}: stop the grade at the first ✗ (a prove's start state). */
+  boolean failFast() {
+    return "true".equalsIgnoreCase(a.get("failFast"));
+  }
+
+  static boolean bad(Object status) {
+    return "fail".equals(status) || "error".equals(status);
+  }
+
+  static boolean inResults(List<Map<String, Object>> results, Check c) {
+    return results.stream().anyMatch(r -> c.id().equals(r.get("id")));
+  }
+
+  /**
+   * failFast: run the tasks a pool-full at a time (stepped and replay scenarios first: they take
+   * seconds), and launch no more once a check is ✗ (a source-only ✗ in {@code results} already
+   * counts: then no scenario runs at all). Tasks never run are missing from the returned map.
+   */
+  Map<Task, List<Run>> runUntilFirstFail(List<Task> tasks, String set, List<Map<String, Object>> results)
+      throws Exception {
+    List<Task> order = new ArrayList<>(tasks);
+    Map<Task, Integer> rank = new java.util.HashMap<>();
+    for (Task t : order) {
+      int r = 1;
+      try {
+        ScenarioSpec spec = new ScenarioSpec();
+        Chapter.load(t.cf.entry.folder()).scenarios().get(t.scenario).build(spec, new Variation(t.seed, t.hidden, t.event));
+        r = spec.replayLog() != null || spec.mode() != frccourse.world.World.Mode.REALTIME ? 0 : 1;
+      } catch (RuntimeException e) {
+        // the run itself will report it
+      }
+      rank.put(t, r);
+    }
+    order.sort(Comparator.comparingInt(rank::get));
+    Map<Task, List<Run>> res = new LinkedHashMap<>();
+    boolean stop = results.stream().anyMatch(r -> bad(r.get("status")));
+    for (int i = 0; i < order.size() && !stop; i += parallel) {
+      List<Task> batch = order.subList(i, Math.min(order.size(), i + parallel));
+      Map<Task, List<Run>> got = runClean(batch, set, t -> t.checks);
+      res.putAll(got);
+      for (Task t : batch) {
+        for (Check c : t.checks) {
+          Run clean = cleanRun(c, got.get(t));
+          if (clean != null && bad(evaluate(c, t.seed, clean).status)) stop = true;
+        }
+      }
+    }
+    if (res.size() < tasks.size()) {
+      System.out.println("[course] failFast: stopped at the first ✗; " + (tasks.size() - res.size())
+          + " scenario run(s) skipped");
+    }
+    return res;
+  }
+
+  /** A check failFast never ran. */
+  Map<String, Object> skipEntry(Check c, long seed) {
+    Map<String, Object> e = errorEntry(c, "not run: the grade stopped at the first ✗ (--failFast)", null, null);
+    e.put("status", "skip");
+    e.put("seed", seed);
+    e.put("stackTrace", null);
+    return e;
   }
 
   /** The first run whose measurement of {@code c} the machine didn't pause (null: none). */
@@ -874,7 +963,7 @@ public final class GradeMain {
   Object regression(String chapterId) throws Exception {
     ChapterYaml.OrderEntry m = yaml.latestMilestoneBefore(chapterId);
     if (m == null) return null;
-    List<Map<String, Object>> rs = gradeSet(m.id(), "public", null, null, false);
+    List<Map<String, Object>> rs = gradeSet(m.id(), "public", null, null, false, false);
     List<String> failed = new ArrayList<>();
     boolean unsure = false;
     for (var r : rs) {

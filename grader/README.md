@@ -29,7 +29,7 @@ checkout):
 ```
 ./gradlew -I <course>/gradle/course-init.gradle courseGrade -Pchapter=1.1 -Pset=public -Pout=<dir>
          [-Pseed=N] [-Pevent=<failureId>] [-Pparallel=N] [-Pbaseline=<checked-out materials commit>]
-         [-Pregression=false]
+         [-Pregression=false] [-Prerun=false] [-PnoRerun=<check ids>] [-PfailFast=true]
 ./gradlew -I <course>/gradle/course-init.gradle courseGrade -Pchapter=M1 -Pset=robot -Plog=<file> -Pout=<dir>
 ./gradlew -I <course>/gradle/course-init.gradle courseScenario -Pchapter=1.1 -Pscenario=jam [-Pseed=1001 -Pset=hidden]
 ```
@@ -81,7 +81,12 @@ desktop natives' `java.library.path`), then `GradeMain`:
    **Host stalls** come first: a real-time run in which the machine paused inside a check's graded
    window (or that was starved, step 3) is discarded for that check and the scenario runs again, up to 3 runs in all (and the same
    for the ✗ rerun); a check with no run left is `unsure` with `reason: "host stalled"`, never pass
-   or fail (see "Host stalls" below);
+   or fail (see "Host stalls" below). Proving only (`tools/prove_chapter.py`; a student's grade
+   never passes them): `-Prerun=false` turns the ✗ rerun off (the start state, whose ✗ are
+   expected), `-PnoRerun=<ids>` turns it off for those checks (a wrong solution's WRONG.yml `fails`;
+   any other ✗ is still rerun), and `-PfailFast=true` stops at the first ✗ (source-only checks
+   first, then stepped and replay scenarios, then real-time ones, a pool-full at a time; the checks
+   never run are `skip`);
 5. source-only contract checks, and `contract.proFeatures` (Pro-only classes and flags in
    `src/main/java` outside the Pro chapter's package `frc/robot/pro/`, including FOC-capable
    control requests that leave `EnableFOC` at its default `true`; the whole scan is skipped for

@@ -16,6 +16,10 @@ state>`` (the materials commit), so its graphs show the "before" faded behind th
     PYTHONPATH=automation python tools/prove_chapter.py --chapter 1.1 --work <scratch dir>
         [--template ../template] [--hidden] [--states start,reference,wrong:no-current-limit]
 
+Only the reference's public grade runs the regression line; the start state is graded with
+``-Prerun=false -PfailFast=true`` (it only has to show one ✗) and each wrong solution with
+``-PnoRerun=<its WRONG.yml fails>`` (an expected ✗ needn't be confirmed; any other ✗ is still rerun).
+
 Prints one line per check and state, the time each grade took, and exits 1 on any mismatch.
 Results stay in <work>/<state>-<set>/ (results.json, graphs, logs) for tools/render_checklist.py.
 """
@@ -79,6 +83,15 @@ def main() -> int:
             # on the reference's public grade; everywhere else it would be minutes of runs nobody reads
             reads_regression = kind == "reference" and set_ == "public"
             flags = (extra if set_ == "public" else []) + ([] if reads_regression else ["-Pregression=false"])
+            # a ✗ the state is meant to have needn't be confirmed by the real-time rerun: the start
+            # state only has to show one (stop there), a wrong solution the ones its WRONG.yml names
+            # (any other ✗ is still rerun, as for a student)
+            if kind == "start":
+                flags += ["-Prerun=false", "-PfailFast=true"]
+            elif kind == "wrong":
+                expect_fail = [str(x) for x in assemble.wrong_meta(course, ch.id, name).get("fails") or []]
+                if expect_fail:
+                    flags.append("-PnoRerun=" + ",".join(expect_fail))
             res, secs = grade(repo, ch.id, set_, work / f"{st.replace(':', '-')}-{set_}", flags)
             # a check the grader left unsure because the machine paused in every attempt measured
             # nothing: grade that state again (twice at most) rather than call the chapter wrong
