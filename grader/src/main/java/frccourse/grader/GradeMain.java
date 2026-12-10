@@ -14,8 +14,13 @@ import frccourse.grader.graph.GraphRenderer;
 import frccourse.grader.log.WpilogData;
 import frccourse.grader.source.ProFeatures;
 import java.io.File;
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.io.PrintWriter;
+import java.nio.charset.Charset;
+import java.nio.charset.CharsetEncoder;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -62,6 +67,8 @@ public final class GradeMain {
   private final Path runsRoot;
   private final ChapterYaml yaml;
   private final int parallel;
+  /** Each check's metric note (console only), by check id. */
+  private final Map<String, String> notes = new java.util.concurrent.ConcurrentHashMap<>();
 
   /** One scenario JVM run: its directory, parsed run.json, and the classpath it ran on. */
   record Run(String scenario, long seed, Path dir, JsonNode json, String launchError) {
@@ -104,6 +111,9 @@ public final class GradeMain {
 
   public static void main(String[] argv) throws Exception {
     System.setProperty("java.awt.headless", "true");
+    // UTF-8 whatever the JDK's stdout default (Windows' ANSI code page on JDK 17, and on JDK 19+
+    // when stdout is a pipe): the init script decodes it as UTF-8 (course-init.gradle)
+    System.setOut(new PrintStream(new FileOutputStream(FileDescriptor.out), true, StandardCharsets.UTF_8));
     Map<String, String> m = new LinkedHashMap<>();
     for (int i = 0; i + 1 < argv.length; i += 2) {
       if (!argv[i + 1].isEmpty()) m.put(argv[i].replaceFirst("^--", ""), argv[i + 1]);
@@ -149,7 +159,8 @@ public final class GradeMain {
     res.put("regression", regression);
     res.put("durationSec", Math.round((System.nanoTime() - start) / 1e8) / 10.0);
     Files.writeString(out.resolve("results.json"), JSON.writeValueAsString(res) + "\n", StandardCharsets.UTF_8);
-    printSummary(chapterId, set, checks, regression, (double) res.get("durationSec"));
+    printSummary(chapterId, set, checks, regression, (double) res.get("durationSec"),
+        (List<?>) contract.get("proFeatures"));
     return 0;
   }
 
@@ -315,6 +326,7 @@ public final class GradeMain {
       }
     }
     e.put("pattern", bad ? pattern : null);
+    if (cj != null && cj.hasNonNull("note")) notes.put(c.id(), cj.get("note").asText());
     JsonNode w = cj == null ? null : cj.get("window");
     e.put("window", w != null && w.isArray() ? List.of(w.get(0).asDouble(), w.get(1).asDouble()) : null);
     e.put("simTime", o.simTime);
@@ -385,7 +397,10 @@ public final class GradeMain {
       e.put("window", null);
       e.put("simTime", null);
       e.put("stackTrace", null);
-      if (m.note() != null) e.put("message", m.note());
+      if (m.note() != null) {
+        e.put("message", m.note());
+        notes.put(c.id(), m.note());
+      }
       return e;
     } catch (Throwable t) {
       return errorEntry(c, "contract check failed: " + t, stack(t), null);
@@ -655,15 +670,135 @@ public final class GradeMain {
 
   // ======================================================================= helpers
 
-  void printSummary(String chapter, String set, List<Map<String, Object>> checks, Object regression, double secs) {
-    System.out.printf(Locale.ROOT, "%n[course] chapter %s, %s set, %.1f s%n", chapter, set, secs);
-    for (var c : checks) {
-      System.out.printf(Locale.ROOT, "  %-7s %-22s value %-10s limit %s %s%s%n", c.get("status"), c.get("id"),
-          c.get("value"), c.get("comparator"), c.get("limit"),
-          c.get("variation") == null ? "" : "   (" + c.get("variation") + ")");
+  /**
+   * The console summary: a line per check, and under each ✗ the recognized mistake (the pattern's
+   * text) and where to look, as the PR checklist shows them (hints stay in the PR). Texts in the
+   * student's language (course.yml), falling back to English and plain characters when the
+   * console's character set can't show them.
+   */
+  void printSummary(String chapter, String set, List<Map<String, Object>> checks, Object regression, double secs,
+      List<?> proFeatures) {
+    Map<String, Map<?, ?>> meta = new LinkedHashMap<>();
+    try {
+      for (Object o : ChapterYaml.list(yaml.chapter(chapter).data.get("checks"))) {
+        if (o instanceof Map<?, ?> m) meta.put(String.valueOf(m.get("id")), m);
+      }
+    } catch (IOException e) {
+      // only the texts are missing
     }
-    if (regression != null) System.out.println("  regression: " + regression);
-    System.out.println("  results: " + out.resolve("results.json"));
+    String lang = studentLanguage();
+    Charset cs = consoleCharset();
+    PrintStream o = System.out;
+    o.printf(Locale.ROOT, "%n[course] chapter %s, %s set, %.1f s%n", chapter, set, secs);
+    for (var c : checks) {
+      String id = String.valueOf(c.get("id"));
+      String status = String.valueOf(c.get("status"));
+      String unit = c.get("unit") == null ? "" : "deg".equals(c.get("unit")) ? "°" : " " + c.get("unit");
+      Object v = c.get("value");
+      String value;
+      if (v != null) {
+        value = "value " + v + unit;
+      } else if (status.equals("error")) {
+        value = "error";
+      } else {
+        String why = notes.get(id);
+        value = "not measured (" + (why != null ? why : "the scenario never reached what this check measures") + ")";
+      }
+      o.println(console(String.format(Locale.ROOT, "  %-7s %-22s %-22s limit %s %s%s%s", status, id, value,
+          c.get("comparator"), c.get("limit"), unit,
+          c.get("variation") == null ? "" : "   (" + c.get("variation") + ")"), cs));
+      if (!status.equals("fail") && !status.equals("error")) continue;
+      Map<?, ?> m = meta.getOrDefault(id, Map.of());
+      if (status.equals("error") && c.get("message") != null) {
+        o.println(console("          error: " + String.valueOf(c.get("message")).lines().findFirst().orElse(""), cs));
+      }
+      Object pattern = c.get("pattern");
+      if (pattern != null && m.get("patterns") instanceof Map<?, ?> pm && pm.get(pattern) != null) {
+        o.println(console("          known mistake: " + text(pm.get(pattern), lang, cs), cs));
+      }
+      String where = text(m.get("whereToLook"), lang, cs);
+      if (!where.isEmpty() || c.get("window") != null) {
+        String win = "";
+        if (c.get("window") instanceof List<?> w && w.size() == 2) {
+          win = String.format(Locale.ROOT, " (sim time %s-%s s)", fmt(((Number) w.get(0)).doubleValue()),
+              fmt(((Number) w.get(1)).doubleValue()));
+        }
+        o.println(console("          where to look: " + where + win, cs));
+      }
+    }
+    if (proFeatures != null && !proFeatures.isEmpty()) {
+      o.println(console("  Phoenix Pro features in a core chapter (the sim grants them, a robot without a"
+          + " Pro license doesn't): " + String.join(", ", proFeatures.stream().map(String::valueOf).toList()), cs));
+    }
+    if (regression != null) o.println("  regression: " + regression);
+    o.println(console("  results: " + out.resolve("results.json"), cs));
+    o.println("  graphs and logs: " + out.resolve("graphs") + ", " + out.resolve("logs"));
+  }
+
+  /** course.yml's {@code language:} in the student's project (en when absent). */
+  String studentLanguage() {
+    try {
+      for (String l : Files.readAllLines(project.resolve("course.yml"), StandardCharsets.UTF_8)) {
+        var mt = java.util.regex.Pattern.compile("^language:\\s*\"?(\\w+)").matcher(l);
+        if (mt.find()) return mt.group(1);
+      }
+    } catch (IOException e) {
+      // no course.yml: a course checkout or a test project
+    }
+    return "en";
+  }
+
+  /**
+   * The character set the console text ends up in: Gradle decodes this JVM's output and the
+   * client re-encodes it in the build JVM's default charset ({@code --consoleCharset}, passed by
+   * the init script), so text it can't hold would print as '?'.
+   */
+  Charset consoleCharset() {
+    try {
+      return a.containsKey("consoleCharset") ? Charset.forName(a.get("consoleCharset")) : Charset.defaultCharset();
+    } catch (RuntimeException e) {
+      return Charset.defaultCharset();
+    }
+  }
+
+  /** A {en, he} text in {@code lang}; English when the console can't show the other. No backticks. */
+  static String text(Object t, String lang, Charset cs) {
+    if (!(t instanceof Map<?, ?> m)) return t == null ? "" : String.valueOf(t).replace("`", "");
+    Object x = m.get(lang);
+    if (x == null || !cs.newEncoder().canEncode(String.valueOf(x).replace("`", ""))) x = m.get("en");
+    return x == null ? "" : String.valueOf(x).replace("`", "");
+  }
+
+  /** Characters the console's charset can't show, replaced by plain ones ("≤" by "<=", ...). */
+  static String console(String s, Charset cs) {
+    CharsetEncoder enc = cs.newEncoder();
+    if (enc.canEncode(s)) return s;
+    StringBuilder b = new StringBuilder();
+    s.codePoints().forEach(cp -> {
+      String ch = new String(Character.toChars(cp));
+      if (enc.canEncode(ch)) {
+        b.append(ch);
+        return;
+      }
+      b.append(switch (cp) {
+        case 0x2212, 0x2010, 0x2011, 0x2013, 0x2014 -> "-";
+        case 0x2264 -> "<=";
+        case 0x2265 -> ">=";
+        case 0x2192 -> "->";
+        case 0x2026 -> "...";
+        case 0x00D7 -> "x";
+        case 0x00B0 -> " deg";
+        case 0x2018, 0x2019 -> "'";
+        case 0x201C, 0x201D -> "\"";
+        case 0x2713 -> "ok";
+        case 0x2717 -> "x";
+        case 0x00B2 -> "^2";
+        case 0x00B7 -> ".";
+        case 0x200F, 0x200E, 0x2068, 0x2069, 0x05BE -> "";
+        default -> "?";
+      });
+    });
+    return b.toString();
   }
 
   String gitHead() {
