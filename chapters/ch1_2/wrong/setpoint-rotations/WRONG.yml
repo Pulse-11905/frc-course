@@ -1,0 +1,3 @@
+# Arm/SetpointDegrees is logged as the Talon's closed-loop reference straight, in rotations: the arm is 360 times the logged setpoint, so tracking it fails (the playtest's mistake).
+fails: ["1.2.3-tracking"]
+pattern: setpoint-units

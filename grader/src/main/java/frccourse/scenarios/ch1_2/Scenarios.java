@@ -231,8 +231,51 @@ public final class Scenarios implements ChapterScenarios {
       return Measurement.of(Double.POSITIVE_INFINITY).graph(g).note("Arm/SetpointDegrees isn't logged");
     }
     Measurement m = Measurement.of(tr[0]).graph(g).window(Math.max(0, tr[1] - 0.4), tr[1] + 0.4);
-    if (tr[0] > 4.0 && laggingEveryMove(run, moves)) m.pattern("lags-profile");
+    double k = setpointScale(run, moves);
+    String units = unitsFor(k);
+    if (units != null) {
+      m.pattern("setpoint-units")
+          .note(String.format(Locale.ROOT, "the true angle is %.4g x Arm/SetpointDegrees: %s", k, units));
+    } else if (tr[0] > 4.0 && laggingEveryMove(run, moves)) m.pattern("lags-profile");
     return m;
+  }
+
+  /**
+   * The factor k in "true angle = k × logged setpoint" (least squares through 0, every logged
+   * sample during the moves where the arm is more than 5° from level): 1 when the setpoint is in
+   * degrees, ≈ 360 when it's in rotations, ≈ 57.3 in radians, ≈ 1/360 for a value converted to
+   * degrees twice. NaN when there's nothing to fit.
+   */
+  static double setpointScale(RunContext run, List<Segment> moves) {
+    RunContext.TimeSeries sp = run.logged("Arm/SetpointDegrees");
+    if (sp == null || moves.isEmpty()) return Double.NaN;
+    double from = moves.get(0).startS(), to = moves.get(moves.size() - 1).endS();
+    double sxy = 0, sxx = 0;
+    for (int i = 0; i < sp.t().length; i++) {
+      double t = sp.t()[i];
+      if (t < from || t > to) continue;
+      double truth = run.truthAt(ArmMoves.ANGLE, t);
+      if (Math.abs(truth) < 5.0 || !Double.isFinite(sp.v()[i])) continue;
+      sxy += sp.v()[i] * truth;
+      sxx += sp.v()[i] * sp.v()[i];
+    }
+    return sxx > 0 ? sxy / sxx : Double.NaN;
+  }
+
+  /** The wrong unit a scale factor points to, or null when it isn't one of them (within 10%). */
+  static String unitsFor(double k) {
+    if (!Double.isFinite(k) || k <= 0) return null;
+    double[] known = {360.0, 180.0 / Math.PI, 1 / 360.0, Math.PI / 180.0};
+    String[] names = {
+      "the setpoint looks like rotations",
+      "the setpoint looks like radians",
+      "the setpoint looks like degrees converted from rotations again (360x too big)",
+      "the setpoint looks like degrees converted from radians again (57.3x too big)"
+    };
+    for (int i = 0; i < known.length; i++) {
+      if (Math.abs(Math.log(k / known[i])) < Math.log(1.1)) return names[i];
+    }
+    return null;
   }
 
   /** In every long move, half a second in, the arm is still well behind its setpoint. */

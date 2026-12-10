@@ -151,6 +151,7 @@ checks:
         he: "קראו בעמוד הפרק את החלק על kS ו־kV, ובדקו שאתם רושמים ללוג את ה־setpoint כמו שהעמוד מתאר."
         link: "chapters/ch1_2.md#feedforward"
     patterns:
+      setpoint-units: {en: "`Arm/SetpointDegrees` isn't in degrees: the arm's true angle is about 360 times it (rotations), 57.3 times it (radians), or 1/360 or 1/57.3 of it (converted twice). The Talon's closed-loop reference is in rotations; convert it to degrees once before you log it. On the graph the setpoint line sits near 0 or far off the scale.", he: "`Arm/SetpointDegrees` לא במעלות: הזווית האמיתית של הזרוע היא בערך פי 360 ממנו (סיבובים), פי 57.3 ממנו (רדיאנים), או 1/360 או 1/57.3 ממנו (המרה כפולה). ה־closed-loop reference של ה־Talon הוא בסיבובים; המירו אותו למעלות פעם אחת לפני שאתם רושמים אותו ללוג. בגרף קו ה־setpoint יושב ליד 0 או רחוק מחוץ לסקאלה."}
       lags-profile: {en: "The arm runs well behind its setpoint during every move: nothing gives it the voltage its speed needs.", he: "הזרוע מפגרת הרבה אחרי ה־setpoint שלה בכל תנועה: שום דבר לא נותן לה את המתח שהמהירות שלה דורשת."}
   - id: "1.2.4-stall"
     task: 4
