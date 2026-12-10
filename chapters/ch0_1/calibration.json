@@ -4,20 +4,20 @@
     "0.1.2-spins": {
       "kind": "realtime",
       "comparator": ">=",
-      "currentLimit": 9.0,
-      "proposedLimit": 10.7,
+      "currentLimit": 10.0,
+      "proposedLimit": 10.6,
       "reference": {
         "n": 6,
-        "min": 11.8414,
-        "max": 11.8414,
-        "mean": 11.8414,
+        "min": 11.813,
+        "max": 11.813,
+        "mean": 11.813,
         "std": 0.0
       },
       "wrong": {
         "wrong-button": {
           "n": 3,
-          "min": 0.0,
-          "max": 0.0,
+          "min": 0,
+          "max": 0,
           "mean": 0.0,
           "std": 0.0,
           "failedAll": true
@@ -34,17 +34,17 @@
       "proposedLimit": 1e-06,
       "reference": {
         "n": 6,
-        "min": 0.0,
-        "max": 0.0,
+        "min": 0,
+        "max": 0,
         "mean": 0.0,
         "std": 0.0
       },
       "wrong": {
         "no-stop": {
           "n": 3,
-          "min": 11.8414,
-          "max": 11.8414,
-          "mean": 11.8414,
+          "min": 11.813,
+          "max": 11.813,
+          "mean": 11.813,
           "std": 0.0,
           "failedAll": true
         }
@@ -71,7 +71,7 @@
     }
   },
   "ok": true,
-  "date": "2026-12-10T04:29:45Z",
+  "date": "2026-12-10T11:09:38Z",
   "seeds": [
     1001,
     1002,
