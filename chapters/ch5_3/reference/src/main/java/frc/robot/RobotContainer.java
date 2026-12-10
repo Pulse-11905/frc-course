@@ -6,19 +6,28 @@ package frc.robot;
 import edu.wpi.first.math.filter.Debouncer.DebounceType;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.wpilibj.Alert;
+import edu.wpi.first.wpilibj.Alert.AlertType;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
+import frc.robot.auto.PathPlannerSeam;
+import frc.robot.commands.AutoAlign;
 import frc.robot.commands.Burst;
 import frc.robot.commands.DriveCharacterization;
 import frc.robot.commands.DriveCommands;
+import frc.robot.commands.HighShot;
 import frc.robot.commands.Scoring;
 import frc.robot.commands.SelfTest;
+import frc.robot.commands.ShootFromAnywhere;
+import frc.robot.commands.ShotSweep;
 import frc.robot.commands.SquareTest;
+import frc.robot.commands.TimedAuto;
 import frc.robot.gamepiece.GamePieceTracker;
+import frc.robot.gamepiece.ShotSetpoint;
 import frc.robot.generated.TunerConstants;
 import frc.robot.subsystems.arm.Arm;
 import frc.robot.subsystems.arm.ArmIO;
@@ -33,6 +42,11 @@ import frc.robot.subsystems.elevator.ElevatorConstants;
 import frc.robot.subsystems.indexer.Indexer;
 import frc.robot.subsystems.leds.Leds;
 import frc.robot.subsystems.shooter.ShooterConstants;
+import frc.robot.subsystems.vision.FieldTags;
+import frc.robot.subsystems.vision.Vision;
+import frc.robot.subsystems.vision.VisionConstants;
+import frc.robot.subsystems.vision.VisionIO;
+import frc.robot.subsystems.vision.VisionIOPhotonVision;
 import frc.robot.superstructure.Superstructure;
 import frc.robot.superstructure.Superstructure.Goal;
 import frc.robot.util.AllianceFlip;
@@ -56,14 +70,18 @@ import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
  *   <li>left trigger: the intake command; right trigger: the shoot command (chapter 2.1);
  *   <li>left stick click: flywheel on/off (chapter 2.2);
  *   <li>X / B / left bumper / right stick click: the superstructure to stow / intake / low shot /
- *       high shot (chapter 2.4).
+ *       high shot (chapter 2.4);
+ *   <li>POV left (held): aim at the goal and shoot from wherever the robot is (chapter 4.3);
+ *   <li>POV right (held): drive to the scoring pose and shoot when every gate is open (chapter
+ *       4.5).
  *   <li>the buttons given mechanisms use are in {@link MechanismBindings}.
  * </ul>
  *
  * <p>Operator (port 1): Start = a burst from the magazine at the low shot's speed (chapter 2.5);
  * left stick click = milestone 2's whole cycle, intake, hold, shoot (click again to cancel it).
  * Since chapter 3.2: right stick click = automation off / on (the LEDs are purple while it's off);
- * left stick Y = the arm by hand. The LEDs show whether a ball is in the robot.
+ * left stick Y = the arm by hand. The LEDs show whether a ball is in the robot. Since chapter 4.3:
+ * POV up = the shot sweep.
  */
 public class RobotContainer {
   private final CommandXboxController driver = new CommandXboxController(0);
@@ -71,8 +89,12 @@ public class RobotContainer {
   private final Drive drive;
   private final MechanismBindings mechanisms;
   private final Superstructure superstructure;
+  private final Vision vision;
+  private final HighShot highShot;
   private final LoggedDashboardChooser<Command> autoChooser;
   private final Command doNothing = Commands.none();
+  private final Alert noAutoAlert =
+      new Alert("No autonomous chosen: the robot will sit still in auto", AlertType.kWarning);
 
   private final Indexer indexer = new Indexer();
   private final Leds leds = new Leds();
@@ -94,6 +116,12 @@ public class RobotContainer {
 
   /** The elevator counts as "at a shot height" above this (meters): the low shot is at 0.20 m. */
   private static final double AT_SHOT_HEIGHT_M = ElevatorConstants.LOW_M - 0.02;
+
+  /** How long an auto's intake looks for a ball before it gives up (s). */
+  private static final double INTAKE_TIMEOUT_S = 2.0;
+
+  /** How long an auto's shot may take, tries included, before the auto moves on (s). */
+  private static final double SHOOT_TIMEOUT_S = 4.0;
 
   public RobotContainer() {
     drive =
@@ -126,9 +154,64 @@ public class RobotContainer {
     // The arm and the elevator as one: safe routes, and the interlock every direct button asks
     superstructure = new Superstructure(arm, mechanisms.elevator());
     mechanisms.setInterlock(superstructure);
+    // Vision feeds the drive's pose estimator; the cameras by mode (REPLAY: the log has the frames)
+    vision =
+        switch (Constants.currentMode) {
+          case REAL, SIM -> new Vision(
+              drive::addVisionMeasurement,
+              new VisionIOPhotonVision(VisionConstants.FRONT_NAME, FieldTags.layout()),
+              new VisionIOPhotonVision(VisionConstants.BACK_NAME, FieldTags.layout()));
+          case REPLAY -> new Vision(
+              drive::addVisionMeasurement, new VisionIO() {}, new VisionIO() {});
+        };
+    // The high shot as Phase 4 uses it: Scoring's shot, at any flywheel speed, with one more gate
+    highShot =
+        (rpm, alsoReady) ->
+            Scoring.shoot(
+                superstructure,
+                mechanisms.shooter(),
+                indexer,
+                tracker,
+                new ShotSetpoint(ShotSetpoint.HIGH.heightMeters(), rpm),
+                alsoReady);
 
+    // Chapter 4.4: autos. The drive goes to PathPlanner first; on red it flips the paths, by the
+    // alliance helper's rule (chapter 3.1)
+    PathPlannerSeam.configure(drive, AllianceFlip::isRed);
+
+    // What the names in autos and event markers mean: registered before any auto is built. An
+    // auto gives up on a ball it can't find (2 s), so it can still drive home and finish, and it
+    // shoots again if a shot didn't leave (up to 4 s)
+    PathPlannerSeam.registerCommand(
+        "Intake",
+        Scoring.intake(superstructure, mechanisms.intakeRoller(), tracker)
+            .withTimeout(INTAKE_TIMEOUT_S));
+    PathPlannerSeam.registerCommand(
+        "Shoot",
+        ShootFromAnywhere.create(drive, highShot)
+            .repeatedly()
+            .until(() -> !tracker.hasBall())
+            .withTimeout(SHOOT_TIMEOUT_S));
+    // Milestone 4: the gated shot from 4.5, so an auto shoots only from the scoring pose, with
+    // fresh vision
+    PathPlannerSeam.registerCommand(
+        "AlignAndShoot", AutoAlign.alignAndShoot(drive, vision, mechanisms.shooter(), highShot));
+
+    // Doing nothing is the default: a forgotten choice costs the auto, not a collision. The
+    // alert stays on while it's selected, so the drive team sees it before the match
     autoChooser = new LoggedDashboardChooser<>("Auto Choices");
     autoChooser.addDefaultOption("Do nothing", doNothing);
+    autoChooser.addOption("Two Piece", PathPlannerSeam.auto("Two Piece"));
+    autoChooser.addOption("Two Piece Vision", PathPlannerSeam.auto("Two Piece Vision"));
+    autoChooser.addOption("Timed", TimedAuto.create(drive, highShot));
+    CommandScheduler.getInstance()
+        .getDefaultButtonLoop()
+        .bind(
+            () -> {
+              boolean nothing = autoChooser.get() == doNothing;
+              noAutoAlert.set(nothing);
+              Logger.recordOutput("Auto/NothingSelected", nothing);
+            });
     // Chapter 3.3: the characterization runs and the launch test (given)
     DriveCharacterization.addTo(autoChooser, drive);
     // Milestone M3: the square test (pick "Square Test", enable autonomous)
@@ -258,6 +341,22 @@ public class RobotContainer {
                 indexer,
                 tracker,
                 mechanisms.shotSelector()));
+
+    // Chapter 4.3: aim and shoot from anywhere (driver POV left, held); the sweep (operator POV up)
+    driver.povLeft().whileTrue(ShootFromAnywhere.create(drive, highShot));
+    operator
+        .povUp()
+        .onTrue(
+            ShotSweep.create(
+                drive,
+                () -> Scoring.intake(superstructure, mechanisms.intakeRoller(), tracker),
+                tracker::hasBall,
+                highShot));
+
+    // Chapter 4.5: drive to the scoring pose and shoot when ready (driver POV right, held)
+    driver
+        .povRight()
+        .whileTrue(AutoAlign.alignAndShoot(drive, vision, mechanisms.shooter(), highShot));
   }
 
   public Command getAutonomousCommand() {
