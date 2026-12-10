@@ -5,13 +5,13 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.4,
-      "proposedLimit": 0.226,
+      "proposedLimit": 0.232,
       "reference": {
-        "n": 5,
-        "min": 0.188469,
-        "max": 0.20574,
-        "mean": 0.1981288,
-        "std": 0.00633611633100277
+        "n": 6,
+        "min": 0.181647,
+        "max": 0.211308,
+        "mean": 0.19803133333333334,
+        "std": 0.010609478728424354
       },
       "wrong": {
         "no-alert": {
@@ -20,18 +20,16 @@
         },
         "slow-debounce": {
           "n": 3,
-          "min": 0.488289,
-          "max": 0.50826,
-          "mean": 0.501193,
-          "std": 0.009138312645122203,
+          "min": 0.496922,
+          "max": 0.510633,
+          "mean": 0.502482,
+          "std": 0.0058896995395917116,
           "failedAll": true
         }
       },
       "notes": [],
-      "problems": [
-        "reference not all-pass: 1/6 runs were ['error']"
-      ],
-      "ok": false
+      "problems": [],
+      "ok": true
     },
     "1.6.2-no-false-alarm": {
       "kind": "realtime",
@@ -39,7 +37,7 @@
       "currentLimit": 0,
       "proposedLimit": 1e-06,
       "reference": {
-        "n": 5,
+        "n": 6,
         "min": 0,
         "max": 0,
         "mean": 0.0,
@@ -47,7 +45,7 @@
       },
       "wrong": {
         "no-debounce": {
-          "n": 2,
+          "n": 3,
           "min": 1,
           "max": 1,
           "mean": 1.0,
@@ -56,39 +54,34 @@
         }
       },
       "notes": [],
-      "problems": [
-        "reference not all-pass: 1/6 runs were ['error']"
-      ],
-      "ok": false
+      "problems": [],
+      "ok": true
     },
     "1.6.3-no-jump": {
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 2.0,
-      "proposedLimit": 0.749,
+      "proposedLimit": 1.26,
       "reference": {
-        "n": 5,
-        "min": 0.071104,
-        "max": 0.522768,
-        "mean": 0.257898,
-        "std": 0.19565799292541056
+        "n": 6,
+        "min": 0.010374,
+        "max": 0.842904,
+        "mean": 0.3508868333333333,
+        "std": 0.35413316541211665
       },
       "wrong": {
         "resumes-move": {
           "n": 3,
-          "min": 8.7088,
-          "max": 54.0094,
-          "mean": 28.996799999999997,
-          "std": 18.793216399541617,
-          "failedAll": false
+          "min": 12.0279,
+          "max": 57.4884,
+          "mean": 33.0293,
+          "std": 18.71952691763336,
+          "failedAll": true
         }
       },
       "notes": [],
-      "problems": [
-        "reference not all-pass: 1/6 runs were ['error']",
-        "wrong/resumes-move: did not fail on 1/3 runs"
-      ],
-      "ok": false
+      "problems": [],
+      "ok": true
     }
   },
   "wrong": {
@@ -110,7 +103,7 @@
       "fails": [
         "1.6.3-no-jump"
       ],
-      "ok": false,
+      "ok": true,
       "unknownChecks": []
     },
     "slow-debounce": {
@@ -121,8 +114,8 @@
       "unknownChecks": []
     }
   },
-  "ok": false,
-  "date": "2026-12-10T10:48:39Z",
+  "ok": true,
+  "date": "2026-12-10T15:48:21Z",
   "seeds": [
     1001,
     1002,
@@ -130,5 +123,6 @@
   ],
   "runs": 6,
   "wrongRuns": 3,
-  "graderVersion": "1.0.0"
+  "graderVersion": "1.0.0",
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48571458196"
 }

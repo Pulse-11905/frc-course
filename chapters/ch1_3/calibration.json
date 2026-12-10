@@ -8,18 +8,18 @@
       "proposedLimit": 0.371,
       "reference": {
         "n": 6,
-        "min": 0.33053,
-        "max": 0.337133,
-        "mean": 0.3347903333333333,
-        "std": 0.0030152869773133768
+        "min": 0.330553,
+        "max": 0.337223,
+        "mean": 0.3348796666666667,
+        "std": 0.003059060567487274
       },
       "wrong": {
         "forgot-motion-magic": {
           "n": 3,
-          "min": 91.892,
-          "max": 91.8934,
-          "mean": 91.8926,
-          "std": 0.0005887840577570357,
+          "min": 91.8912,
+          "max": 91.8918,
+          "mean": 91.89156666666668,
+          "std": 0.0002624669291358225,
           "failedAll": true
         }
       },
@@ -42,9 +42,9 @@
       "wrong": {
         "read-before-process": {
           "n": 3,
-          "min": 373,
-          "max": 373,
-          "mean": 373.0,
+          "min": 377,
+          "max": 377,
+          "mean": 377.0,
           "std": 0.0,
           "failedAll": true
         },
@@ -128,7 +128,7 @@
     }
   },
   "ok": true,
-  "date": "2026-12-10T13:24:19Z",
+  "date": "2026-12-10T15:48:21Z",
   "seeds": [
     1001,
     1002,
@@ -137,5 +137,5 @@
   "runs": 6,
   "wrongRuns": 3,
   "graderVersion": "1.0.0",
-  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48548823248"
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48571458196"
 }

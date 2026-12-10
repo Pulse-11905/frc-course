@@ -4,14 +4,14 @@
     "M1.1-complete": {
       "kind": "realtime",
       "comparator": "<=",
-      "currentLimit": 60.0,
-      "proposedLimit": 24.1,
+      "currentLimit": 30.0,
+      "proposedLimit": 24.0,
       "reference": {
         "n": 6,
-        "min": 21.2732,
-        "max": 21.893,
-        "mean": 21.504266666666666,
-        "std": 0.2223552537919644
+        "min": 21.2896,
+        "max": 21.787,
+        "mean": 21.50746666666667,
+        "std": 0.16075795124624082
       },
       "wrong": {
         "not-bound": {
@@ -26,14 +26,14 @@
     "M1.1-elevator": {
       "kind": "realtime",
       "comparator": "<=",
-      "currentLimit": 0.01,
-      "proposedLimit": 0.0111,
+      "currentLimit": 0.02,
+      "proposedLimit": 0.00996,
       "reference": {
         "n": 6,
-        "min": 0.004113,
-        "max": 0.008796,
-        "mean": 0.006978333333333334,
-        "std": 0.0017315572631465455
+        "min": 0.005539,
+        "max": 0.008487,
+        "mean": 0.006903166666666666,
+        "std": 0.0010967666747712975
       },
       "wrong": {
         "no-homing": {
@@ -52,14 +52,14 @@
     "M1.1-arm": {
       "kind": "realtime",
       "comparator": "<=",
-      "currentLimit": 1.5,
-      "proposedLimit": 0.33,
+      "currentLimit": 0.6,
+      "proposedLimit": 0.439,
       "reference": {
         "n": 6,
-        "min": 0.197501,
-        "max": 0.285983,
-        "mean": 0.24000066666666667,
-        "std": 0.029182830549638064
+        "min": 0.157177,
+        "max": 0.345361,
+        "mean": 0.21152016666666665,
+        "std": 0.06929986016199616
       },
       "wrong": {
         "not-bound": {
@@ -133,7 +133,7 @@
     }
   },
   "ok": true,
-  "date": "2026-12-10T10:10:25Z",
+  "date": "2026-12-10T15:48:21Z",
   "seeds": [
     1001,
     1002,
@@ -141,5 +141,6 @@
   ],
   "runs": 6,
   "wrongRuns": 3,
-  "graderVersion": "1.0.0"
+  "graderVersion": "1.0.0",
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48571458196"
 }

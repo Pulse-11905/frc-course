@@ -7,9 +7,12 @@
 # The check is source-only: it reads the student's src/main/deploy/sim-config.json (read by no other
 # chapter, plan 08 §7), drives the course's arm model (ArmPhysics) with the log's own applied
 # voltages through each SysId test, and compares the simulated angle with the log's.
-# Limit 1.2° from an offline Python replica of the check (same ArmPhysics model) on the recorded log:
-# reference fit 0.60°, the stand-in's true arm 0.14°, mass-only 1.87°, sim-from-1.5 4.27°,
-# mass-times-com 13.6°, untouched (start) 11.5°. NOT YET CALIBRATED or proved with the Java check.
+# 2027 port: the log re-recorded on WPILib 2027 (non-FOC requests); the reference sim-config is
+# the SysId-style fit of it (tools/fit_arm_sysid.py: kS 0.066, kV 7.157, kG 0.476 -> 7.82 kg at
+# 0.22 m, friction 2.33 N*m, viscous 0). CI calibration (run 48571458196): reference 1.17°,
+# mass-only 3.13°, sim-from-1.5 6.19°, mass-times-com 20.5°; proposed 1.28°. Limit 1.5° (2026:
+# 1.2° from an offline replica, never calibrated): the fit a student gets from SysId lands near
+# 1.2°, and the nearest wrong fit is still twice the limit.
 id: "1.7"
 folder: ch1_7
 title: {en: "Make the sim match", he: "להתאים את הסימולציה"}
@@ -38,7 +41,7 @@ checks:
     title: {en: "The sim answers the log's voltages like the robot did", he: "הסימולציה מגיבה למתחים של ה־log כמו שהרובוט הגיב"}
     unit: deg
     comparator: "<="
-    limit: 1.2
+    limit: 1.5
     hidden: true
     graph: {keys: [Arm/PositionDegrees, Arm/AppliedVolts]}
     whereToLook:

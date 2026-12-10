@@ -5,13 +5,13 @@
       "kind": "realtime",
       "comparator": ">=",
       "currentLimit": 10.0,
-      "proposedLimit": 10.9,
+      "proposedLimit": 11.1,
       "reference": {
         "n": 6,
-        "min": 12.1559,
+        "min": 12.2814,
         "max": 12.2998,
-        "mean": 12.247533333333335,
-        "std": 0.0624880699725062
+        "mean": 12.293916666666666,
+        "std": 0.008331549809142358
       },
       "wrong": {
         "wrong-button": {
@@ -71,7 +71,7 @@
     }
   },
   "ok": true,
-  "date": "2026-12-10T11:58:22Z",
+  "date": "2026-12-10T15:48:21Z",
   "seeds": [
     1001,
     1002,
@@ -79,5 +79,6 @@
   ],
   "runs": 6,
   "wrongRuns": 3,
-  "graderVersion": "1.0.0"
+  "graderVersion": "1.0.0",
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48571458196"
 }
