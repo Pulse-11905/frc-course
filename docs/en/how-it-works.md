@@ -84,7 +84,8 @@ place of the ✗. It doesn't count against you and doesn't block you; your mento
 at it.
 
 The machine that runs the grader sometimes pauses for a fraction of a second, for reasons that have
-nothing to do with your code. The grader notices (the course world's own clock skips) and throws
+nothing to do with your code. The grader notices (the course world's clock skips, or a simulated
+motor controller stops following what your code asked for) and throws
 that run away: the line then says **re-run: the machine paused**, and the number comes from a run
 that didn't pause. If every try paused, the line says **grader unsure** instead, with no number.
 A slow robot loop of your own is never mistaken for this.
