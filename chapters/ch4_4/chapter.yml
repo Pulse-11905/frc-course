@@ -1,0 +1,176 @@
+# Chapter 4.4: Autonomous. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# Limits: first guesses, replaced by courseauto.calibrate (see calibration.json); the docs'
+# grader-checks tables repeat them. 4.4.3-events and 4.4.3-alert are counts: their limits stay.
+# PathPlannerLib sits behind one given class, frc.robot.auto.PathPlannerSeam (materials): nothing
+# else imports com.pathplanner, so its 2027 version changes one file (chapter 5.4's lesson).
+# Built before Phases 1.5-3 existed; now on main's end of Phase 2 (+ 4.1-4.3). The "Intake" /
+# "Shoot" named commands are Phase 2's real Scoring.intake and 4.3's ShootFromAnywhere through the
+# student's HighShot; the scenarios home the elevator before the match (teleop, operator X), as
+# M4's do. Limits calibrated on the stand-ins: recalibrate after the Phase 3 rebase.
+# STAND-INS until Phase 3 lands (chapters/.skip-unwritten leaves out 3.1-M3 until then):
+# - frc.robot.standin.StandInAlliance (materials) stands in for chapter 3.1's alliance helper
+#   (frc.robot.util.AllianceFlip.isRed): the reference passes StandInAlliance::isRed to
+#   PathPlannerSeam.configure; the integrator switches it to AllianceFlip::isRed and deletes it.
+# - materials replace Drive.java whole: the template's, with getChassisSpeeds() made public (the
+#   only change). The integrator merges it with Phase 3's Drive.java (3.3 replaces it too), or the
+#   template makes getChassisSpeeds() public and this file leaves the materials.
+id: "4.4"
+folder: ch4_4
+title: {en: Autonomous, he: "אוטונומי"}
+hours: 1.5
+phase: 4
+milestone: false
+allowedFiles:
+  - src/main/deploy/pathplanner/**
+  - src/main/java/frc/robot/RobotContainer.java
+proofKeys: [Odometry/Trajectory, Odometry/TrajectorySetpoint, Odometry/Robot, World/RobotPose3d]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "Feel it: an auto by the clock", he: "להרגיש: אוטונומי לפי שעון"}
+    pain: true
+    painCheckboxes:
+      - {id: lands, en: "the timed auto ends somewhere different every run", he: "האוטונומי לפי שעון נגמר במקום אחר בכל ריצה", required: true}
+      - {id: start, en: "the robot doesn't start exactly where it should", he: "הרובוט לא מתחיל בדיוק איפה שהוא צריך", required: true}
+      - {id: blind, en: "the timed auto never checks where it is", he: "האוטונומי לפי שעון אף פעם לא בודק איפה הוא נמצא", required: true}
+      - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
+  - n: 2
+    title: {en: "Paths", he: "מסלולים"}
+  - n: 3
+    title: {en: "Named commands, events and the chooser", he: "פקודות בשם, אירועים ובורר"}
+  - n: 4
+    title: {en: "Pose reset, both alliances", he: "איפוס מיקום, שתי הבריתות"}
+checks:
+  - id: "4.4.2-path"
+    task: 2
+    kind: realtime
+    scenario: auto
+    title: {en: "The robot follows the path", he: "הרובוט עוקב אחרי המסלול"}
+    unit: m
+    comparator: "<="
+    limit: 0.10
+    hidden: true
+    graph: {keys: [Odometry/TrajectorySetpoint, World/RobotPose3d, Odometry/Robot]}
+    whereToLook:
+      en: "The true pose against PathPlanner's setpoint (`Odometry/TrajectorySetpoint`) while a path runs, from 1.5 s into each path (before that the robot is still joining the path from where it was really placed); the value is the worst half-second average (the shaded part). A path that starts more than 0.75 m from the robot counts as that distance."
+      he: "המיקום האמיתי מול ה־setpoint של PathPlanner ב־`Odometry/TrajectorySetpoint` בזמן שמסלול רץ, מ־`1.5 s` אחרי שכל מסלול מתחיל (לפני כן הרובוט עוד מצטרף למסלול מהמקום שבו הוא הונח באמת); הערך הוא הממוצע הגרוע ביותר על פני חצי שנייה (החלק הצבוע). מסלול שמתחיל יותר מ־`0.75 m` מהרובוט נחשב כמרחק הזה."
+    hints:
+      - en: "Is the path one the robot can drive (speeds, accelerations, turns), and does it start where the robot is?"
+        he: "האם המסלול הוא כזה שהרובוט יכול לנסוע (מהירויות, תאוצות, סיבובים), והאם הוא מתחיל איפה שהרובוט נמצא?"
+      - en: "The path follower drives the robot's estimate along the path. Keep the path's limits under the drive's, and start it from the pose the auto resets to."
+        he: "העוקב מוביל את ההערכה של הרובוט לאורך המסלול. השאירו את המגבלות של המסלול מתחת לאלה של ההנעה, והתחילו אותו מהמיקום שהאוטונומי מאפס אליו."
+      - en: "Read the chapter page's section on paths."
+        he: "קראו בעמוד הפרק את החלק על מסלולים."
+        link: "chapters/ch4_4.md#paths"
+    patterns:
+      no-path: {en: "No path ran: is \"Two Piece\" in the chooser, under that name, and does it use the paths?", he: "שום מסלול לא רץ: האם \"Two Piece\" נמצא בבורר, בשם הזה, והאם הוא משתמש במסלולים?"}
+      far-start: {en: "A path started far from where the robot really was: does it start where the auto starts, facing the right way?", he: "מסלול התחיל רחוק מהמקום שבו הרובוט היה באמת: האם הוא מתחיל איפה שהאוטונומי מתחיל, ובכיוון הנכון?"}
+  - id: "4.4.3-events"
+    task: 3
+    kind: realtime
+    scenario: auto
+    title: {en: "The auto intakes and shoots", he: "האוטונומי אוסף ויורה"}
+    unit: events
+    comparator: "<="
+    limit: 0
+    hidden: true
+    graph: {keys: [World/GamePiece/State, World/GamePiece/Shots]}
+    whereToLook:
+      en: "The world's `shot` and `held` events during autonomous: the preloaded ball shot, a ball picked up in the pickup zone, that ball shot."
+      he: "אירועי ה־`shot` וה־`held` של העולם במהלך האוטונומי: הכדור הטעון נורה, כדור נאסף באזור האיסוף, והכדור הזה נורה."
+    hints:
+      - en: "When the auto reaches a named command or an event marker, how does PathPlanner know which robot command that name means?"
+        he: "כשהאוטונומי מגיע לפקודה בשם או לסמן אירוע, איך PathPlanner יודע לאיזו פקודת רובוט השם הזה מתכוון?"
+      - en: "Names are registered in code before any auto is loaded; an unknown name does nothing, with a warning in the console."
+        he: "שמות נרשמים בקוד לפני שאוטונומי כלשהו נטען; שם לא מוכר לא עושה כלום, עם אזהרה בקונסול."
+      - en: "Read the chapter page's section on named commands."
+        he: "קראו בעמוד הפרק את החלק על פקודות בשם."
+        link: "chapters/ch4_4.md#named-commands"
+    patterns:
+      nothing-happened: {en: "Nothing was shot or picked up: the named commands don't run.", he: "שום דבר לא נורה ולא נאסף: הפקודות בשם לא רצות."}
+      no-pickup: {en: "No ball was picked up: was the robot in the pickup zone with the intake running?", he: "שום כדור לא נאסף: האם הרובוט היה באזור האיסוף כשהאיסוף רץ?"}
+  - id: "4.4.3-alert"
+    task: 3
+    kind: realtime
+    scenario: auto
+    title: {en: "The dashboard warns while no auto is chosen", he: "הדשבורד מתריע כל עוד לא נבחר אוטונומי"}
+    unit: alerts
+    comparator: ">="
+    limit: 1
+    hidden: true
+    whereToLook:
+      en: "The dashboard's alerts (`SmartDashboard/Alerts`) while the robot is disabled with nothing chosen, and again after \"Two Piece\" is chosen: at least one should be on before and off after."
+      he: "ההתראות בדשבורד (`SmartDashboard/Alerts`) כשהרובוט מושבת ולא נבחר כלום, ושוב אחרי שנבחר \"Two Piece\": לפחות אחת צריכה לדלוק לפני ולכבות אחרי."
+    hints:
+      - en: "Before a match, how would the drive team know that nobody chose an auto?"
+        he: "לפני משחק, איך צוות הנהיגה ידע שאף אחד לא בחר אוטונומי?"
+      - en: "A WPILib alert shows on the dashboard while it's set. Set it from the chooser's selection every loop, so it goes off as soon as a real auto is chosen."
+        he: "התראה של WPILib מוצגת בדשבורד כל עוד היא דלוקה. עדכנו אותה לפי הבחירה בבורר בכל לולאה, כך שתכבה ברגע שנבחר אוטונומי אמיתי."
+      - en: "Read the chapter page's section on the chooser."
+        he: "קראו בעמוד הפרק את החלק על הבורר."
+        link: "chapters/ch4_4.md#chooser"
+    patterns:
+      no-alert: {en: "No alert was on while nothing was chosen.", he: "שום התראה לא דלקה כשלא נבחר כלום."}
+      alert-stays: {en: "An alert was on with nothing chosen, but it stayed on after \"Two Piece\" was chosen.", he: "התראה דלקה כשלא נבחר כלום, אבל נשארה דלוקה גם אחרי שנבחר \"Two Piece\"."}
+  - id: "4.4.3-default"
+    task: 3
+    kind: realtime
+    scenario: nothing
+    title: {en: "With nothing chosen, the robot stays put", he: "כשלא נבחר כלום, הרובוט נשאר במקום"}
+    unit: m
+    comparator: "<="
+    limit: 0.05
+    hidden: true
+    graph: {keys: [World/RobotPose3d, Auto/NothingSelected]}
+    whereToLook:
+      en: "How far the robot really moves during an autonomous period started with nothing chosen on the dashboard."
+      he: "כמה הרובוט באמת זז במהלך תקופה אוטונומית שהתחילה בלי שנבחר כלום בדשבורד."
+    hints:
+      - en: "At an event, who chooses the auto, and what happens when they forget?"
+        he: "בתחרות, מי בוחר את האוטונומי, ומה קורה כשהוא שוכח?"
+      - en: "The chooser's default is what runs when nobody chose. Make the default the safe one, and warn loudly while it's still selected."
+        he: "ברירת המחדל של הבורר היא מה שרץ כשאף אחד לא בחר. הפכו את ברירת המחדל לבטוחה, והתריעו בקול כל עוד היא נבחרת."
+      - en: "Read the chapter page's section on the chooser."
+        he: "קראו בעמוד הפרק את החלק על הבורר."
+        link: "chapters/ch4_4.md#chooser"
+    patterns: {}
+  - id: "4.4.4-red"
+    task: 4
+    kind: realtime
+    scenario: red
+    title: {en: "The auto runs on the red alliance", he: "האוטונומי רץ בברית האדומה"}
+    unit: m
+    comparator: "<="
+    limit: 0.15
+    hidden: true
+    graph: {keys: [Odometry/TrajectorySetpoint, World/RobotPose3d]}
+    whereToLook:
+      en: "Like `4.4.2-path`, on the red alliance from the mirrored start: the true pose against the (flipped) path's setpoint."
+      he: "כמו `4.4.2-path`, בברית האדומה מנקודת ההתחלה ההפוכה: המיקום האמיתי מול ה־setpoint של המסלול (ההפוך)."
+    hints:
+      - en: "Your paths are drawn for blue. On red, where does the robot start, and where should the path go?"
+        he: "המסלולים שלכם מצוירים לכחול. באדום, איפה הרובוט מתחיל, ולאן המסלול צריך ללכת?"
+      - en: "The path is flipped when the alliance helper says red, and the auto resets the pose to the flipped start."
+        he: "המסלול מתהפך כשעוזר הברית אומר אדום, והאוטונומי מאפס את המיקום לנקודת ההתחלה ההפוכה."
+      - en: "Read the chapter page's section on pose reset and the alliance."
+        he: "קראו בעמוד הפרק את החלק על איפוס מיקום והברית."
+        link: "chapters/ch4_4.md#alliance"
+    patterns:
+      no-path: {en: "No path ran on red.", he: "שום מסלול לא רץ באדום."}
+      far-start: {en: "On red, a path started far from the robot: is it flipped for the red alliance?", he: "באדום, מסלול התחיל רחוק מהרובוט: האם הוא מתהפך לברית האדומה?"}
+proof:
+  task: 4
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show the true path against PathPlanner's path on both alliances, from noisy starts, and the timed auto for comparison? 2. Does the text say why the timed auto lands somewhere different every run and why the path auto doesn't (the cause, not just the symptom)? 3. Is anything left unexplained, for example where the robot strays most from the path and why?"
+    he: "1. האם הגרף מראה את המסלול האמיתי מול המסלול של PathPlanner בשתי הבריתות, מהתחלות רועשות, ואת האוטונומי לפי שעון להשוואה? 2. האם הטקסט אומר למה האוטונומי לפי שעון נוחת במקום אחר בכל ריצה ולמה אוטונומי המסלול לא (הסיבה, לא רק הסימפטום)? 3. האם נשאר משהו לא מוסבר, למשל איפה הרובוט סוטה הכי הרבה מהמסלול ולמה?"
+summary:
+  en: "You proved your auto follows its paths from noisy starts on both alliances, intakes and shoots on its events, and that with nothing chosen the robot stays put."
+  he: "הוכחתם שהאוטונומי שלכם עוקב אחרי המסלולים מהתחלות רועשות בשתי הבריתות, אוסף ויורה באירועים שלו, ושכשלא נבחר כלום הרובוט נשאר במקום."
+reviewChecklist:
+  - {en: "Are the named commands registered before any auto is built?", he: "האם הפקודות בשם נרשמות לפני שאוטונומי כלשהו נבנה?"}
+  - {en: "Is \"do nothing\" the default, with an alert while it's selected?", he: "האם \"לא לעשות כלום\" היא ברירת המחדל, עם התראה כל עוד היא נבחרת?"}
+  - {en: "Do the paths' limits stay under what the drive can do?", he: "האם המגבלות של המסלולים נשארות מתחת למה שההנעה יכולה?"}
+  - {en: "Is all the flipping in the alliance helper, nowhere else?", he: "האם כל ההיפוך נמצא בעוזר הברית, ובשום מקום אחר?"}
+  - {en: "Does the code reach PathPlanner only through `PathPlannerSeam`?", he: "האם הקוד מגיע ל־PathPlanner רק דרך `PathPlannerSeam`?"}
+calibration: {seeds: [1001, 1002, 1003]}
