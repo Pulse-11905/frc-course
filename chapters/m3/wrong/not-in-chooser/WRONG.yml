@@ -1,0 +1,2 @@
+fails: ["M3.1-complete", "M3.1-path", "M3.1-odometry", "M3.1-return"]
+pattern: never-started

@@ -24,9 +24,9 @@ tasks:
     title: {en: "Feel it: guessed gains", he: "להרגיש: gains מנוחשים"}
     pain: true
     painCheckboxes:
-      - {id: lags, en: "on the way up the arm falls behind its profile setpoint (`Arm/SetpointDegrees`)", he: "בדרך למעלה הזרוע מפגרת אחרי ה־setpoint של הפרופיל (`Arm/SetpointDegrees`)", required: true}
-      - {id: overshoots, en: "on the way down it runs ahead of the setpoint and past its goal", he: "בדרך למטה היא מקדימה את ה־setpoint ועוברת את היעד", required: true}
-      - {id: gravity, en: "the gap is biggest where gravity pulls hardest, near level", he: "הפער הכי גדול איפה שהכבידה מושכת הכי חזק, ליד האופקי", required: true}
+      - {id: lags, en: "after a move up the arm stops short of its goal (below it)", he: "אחרי תנועה למעלה הזרוע נעצרת לפני היעד שלה (מתחתיו)", required: true}
+      - {id: overshoots, en: "after a move down it runs past its goal (below it)", he: "אחרי תנועה למטה היא עוברת את היעד שלה (מתחתיו)", required: true}
+      - {id: gravity, en: "the miss is biggest where gravity pulls hardest, near level, and smallest near vertical", he: "ההחטאה הכי גדולה איפה שכוח הכובד מושך הכי חזק, ליד האופקי, והכי קטנה ליד האנכי", required: true}
       - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
   - n: 2
     title: {en: "SysId: measure the arm", he: "SysId: למדוד את הזרוע"}
@@ -67,19 +67,19 @@ checks:
     hidden: true
     graph: {keys: [Arm/SetpointDegrees, World/Arm/AngleDegrees]}
     whereToLook:
-      en: "The Talon's Slot 0 kS, kV, kG (read from the device): the worst difference, in volts, between the push your gains ask for and the push the arm really needs, over the arm's range at up to half a turn per second. The graph shows where the difference hurts: true angle against the profile setpoint."
-      he: "ה־kS, ‏kV, ‏kG של Slot 0 ב־Talon (נקראים מההתקן): ההפרש הגרוע ביותר, בוולטים, בין הדחיפה שה־gains שלכם מבקשים לדחיפה שהזרוע באמת צריכה, לאורך הטווח של הזרוע במהירות של עד חצי סיבוב לשנייה. הגרף מראה איפה ההפרש כואב: הזווית האמיתית מול ה־setpoint של הפרופיל."
+      en: "The Talon's Slot 0 kS, kV, kG (read from the device): the worst difference, in volts, between the push your gains ask for and the push the arm really needs, over the arm's range at up to half a turn per second. The graph shows where the difference hurts: true angle against the profile setpoint. If the gains in your code are right, look for a later config write that replaces Slot 0 without them: applying a new `Slot0Configs` sets every gain it doesn't name to zero."
+      he: "ה־kS, ‏kV, ‏kG של Slot 0 ב־Talon (נקראים מההתקן): ההפרש הגרוע ביותר, בוולטים, בין הדחיפה שה־gains שלכם מבקשים לדחיפה שהזרוע באמת צריכה, לאורך הטווח של הזרוע במהירות של עד חצי סיבוב לשנייה. הגרף מראה איפה ההפרש כואב: הזווית האמיתית מול ה־setpoint של הפרופיל. אם ה־gains בקוד שלכם נכונים, חפשו כתיבת הגדרות מאוחרת יותר שמחליפה את Slot 0 בלעדיהם: החלה של `Slot0Configs` חדש מאפסת כל gain שהוא לא מציין."
     hints:
       - en: "Your gains came from the robot spec's CAD numbers. What on the real arm could weigh more, or rub harder, than CAD says?"
         he: "ה־gains שלכם באו מהמספרים של ה־CAD ב־robot spec. מה בזרוע האמיתית יכול לשקול יותר, או להתחכך יותר, ממה שה־CAD אומר?"
       - en: "Measure instead of computing: run the four SysId tests, load the log in the SysId tool as an arm, and take kS, kV and kG from the fit, in the Talon's units."
-        he: "למדוד במקום לחשב: הריצו את ארבע בדיקות ה־SysId, טענו את ה־log בכלי ה־SysId כזרוע (arm), וקחו את kS, ‏kV ו־kG מההתאמה, ביחידות של ה־Talon."
+        he: "למדוד במקום לחשב: הריצו את ארבע בדיקות ה־SysId, טענו את הלוג בכלי ה־SysId כזרוע (arm), וקחו את kS, ‏kV ו־kG מההתאמה, ביחידות של ה־Talon."
       - en: "Read the chapter page's section on fitting and converting units."
         he: "קראו בעמוד הפרק את החלק על ההתאמה והמרת היחידות."
         link: "chapters/ch1_5.md#fit"
     patterns:
       spec-kg: {en: "kG is what the robot spec's CAD numbers give, not what the arm needs: it was computed, not measured.", he: "ה־kG הוא מה שהמספרים של ה־CAD ב־robot spec נותנים, לא מה שהזרוע צריכה: הוא חושב, לא נמדד."}
-      wrong-units: {en: "A gain is off by about 360 (or 2π): was the SysId fit in degrees or radians, and the Talon in rotations?", he: "אחד ה־gains סוטה בערך פי 360 (או 2π): האם ההתאמה של SysId הייתה במעלות או ברדיאנים, וה־Talon ברוטציות?"}
+      wrong-units: {en: "A gain is off by about 360 (or 2π): was the SysId fit in degrees or radians, and the Talon in rotations?", he: "אחד ה־gains סוטה בערך פי 360 (או 2π): האם ההתאמה של SysId הייתה במעלות או ברדיאנים, וה־Talon בסיבובים?"}
   - id: "1.5.3-tracking"
     task: 3
     kind: realtime
@@ -97,16 +97,16 @@ checks:
       - en: "After the profile has finished, what is still pushing the arm away from its goal, and at which angle does that push matter most?"
         he: "אחרי שהפרופיל הסתיים, מה עדיין דוחף את הזרוע הרחק מהיעד שלה, ובאיזו זווית הדחיפה הזו הכי משמעותית?"
       - en: "If the feedforward holds up the real arm's weight, the closed loop has nothing left to fight at rest. Measure it rather than make kP bigger to hide it; then tune kP and the Motion Magic limits live and copy the values you settle on into the code."
-        he: "אם ה־feedforward מחזיק את המשקל של הזרוע האמיתית, ללולאה הסגורה לא נשאר נגד מה להילחם במנוחה. מדדו אותו במקום להגדיל את kP כדי להסתיר אותו; אחר כך כווננו בזמן ריצה את kP ואת המגבלות של Motion Magic, והעתיקו לקוד את הערכים שבחרתם."
+        he: "אם ה־feedforward מחזיק את המשקל של הזרוע האמיתית, ללולאה הסגורה לא נשאר נגד מה להילחם במנוחה. מדדו אותו במקום להגדיל את kP כדי להסתיר אותו; אחר כך כיילו בזמן ריצה את kP ואת המגבלות של Motion Magic, והעתיקו לקוד את הערכים שבחרתם."
       - en: "Read the chapter page's section on live tuning."
-        he: "קראו בעמוד הפרק את החלק על כיוונון בזמן ריצה."
+        he: "קראו בעמוד הפרק את החלק על כיול בזמן ריצה."
         link: "chapters/ch1_5.md#tuning"
     patterns:
-      lags-up: {en: "The arm settles below its goals, most near level: its feedforward is short of what gravity needs.", he: "הזרוע מתייצבת מתחת ליעדים שלה, הכי הרבה ליד האופקי: ה־feedforward שלה חסר ממה שהכבידה צריכה."}
+      lags-up: {en: "The arm settles below its goals, most near level: its feedforward is short of what gravity needs.", he: "הזרוע מתייצבת מתחת ליעדים שלה, הכי הרבה ליד האופקי: ה־feedforward שלה חסר ממה שכוח הכובד דורש."}
   - id: "1.5.3-tuning-off"
     task: 3
     kind: contract
-    title: {en: "Tuning mode is off", he: "מצב הכיוונון כבוי"}
+    title: {en: "Tuning mode is off", he: "מצב הכיול כבוי"}
     unit: flag
     comparator: "<="
     limit: 0
@@ -118,11 +118,34 @@ checks:
       - en: "Which values would a robot at an event run with, if anyone on the network could change them?"
         he: "עם אילו ערכים היה רץ רובוט בתחרות, אם כל אחד ברשת היה יכול לשנות אותם?"
       - en: "Tuning mode is for finding the values. Once you've found them, they belong in the code as the defaults, and the switch goes back."
-        he: "מצב כיוונון נועד למציאת הערכים. אחרי שמצאתם אותם, מקומם בקוד כברירות המחדל, והמתג חוזר למקום."
+        he: "מצב כיול נועד למציאת הערכים. אחרי שמצאתם אותם, מקומם בקוד כברירות המחדל, והמתג חוזר למקום."
       - en: "Read the chapter page's section on live tuning."
-        he: "קראו בעמוד הפרק את החלק על כיוונון בזמן ריצה."
+        he: "קראו בעמוד הפרק את החלק על כיול בזמן ריצה."
         link: "chapters/ch1_5.md#tuning"
     patterns: {}
+  # Source only. Chapter 2.1 gives ArmIOMotorIO, which implements (@Override) these three by name;
+  # a student whose names differ would only find out there, as a compile error in a given file.
+  - id: "1.5.3-io-names"
+    task: 3
+    kind: contract
+    title: {en: "Your ArmIO uses the course's method names", he: "ה־ArmIO שלכם משתמש בשמות המתודות של הקורס"}
+    unit: methods
+    comparator: "<="
+    limit: 0
+    hidden: true
+    whereToLook:
+      en: "`src/main/java/frc/robot/subsystems/arm/ArmIO.java`: `void setVoltage(double volts)`, `void setPid(double kP, double kD)` and `void setMotionMagic(double cruiseRotPerSec, double accelRotPerSec2)`, by these names, each taking only `double`s."
+      he: "`src/main/java/frc/robot/subsystems/arm/ArmIO.java`: ‏`void setVoltage(double volts)`, ‏`void setPid(double kP, double kD)` ו־`void setMotionMagic(double cruiseRotPerSec, double accelRotPerSec2)`, בשמות האלה בדיוק, וכל אחת מקבלת רק `double`."
+    hints:
+      - en: "In chapter 2.1 the course gives the arm a second IO, written against your interface. How does it know what your methods are called?"
+        he: "בפרק 2.1 הקורס נותן לזרוע IO שני, שנכתב מול הממשק שלכם. איך הוא יודע איך קוראים למתודות שלכם?"
+      - en: "Use the exact names and parameters the chapter page gives for the voltage path and for the two tuning calls. Another name works today, and breaks the given code in the next phase."
+        he: "השתמשו בשמות ובפרמטרים המדויקים שעמוד הפרק נותן למסלול המתח ולשתי קריאות הכיוונון. שם אחר עובד היום, ושובר את הקוד הנתון בשלב הבא."
+      - en: "Read the chapter page's section on the SysId hookup, and the one on live tuning."
+        he: "קראו בעמוד הפרק את החלק על חיבור ה־SysId, ואת החלק על כיוונון בזמן ריצה."
+        link: "chapters/ch1_5.md#sysid-hookup"
+    patterns:
+      io-names: {en: "Your ArmIO doesn't declare setVoltage(double), setPid(double, double) and setMotionMagic(double, double) by these names (the console says which): chapter 2.1's given arm IO implements exactly these. See the page's \"The SysId hookup\" and \"Live tuning\".", he: "ה־ArmIO שלכם לא מצהיר על `setVoltage(double)`, ‏`setPid(double, double)` ו־`setMotionMagic(double, double)` בשמות האלה (הקונסול אומר איזו חסרה): ה־IO של הזרוע שפרק 2.1 נותן מממש בדיוק אותן. ראו בעמוד את \"חיבור ה־SysId\" ואת \"כיוונון בזמן ריצה\"."}
 proof:
   task: 2
   needsGraph: true
@@ -131,10 +154,10 @@ proof:
     he: "1. האם ההוכחה מראה את ההתאמה של SysId (החלון של הכלי או המספרים שלו, עם איכות ההתאמה) ואת הגרף של התנועות, הזווית האמיתית מול ה־setpoint של הפרופיל, לפני ואחרי? 2. האם הטקסט אומר למה ה־gains שחושבו מה־spec סטו, איזה רכיב סטה הכי הרבה, ואיך המספרים מההתאמה הומרו ליחידות של ה־Talon? 3. האם נשאר הבדל לא מוסבר, למשל gain ש־SysId התאים ולא השתמשתם בו, או תנועה שעדיין מפגרת?"
 summary:
   en: "You proved the arm's feedforward is measured, not guessed: SysId found what the arm really weighs and rubs, the arm rides its profile on every move, and its tuning knobs are live in the sim and off in the code."
-  he: "הוכחתם שה־feedforward של הזרוע נמדד ולא נוחש: SysId מצא כמה הזרוע באמת שוקלת וכמה היא מתחככת, הזרוע נוסעת על הפרופיל שלה בכל תנועה, וכפתורי הכיוונון שלה פעילים בסימולציה וכבויים בקוד."
+  he: "הוכחתם שה־feedforward של הזרוע נמדד ולא נוחש: SysId מצא כמה הזרוע באמת שוקלת וכמה היא מתחככת, הזרוע נוסעת על הפרופיל שלה בכל תנועה, וכפתורי הכיול שלה פעילים בסימולציה וכבויים בקוד."
 reviewChecklist:
   - {en: "Does each gain say where it came from (the SysId fit, with its units converted)?", he: "האם כל gain אומר מאיפה הוא בא (ההתאמה של SysId, עם היחידות מומרות)?"}
-  - {en: "Are the gains pushed to the Talon only when a tunable changed, not every loop?", he: "האם ה־gains נשלחים ל־Talon רק כשערך ניתן לכיוונון השתנה, ולא בכל לולאה?"}
+  - {en: "Are the gains pushed to the Talon only when a tunable changed, not every loop?", he: "האם ה־gains נשלחים ל־Talon רק כשאחד הערכים שמכווננים בזמן ריצה השתנה, ולא בכל לולאה?"}
   - {en: "Does the SysId voltage reach the motor with nothing added on top?", he: "האם המתח של SysId מגיע למנוע בלי שום תוספת?"}
   - {en: "Is tuningMode false?", he: "האם `tuningMode` הוא false?"}
 calibration: {seeds: [1001, 1002, 1003]}

@@ -1,0 +1,293 @@
+{
+  "chapter": "M3",
+  "checks": {
+    "M3.1-complete": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 20.0,
+      "proposedLimit": 14.0,
+      "reference": {
+        "n": 6,
+        "min": 12.4225,
+        "max": 12.7031,
+        "mean": 12.48005,
+        "std": 0.10011441371417645
+      },
+      "wrong": {
+        "not-in-chooser": {
+          "n": 0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "M3.1-path": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0.08,
+      "proposedLimit": 0.0176,
+      "reference": {
+        "n": 6,
+        "min": 0.014958,
+        "max": 0.015983,
+        "mean": 0.015359,
+        "std": 0.00034522842679400925
+      },
+      "wrong": {
+        "loose-tolerance": {
+          "n": 3,
+          "min": 0.211136,
+          "max": 0.217253,
+          "mean": 0.21378966666666666,
+          "std": 0.002562042457797211,
+          "failedAll": true
+        },
+        "no-slowdown": {
+          "n": 3,
+          "min": 0.156262,
+          "max": 0.171112,
+          "mean": 0.16374633333333333,
+          "std": 0.0060630677786817425,
+          "failedAll": true
+        },
+        "nominal-radius": {
+          "n": 3,
+          "min": 0.098876,
+          "max": 0.099396,
+          "mean": 0.09914333333333332,
+          "std": 0.00021254228337491083,
+          "failedAll": true
+        },
+        "not-in-chooser": {
+          "n": 0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "M3.1-odometry": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0.05,
+      "proposedLimit": 0.00187,
+      "reference": {
+        "n": 6,
+        "min": 0.001506,
+        "max": 0.001697,
+        "mean": 0.0015988333333333332,
+        "std": 7.472932638678221e-05
+      },
+      "wrong": {
+        "nominal-radius": {
+          "n": 3,
+          "min": 0.10879,
+          "max": 0.108999,
+          "mean": 0.10892,
+          "std": 9.263188795801764e-05,
+          "failedAll": true
+        },
+        "not-in-chooser": {
+          "n": 0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "M3.1-return": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0.1,
+      "proposedLimit": 0.0208,
+      "reference": {
+        "n": 6,
+        "min": 0.018262,
+        "max": 0.018935,
+        "mean": 0.018587166666666665,
+        "std": 0.00021626019564918136
+      },
+      "wrong": {
+        "loose-tolerance": {
+          "n": 3,
+          "min": 0.249796,
+          "max": 0.255192,
+          "mean": 0.25227533333333335,
+          "std": 0.0022245073362182587,
+          "failedAll": true
+        },
+        "not-in-chooser": {
+          "n": 0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "wrong": {
+    "loose-tolerance": {
+      "fails": [
+        "M3.1-path",
+        "M3.1-return"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "no-slowdown": {
+      "fails": [
+        "M3.1-path"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "nominal-radius": {
+      "fails": [
+        "M3.1-path",
+        "M3.1-odometry"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "not-in-chooser": {
+      "fails": [
+        "M3.1-complete",
+        "M3.1-path",
+        "M3.1-odometry",
+        "M3.1-return"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ok": true,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "graderVersion": "1.0.0",
+  "shardSecsMax": 279.6,
+  "shardSecsSum": 1067.1,
+  "runSecsMean": 59.2,
+  "wrongFails": {
+    "loose-tolerance": [
+      "M3.1-path",
+      "M3.1-return"
+    ],
+    "no-slowdown": [
+      "M3.1-path"
+    ],
+    "nominal-radius": [
+      "M3.1-path",
+      "M3.1-odometry"
+    ],
+    "not-in-chooser": [
+      "M3.1-complete",
+      "M3.1-path",
+      "M3.1-odometry",
+      "M3.1-return"
+    ]
+  },
+  "attempts": {
+    "M3.1-complete": {
+      "reference": [
+        12.7031,
+        12.4225,
+        12.4258,
+        12.4428,
+        12.4447,
+        12.4414
+      ],
+      "wrong": {
+        "not-in-chooser": []
+      }
+    },
+    "M3.1-path": {
+      "reference": [
+        0.014958,
+        0.015364,
+        0.01497,
+        0.015983,
+        0.015422,
+        0.015457
+      ],
+      "wrong": {
+        "loose-tolerance": [
+          0.217253,
+          0.218359,
+          0.21298,
+          0.218468,
+          0.211136,
+          0.214657
+        ],
+        "no-slowdown": [
+          0.163865,
+          0.168541,
+          0.156262,
+          0.165902,
+          0.171112,
+          0.143537
+        ],
+        "nominal-radius": [
+          0.099158,
+          0.09921,
+          0.098876,
+          0.099349,
+          0.099396,
+          0.099078
+        ],
+        "not-in-chooser": []
+      }
+    },
+    "M3.1-odometry": {
+      "reference": [
+        0.001697,
+        0.001558,
+        0.001506,
+        0.001689,
+        0.001527,
+        0.001616
+      ],
+      "wrong": {
+        "nominal-radius": [
+          0.108971,
+          0.108945,
+          0.10879,
+          0.108635,
+          0.108999,
+          0.108595
+        ],
+        "not-in-chooser": []
+      }
+    },
+    "M3.1-return": {
+      "reference": [
+        0.018587,
+        0.018711,
+        0.018396,
+        0.018632,
+        0.018262,
+        0.018935
+      ],
+      "wrong": {
+        "loose-tolerance": [
+          0.249796,
+          0.253755,
+          0.251838,
+          0.255713,
+          0.255192,
+          0.252633
+        ],
+        "not-in-chooser": []
+      }
+    }
+  }
+}

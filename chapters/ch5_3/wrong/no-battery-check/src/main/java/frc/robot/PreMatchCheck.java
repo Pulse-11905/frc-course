@@ -1,0 +1,76 @@
+package frc.robot;
+
+import edu.wpi.first.math.filter.Debouncer;
+import edu.wpi.first.math.filter.Debouncer.DebounceType;
+import edu.wpi.first.wpilibj.Alert;
+import edu.wpi.first.wpilibj.Alert.AlertType;
+import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.RobotController;
+import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import frc.robot.subsystems.arm.Arm;
+import frc.robot.subsystems.arm.ArmConstants;
+import frc.robot.subsystems.elevator.Elevator;
+import java.util.function.BooleanSupplier;
+import org.littletonrobotics.junction.Logger;
+
+/**
+ * Chapter 5.3 task 1: the pre-match self-check. Every loop while the robot is disabled it checks
+ * what would ruin the match, shows each problem as an {@link Alert} on the dashboard, and logs it
+ * under {@code PreMatch/...}, so the log of a bad match shows what was wrong before it started.
+ */
+public class PreMatchCheck extends SubsystemBase {
+  /** A battery below this, resting, won't last a match (volts). */
+  public static final double MIN_BATTERY_VOLTS = 12.3;
+
+  /** The arm can't really be further than this outside its hard stops (degrees). */
+  private static final double ARM_MARGIN_DEG = 5.0;
+
+  private final Arm arm;
+  private final Elevator elevator;
+  private final BooleanSupplier autoSelected;
+
+  private final Alert notHomed =
+      new Alert("Pre-match: elevator not homed (operator X)", AlertType.kWarning);
+  private final Alert lowBattery = new Alert("Pre-match: battery low, swap it", AlertType.kWarning);
+  private final Alert noAuto = new Alert("Pre-match: no auto selected", AlertType.kWarning);
+  private final Alert armSensor =
+      new Alert("Pre-match: arm angle impossible, check its CANcoder", AlertType.kError);
+
+  // The battery sags for a moment when anything moves: only a voltage that stays low counts
+  private final Debouncer batteryLow = new Debouncer(0.5, DebounceType.kBoth);
+
+  public PreMatchCheck(Arm arm, Elevator elevator, BooleanSupplier autoSelected) {
+    this.arm = arm;
+    this.elevator = elevator;
+    this.autoSelected = autoSelected;
+  }
+
+  @Override
+  public void periodic() {
+    boolean disabled = DriverStation.isDisabled();
+    boolean battery = batteryLow.calculate(RobotController.getBatteryVoltage() < MIN_BATTERY_VOLTS);
+    double armDeg = arm.positionDegrees();
+    boolean armImpossible =
+        armDeg < ArmConstants.HARD_STOP_MIN_DEG - ARM_MARGIN_DEG
+            || armDeg > ArmConstants.HARD_STOP_MAX_DEG + ARM_MARGIN_DEG;
+
+    // Only while disabled: during a match these aren't the drive team's to fix
+    boolean problemHoming = disabled && !elevator.isHomed();
+    boolean problemBattery = false; // the battery is checked by hand in the pits
+    boolean problemAuto = disabled && !autoSelected.getAsBoolean();
+    boolean problemArm = disabled && armImpossible;
+
+    notHomed.set(problemHoming);
+    lowBattery.set(problemBattery);
+    noAuto.set(problemAuto);
+    armSensor.set(problemArm);
+
+    Logger.recordOutput("PreMatch/NotHomed", problemHoming);
+    Logger.recordOutput("PreMatch/LowBattery", problemBattery);
+    Logger.recordOutput("PreMatch/NoAuto", problemAuto);
+    Logger.recordOutput("PreMatch/ArmSensor", problemArm);
+    Logger.recordOutput(
+        "PreMatch/Ready",
+        disabled && !problemHoming && !problemBattery && !problemAuto && !problemArm);
+  }
+}

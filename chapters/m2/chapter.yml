@@ -67,7 +67,7 @@ checks:
     graph: {keys: [World/Intake/VelocityRps, World/Arm/AngleDegrees, World/GamePiece/State]}
     whereToLook:
       en: "`World/Intake/VelocityRps` after the second click (the shaded part): no ball is in reach, so the intake is still waiting when the operator clicks again; from 0.3 s later the roller should be still."
-      he: "`World/Intake/VelocityRps` אחרי הלחיצה השנייה (החלק הצבוע): אין כדור בהישג יד, אז האיסוף עדיין מחכה כשהמפעיל לוחץ שוב; מ־0.3 שניות אחר כך הגלגלת צריכה לעמוד."
+      he: "`World/Intake/VelocityRps` אחרי הלחיצה השנייה (החלק הצבוע): אין כדור בהישג יד, אז האיסוף עדיין מחכה כשהמפעיל לוחץ שוב; מ־`0.3 s` אחר כך הגלגלת צריכה לעמוד."
     hints:
       - en: "When the operator clicks the same button again, what should happen to a cycle that is still running? What does your binding do with a second click?"
         he: "כשהמפעיל לוחץ שוב על אותו כפתור, מה צריך לקרות למחזור שעדיין רץ? מה ה־binding שלכם עושה עם לחיצה שנייה?"
@@ -78,7 +78,7 @@ checks:
         link: "chapters/m2.md#interruptions"
     patterns:
       not-cancelled: {en: "The second click didn't stop the intake: the roller kept turning.", he: "הלחיצה השנייה לא עצרה את האיסוף: הגלגלת המשיכה להסתובב."}
-      no-intake: {en: "The roller never turned after the click, so there was nothing to cancel: does the cycle start with your intake?", he: "הגלגלת אף פעם לא הסתובבה אחרי הלחיצה, אז לא היה מה לבטל: האם המחזור מתחיל באיסוף שלכם?"}
+      no-intake: {en: "The roller never turned after the click, so there was nothing to cancel: does the cycle start with your intake, and had the clean part's cycle ended before this click?", he: "הגלגלת אף פעם לא הסתובבה אחרי הלחיצה, אז לא היה מה לבטל: האם המחזור מתחיל באיסוף שלכם, והאם המחזור של החלק הנקי הסתיים לפני הלחיצה הזו?"}
       collides: {en: "The arm and the carriage collided around the cancel.", he: "הזרוע והקרון התנגשו סביב הביטול."}
   - id: "M2.1-drop"
     task: 1
@@ -93,7 +93,7 @@ checks:
     graph: {keys: [World/Shooter/CurrentAmps, World/Indexer/VelocityRps, World/GamePiece/State]}
     whereToLook:
       en: "After the drop (`World/GamePiece/State` goes from 2 to 0 just after the arm comes back up): `World/Shooter/CurrentAmps` and `World/Indexer/VelocityRps` while there's no ball, from 0.3 s after the drop."
-      he: "אחרי הנפילה (`World/GamePiece/State` עובר מ־2 ל־0 רגע אחרי שהזרוע עולה בחזרה): `World/Shooter/CurrentAmps` ו־`World/Indexer/VelocityRps` בזמן שאין כדור, מ־0.3 שניות אחרי הנפילה."
+      he: "אחרי הנפילה (`World/GamePiece/State` עובר מ־2 ל־0 רגע אחרי שהזרוע עולה בחזרה): `World/Shooter/CurrentAmps` ו־`World/Indexer/VelocityRps` בזמן שאין כדור, מ־`0.3 s` אחרי הנפילה."
     hints:
       - en: "After the ball fell out, which parts of the cycle still ran, and what did they ask before they started?"
         he: "אחרי שהכדור נפל, אילו חלקים של המחזור עדיין רצו, ומה הם שאלו לפני שהתחילו?"
@@ -120,7 +120,7 @@ checks:
     graph: {keys: [World/Indexer/CurrentAmps, World/Shooter/CurrentAmps, World/GamePiece/State]}
     whereToLook:
       en: "From the first push on the jammed ball: `World/Indexer/CurrentAmps` (the indexer pushing a ball that can't move) and `World/Shooter/CurrentAmps`. Both should be off within 1.5 s."
-      he: "מהדחיפה הראשונה של הכדור התקוע: `World/Indexer/CurrentAmps` (ה־indexer דוחף כדור שלא יכול לזוז) ו־`World/Shooter/CurrentAmps`. שניהם צריכים להיות כבויים תוך 1.5 שניות."
+      he: "מהדחיפה הראשונה של הכדור התקוע: `World/Indexer/CurrentAmps` (ה־indexer דוחף כדור שלא יכול לזוז) ו־`World/Shooter/CurrentAmps`. שניהם צריכים להיות כבויים תוך `1.5 s`."
     hints:
       - en: "When the ball can't leave, what makes the feed stop? What is the shot waiting for?"
         he: "כשהכדור לא יכול לצאת, מה גורם להזנה לעצור? למה הירי מחכה?"

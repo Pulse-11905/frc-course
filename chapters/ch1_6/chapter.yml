@@ -26,7 +26,7 @@ tasks:
     pain: true
     painCheckboxes:
       - {id: stops, en: "the arm stops following its commands and falls to its stop", he: "הזרוע מפסיקה לבצע פקודות ונופלת עד העצירה", required: true}
-      - {id: pushing, en: "`Arm/AppliedVolts` says the motor is still pushing while the arm falls, and `Arm/Connected` stays true: the code thinks all is well", he: "`Arm/AppliedVolts` אומר שהמנוע עדיין דוחף בזמן שהזרוע נופלת, ו־`Arm/Connected` נשאר true: הקוד חושב שהכול בסדר", required: true}
+      - {id: pushing, en: "`Arm/AppliedVolts` says the motor is still pushing while the arm falls, and `Arm/Connected` stays true: the code thinks all is well", he: "‏`Arm/AppliedVolts` אומר שהמנוע עדיין דוחף בזמן שהזרוע נופלת, ו־`Arm/Connected` נשאר true: הקוד חושב שהכול בסדר", required: true}
       - {id: silent, en: "nothing on the dashboard says anything is wrong", he: "שום דבר בלוח הבקרה לא אומר שמשהו לא בסדר", required: true}
       - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
   - n: 2
@@ -46,7 +46,7 @@ checks:
     graph: {keys: [Arm/Connected, Arm/PositionDegrees, World/Arm/AngleDegrees]}
     whereToLook:
       en: "`Arm/Connected` and the logged alerts (`Alerts/errors`, `Alerts/warnings`) after the world unplugs the arm motor (the shaded part)."
-      he: "`Arm/Connected` וה־alerts שנרשמו ב־log (`Alerts/errors`, ‏`Alerts/warnings`) אחרי שהעולם מנתק את המנוע של הזרוע (החלק הצבוע)."
+      he: "`Arm/Connected` וה־alerts שנרשמו בלוג (`Alerts/errors`, ‏`Alerts/warnings`) אחרי שהעולם מנתק את המנוע של הזרוע (החלק הצבוע)."
     hints:
       - en: "When a device drops off the CAN bus, what happens to the status of the signals you refresh every loop?"
         he: "כשהתקן נופל מבאס ה־CAN, מה קורה לסטטוס של ה־signals שאתם מרעננים בכל לולאה?"
@@ -80,7 +80,7 @@ checks:
         he: "קראו בעמוד הפרק את החלק על debounce."
         link: "chapters/ch1_6.md#debounce"
     patterns:
-      no-debounce: {en: "An arm alert went up during a hiccup of a few loops: the connected flag isn't debounced.", he: "‏alert של הזרוע עלה בזמן שיהוק של כמה לולאות: דגל המחובר לא עובר debounce."}
+      no-debounce: {en: "An arm alert went up during a hiccup of a few loops: the connected flag went false without waiting. Is it debounced, and does the wait apply to connected → disconnected (a Debouncer's kRising/kFalling is seen from the boolean you feed it)?", he: "‏alert של הזרוע עלה בזמן שיהוק של כמה לולאות: דגל המחובר הפך ל־false בלי לחכות. האם הוא עובר debounce, והאם ההמתנה חלה על מחובר ← מנותק (ה־kRising/kFalling של Debouncer נקבע מנקודת המבט של הבוליאני שאתם נותנים לו)?"}
   - id: "1.6.3-no-jump"
     task: 3
     kind: realtime

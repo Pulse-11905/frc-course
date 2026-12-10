@@ -29,11 +29,11 @@ tasks:
       - {id: nobody-knows, en: "nothing in the code knows where the ball is between commands", he: "שום דבר בקוד לא יודע איפה הכדור בין פקודות", required: true}
       - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
   - n: 2
-    title: {en: "Java: enums with data and records", he: "ג'אווה: enums עם נתונים ו־records"}
+    title: {en: "Java: enums with data and records", he: "Java: enums עם נתונים ו־records"}
   - n: 3
     title: {en: "The state machine", he: "מכונת המצבים"}
   - n: 4
-    title: {en: "Tests on simulated time", he: "בדיקות על זמן מדומה"}
+    title: {en: "Tests on simulated time", he: "בדיקות על זמן מסומלץ"}
   - n: 5
     title: {en: "Feel it, part 2: a teammate's change", he: "להרגיש, חלק 2: שינוי של חבר צוות"}
     pain: true
@@ -59,7 +59,7 @@ checks:
       - en: "A fixed list of named values is an enum; two numbers that always travel together are a record."
         he: "רשימה קבועה של ערכים עם שמות היא enum; שני מספרים שתמיד הולכים יחד הם record."
       - en: "Read the chapter page's Java primers."
-        he: "קראו בעמוד הפרק את הפרימרים של ג'אווה."
+        he: "קראו בעמוד הפרק את הפרימרים של Java."
         link: "chapters/ch2_3.md#java-enums"
     patterns:
       missing-types: {en: "The enum or the record isn't there under those exact names (the console note says which).", he: "ה־enum או ה־record לא קיימים בשמות האלה בדיוק (ההערה בקונסול אומרת מה חסר)."}
@@ -75,7 +75,7 @@ checks:
     graph: {keys: [World/GamePiece/State, World/Shooter/CurrentAmps, World/Indexer/VelocityRps, World/Elevator/HeightMeters]}
     whereToLook:
       en: "The shaded part: `World/GamePiece/State` is 0 (no ball) while `World/Shooter/CurrentAmps` or `World/Indexer/VelocityRps` says the shooter or the indexer is still working. The run has a normal cycle first, then a drop while holding, a drop during the spin-up, and a jam."
-      he: "החלק הצבוע: `World/GamePiece/State` הוא 0 (אין כדור) בזמן ש־`World/Shooter/CurrentAmps` או `World/Indexer/VelocityRps` אומרים שהשוגר או ה־indexer עדיין עובדים. בריצה יש קודם מחזור רגיל, ואז נפילה בזמן החזקה, נפילה בזמן ההאצה, ותקיעה."
+      he: "החלק הצבוע: `World/GamePiece/State` הוא 0 (אין כדור) בזמן ש־`World/Shooter/CurrentAmps` או `World/Indexer/VelocityRps` אומרים שהמשגר או ה־indexer עדיין עובדים. בריצה יש קודם מחזור רגיל, ואז נפילה בזמן החזקה, נפילה בזמן ההאצה, ותקיעה."
     hints:
       - en: "When the driver pulls the shoot trigger, what does the shoot command know about the ball? And a second later?"
         he: "כשהנהג לוחץ על הדק הירי, מה פקודת הירי יודעת על הכדור? ושנייה אחר כך?"
@@ -85,8 +85,8 @@ checks:
         he: "קראו בעמוד הפרק את החלק על מכונת המצבים."
         link: "chapters/ch2_3.md#state-machine"
     patterns:
-      no-normal-shot: {en: "The normal cycle (intake, then shoot) didn't score, so the faults can't be judged: is the state machine too careful to ever shoot?", he: "המחזור הרגיל (איסוף, ואז ירי) לא הבקיע, אז אי אפשר לשפוט את התקלות: האם מכונת המצבים זהירה מכדי לירות אי פעם?"}
-      acts-without-ball: {en: "The shooter or the indexer kept working with no ball in the robot: the shoot command doesn't know, or doesn't ask, where the ball is.", he: "השוגר או ה־indexer המשיכו לעבוד בלי כדור ברובוט: פקודת הירי לא יודעת, או לא שואלת, איפה הכדור."}
+      no-normal-shot: {en: "The normal cycle (intake, then shoot) didn't score, so the faults can't be judged: did the shot stop early because one bad sensor reading looked like a drop (does the tracker debounce the raw sensor?), or is the state machine too careful to ever shoot?", he: "המחזור הרגיל (איסוף, ואז ירי) לא הבקיע, אז אי אפשר לשפוט את התקלות: האם הירי נעצר מוקדם כי קריאה שגויה אחת של החיישן נראתה כמו נפילה (האם ה־tracker עושה debounce לחיישן הגולמי?), או שמכונת המצבים זהירה מכדי לירות אי פעם?"}
+      acts-without-ball: {en: "The shooter or the indexer kept working with no ball in the robot: the shoot command doesn't know, or doesn't ask, where the ball is.", he: "המשגר או ה־indexer המשיכו לעבוד בלי כדור ברובוט: פקודת הירי לא יודעת, או לא שואלת, איפה הכדור."}
   - id: "2.3.3-logged"
     task: 3
     kind: stepped
@@ -126,9 +126,9 @@ checks:
       - en: "Which stories can the ball live through: the good one, and which bad ones?"
         he: "אילו סיפורים הכדור יכול לעבור: הטוב, ואילו רעים?"
       - en: "One test per story: a normal cycle, a drop, a timeout, a flickering sensor. Each sets the fake sensor, runs loops on simulated time, and checks the state."
-        he: "בדיקה אחת לכל סיפור: מחזור רגיל, נפילה, זמן קצוב, חיישן מהבהב. כל אחת קובעת את החיישן המזויף, מריצה לולאות על זמן מדומה, ובודקת את המצב."
+        he: "בדיקה אחת לכל סיפור: מחזור רגיל, נפילה, זמן קצוב, חיישן מהבהב. כל אחת קובעת את החיישן המזויף, מריצה לולאות על זמן מסומלץ, ובודקת את המצב."
       - en: "Read the chapter page's section on tests with simulated time."
-        he: "קראו בעמוד הפרק את החלק על בדיקות עם זמן מדומה."
+        he: "קראו בעמוד הפרק את החלק על בדיקות עם זמן מסומלץ."
         link: "chapters/ch2_3.md#sim-time-tests"
     patterns:
       too-few-tests: {en: "Fewer than four tests use GamePieceTracker.", he: "פחות מארבע בדיקות משתמשות ב־`GamePieceTracker`."}
@@ -137,7 +137,7 @@ proof:
   needsGraph: true
   rubric:
     en: "1. Does the graph show your logged state against the true ball state through the faults run, with the shooter and the indexer? 2. Does the text say how each fault is detected (which input, which timeout) and why the robot ends safe after it (the cause, not just 'it works')? 3. Is anything left unexplained, for example the lag between a drop and your state changing?"
-    he: "1. האם הגרף מראה את המצב שלכם בלוג מול המצב האמיתי של הכדור לאורך ריצת התקלות, עם השוגר וה־indexer? 2. האם הטקסט אומר איך כל תקלה מזוהה (איזה קלט, איזה זמן קצוב) ולמה הרובוט מסיים בטוח אחריה (הסיבה, לא רק 'זה עובד')? 3. האם נשאר משהו לא מוסבר, למשל העיכוב בין נפילה לשינוי במצב שלכם?"
+    he: "1. האם הגרף מראה את המצב שלכם בלוג מול המצב האמיתי של הכדור לאורך ריצת התקלות, עם המשגר וה־indexer? 2. האם הטקסט אומר איך כל תקלה מזוהה (איזה קלט, איזה זמן קצוב) ולמה הרובוט מסיים בטוח אחריה (הסיבה, לא רק 'זה עובד')? 3. האם נשאר משהו לא מוסבר, למשל העיכוב בין נפילה לשינוי במצב שלכם?"
 summary:
   en: "You proved the robot always knows where the ball is, stops at once when it isn't where the robot expected, logs it, and that your own tests catch a teammate's change that breaks it."
   he: "הוכחתם שהרובוט תמיד יודע איפה הכדור, עוצר מיד כשהוא לא איפה שהרובוט ציפה, רושם את זה בלוג, ושהבדיקות שלכם תופסות שינוי של חבר צוות ששובר את זה."

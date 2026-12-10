@@ -66,15 +66,21 @@ desktop natives' `java.library.path`), then `GradeMain`:
    A real-time run also measures its own robot-loop period: on an overloaded machine the loop can
    run every 100 ms or worse, and then Phoenix's simulated devices stop enabling their outputs and
    the mechanisms stall whatever the code. Such a run is **starved** (median loop over 35 ms, or
-   over 20 % of loops longer than 60 ms; `run.json` `loopPeriod`, `starved`) and is re-run instead
-   of trusted; starved twice = `unsure`, with the reason. A scenario that slows the loop on
-   purpose says `allowSlowLoop()`;
+   over 20 % of loops longer than 60 ms, loops the scenario stalled on purpose left out; `run.json`
+   `loopPeriod`, `starved`). Starvation is one form of **host stall** and follows the same policy
+   (step 4, "Host stalls" below): the run is discarded and re-run, up to 3 runs in all; with none
+   left the check is `unsure` with the reason. A scenario that slows the loop on purpose says
+   `allowSlowLoop()`;
    A scenario JVM that dies from a signal without a result (exit 134/139: the native sim libraries
    crashing, seen in CI as `free(): invalid pointer` as Phoenix's CAN bus comes up) is launched
    again, at most twice; the crashed attempt's output is kept as `console-crash<n>.log`;
 4. compares each value with its limit. A **real-time ✗ is re-run once**: both fail = `fail`, they
-   disagree = `unsure` (the student isn't blocked; `runs` lists both values). A crash, a timeout or
-   a metric exception = `error`, with the stack trace and the sim time;
+   disagree = `unsure` (`reason: "runs disagree"`; the student isn't blocked; `runs` lists both
+   values). A crash, a timeout or a metric exception = `error`, with the stack trace and the sim time.
+   **Host stalls** come first: a real-time run in which the machine paused inside a check's graded
+   window (or that was starved, step 3) is discarded for that check and the scenario runs again, up to 3 runs in all (and the same
+   for the ✗ rerun); a check with no run left is `unsure` with `reason: "host stalled"`, never pass
+   or fail (see "Host stalls" below);
 5. source-only contract checks, and `contract.proFeatures` (Pro-only classes and flags in
    `src/main/java` outside the Pro chapter's package `frc/robot/pro/`, including FOC-capable
    control requests that leave `EnableFOC` at its default `true`; the whole scan is skipped for
@@ -144,7 +150,7 @@ Calibration rewrites limits in chapter.yml without recompiling.
 `enable()`, `enableAutonomous()`, `disable()`, `waitS(s)`, `waitUntil(what, world -> bool,
 timeoutS)` (on timeout the mark `"<what>:timeout"` is set and the script goes on), `press(button)`
 (held 0.1 s), `hold(button)`, `release(button)`, `hold(port, button)`, `axis(port, axis, value)`,
-`mark(name)`, `stallOnce(ms)`, `stallEvery(periodS, ms)` (main-loop stalls, real time),
+`pov(port, degrees)` (the d-pad: `Xbox.POV_UP`, ..., `Xbox.POV_CENTER` to let go; from 3.1), `mark(name)`, `stallOnce(ms)`, `stallEvery(periodS, ms)` (main-loop stalls, real time),
 `fault(Fault)`, `clearFault(Fault)`, `world(what, world -> ...)`. Buttons and axes: `Xbox.*`
 (driver = port 0, operator = port 1). The controller layout is fixed by the course (template
 `RobotContainer` javadoc, `MechanismBindings`).
@@ -187,7 +193,10 @@ their own words ("arm booted at 37°"). Draw in a fixed order. `v.event()` is 5.
 ### `Measurement` and `Graph`
 
 `Measurement.of(value)` (`+∞`/NaN = "couldn't measure" → fail) `.window(a, b)` `.pattern(id)`
-`.graph(g)` `.note(text)` (console only). A graph is series against sim time with a style:
+`.graph(g)` `.note(text)` (what this run did, in a few words: which step, which question, which
+collision; on a ✗ it becomes the check's results.json `message`, printed under the console line and
+shown in the PR checklist, so write it for the student) `.graded(a, b)` (optional: the span the value
+depends on; a host stall outside it doesn't discard the run; default the whole enabled run). A graph is series against sim time with a style:
 `MEASURED` (solid blue: what the robot reports), `TRUTH` (black dashed), `SETPOINT` (green
 dashed), `OTHER`. `limitLine(true)` draws the check's limit (only when the y axis is the measured
 quantity). The grader titles it with the check id, PASS/FAIL, value vs limit, seed and variation,
@@ -251,6 +260,59 @@ the `SteppedTalon` models (ratio, inversion, neutral mode, stator limit, soft li
 slots 0–2 with arm-cosine / elevator-static gravity); a `SteppedTalon.Config` is accepted too.
 
 Stepped results are bit-identical per seed (calibration checks this).
+
+## Host stalls (real-time runs)
+
+GitHub's standard runners sometimes pause the whole machine for 100–350 ms. A real-time run that
+paused measured the pause, not the student's code, so the grader throws that measurement away and
+runs the scenario again (`run/HostStalls`, `GradeMain.runClean`):
+
+* **Detection** (every real-time run, in `run.json` `hostStall`, per check and for the run): the
+  world's 1 kHz physics thread records every tick that came ≥ 20 ms late (`World.tickGaps()`, plus
+  the wall time it never simulated, `worldLostMs`); the loop hook records robot-loop gaps ≥ 40 ms.
+  A **host stall** is a physics gap more than **60 ms** over its 1 ms period that overlaps the
+  check's graded window (`Measurement.graded`, else enable → end). The physics thread runs apart
+  from the robot, so a slow or blocking robot loop is never a host stall: it stays the student's ✗.
+  Robot-loop gaps over 80 ms are reported (`loopWorstGapMs`) as the detail of what a pause did.
+* **Phoenix's own simulator threads** can starve while the robot loop and the physics run on time
+  (seen in 3.3: a drive Talon's applied volts stuck or at 0 mid-launch). `run/PhoenixWatch`, a
+  light 20 Hz thread (a 100 Hz version that raised signal rates made Phoenix busier and itself
+  caused physics-only pauses on GitHub), compares each robot Talon's last applied request (the robot's own handle, found by
+  the agent at `ParentDevice`'s constructor, `instrument/PhoenixDevices`) with what the device
+  reports through the world's handle (`run/CommandWatch`, pure): the device sends no status for
+  more than 60 ms (ControlMode is sent at 50 Hz; its firmware sim isn't running; any request), or it reports itself disabled or
+  neutral, or (open-loop `VoltageOut`/`DutyCycleOut`) its applied voltage sits frozen far from the
+  command with no current/soft/hard limit active. Only while the robot is enabled (past 0.5 s),
+  with an active request, and no fault injected on that motor. A stretch longer than 80 ms (a loop
+  plus 60 ms) is a host stall too (`phoenixWorstGapMs`; `stalls` names the Talon and why).
+  Checked locally by suspending the JVM's native threads for 300 ms: physics and the robot loop
+  ran on, the arm overshot 0.21° instead of 0.004°, and the run was discarded ("Talon 21 status
+  stale", 305 ms); normal runs show status ages up to ~11 ms.
+* **The machine**: each run records `host` (CPUs, system CPU load max/mean, 1-minute load average
+  where the OS has one, the JVM's stop-the-world GC pauses); results.json `hostStalls` carries the
+  CPU/load maxima, and the CI summaries print them, to tell whether the runner is CPU-starved. A
+  physics stall that overlaps a GC pause is labelled so in `hostStall.stalls` (and on the console).
+* **The robot's own configuration calls**: while the robot's code is inside a Talon configuration
+  call (`TalonFXConfigurator.apply`/`refresh`; the agent times them, `instrument/ConfigCalls`) it
+  waits on Phoenix's sim, and on GitHub the world's physics thread and the Talons' control stalled
+  behind it (5.1's planted per-loop applies: those wrongs "paused" 3-4 times as often as the
+  reference). Physics gaps and Talon mismatches overlapping such a call (+0.2 s) are explained.
+* **Explained gaps**: stalls the scenario injects on purpose (`DsScript.stallOnce/stallEvery`; the
+  loop hook marks the window around its own sleep, `run.json` `injectedStalls`) never count, and
+  neither do robot-loop gaps in the first 0.5 s after an enable (the first loop is slow, spike
+  pitfall 6). 1.2's `stall` scenario grades exactly as before.
+* **Starvation** (step 3, `ScenarioMain.loopHealth`): a robot loop too slow all along (median over
+  35 ms, or over 20 % of loops over 60 ms) is the other form; the run is discarded for every check
+  (`stall.starvedRuns`, `hostStalls.starvedRuns`), unless the scenario `allowSlowLoop()`.
+* **Policy** (`GradeMain`): each check takes its first run without a host stall; while a check has
+  none, the scenario runs again, up to 3 runs in all. The ✗ rerun follows the same rule. If every
+  run paused: `unsure`, `reason: "host stalled"`, no value. A crash or timeout in a run that paused
+  is discarded the same way. Stepped and replay runs are never affected.
+* **Reported**: per check `hostStall` (a run of it was discarded), `stall` (`discardedRuns`,
+  `worstGapMs`, `gapsOver`, `loopWorstGapMs`, `phoenixWorstGapMs`, `starvedRuns`, `thresholdMs`),
+  `reason` (and `message`: paused, or too slow, in every attempt);
+  `hostStalls` for the whole grade (DESIGN §4). The PR checklist says "re-run: the machine paused"; calibration and the CI
+  prove/variance summaries count the discarded runs.
 
 ## Replay mode (chapter 1.3)
 

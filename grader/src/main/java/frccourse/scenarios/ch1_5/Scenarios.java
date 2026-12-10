@@ -34,6 +34,10 @@ import java.util.Locale;
  *       against the arm's true feedforward) and 1.5.3-tracking (where the arm ends each move:
  *       true angle vs the goal; the hidden sets always include 20°).
  *   <li>1.5.3-tuning-off: source only ({@code Constants.tuningMode}).
+ *   <li>1.5.3-io-names: source only: {@code ArmIO} declares {@code setVoltage(double)}, {@code
+ *       setPid(double, double)} and {@code setMotionMagic(double, double)}, the names the page
+ *       gives. Chapter 2.1's given {@code ArmIOMotorIO} implements (and {@code @Override}s) them, so
+ *       other names would stop it compiling there.
  * </ul>
  *
  * Hidden variations: the order of the moves.
@@ -93,6 +97,7 @@ public final class Scenarios implements ChapterScenarios {
     c.metric("1.5.2-gains", Scenarios::gains);
     c.metric("1.5.3-tracking", Scenarios::tracking);
     c.contract("1.5.3-tuning-off", Scenarios::tuningOff);
+    c.contract("1.5.3-io-names", Scenarios::ioNames);
   }
 
   /**
@@ -246,5 +251,43 @@ public final class Scenarios implements ChapterScenarios {
     if (!on.isEmpty()) return Measurement.of(1).note("Constants.tuningMode is true (line " + on.get(0).line() + ")");
     if (off.isEmpty()) return Measurement.of(1).note("no `tuningMode = false` in Constants.java");
     return Measurement.of(0);
+  }
+
+  // ---------------------------------------------------------------- the ArmIO's names
+
+  static final String ARM_IO = "src/main/java/frc/robot/subsystems/arm/ArmIO.java";
+
+  /** The methods chapter 2.1's given ArmIOMotorIO overrides: {name, the signature, its regex}. */
+  static final String[][] IO_METHODS = {
+    {"setVoltage", "void setVoltage(double volts)", "setVoltage\\s*\\(" + params(1)},
+    {"setPid", "void setPid(double kP, double kD)", "setPid\\s*\\(" + params(2)},
+    {"setMotionMagic", "void setMotionMagic(double cruiseRotPerSec, double accelRotPerSec2)",
+      "setMotionMagic\\s*\\(" + params(2)},
+  };
+
+  /** n {@code double} parameters, then the closing parenthesis. */
+  static String params(int n) {
+    String one = "\\s*(?:final\\s+)?double\\s+\\w+\\s*";
+    return one + (",".concat(one)).repeat(n - 1) + "\\)";
+  }
+
+  /**
+   * How many of {@link #IO_METHODS} {@code ArmIO.java} doesn't declare as {@code void name(double
+   * ...)}: the page names them (sysid-hookup, tuning), and chapter 2.1's given {@code ArmIOMotorIO}
+   * implements them with {@code @Override}, so a student's other names would only show up there as
+   * a compile error in a file they can't edit.
+   */
+  static Measurement ioNames(SourceTree src) {
+    if (src.files(ARM_IO).isEmpty()) {
+      return Measurement.of(IO_METHODS.length).note("no " + ARM_IO).pattern("io-names");
+    }
+    String code = src.code(ARM_IO);
+    List<String> missing = new ArrayList<>();
+    for (String[] m : IO_METHODS) {
+      if (!java.util.regex.Pattern.compile("\\bvoid\\s+" + m[2]).matcher(code).find()) missing.add(m[1]);
+    }
+    Measurement r = Measurement.of(missing.size());
+    if (missing.isEmpty()) return r;
+    return r.note("ArmIO.java doesn't declare: " + String.join("; ", missing)).pattern("io-names");
   }
 }

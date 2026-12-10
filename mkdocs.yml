@@ -149,6 +149,7 @@ nav:
       - chapters/ch5_4.md
   - For mentors:
       - mentor-guide/index.md
+      - mentor-guide/app-setup.md
 
 plugins:
   - search:

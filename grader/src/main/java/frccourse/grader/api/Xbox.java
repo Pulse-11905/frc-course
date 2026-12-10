@@ -19,6 +19,12 @@ public final class Xbox {
   /** The highest button index above, + 1 (how many buttons the simulated pad reports). */
   public static final int BUTTON_COUNT = 15;
 
+  /**
+   * POV (d-pad) angles, degrees clockwise from up; -1 = centred (nothing pressed). The grader turns
+   * them into WPILib 2027's {@code POVDirection} (a bitmask, no longer an angle).
+   */
+  public static final int POV_CENTER = -1, POV_UP = 0, POV_RIGHT = 90, POV_DOWN = 180, POV_LEFT = 270;
+
   // XboxController.Axis (WPILib 2027)
   public static final int LEFT_X = 0, LEFT_Y = 1, RIGHT_X = 2, RIGHT_Y = 3, LEFT_TRIGGER = 4,
       RIGHT_TRIGGER = 5;

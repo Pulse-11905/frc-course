@@ -1,0 +1,286 @@
+{
+  "chapter": "3.3",
+  "checks": {
+    "3.3.2-drive-ff": {
+      "kind": "contract",
+      "comparator": "<=",
+      "currentLimit": 6.0,
+      "proposedLimit": 3.01,
+      "reference": {
+        "n": 6,
+        "min": 2.7359,
+        "max": 2.7359,
+        "mean": 2.7358999999999996,
+        "std": 0.0
+      },
+      "wrong": {
+        "catalog-drive-ff": {
+          "n": 3,
+          "min": 35.5258,
+          "max": 35.5258,
+          "mean": 35.5258,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "3.3.2-steer-ff": {
+      "kind": "contract",
+      "comparator": "<=",
+      "currentLimit": 6.0,
+      "proposedLimit": 2.97,
+      "reference": {
+        "n": 6,
+        "min": 2.7031,
+        "max": 2.7031,
+        "mean": 2.7031000000000005,
+        "std": 0.0
+      },
+      "wrong": {
+        "steer-defaults": {
+          "n": 3,
+          "min": 36.7288,
+          "max": 36.7288,
+          "mean": 36.7288,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "3.3.3-radius": {
+      "kind": "contract",
+      "comparator": "<=",
+      "currentLimit": 0.3,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "nominal-radius": {
+          "n": 3,
+          "min": 1.3,
+          "max": 1.3,
+          "mean": 1.3,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "3.3.4-slip": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0.15,
+      "proposedLimit": 0.0104,
+      "reference": {
+        "n": 6,
+        "min": 0.009295,
+        "max": 0.009412,
+        "mean": 0.009358166666666666,
+        "std": 4.219564221838823e-05
+      },
+      "wrong": {
+        "slip-120": {
+          "n": 3,
+          "min": 0.33125,
+          "max": 0.33544,
+          "mean": 0.333259,
+          "std": 0.0017148786157237784,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "3.3.5-ghost": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0.12,
+      "proposedLimit": 0.0481,
+      "reference": {
+        "n": 6,
+        "min": 0.041571,
+        "max": 0.04377,
+        "mean": 0.0425225,
+        "std": 0.0007648971063700899
+      },
+      "wrong": {
+        "nominal-radius": {
+          "n": 3,
+          "min": 0.172598,
+          "max": 0.185561,
+          "mean": 0.177584,
+          "std": 0.005699087821748321,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "wrong": {
+    "catalog-drive-ff": {
+      "fails": [
+        "3.3.2-drive-ff"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "nominal-radius": {
+      "fails": [
+        "3.3.3-radius",
+        "3.3.5-ghost"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "slip-120": {
+      "fails": [
+        "3.3.4-slip"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "steer-defaults": {
+      "fails": [
+        "3.3.2-steer-ff"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ok": true,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "graderVersion": "1.0.0",
+  "shardSecsMax": 174.4,
+  "shardSecsSum": 794.5,
+  "runSecsMean": 44.0,
+  "wrongFails": {
+    "catalog-drive-ff": [
+      "3.3.2-drive-ff"
+    ],
+    "nominal-radius": [
+      "3.3.3-radius",
+      "3.3.5-ghost"
+    ],
+    "slip-120": [
+      "3.3.4-slip"
+    ],
+    "steer-defaults": [
+      "3.3.2-steer-ff"
+    ]
+  },
+  "attempts": {
+    "3.3.2-drive-ff": {
+      "reference": [
+        2.7359,
+        2.7359,
+        2.7359,
+        2.7359,
+        2.7359,
+        2.7359
+      ],
+      "wrong": {
+        "catalog-drive-ff": [
+          35.5258,
+          35.5258,
+          35.5258
+        ]
+      }
+    },
+    "3.3.2-steer-ff": {
+      "reference": [
+        2.7031,
+        2.7031,
+        2.7031,
+        2.7031,
+        2.7031,
+        2.7031
+      ],
+      "wrong": {
+        "steer-defaults": [
+          36.7288,
+          36.7288,
+          36.7288
+        ]
+      }
+    },
+    "3.3.3-radius": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "nominal-radius": [
+          1.3,
+          1.3,
+          1.3
+        ]
+      }
+    },
+    "3.3.4-slip": {
+      "reference": [
+        0.009323,
+        0.009295,
+        0.009338,
+        0.009412,
+        0.009396,
+        0.009385
+      ],
+      "wrong": {
+        "slip-120": [
+          0.333087,
+          0.339265,
+          0.33544,
+          0.344089,
+          0.33125,
+          0.343197
+        ]
+      }
+    },
+    "3.3.5-ghost": {
+      "reference": [
+        0.04377,
+        0.041571,
+        0.042144,
+        0.041829,
+        0.042662,
+        0.043159
+      ],
+      "wrong": {
+        "nominal-radius": [
+          0.174593,
+          0.170975,
+          0.185561,
+          0.192988,
+          0.172598,
+          0.171202
+        ]
+      }
+    }
+  }
+}

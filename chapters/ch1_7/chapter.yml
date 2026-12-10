@@ -25,7 +25,7 @@ proofKeys: [Arm/PositionDegrees, Arm/AppliedVolts, Arm/SysIdState]
 baselineGraphs: false
 tasks:
   - n: 1
-    title: {en: "Feel it: the log disagrees with the sim", he: "להרגיש: ה־log לא מסכים עם הסימולציה"}
+    title: {en: "Feel it: the log disagrees with the sim", he: "להרגיש: הלוג לא מסכים עם הסימולציה"}
     pain: true
     painCheckboxes:
       - {id: slower, en: "with the same voltages, the robot's arm moves slower than the sim's", he: "עם אותם מתחים, הזרוע של הרובוט זזה לאט יותר מזו של הסימולציה", required: true}
@@ -38,7 +38,7 @@ checks:
   - id: "1.7.2-match"
     task: 2
     kind: contract
-    title: {en: "The sim answers the log's voltages like the robot did", he: "הסימולציה מגיבה למתחים של ה־log כמו שהרובוט הגיב"}
+    title: {en: "The sim answers the log's voltages like the robot did", he: "הסימולציה מגיבה למתחים של הלוג כמו שהרובוט הגיב"}
     unit: deg
     comparator: "<="
     limit: 1.5
@@ -46,26 +46,26 @@ checks:
     graph: {keys: [Arm/PositionDegrees, Arm/AppliedVolts]}
     whereToLook:
       en: "The graph: the robot's `Arm/PositionDegrees` in each SysId test of the robot log, against the arm your `sim-config.json` describes, driven by the same `Arm/AppliedVolts`. Where does the sim run ahead, or start too early?"
-      he: "הגרף: ה־`Arm/PositionDegrees` של הרובוט בכל בדיקת SysId ב־log של הרובוט, מול הזרוע ש־`sim-config.json` שלכם מתאר, שמונעת באותו `Arm/AppliedVolts`. איפה הסימולציה מקדימה, או מתחילה מוקדם מדי?"
+      he: "הגרף: ה־`Arm/PositionDegrees` של הרובוט בכל בדיקת SysId בלוג של הרובוט, מול הזרוע ש־`sim-config.json` שלכם מתאר, שמונעת באותו `Arm/AppliedVolts`. איפה הסימולציה מקדימה, או מתחילה מוקדם מדי?"
     hints:
       - en: "Which physical numbers decide how much voltage the arm needs to hold still, to start moving, and to keep moving at a speed?"
         he: "אילו מספרים פיזיקליים קובעים כמה מתח הזרוע צריכה כדי לעמוד במקום, כדי להתחיל לזוז, וכדי להמשיך לזוז במהירות מסוימת?"
       - en: "Fit the robot log in SysId as you did in 1.5. Each gain is one of those numbers seen through the motor: kG is the weight's torque, kS the friction, kV beyond the motor's own back-EMF the viscous drag. Turn them back into the sim's units."
-        he: "התאימו את ה־log של הרובוט ב־SysId כמו ב־1.5. כל gain הוא אחד מהמספרים האלה כפי שהוא נראה דרך המנוע: ‏kG הוא המומנט של המשקל, ‏kS החיכוך, ו־kV מעבר ל־back-EMF של המנוע עצמו הוא הגרר הצמיג. המירו אותם חזרה ליחידות של הסימולציה."
+        he: "התאימו את הלוג של הרובוט ב־SysId כמו ב־1.5. כל gain הוא אחד מהמספרים האלה כפי שהוא נראה דרך המנוע: ‏kG הוא המומנט של המשקל, ‏kS החיכוך, ו־kV מעבר ל־back-EMF של המנוע עצמו הוא הגרר הצמיג. המירו אותם חזרה ליחידות של הסימולציה."
       - en: "Read the chapter page's section on going from gains to the sim's numbers."
         he: "קראו בעמוד הפרק את החלק על המעבר מ־gains למספרים של הסימולציה."
         link: "chapters/ch1_7.md#from-gains"
     patterns:
       untouched: {en: "sim-config.json still has the robot spec's CAD numbers: the sim is the spec's arm, not the robot's.", he: "‏`sim-config.json` עדיין מכיל את המספרים של ה־CAD מה־robot spec: הסימולציה היא הזרוע של ה־spec, לא של הרובוט."}
-      too-fast: {en: "The simulated arm is faster than the robot's on every test: it's lighter, or loses less, than the real one.", he: "הזרוע המדומה מהירה יותר מזו של הרובוט בכל בדיקה: היא קלה יותר, או מאבדת פחות, מהאמיתית."}
-      too-slow: {en: "The simulated arm is slower than the robot's on every test: it's heavier, or loses more, than the real one.", he: "הזרוע המדומה איטית יותר מזו של הרובוט בכל בדיקה: היא כבדה יותר, או מאבדת יותר, מהאמיתית."}
+      too-fast: {en: "The simulated arm is faster than the robot's on every test: it's lighter, or loses less, than the real one.", he: "הזרוע המסומלצת מהירה יותר מזו של הרובוט בכל בדיקה: היא קלה יותר, או מאבדת פחות, מהאמיתית."}
+      too-slow: {en: "The simulated arm is slower than the robot's on every test: it's heavier, or loses more, than the real one.", he: "הזרוע המסומלצת איטית יותר מזו של הרובוט בכל בדיקה: היא כבדה יותר, או מאבדת יותר, מהאמיתית."}
       bad-config: {en: "sim-config.json couldn't be read, or a number in it isn't physical (a mass, friction or efficiency at or below zero, an efficiency above 1).", he: "לא ניתן היה לקרוא את `sim-config.json`, או שמספר בו לא פיזיקלי (מסה, חיכוך או נצילות של אפס או פחות, נצילות מעל 1)."}
 proof:
   task: 2
   needsGraph: true
   rubric:
     en: "1. Does the graph show the robot log's arm angle against the sim with your sim-config, on the SysId tests, before and after the fit? 2. Does the text say which SysId gain gave which sim number, and why the robot's arm differs from the course sim's (a physical reason, not just 'the numbers were different')? 3. Is any difference left unexplained, for example a test where the sim still runs ahead, or two numbers the log can't tell apart?"
-    he: "1. האם הגרף מראה את זווית הזרוע מה־log של הרובוט מול הסימולציה עם ה־sim-config שלכם, בבדיקות ה־SysId, לפני ואחרי ההתאמה? 2. האם הטקסט אומר איזה gain של SysId נתן איזה מספר בסימולציה, ולמה הזרוע של הרובוט שונה מזו של סימולציית הקורס (סיבה פיזיקלית, לא רק 'המספרים היו שונים')? 3. האם נשאר הבדל לא מוסבר, למשל בדיקה שבה הסימולציה עדיין מקדימה, או שני מספרים שה־log לא יכול להבדיל ביניהם?"
+    he: "1. האם הגרף מראה את זווית הזרוע מהלוג של הרובוט מול הסימולציה עם ה־sim-config שלכם, בבדיקות ה־SysId, לפני ואחרי ההתאמה? 2. האם הטקסט אומר איזה gain של SysId נתן איזה מספר בסימולציה, ולמה הזרוע של הרובוט שונה מזו של סימולציית הקורס (סיבה פיזיקלית, לא רק 'המספרים היו שונים')? 3. האם נשאר הבדל לא מוסבר, למשל בדיקה שבה הסימולציה עדיין מקדימה, או שני מספרים שהלוג לא יכול להבדיל ביניהם?"
 summary:
   en: "You proved the sim can be made to answer like the robot: from the robot's own SysId data you fitted the arm's weight and losses, and the fitted sim follows the robot through every test."
   he: "הוכחתם שאפשר לגרום לסימולציה להגיב כמו הרובוט: מנתוני ה־SysId של הרובוט עצמו התאמתם את המשקל וההפסדים של הזרוע, והסימולציה המותאמת עוקבת אחרי הרובוט בכל בדיקה."

@@ -152,6 +152,7 @@ public final class MapleSimDrive implements DriveWorld {
   private final double startHeadingRad;
 
   private double accumulatorS;
+  private double droppedS;
   private long steps;
   private volatile Pose2d pose;
   private volatile Pose2d pendingReset;
@@ -172,7 +173,7 @@ public final class MapleSimDrive implements DriveWorld {
   private volatile double maxSlip;
   private TruthLog eventsTo;
 
-  private int cX, cY, cH, cVx, cVy, cW, cSpeed, cDist, cSlipMax, cWall, cGyro;
+  private int cX, cY, cH, cVx, cVy, cW, cSpeed, cDist, cSlipMax, cWall, cGyro, cDropped;
   private final int[] cWheel = new int[4], cGround = new int[4], cSlip = new int[4], cSteer = new int[4],
       cVolts = new int[4], cAmps = new int[4], cWheelRot = new int[4];
 
@@ -284,6 +285,7 @@ public final class MapleSimDrive implements DriveWorld {
     int n = 0;
     while (accumulatorS >= STEP_S - 1e-9) {
       if (n++ >= MAX_STEPS_PER_TICK) {
+        droppedS += accumulatorS; // the machine can't keep up: this time never gets simulated
         accumulatorS = 0;
         break;
       }
@@ -455,6 +457,15 @@ public final class MapleSimDrive implements DriveWorld {
     return wallContact;
   }
 
+  /**
+   * Real time the drive never simulated (s, since the start), because the machine fell more than
+   * {@value #MAX_STEPS_PER_TICK} ms behind (truth channel {@code Drive/DroppedSeconds}). Non-zero
+   * means the run's physics ran slower than real time: a busy machine, not the robot's code.
+   */
+  public double droppedS() {
+    return droppedS;
+  }
+
   /** Path length the chassis has travelled (m, truth). */
   public double distanceM() {
     return distanceM;
@@ -486,6 +497,7 @@ public final class MapleSimDrive implements DriveWorld {
     cSlipMax = t.channel("Drive/MaxSlipMps");
     cWall = t.channel("Drive/WallContact");
     cGyro = t.channel("Drive/GyroYawDegrees");
+    cDropped = t.channel("Drive/DroppedSeconds");
     for (int i = 0; i < 4; i++) {
       String p = "Drive/" + MODULES[i] + "/";
       cWheel[i] = t.channel(p + "WheelSpeedMps");
@@ -513,6 +525,7 @@ public final class MapleSimDrive implements DriveWorld {
     t.set(cSlipMax, maxSlip);
     t.set(cWall, wallContact ? 1 : 0);
     t.set(cGyro, gyroYawDeg());
+    t.set(cDropped, droppedS);
     for (int i = 0; i < 4; i++) {
       t.set(cWheel[i], wheelSpeed[i]);
       t.set(cGround[i], groundSpeed[i]);
@@ -534,6 +547,7 @@ public final class MapleSimDrive implements DriveWorld {
     sink.put("World/Drive/MaxSlipMps", maxSlip);
     sink.put("World/Drive/WallContact", wallContact);
     sink.put("World/Drive/GyroYawDegrees", gyroYawDeg());
+    sink.put("World/Drive/DroppedSeconds", droppedS);
   }
 
   /** Where the drive's start pose came from (for docs/debugging). */

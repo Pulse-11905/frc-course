@@ -11,6 +11,7 @@ import org.wpilib.framework.RobotBase;
 import org.wpilib.simulation.DriverStationSim;
 import org.wpilib.simulation.SimHooks;
 import org.wpilib.driverstation.GenericHID;
+import org.wpilib.driverstation.POVDirection;
 import org.wpilib.hardware.hal.RobotMode;
 
 /**
@@ -39,6 +40,7 @@ public final class RobotProgram {
       DriverStationSim.setJoystickButtonsMaximumIndex(port, frccourse.grader.api.Xbox.BUTTON_COUNT);
       DriverStationSim.setJoystickAxesMaximumIndex(port, 6);
       DriverStationSim.setJoystickPOVsMaximumIndex(port, 1);
+      DriverStationSim.setJoystickPOV(port, 0, POVDirection.CENTER);
     }
     DriverStationSim.notifyNewData();
     org.wpilib.driverstation.internal.DriverStationBackend.refreshData();
@@ -110,5 +112,26 @@ public final class RobotProgram {
   public static void setAxis(int port, int axis, double value) {
     DriverStationSim.setJoystickAxis(port, axis, value);
     DriverStationSim.notifyNewData();
+  }
+
+  /** The controller's POV (d-pad) in degrees, clockwise from up; -1 = centred. */
+  public static void setPov(int port, int degrees) {
+    DriverStationSim.setJoystickPOV(port, 0, povDirection(degrees));
+    DriverStationSim.notifyNewData();
+  }
+
+  /** WPILib 2027's POV is a direction bitmask: the angle (or -1) as a {@link POVDirection}. */
+  static POVDirection povDirection(int degrees) {
+    if (degrees < 0) return POVDirection.CENTER;
+    return switch (Math.floorMod(Math.round(degrees / 45.0f) * 45, 360)) {
+      case 0 -> POVDirection.UP;
+      case 45 -> POVDirection.UP_RIGHT;
+      case 90 -> POVDirection.RIGHT;
+      case 135 -> POVDirection.DOWN_RIGHT;
+      case 180 -> POVDirection.DOWN;
+      case 225 -> POVDirection.DOWN_LEFT;
+      case 270 -> POVDirection.LEFT;
+      default -> POVDirection.UP_LEFT;
+    };
   }
 }

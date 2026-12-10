@@ -48,9 +48,13 @@ import java.util.stream.Stream;
  *   <li>reads chapter.yml (checks, limits, hidden seeds) and the chapter's scenarios class;
  *   <li>runs every (scenario, seed) once, each in its own JVM ({@link
  *       frccourse.grader.run.ScenarioMain}) in a fresh working directory, in parallel;
- *   <li>compares each measured value with its limit; reruns a real-time ✗ once and reports {@code
- *       unsure} if the two runs disagree; crashes and timeouts are {@code error} with the stack
- *       trace and sim time;
+ *   <li>discards a real-time run whose check's graded window saw a host stall (the machine paused,
+ *       {@link frccourse.grader.run.HostStalls}) and runs the scenario again, up to {@link
+ *       #STALL_ATTEMPTS} times in all; a check with no run left is {@code unsure} ("host stalled"),
+ *       never pass or fail;
+ *   <li>compares each measured value with its limit; reruns a real-time ✗ once (with the same
+ *       host-stall rule) and reports {@code unsure} if the two runs disagree; crashes and timeouts
+ *       are {@code error} with the stack trace and sim time;
  *   <li>runs source-only contract checks and the Pro-feature scan;
  *   <li>runs the regression line (the latest written milestone's public scenarios);
  *   <li>draws a PNG per check (with the baseline's "before" series when asked), copies logs, and
@@ -67,8 +71,24 @@ public final class GradeMain {
   private final Path runsRoot;
   private final ChapterYaml yaml;
   private final int parallel;
-  /** Each check's metric note (console only), by check id. */
+  /** Each check's metric note, by check id (a ✗ also carries it as its results.json message). */
   private final Map<String, String> notes = new java.util.concurrent.ConcurrentHashMap<>();
+
+  /** A real-time scenario whose run paused (host stall) is run this many times in all, at most. */
+  static final int STALL_ATTEMPTS = 3;
+  /** {@code unsure} because every attempt paused. */
+  static final String REASON_HOST_STALLED = "host stalled";
+  /** {@code unsure} because a real-time ✗'s rerun passed (or crashed). */
+  static final String REASON_DISAGREE = "runs disagree";
+  /** This grade's real-time scenario runs, and those discarded for a host stall (results.json hostStalls). */
+  private final java.util.concurrent.atomic.AtomicInteger realtimeRuns = new java.util.concurrent.atomic.AtomicInteger();
+  private final java.util.concurrent.atomic.AtomicInteger discardedRuns = new java.util.concurrent.atomic.AtomicInteger();
+  /** ... of which the robot loop was starved (too slow all along, not one pause). */
+  private final java.util.concurrent.atomic.AtomicInteger starvedRuns = new java.util.concurrent.atomic.AtomicInteger();
+  private double worstStallMs;
+  /** The machine, over this grade's real-time runs (PhoenixWatch): max system CPU load, load average. */
+  private double cpuMax = -1, loadMax = -1, cpuMeanSum;
+  private int cpuMeanRuns;
 
   /** One scenario JVM run: its directory, parsed run.json, and the classpath it ran on. */
   record Run(String scenario, long seed, Path dir, JsonNode json, String launchError) {
@@ -87,6 +107,32 @@ public final class GradeMain {
       return v == null || v.isNull() ? null : v.asText();
     }
 
+    boolean realtime() {
+      return json != null && "realtime".equals(json.path("mode").asText());
+    }
+
+    /**
+     * The host-stall stats that apply to check {@code id}: its own (over its graded window), or the
+     * run's (a crash or a timeout has no measurement). Null: not a real-time run.
+     */
+    JsonNode stall(String id) {
+      if (json == null) return null;
+      JsonNode c = check(id);
+      if (c != null && c.hasNonNull("hostStall")) return c.get("hostStall");
+      JsonNode r = json.get("hostStall");
+      return r == null || r.isNull() ? null : r;
+    }
+
+    /**
+     * This run's measurement of check {@code id} is discarded: the machine paused while it was graded
+     * (HostStalls), or the whole run was starved (the robot loop far too slow, ScenarioMain.loopHealth).
+     */
+    boolean stalled(String id) {
+      if (starved()) return true;
+      JsonNode st = stall(id);
+      return st != null && st.path("hostStall").asBoolean(false);
+    }
+
     /** Real time: the robot loop ran far too slowly for the run to mean anything. */
     boolean starved() {
       return json != null && json.path("starved").asBoolean(false);
@@ -99,9 +145,61 @@ public final class GradeMain {
     }
   }
 
+  /** A check's host-stall summary over the runs behind it (results.json {@code stall}). */
+  record Stall(int discardedRuns, double worstGapMs, int gapsOver, double loopWorstGapMs, double phoenixWorstGapMs,
+      int starvedRuns) {
+    Stall(int discardedRuns, double worstGapMs, int gapsOver, double loopWorstGapMs, double phoenixWorstGapMs) {
+      this(discardedRuns, worstGapMs, gapsOver, loopWorstGapMs, phoenixWorstGapMs, 0);
+    }
+
+    /** Over {@code runs} (null when none was a real-time run with stall data). */
+    static Stall of(Check c, List<Run> runs) {
+      Stall s = null;
+      for (Run r : runs) {
+        JsonNode st = r == null ? null : r.stall(c.id());
+        if (st == null && (r == null || !r.starved())) continue;
+        Stall one = st == null ? new Stall(1, 0, 0, 0, 0, 1)
+            : new Stall(r.stalled(c.id()) ? 1 : 0, st.path("worstGapMs").asDouble(0),
+                st.path("gapsOver").asInt(0) + st.path("phoenixGapsOver").asInt(0), st.path("loopWorstGapMs").asDouble(0),
+                st.path("phoenixWorstGapMs").asDouble(0), r.starved() ? 1 : 0);
+        s = plus(s, one);
+      }
+      return s;
+    }
+
+    static Stall plus(Stall a, Stall b) {
+      if (a == null) return b;
+      if (b == null) return a;
+      return new Stall(a.discardedRuns + b.discardedRuns, Math.max(a.worstGapMs, b.worstGapMs),
+          a.gapsOver + b.gapsOver, Math.max(a.loopWorstGapMs, b.loopWorstGapMs),
+          Math.max(a.phoenixWorstGapMs, b.phoenixWorstGapMs), a.starvedRuns + b.starvedRuns);
+    }
+
+    Map<String, Object> json() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      m.put("discardedRuns", discardedRuns);
+      m.put("worstGapMs", Math.round(worstGapMs * 10) / 10.0);
+      m.put("gapsOver", gapsOver);
+      m.put("loopWorstGapMs", Math.round(loopWorstGapMs * 10) / 10.0);
+      m.put("phoenixWorstGapMs", Math.round(phoenixWorstGapMs * 10) / 10.0);
+      m.put("starvedRuns", starvedRuns);
+      m.put("thresholdMs", frccourse.grader.run.HostStalls.THRESHOLD_MS);
+      return m;
+    }
+  }
+
   /** The outcome of one check on one seed (both runs when rerun). */
   record Outcome(Check check, long seed, String status, Double value, List<Double> runs, Run run,
-      String error, String stackTrace, Double simTime) {}
+      String error, String stackTrace, Double simTime, Stall stall, String reason) {
+    Outcome(Check check, long seed, String status, Double value, List<Double> runs, Run run,
+        String error, String stackTrace, Double simTime) {
+      this(check, seed, status, value, runs, run, error, stackTrace, simTime, null, null);
+    }
+
+    Outcome with(String status, List<Double> runs, Stall stall, String reason) {
+      return new Outcome(check, seed, status, value, runs, run, error, stackTrace, simTime, stall, reason);
+    }
+  }
 
   GradeMain(Map<String, String> args) throws IOException {
     this.a = args;
@@ -110,6 +208,10 @@ public final class GradeMain {
     this.out = Path.of(req("out")).toAbsolutePath();
     this.runsRoot = Path.of(args.getOrDefault("runsDir", project.resolve("build/course/runs").toString()));
     this.yaml = new ChapterYaml(course);
+    // for checks that need more than the source tree (chapter 5.2's StudentTests)
+    System.setProperty("course.home", course.toString());
+    System.setProperty("course.project", project.toString());
+    if (args.containsKey("agentJar")) System.setProperty("course.graderJar", args.get("agentJar"));
     int cores = Runtime.getRuntime().availableProcessors();
     this.parallel = Integer.parseInt(args.getOrDefault("parallel", String.valueOf(Math.max(1, Math.min(4, cores / 4)))));
   }
@@ -140,6 +242,7 @@ public final class GradeMain {
     long start = System.nanoTime();
     String chapterId = ChapterYaml.normalizeId(req("chapter"));
     String set = a.getOrDefault("set", "public");
+    clearOutputs();
     Files.createDirectories(out);
     Map<String, Object> res = new LinkedHashMap<>();
     res.put("schema", 1);
@@ -168,11 +271,41 @@ public final class GradeMain {
     }
     res.put("checks", checks);
     res.put("regression", regression);
+    if (!set.equals("robot")) {
+      Map<String, Object> hs = new LinkedHashMap<>();
+      hs.put("thresholdMs", frccourse.grader.run.HostStalls.THRESHOLD_MS);
+      hs.put("realtimeRuns", realtimeRuns.get());
+      hs.put("discardedRuns", discardedRuns.get());
+      hs.put("worstGapMs", Math.round(worstStallMs * 10) / 10.0);
+      hs.put("starvedRuns", starvedRuns.get());
+      hs.put("cpus", Runtime.getRuntime().availableProcessors());
+      hs.put("cpuMax", cpuMax < 0 ? null : Math.round(cpuMax * 1000) / 1000.0);
+      hs.put("cpuMean", cpuMeanRuns == 0 ? null : Math.round(cpuMeanSum / cpuMeanRuns * 1000) / 1000.0);
+      hs.put("loadMax", loadMax < 0 ? null : Math.round(loadMax * 1000) / 1000.0);
+      res.put("hostStalls", hs);
+    }
     res.put("durationSec", Math.round((System.nanoTime() - start) / 1e8) / 10.0);
     Files.writeString(out.resolve("results.json"), JSON.writeValueAsString(res) + "\n", StandardCharsets.UTF_8);
     printSummary(chapterId, set, checks, regression, (double) res.get("durationSec"),
         (List<?>) contract.get("proFeatures"));
     return 0;
+  }
+
+  /**
+   * Remove what an earlier grade left in the out folder (results.json, graphs/, logs/), so this
+   * grade's folder holds only this grade: a local {@code courseGrade} always writes to
+   * build/course/results, and an earlier chapter's logs stayed next to the new ones. Only the
+   * grader's own outputs: other files there (a caller's gradle.log) stay.
+   */
+  void clearOutputs() throws IOException {
+    Files.deleteIfExists(out.resolve("results.json"));
+    for (String dir : new String[] {"graphs", "logs"}) {
+      Path d = out.resolve(dir);
+      if (!Files.isDirectory(d)) continue;
+      try (var walk = Files.walk(d)) {
+        for (Path p : walk.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(p);
+      }
+    }
   }
 
   // ======================================================================= a set
@@ -218,59 +351,81 @@ public final class GradeMain {
     for (var e : byScenario.entrySet()) {
       for (long seed : seeds) tasks.add(new Task(cf, e.getKey(), seed, hidden, event, e.getValue(), 1));
     }
-    Map<Task, Run> first = runAll(tasks, set);
-    // evaluate; collect reruns for real-time failures
+    // courseScenario on a scenario no check uses (a helper run, e.g. 3.3's characterization runs):
+    // run it anyway, no checks, and hand back its log and console output
+    if (onlyScenario != null && todo.isEmpty() && java.scenarios().containsKey(onlyScenario)) {
+      for (long seed : seeds) tasks.add(new Task(cf, onlyScenario, seed, hidden, event, List.of(), 1));
+    }
+    // every run of each scenario, again while a check has only runs the machine paused in
+    Map<Task, List<Run>> first = runClean(tasks, set, t -> t.checks);
+
+    for (Task t : tasks) {
+      List<Run> rl = first.get(t);
+      Run r = rl == null || rl.isEmpty() ? null : rl.get(0);
+      if (!t.checks.isEmpty() || r == null || !withArtifacts) continue;
+      Files.createDirectories(out.resolve("logs"));
+      String base = t.scenario + "-s" + t.seed;
+      for (String[] f : new String[][] {{"robot.wpilog", base + ".wpilog"}, {"console.log", base + ".console.log"}}) {
+        Path src = r.dir.resolve(f[0]);
+        if (Files.exists(src)) Files.copy(src, out.resolve("logs").resolve(f[1]), StandardCopyOption.REPLACE_EXISTING);
+      }
+      System.out.println("[course] " + t.scenario + " ran with no checks" + (r.error() != null ? " (error: " + r.error() + ")" : "")
+          + "; its log and console output are in " + out.resolve("logs"));
+    }
+    // evaluate each check on its first clean run; collect reruns for real-time failures
     List<Task> reruns = new ArrayList<>();
     Map<Task, Map<String, Outcome>> eval = new LinkedHashMap<>();
+    Map<Task, List<Check>> rerunChecks = new LinkedHashMap<>();
     for (Task t : tasks) {
+      List<Run> rs = first.get(t);
       Map<String, Outcome> m = new LinkedHashMap<>();
-      boolean rerun = false;
-      boolean starved = first.get(t) != null && first.get(t).starved();
+      List<Check> again = new ArrayList<>();
       for (Check c : t.checks) {
-        Outcome o = evaluate(c, t.seed, first.get(t));
+        Run clean = cleanRun(c, rs);
+        Stall st = Stall.of(c, rs);
+        Outcome o = clean == null
+            ? hostStalled(c, t.seed, rs.get(rs.size() - 1), List.of(), null).with("unsure", List.of(), st, REASON_HOST_STALLED)
+            : evaluate(c, t.seed, clean);
+        if (clean != null) o = o.with(o.status, o.runs, st, null);
         m.put(c.id(), o);
-        if (c.kind().equals("realtime") && (o.status.equals("fail") || starved)) rerun = true;
+        if (o.status.equals("fail") && c.kind().equals("realtime")) again.add(c);
       }
       eval.put(t, m);
-      if (rerun) reruns.add(t.rerun());
+      if (!again.isEmpty()) {
+        Task r = t.attempt(rs.size() + 1);
+        reruns.add(r);
+        rerunChecks.put(r, again);
+      }
     }
-    Map<Task, Run> second = runAll(reruns, set);
+    Map<Task, List<Run>> second = runClean(reruns, set, rerunChecks::get);
     for (Task r : reruns) {
       Task orig = tasks.stream().filter(t -> t.scenario.equals(r.scenario) && t.seed == r.seed).findFirst().orElseThrow();
       Map<String, Outcome> m = eval.get(orig);
-      Run firstRun = first.get(orig), secondRun = second.get(r);
-      boolean starved1 = firstRun != null && firstRun.starved();
-      boolean starved2 = secondRun != null && secondRun.starved();
-      for (Check c : r.checks) {
+      List<Run> rs = second.get(r);
+      for (Check c : rerunChecks.get(r)) {
         Outcome o1 = m.get(c.id());
-        if (!c.kind().equals("realtime")) continue;
-        if (starved1) {
-          // the first run doesn't count: the machine was too slow for real time
-          Outcome o2 = evaluate(c, r.seed, secondRun);
-          if (starved2) {
-            m.put(c.id(), new Outcome(c, o2.seed, o2.status.equals("pass") && o1.status.equals("pass") ? "pass" : "unsure",
-                o2.value, o2.runs, o2.run, "the grading machine was too slow for a real-time run twice (robot loop "
-                + secondRun.loopNote() + "); this result can't be trusted", o2.stackTrace, o2.simTime));
-          } else {
-            m.put(c.id(), o2);
-          }
-          System.out.println("[course] " + c.id() + " seed " + r.seed + ": first run starved (" + firstRun.loopNote()
-              + "), rerun " + (starved2 ? "starved too" : "used"));
+        Stall st = Stall.plus(o1.stall, Stall.of(c, rs));
+        Run clean = cleanRun(c, rs);
+        if (clean == null) {
+          // a ✗ that couldn't be confirmed: every rerun paused
+          Outcome u = o1.with("unsure", o1.runs, st, REASON_HOST_STALLED);
+          m.put(c.id(), new Outcome(c, u.seed, u.status, u.value, u.runs, u.run, stallMessage(rs.get(rs.size() - 1)),
+              null, null, u.stall, u.reason));
           continue;
         }
-        if (!o1.status.equals("fail")) continue;
-        Outcome o2 = evaluate(c, r.seed, secondRun);
+        Outcome o2 = evaluate(c, r.seed, clean);
         List<Double> runs = new ArrayList<>(o1.runs);
         runs.addAll(o2.runs);
         String status = o2.status.equals("pass") ? "unsure" : o2.status.equals("error") ? "unsure" : "fail";
-        String why = o1.error;
+        Outcome o = o1.with(status, runs, st, status.equals("unsure") ? REASON_DISAGREE : null);
         if (o2.status.equals("error")) {
           // keep the rerun's error: an "unsure" from a crashed rerun must be diagnosable
-          why = "rerun error: " + o2.error;
+          o = new Outcome(c, o.seed, o.status, o.value, o.runs, o.run, "rerun error: " + o2.error, o.stackTrace,
+              o.simTime, o.stall, o.reason);
           System.out.println("[course] " + c.id() + " seed " + r.seed + " rerun error: " + o2.error
               + (o2.stackTrace == null ? "" : System.lineSeparator() + o2.stackTrace));
         }
-        m.put(c.id(), new Outcome(c, o1.seed, status, o1.value, runs, o1.run, why, o1.stackTrace, o1.simTime));
+        m.put(c.id(), o);
       }
     }
     for (var e : eval.entrySet()) {
@@ -283,12 +438,113 @@ public final class GradeMain {
       if (os == null) continue;
       Outcome worst = os.stream().max(Comparator.comparingInt((Outcome o) -> severity(o.status))
           .thenComparingDouble(o -> badness(c, o.value))).orElseThrow();
-      results.add(entry(cf, worst, withArtifacts, baseline.get(c.scenario())));
+      Stall all = null;
+      for (Outcome o : os) all = Stall.plus(all, o.stall);
+      results.add(entry(cf, worst, withArtifacts, baseline.get(c.scenario()), all));
     }
     // keep chapter.yml order
     List<String> order = cf.checks.stream().map(Check::id).toList();
     results.sort(Comparator.comparingInt(r -> order.indexOf((String) r.get("id"))));
     return results;
+  }
+
+  /** The first run whose measurement of {@code c} the machine didn't pause (null: none). */
+  static Run cleanRun(Check c, List<Run> runs) {
+    for (Run r : runs) if (r != null && !r.stalled(c.id())) return r;
+    return null;
+  }
+
+  /** An outcome with no measurement left: every run of it paused. */
+  static Outcome hostStalled(Check c, long seed, Run last, List<Double> runs, Double value) {
+    return new Outcome(c, seed, "unsure", value, runs, last, stallMessage(last), null, null);
+  }
+
+  /** Why every attempt was discarded, for the result's message (the last attempt says). */
+  static String stallMessage(Run last) {
+    if (last != null && last.starved()) {
+      return "the grading machine was too slow for a real-time run in every attempt (robot loop " + last.loopNote()
+          + "); this result can't be trusted";
+    }
+    return "the grading machine paused while this check was graded, in every attempt; this result can't be trusted";
+  }
+
+  /**
+   * Run each task; then, up to {@link #STALL_ATTEMPTS} runs in all, run it again while one of
+   * {@code mustBeClean(task)}'s checks has only runs the machine paused in (host stalls). Returns
+   * every run per task, in order.
+   */
+  Map<Task, List<Run>> runClean(List<Task> tasks, String set, java.util.function.Function<Task, List<Check>> mustBeClean)
+      throws Exception {
+    Map<Task, List<Run>> res = new LinkedHashMap<>();
+    Map<Task, Task> next = new LinkedHashMap<>();
+    for (Task t : tasks) {
+      res.put(t, new ArrayList<>());
+      next.put(t, t);
+    }
+    for (int i = 0; i < STALL_ATTEMPTS && !next.isEmpty(); i++) {
+      Map<Task, Run> got = runAll(new ArrayList<>(next.values()), set);
+      Map<Task, Task> again = new LinkedHashMap<>();
+      for (var e : next.entrySet()) {
+        Task t = e.getKey();
+        Run r = got.get(e.getValue());
+        List<Run> rs = res.get(t);
+        rs.add(r);
+        count(t, e.getValue(), r);
+        boolean stuck = false;
+        for (Check c : mustBeClean.apply(t)) {
+          if (cleanRun(c, rs) == null && r != null && r.stalled(c.id())) stuck = true;
+        }
+        if (stuck && i + 1 < STALL_ATTEMPTS) again.put(t, e.getValue().attempt(e.getValue().attempt + 1));
+      }
+      next = again;
+    }
+    return res;
+  }
+
+  /** Tally a run for results.json's hostStalls, and say on the console when one is discarded. */
+  synchronized void count(Task t, Task attempt, Run r) {
+    if (r == null || !r.realtime()) return;
+    realtimeRuns.incrementAndGet();
+    JsonNode host = r.json.get("host");
+    if (host != null && host.isObject()) {
+      if (host.path("cpuMax").isNumber()) cpuMax = Math.max(cpuMax, host.get("cpuMax").asDouble());
+      if (host.path("loadMax").isNumber()) loadMax = Math.max(loadMax, host.get("loadMax").asDouble());
+      if (host.path("cpuMean").isNumber()) {
+        cpuMeanSum += host.get("cpuMean").asDouble();
+        cpuMeanRuns++;
+      }
+    }
+    boolean any = false;
+    double worst = 0;
+    for (Check c : t.checks) {
+      if (r.stalled(c.id())) any = true;
+      JsonNode st = r.stall(c.id());
+      if (st != null) worst = Math.max(worst, Math.max(st.path("worstGapMs").asDouble(0),
+          st.path("phoenixGapsOver").asInt(0) > 0 ? st.path("phoenixWorstGapMs").asDouble(0) : 0));
+    }
+    JsonNode whole = r.json.get("hostStall");
+    if (whole != null && !whole.isNull()) worst = Math.max(worst, whole.path("worstGapMs").asDouble(0));
+    String what = r.starved() ? " (the robot loop was starved: " + r.loopNote() + ")" : "";
+    if (whole != null && whole.path("stalls").isArray()) {
+      JsonNode g = whole.get("stalls").size() > 0 ? whole.get("stalls").get(0) : null;
+      if (g != null && g.size() >= 3 && what.isEmpty()) {
+        what = " (" + (g.get(2).asText().equals("phoenix") ? "Phoenix sim" : "world physics")
+            + (g.size() >= 4 ? ": " + g.get(3).asText() : "") + ")";
+      }
+    }
+    if (any) {
+      discardedRuns.incrementAndGet();
+      worstStallMs = Math.max(worstStallMs, worst);
+      if (r.starved()) {
+        starvedRuns.incrementAndGet();
+        System.out.printf(Locale.ROOT, "[course] %s seed %d (attempt %d): the machine was too slow for real time%s;"
+            + " its measurements are discarded%n", t.scenario, t.seed, attempt.attempt, what);
+      } else {
+        System.out.printf(Locale.ROOT, "[course] %s seed %d (attempt %d): the machine paused %.0f ms%s while it was"
+            + " graded (a host stall, not the robot code); its measurements are discarded%n", t.scenario, t.seed,
+            attempt.attempt, worst, what);
+      }
+    }
   }
 
   static int severity(String s) {
@@ -333,10 +589,14 @@ public final class GradeMain {
     return new Outcome(c, seed, pass ? "pass" : "fail", v, runs, run, null, null, null);
   }
 
-  Map<String, Object> entry(ChapterYaml.ChapterFile cf, Outcome o, boolean artifacts, Run before) throws IOException {
+  Map<String, Object> entry(ChapterYaml.ChapterFile cf, Outcome o, boolean artifacts, Run before, Stall stall)
+      throws IOException {
     Check c = o.check;
     Map<String, Object> e = base(c);
     e.put("status", o.status);
+    e.put("hostStall", stall != null && stall.discardedRuns() > 0);
+    e.put("stall", stall == null ? null : stall.json());
+    e.put("reason", o.status.equals("unsure") ? o.reason : null);
     e.put("value", o.value == null ? null : num(o.value));
     e.put("scenario", c.scenario());
     e.put("seed", o.seed);
@@ -374,12 +634,16 @@ public final class GradeMain {
       }
     }
     e.put("pattern", bad ? pattern : null);
-    if (cj != null && cj.hasNonNull("note")) notes.put(c.id(), cj.get("note").asText());
+    String note = cj != null && cj.hasNonNull("note") ? cj.get("note").asText() : null;
+    if (note != null) notes.put(c.id(), note);
     JsonNode w = cj == null ? null : cj.get("window");
     e.put("window", w != null && w.isArray() ? List.of(w.get(0).asDouble(), w.get(1).asDouble()) : null);
     e.put("simTime", o.simTime);
     e.put("stackTrace", o.status.equals("error") ? (o.stackTrace != null ? o.stackTrace : o.error) : null);
+    // The metric's note says what went wrong in this run (which step, which question, which
+    // collision): with a ✗ it reaches the student as the message (console and PR checklist)
     if (o.error != null) e.put("message", o.error);
+    else if (bad && note != null) e.put("message", note);
     return e;
   }
 
@@ -393,6 +657,9 @@ public final class GradeMain {
     e.put("limit", c.limit());
     e.put("comparator", c.comparator());
     e.put("unit", c.unit());
+    e.put("hostStall", false);
+    e.put("stall", null);
+    e.put("reason", null);
     return e;
   }
 
@@ -477,8 +744,8 @@ public final class GradeMain {
       this.attempt = attempt;
     }
 
-    Task rerun() {
-      return new Task(cf, scenario, seed, hidden, event, checks, attempt + 1);
+    Task attempt(int n) {
+      return new Task(cf, scenario, seed, hidden, event, checks, n);
     }
   }
 
@@ -559,7 +826,7 @@ public final class GradeMain {
         }
         double secs = (System.nanoTime() - t0) / 1e9;
         System.out.printf(Locale.ROOT, "[course] %s seed %d%s: %.1f s%n", t.scenario, t.seed,
-            t.attempt > 1 ? " (rerun)" : "", secs);
+            t.attempt > 1 ? " (attempt " + t.attempt + ")" : "", secs);
         json = Files.exists(rj) ? JSON.readTree(rj.toFile()) : null;
         // ScenarioMain only exits with 0, 2 or 3; a signal exit (134 = abort, 139 = segfault; negative
         // on Windows) without a result is the native sim libraries crashing, seen in CI as
@@ -764,6 +1031,8 @@ public final class GradeMain {
         value = "value " + v + unit;
       } else if (status.equals("error")) {
         value = "error";
+      } else if (REASON_HOST_STALLED.equals(c.get("reason"))) {
+        value = "not measured (the machine paused in every run)";
       } else {
         String why = notes.get(id);
         value = "not measured (" + (why != null ? why : "the scenario never reached what this check measures") + ")";
@@ -771,10 +1040,20 @@ public final class GradeMain {
       o.println(console(String.format(Locale.ROOT, "  %-7s %-22s %-22s limit %s %s%s%s", status, id, value,
           c.get("comparator"), c.get("limit"), unit,
           c.get("variation") == null ? "" : "   (" + c.get("variation") + ")"), cs));
+      if (Boolean.TRUE.equals(c.get("hostStall")) && c.get("stall") instanceof Map<?, ?> st) {
+        o.println(console(String.format(Locale.ROOT, "          %s: the machine paused (%s run(s) discarded, worst"
+            + " pause %s ms); not the robot code", REASON_HOST_STALLED.equals(c.get("reason"))
+                ? "unsure, every attempt paused" : "re-run", st.get("discardedRuns"),
+            Math.max(((Number) st.get("worstGapMs")).doubleValue(), ((Number) st.get("phoenixWorstGapMs")).doubleValue())),
+            cs));
+      }
       if (!status.equals("fail") && !status.equals("error")) continue;
       Map<?, ?> m = meta.getOrDefault(id, Map.of());
       if (status.equals("error") && c.get("message") != null) {
         o.println(console("          error: " + String.valueOf(c.get("message")).lines().findFirst().orElse(""), cs));
+      } else if (v != null && c.get("message") != null) {
+        // the metric's note (a value-less ✗ already shows it as "not measured (...)")
+        o.println(console("          what happened: " + String.valueOf(c.get("message")), cs));
       }
       Object pattern = c.get("pattern");
       if (pattern != null && m.get("patterns") instanceof Map<?, ?> pm && pm.get(pattern) != null) {
@@ -795,6 +1074,11 @@ public final class GradeMain {
           + " Pro license doesn't): " + String.join(", ", proFeatures.stream().map(String::valueOf).toList()), cs));
     }
     if (regression != null) o.println("  regression: " + regression);
+    if (discardedRuns.get() > 0) {
+      o.println(console(String.format(Locale.ROOT, "  host stalls: %d of %d real-time runs discarded (the machine"
+          + " paused over %.0f ms; worst %.0f ms) and run again", discardedRuns.get(), realtimeRuns.get(),
+          frccourse.grader.run.HostStalls.THRESHOLD_MS, worstStallMs), cs));
+    }
     o.println(console("  results: " + out.resolve("results.json"), cs));
     o.println("  graphs and logs: " + out.resolve("graphs") + ", " + out.resolve("logs"));
   }

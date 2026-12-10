@@ -192,6 +192,18 @@
         "to": "RumbleType.RIGHT_RUMBLE"
       },
       {
+        "from": "AllianceStationID\\.Red(\\d)\\b",
+        "to": "AllianceStationID.RED_$1"
+      },
+      {
+        "from": "AllianceStationID\\.Blue(\\d)\\b",
+        "to": "AllianceStationID.BLUE_$1"
+      },
+      {
+        "from": "AllianceStationID\\.Unknown\\b",
+        "to": "AllianceStationID.UNKNOWN"
+      },
+      {
         "from": "DebounceType\\.kFalling\\b",
         "to": "DebounceType.FALLING"
       },

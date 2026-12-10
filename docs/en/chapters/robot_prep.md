@@ -72,5 +72,5 @@ The hidden set runs the same check: a quiz has no seeds.
 
 - [The robot-side guide](../robot-side.md)
 - [The course robot: CAN IDs](../robot.md#can-ids)
-- [CTRE: Phoenix Tuner X](https://v6.docs.ctr-electronics.com/en/stable/docs/tuner/index.html)
+- Phoenix 6 ({{ stack.phoenix }}): [Phoenix Tuner X](https://v6.docs.ctr-electronics.com/en/stable/docs/tuner/index.html)
 - [FIRST: Driver Station keyboard shortcuts](https://docs.wpilib.org/en/stable/docs/software/driverstation/driver-station.html)

@@ -1,0 +1,180 @@
+# Chapter 5.3: Event day. Schema: DESIGN.md §3 (+ `event`, DESIGN §9.5). Hebrew = MACHINE DRAFT,
+# NEEDS A HUMAN CHECK.
+#
+# BASE: proved on the end of M3 + 5.1 + 5.2, with 4.1-M4 left out by assemble's TEMPORARY
+# TEMP_SKIP_UNWRITTEN (INTEGRATION-NOTES.md, "5.3 and 5.4 on main"). The reference's
+# RobotContainer is M3's plus the "Do nothing" field and the PreMatchCheck. The draft's "Arm check"
+# stand-in auto is gone: M3's chooser already offers real routines (3.3's characterization runs,
+# M3's "Square Test"). Once 4.4 lands, the reference takes 4.4's RobotContainer and the
+# self-check's "auto selected" compares against 4.4's "do nothing" option. The scenarios select
+# "Do nothing" by that name and otherwise the first other option the chooser offers, so 4.4's
+# do-nothing option must keep the name "Do nothing". Re-prove and recalibrate on the end of M4.
+#
+# Since chapter 2.4 the interlock couples the mechanisms, so each event failure fails both match
+# checks: a frozen arm reading (always "up") refuses the elevator's homing, and an elevator reading
+# stuck at 0 m (always "low") refuses the arm's stow. The patterns and notes name the mechanism
+# and the interlock's refusal; the fix is still one file.
+#
+# Task 2 (the mock event) is graded by courseauto.event: `/event-start` picks a failure below per
+# student, later grader runs pass -Pevent=<id>, and the `5.3-event` line passes when a push with a
+# clean grader run lands within `minutes`. The `match` scenario injects the failure; the checks
+# that fail under it are listed in `fails`. tools/prove_event.py proves each failure: the
+# reference fails exactly those checks with the event on, and the reference + event-fixes/<id>/
+# (a fix a student could push in 10 minutes) passes everything, public and hidden (`--hidden`).
+# After a passed round courseauto stops passing -Pevent: a fix that only fits the failure (the
+# new CAN ID) must be reverted before merge; the docs page ("After the event") says so.
+#
+# Limits (calibration.json, GitHub run 48545851165 on the draft base, end of 1.4 + 5.1 + 5.2; to
+# redo on the end of M4; 6 reference / 3 per wrong runs on seeds 1001-1003): counts stay 0. 5.3.2-elevator stays 0.02 m and 5.3.2-arm 3.0 deg on purpose (the
+# proposals, 0.00016 m and 0.13 deg, would grade the student's own 1.4 elevator and arm tuning
+# here): they separate "the mechanism did its job" from the event failures (0.31 m, 113 deg).
+#
+# What the grader can't check (reviewer and mentor, docs page #not-graded): a "devices
+# connected" check (the simulator's devices always answer), the alerts' wording, the written event
+# checklist (pit routine, log pulling), and whether an event fix is kept or reverted.
+id: "5.3"
+folder: ch5_3
+title: {en: Event day, he: "יום תחרות"}
+hours: 1
+phase: 5
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/PreMatchCheck.java
+  - src/main/java/frc/robot/RobotContainer.java
+  - src/main/java/frc/robot/subsystems/arm/**
+  - src/main/java/frc/robot/subsystems/elevator/**
+  - docs/event-checklist.md
+proofKeys: [PreMatch/Ready, PreMatch/NotHomed, PreMatch/LowBattery, PreMatch/NoAuto]
+baselineGraphs: false
+event:
+  task: 2
+  minutes: 10
+  failures:
+    - id: dead-arm-sensor
+      en: "The arm's CANcoder broke between matches: it answers, but its reading never changes after power-on."
+      he: "ה־CANcoder של הזרוע התקלקל בין המשחקים: הוא עונה, אבל הקריאה שלו לא משתנה אחרי ההדלקה."
+      fails: ["5.3.2-arm", "5.3.2-elevator"]
+    - id: wrong-can-id
+      en: "The elevator leader's motor controller was replaced between matches; the new one has CAN ID 33."
+      he: "בקר המנוע של המנוע המוביל במעלית הוחלף בין המשחקים; לחדש יש CAN ID ‏33."
+      fails: ["5.3.2-arm", "5.3.2-elevator"]
+tasks:
+  - n: 1
+    title: {en: "A pre-match self-check", he: "בדיקה עצמית לפני משחק"}
+  - n: 2
+    title: {en: "Mock event: find it and fix it in 10 minutes", he: "אירוע מדומה: למצוא ולתקן תוך 10 דקות"}
+checks:
+  - id: "5.3.1-alerts"
+    task: 1
+    kind: realtime
+    scenario: precheck
+    title: {en: "Each pre-match problem raises its alert", he: "כל בעיה לפני משחק מעלה את ההתראה שלה"}
+    unit: problems missed
+    comparator: "<="
+    limit: 0
+    hidden: true
+    graph: {keys: [PreMatch/NotHomed, PreMatch/LowBattery, PreMatch/NoAuto, PreMatch/Ready]}
+    whereToLook:
+      en: "`PreMatch/NotHomed`, `PreMatch/LowBattery` and `PreMatch/NoAuto` in the shaded window, while that problem is injected and the robot is disabled: the flag should come up within 2 s, and `PreMatch/Ready` go down."
+      he: "‏`PreMatch/NotHomed`, ‏`PreMatch/LowBattery` ו־`PreMatch/NoAuto` בחלון הצבוע, בזמן שהבעיה הזו מוזרקת והרובוט מושבת: הדגל צריך לעלות תוך `2 s`, ו־`PreMatch/Ready` צריך לרדת."
+    hints:
+      - en: "Which problems can the drive team still fix in the queue, and what would each look like to the robot's code while it's disabled?"
+        he: "אילו בעיות צוות הנהיגה עוד יכול לתקן בתור, ואיך כל אחת נראית לקוד של הרובוט כשהוא מושבת?"
+      - en: "Check each one every loop while disabled, from what the robot can read: the elevator's homed state, the battery voltage, the auto chooser's selection."
+        he: "בדקו כל אחת בכל לולאה כשהרובוט מושבת, ממה שהרובוט יכול לקרוא: מצב האיפוס של המעלית, מתח הסוללה, הבחירה במבחר האוטונומי."
+      - en: "Read the chapter page's section on the pre-match self-check, and WPILib's Alert and RobotController documentation."
+        he: "קראו בעמוד הפרק את החלק על הבדיקה העצמית לפני משחק, ואת התיעוד של `Alert` ו־`RobotController` ב־WPILib."
+        link: "chapters/ch5_3.md#task-1"
+    patterns:
+      no-flags: {en: "None of the PreMatch flags came up: are they logged, under exactly these keys?", he: "אף אחד מדגלי ה־PreMatch לא עלה: האם הם נרשמים, בדיוק תחת המפתחות האלה?"}
+      missed-homing: {en: "The self-check didn't flag an un-homed elevator.", he: "הבדיקה העצמית לא סימנה מעלית שלא אופסה."}
+      missed-battery: {en: "The self-check didn't flag a low battery.", he: "הבדיקה העצמית לא סימנה סוללה חלשה."}
+      missed-auto: {en: "The self-check didn't flag \"Do nothing\" as the selected auto.", he: "הבדיקה העצמית לא סימנה \"Do nothing\" כאוטונומי שנבחר."}
+      ready-ignores: {en: "Each problem's flag came up, but PreMatch/Ready stayed true: Ready should be down whenever any problem is up.", he: "הדגל של כל בעיה עלה, אבל `PreMatch/Ready` נשאר `true`: Ready צריך לרדת בכל פעם שבעיה כלשהי למעלה."}
+  - id: "5.3.1-quiet"
+    task: 1
+    kind: realtime
+    scenario: precheck
+    title: {en: "No false alarms, ready when all is well", he: "אין התראות שווא, מוכן כשהכול תקין"}
+    unit: loops
+    comparator: "<="
+    limit: 0
+    hidden: true
+    graph: {keys: [PreMatch/Ready, PreMatch/NotHomed, PreMatch/LowBattery, PreMatch/NoAuto]}
+    whereToLook:
+      en: "`PreMatch/Ready` and the problem flags in the shaded window, 1.5 s after a problem was fixed: every flag should be down and Ready up."
+      he: "‏`PreMatch/Ready` ודגלי הבעיות בחלון הצבוע, `1.5 s` אחרי שבעיה תוקנה: כל הדגלים צריכים להיות למטה ו־Ready למעלה."
+    hints:
+      - en: "When the drive team fixes a problem, how soon should the dashboard say so?"
+        he: "כשצוות הנהיגה מתקן בעיה, כמה מהר לוח המחוונים צריך להראות את זה?"
+      - en: "Each flag should follow what the robot reads now (smoothed a little if the reading is noisy), not remember the past."
+        he: "כל דגל צריך לעקוב אחרי מה שהרובוט קורא עכשיו (מוחלק קצת אם הקריאה רועשת), לא לזכור את העבר."
+      - en: "Read the chapter page's section on the pre-match self-check, and WPILib's Debouncer documentation."
+        he: "קראו בעמוד הפרק את החלק על הבדיקה העצמית לפני משחק, ואת התיעוד של `Debouncer` ב־WPILib."
+        link: "chapters/ch5_3.md#task-1"
+    patterns:
+      latched: {en: "A problem's flag stays up after the problem is fixed.", he: "הדגל של בעיה נשאר למעלה אחרי שהבעיה תוקנה."}
+      not-ready: {en: "PreMatch/Ready is false (or missing) while nothing is wrong.", he: "‏`PreMatch/Ready` הוא `false` (או חסר) כשאין שום בעיה."}
+  - id: "5.3.2-elevator"
+    task: 2
+    kind: realtime
+    scenario: match
+    title: {en: "Match: the elevator reaches the high shot", he: "משחק: המעלית מגיעה לגובה הירייה הגבוהה"}
+    unit: m
+    comparator: "<="
+    limit: 0.02
+    hidden: true
+    graph: {keys: [World/Elevator/HeightMeters, Elevator/HeightMeters]}
+    whereToLook:
+      en: "`World/Elevator/HeightMeters` (true) against `Elevator/HeightMeters` (what the robot reads) from homing to the high shot."
+      he: "‏`World/Elevator/HeightMeters` (אמת) מול `Elevator/HeightMeters` (מה שהרובוט קורא) מהאיפוס ועד הירייה הגבוהה."
+    hints:
+      - en: "Does the elevator's own reading move when the carriage moves?"
+        he: "האם הקריאה של המעלית עצמה זזה כשהקרון זז?"
+      - en: "If the reading stays still while the motors push, the code may be talking to a different device than the one on the mechanism. Compare every motor's logged inputs."
+        he: "אם הקריאה עומדת במקום בזמן שהמנועים דוחפים, ייתכן שהקוד מדבר עם התקן אחר מזה שעל המנגנון. השוו את הקלטים שנרשמו של כל מנוע."
+      - en: "Read the chapter page's section on reading a log fast at an event."
+        he: "קראו בעמוד הפרק את החלק על קריאת לוג מהר בתחרות."
+        link: "chapters/ch5_3.md#task-2"
+    patterns:
+      reads-wrong-motor: {en: "The robot's elevator reading doesn't follow the real carriage: the code isn't reading the motor that moves it.", he: "הקריאה של המעלית ברובוט לא עוקבת אחרי הקרון האמיתי: הקוד לא קורא את המנוע שמזיז אותו."}
+      not-homed: {en: "The elevator never homed, so it refused every move. Was the homing refused? `Superstructure/RefusedReason` says why, from what the robot read: check that reading against the truth.", he: "המעלית אף פעם לא אופסה, ולכן סירבה לכל תנועה. האם ה־homing נדחה? `Superstructure/RefusedReason` אומר למה, לפי מה שהרובוט קרא: בדקו את הקריאה הזו מול האמת."}
+  - id: "5.3.2-arm"
+    task: 2
+    kind: realtime
+    scenario: match
+    title: {en: "Match: the arm deploys and stows", he: "משחק: הזרוע יורדת ועולה"}
+    unit: deg
+    comparator: "<="
+    limit: 3.0
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, Arm/PositionDegrees]}
+    whereToLook:
+      en: "`World/Arm/AngleDegrees` (true) against `Arm/PositionDegrees` from the deploy button to the end: does the reading move when the arm moves?"
+      he: "‏`World/Arm/AngleDegrees` (אמת) מול `Arm/PositionDegrees` מהלחיצה על deploy ועד הסוף: האם הקריאה זזה כשהזרוע זזה?"
+    hints:
+      - en: "When the arm swings down, what does the robot think its angle is, and which sensor does that angle come from?"
+        he: "כשהזרוע יורדת, מה הרובוט חושב שהזווית שלה, ומאיזה חיישן הזווית הזו מגיעה?"
+      - en: "A reading that stays still while the motor drives and draws current means that sensor isn't reporting. Until it's replaced, can the arm work from another sensor and a known starting position?"
+        he: "קריאה שעומדת במקום בזמן שהמנוע מניע ומושך זרם אומרת שהחיישן הזה לא מדווח. עד שמחליפים אותו, האם הזרוע יכולה לעבוד מחיישן אחר וממיקום התחלה ידוע?"
+      - en: "Read the chapter page's section on reading a log fast at an event, and chapter 1.4's page on the arm's zero."
+        he: "קראו בעמוד הפרק את החלק על קריאת לוג מהר בתחרות, ואת העמוד של פרק 1.4 על האפס של הזרוע."
+        link: "chapters/ch5_3.md#task-2"
+    patterns:
+      sensor-frozen: {en: "The arm's reading didn't move while the arm really swung: its sensor isn't reporting.", he: "הקריאה של הזרוע לא זזה בזמן שהזרוע באמת זזה: החיישן שלה לא מדווח."}
+      stow-refused: {en: "The arm never stowed: the interlock refused it. `Superstructure/RefusedReason` says why, from what the robot read: is that reading true?", he: "הזרוע אף פעם לא עלתה: ה־interlock סירב. `Superstructure/RefusedReason` אומר למה, לפי מה שהרובוט קרא: האם הקריאה הזו נכונה?"}
+proof:
+  task: 2
+  needsGraph: true
+  rubric:
+    en: "1. Does the proof show the event run's log: the failure in the graph (robot's reading against what happened), and the same graph after the fix? 2. Does the text say how the failure was found (which keys, in what order) and why the fix is safe for the next match, including what must be undone or done properly after the event? 3. Is anything left unexplained, such as a pre-match alert that would have caught it earlier, or one that didn't?"
+    he: "1. האם ההוכחה מראה את הלוג של הרצת האירוע: את התקלה בגרף (הקריאה של הרובוט מול מה שקרה), ואת אותו גרף אחרי התיקון? 2. האם הטקסט אומר איך התקלה נמצאה (אילו מפתחות, באיזה סדר) ולמה התיקון בטוח למשחק הבא, כולל מה צריך לבטל או לעשות כמו שצריך אחרי האירוע? 3. האם נשאר משהו לא מוסבר, כמו התראה לפני משחק שהייתה תופסת את זה קודם, או כזו שלא תפסה?"
+summary:
+  en: "You proved the robot tells the drive team what's wrong before a match, and that you can go from a bad match's log to a pushed fix within an event's time box."
+  he: "הוכחתם שהרובוט אומר לצוות הנהיגה מה לא בסדר לפני משחק, ושאתם יכולים לעבור מלוג של משחק רע לתיקון שנדחף בתוך מסגרת הזמן של תחרות."
+reviewChecklist:
+  - {en: "Does every alert say what to do, in words the drive team understands?", he: "האם כל התראה אומרת מה לעשות, במילים שצוות הנהיגה מבין?"}
+  - {en: "Do the checks run only while disabled, and clear as soon as the problem is fixed?", he: "האם הבדיקות רצות רק כשהרובוט מושבת, ונעלמות ברגע שהבעיה תוקנה?"}
+  - {en: "Is the event fix the smallest change that makes the next match safe, and is it marked for review after the event?", he: "האם תיקון האירוע הוא השינוי הקטן ביותר שהופך את המשחק הבא לבטוח, והאם הוא מסומן לבדיקה אחרי האירוע?"}
+  - {en: "Does the event checklist cover what to do with the log between matches?", he: "האם רשימת התיוג לאירוע מכסה מה עושים עם הלוג בין משחקים?"}
+calibration: {seeds: [1001, 1002, 1003]}

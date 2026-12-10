@@ -94,6 +94,18 @@ public final class WpilogData {
           }
           continue;
         }
+        case "struct:ChassisVelocities", "struct:ChassisSpeeds" -> {
+          // WPILib 2027's ChassisVelocities (2026: ChassisSpeeds; vx, vy m/s, omega rad/s):
+          // "<name>/vx", "/vy", "/omega" (chapter 3.2 reads the drive's requested speeds)
+          var b = java.nio.ByteBuffer.wrap(r.getRaw()).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+          if (b.remaining() < 24) continue;
+          for (String part : new String[] {"/vx", "/vy", "/omega"}) {
+            Series s = d.series.computeIfAbsent(e[0] + part, k -> new Series());
+            s.t.add(r.getTimestamp() / 1000);
+            s.v.add(b.getDouble());
+          }
+          continue;
+        }
         default -> {
           continue;
         }

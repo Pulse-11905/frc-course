@@ -36,9 +36,9 @@ S = {  # Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK
                 "mentor's weekly sample instead of a peer review.",
     },
     "he": {
-        "assigned": "@{reviewer}, כבר מיזגת את פרק {id}, אז את/ה ה־reviewer של ה־PR הזה. זה "
+        "assigned": "@{reviewer}, כבר מיזגתם את פרק {id}, אז אתם ה־reviewer של ה־PR הזה. זה "
                     "לוקח בערך 15 דקות ולא חוסם אף אחד. השאירו **לפחות 2 הערות שקשורות לשורות "
-                    "קוד**, לפי הרשימה של הפרק:",
+                    "קוד**, לפי רשימת השאלות ל־review של הפרק:",
         "none": "אף אחד אחר עוד לא מיזג את פרק {id}, אז ה־PR הזה מקבל review של ה־AI ודגימה "
                 "שבועית של המנטור במקום review של חבר צוות.",
     },
