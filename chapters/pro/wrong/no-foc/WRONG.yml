@@ -1,0 +1,3 @@
+# The CANcoder is fused, but the moves are sent without FOC.
+fails: ["pro.2-foc"]
+pattern: no-foc

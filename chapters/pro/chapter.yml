@@ -1,0 +1,111 @@
+# Optional chapter: Phoenix Pro. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# Unlocks after 1.4 only with `pro: true` in the student's course.yml; never blocks (order.yml).
+# Its own checks may (must) use Pro features: GradeMain leaves contract.proFeatures empty for this
+# chapter, and the Pro code lives in frc.robot.pro, which the core chapters' Pro scan skips.
+# Its scenarios run with -Dcourse.pro=true (ScenarioSpec.property), so the given ProMode turns Pro
+# on only here; core chapters keep grading the non-Pro arm.
+# Limits: from courseauto.calibrate (calibration.json, 6 reference runs + 3 per wrong solution): the
+# probes are counts (0 on every reference run); tracking 3.0°, the same as 1.2's (ref <= 1.5° over
+# random boots). The docs' grader-checks tables repeat them.
+id: pro
+folder: pro
+title: {en: "Phoenix Pro: fused CANcoder and FOC", he: "Phoenix Pro: CANcoder משולב ו־FOC"}
+hours: 1.5
+phase: 1
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/pro/**
+  - src/main/java/frc/robot/RobotContainer.java
+proofKeys: [World/Arm/AngleDegrees, Arm/SetpointDegrees]
+# The before/after: the materials commit (the non-Pro arm) on the same moves, faded behind.
+baselineGraphs: true
+tasks:
+  - n: 1
+    title: {en: "The fused CANcoder", he: "ה־CANcoder המשולב"}
+  - n: 2
+    title: {en: "FOC", he: "FOC"}
+  - n: 3
+    title: {en: "Proof: Pro against non-Pro", he: "הוכחה: Pro מול בלי Pro"}
+checks:
+  - id: "pro.1-fused"
+    task: 1
+    kind: realtime
+    scenario: moves
+    title: {en: "The Talon fuses the CANcoder", he: "ה־Talon משלב את ה־CANcoder"}
+    unit: probes
+    comparator: "<="
+    limit: 0
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, Arm/PositionDegrees]}
+    whereToLook:
+      en: "The arm's Talon configuration while `ProMode.enabled()`: its feedback sensor source, read by the grader during each move."
+      he: "ההגדרות של ה־Talon של הזרוע כש־`ProMode.enabled()`: מקור חיישן המשוב שלו, שהבודק קורא בזמן כל תנועה."
+    hints:
+      - en: "A remote CANcoder gives the Talon the arm's angle over CAN, a little late and coarse. What else does the Talon know about the arm's motion, without any delay?"
+        he: "‏CANcoder מרוחק נותן ל־Talon את הזווית של הזרוע דרך CAN, קצת באיחור ובגסות. מה עוד ה־Talon יודע על התנועה של הזרוע, בלי שום איחור?"
+      - en: "Phoenix Pro can combine the two into one feedback source: the CANcoder's absolute angle with the rotor's resolution."
+        he: "‏Phoenix Pro יכול לשלב את שניהם למקור משוב אחד: הזווית המוחלטת של ה־CANcoder עם הרזולוציה של הרוטור."
+      - en: "Read the chapter page's section on the fused CANcoder, and check that your RobotContainer picks the Pro IO when ProMode is on."
+        he: "קראו בעמוד הפרק את החלק על ה־CANcoder המשולב, ובדקו שה־RobotContainer שלכם בוחר את ה־IO של Pro כש־ProMode פועל."
+        link: "chapters/pro.md#fused-cancoder"
+    patterns:
+      remote: {en: "The Talon still reads the CANcoder as a plain remote sensor.", he: "ה־Talon עדיין קורא את ה־CANcoder כחיישן מרוחק רגיל."}
+  - id: "pro.2-foc"
+    task: 2
+    kind: realtime
+    scenario: moves
+    title: {en: "Moves use FOC", he: "התנועות משתמשות ב־FOC"}
+    unit: probes
+    comparator: "<="
+    limit: 0
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, Arm/PositionDegrees]}
+    whereToLook:
+      en: "The control request your Pro IO sends for a move, read by the grader as the Talon's control mode during each move."
+      he: "בקשת הבקרה שה־IO של Pro שלכם שולח לתנועה, שהבודק קורא בתור ה־control mode של ה־Talon בזמן כל תנועה."
+    hints:
+      - en: "The Talon can drive the motor's windings in two ways. Which one gets more torque out of the same current?"
+        he: "ה־Talon יכול להפעיל את הליפופים של המנוע בשתי דרכים. איזו מהן מוציאה יותר מומנט מאותו זרם?"
+      - en: "FOC is a setting on each control request, not on the configuration."
+        he: "‏FOC הוא הגדרה של כל בקשת בקרה, לא של ההגדרות הכלליות."
+      - en: "Read the chapter page's section on FOC."
+        he: "קראו בעמוד הפרק את החלק על FOC."
+        link: "chapters/pro.md#foc"
+    patterns:
+      no-foc: {en: "The Talon runs the moves without FOC.", he: "ה־Talon מריץ את התנועות בלי FOC."}
+  - id: "pro.3-tracking"
+    task: 3
+    kind: realtime
+    scenario: moves
+    title: {en: "Follows its profile with Pro", he: "עוקבת אחרי הפרופיל עם Pro"}
+    unit: deg
+    comparator: "<="
+    limit: 3.0
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, Arm/SetpointDegrees]}
+    whereToLook:
+      en: "`World/Arm/AngleDegrees` against `Arm/SetpointDegrees` while the arm moves; the faded lines are the non-Pro arm on the same moves."
+      he: "`World/Arm/AngleDegrees` מול `Arm/SetpointDegrees` בזמן שהזרוע זזה; הקווים הדהויים הם הזרוע בלי Pro באותן תנועות."
+    hints:
+      - en: "Pro changes how the Talon measures and drives the arm. Did anything else change with it: the gains, the ratios, the units?"
+        he: "‏Pro משנה איך ה־Talon מודד ומניע את הזרוע. האם משהו אחר השתנה איתו: ה־gains, היחסים, היחידות?"
+      - en: "With FOC the same volts make more torque, so gains tuned without it may now push too hard."
+        he: "עם FOC אותם וולטים יוצרים יותר מומנט, כך ש־gains שכוילו בלעדיו עשויים לדחוף עכשיו חזק מדי."
+      - en: "Read the chapter page's section on comparing Pro with non-Pro."
+        he: "קראו בעמוד הפרק את החלק על השוואת Pro מול בלי Pro."
+        link: "chapters/pro.md#compare"
+    patterns: {}
+proof:
+  task: 3
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show the arm's true angle against its profile setpoint, with Pro and without? 2. Does the text say what the fused CANcoder and FOC change in how the Talon measures and drives the arm (the cause, not just the symptom)? 3. Is any difference left unexplained, including 'no visible difference' and why a simulation might not show one?"
+    he: "1. האם הגרף מראה את הזווית האמיתית של הזרוע מול ה־setpoint של הפרופיל, עם Pro ובלי? 2. האם הטקסט אומר מה ה־CANcoder המשולב ו־FOC משנים באיך שה־Talon מודד ומניע את הזרוע (הסיבה, לא רק הסימפטום)? 3. האם נשאר הבדל לא מוסבר, כולל 'אין הבדל נראה לעין' ולמה סימולציה עלולה לא להראות אותו?"
+summary:
+  en: "You proved your arm runs on Phoenix Pro features, a fused CANcoder and FOC, behind a switch that keeps every core chapter on the non-Pro arm, and you compared it with the non-Pro arm on the same moves."
+  he: "הוכחתם שהזרוע שלכם רצה עם יכולות Phoenix Pro, ‏CANcoder משולב ו־FOC, מאחורי מתג שמשאיר כל פרק ליבה על הזרוע בלי Pro, והשוויתם אותה לזרוע בלי Pro באותן תנועות."
+reviewChecklist:
+  - {en: "Is every Pro feature inside frc.robot.pro, and used only when ProMode.enabled()?", he: "האם כל יכולת Pro נמצאת בתוך frc.robot.pro, ומשמשת רק כש־ProMode.enabled()?"}
+  - {en: "Are the ratios still right for the fused sensor (sensor-to-mechanism and rotor-to-sensor)?", he: "האם היחסים עדיין נכונים לחיישן המשולב (sensor-to-mechanism ו־rotor-to-sensor)?"}
+  - {en: "Does the proof explain the comparison honestly, including where Pro made no visible difference?", he: "האם ההוכחה מסבירה את ההשוואה ביושר, כולל איפה Pro לא עשה הבדל נראה לעין?"}
+calibration: {seeds: [1001, 1002, 1003]}

@@ -134,6 +134,15 @@ shows a known mistake. Guidelines from 1.1:
 * Leave ≥ 0.5 s after enable before measuring (the first enabled loop is slow, spike pitfall 6).
 * Add `countRefreshesFrom(...)` for "one refresh per loop"-style contracts; put counters in
   **given** code for "don't call this slow thing" contracts and log them under `Course/...`.
+* A chapter about logs can grade **AdvantageKit replay** instead of a simulation:
+  `s.replay("materials/<log>.wpilog")` (grader/README.md "Replay mode"; 1.3 is the example). Every
+  input of the source log is copied into the replayed log whether the code reads it or not, so
+  grade what the code *does* with it: an output it computes, or a `Course/...` value given code
+  logs (1.3's `Course/Arm/PositionDegrees`).
+* Script moves so they don't trip given automation by accident (from 1.3 on, `ArmAutoStow` stows
+  an arm left deployed for 2 s: move sets leave "deploy" out, `ArmMoves.NO_DEPLOY`).
+* Phoenix 6 requests default to `EnableFOC = true` and the simulator grants Pro: core code sends
+  `withEnableFOC(false)` (1.2 on); only the Pro chapter turns it on.
 
 Build: `cd course && ./gradlew build`.
 
@@ -316,22 +325,25 @@ says otherwise, and update this table when you build the chapter).
 | `course.yml`, `.github/` (workflows, robot-run form, PR template) | template (setup_student fills it) | never | decided |
 | `scripts/check-setup.ps1`, `.sh`, `scripts/setup-advantagescope.cmd`, `assets/Robot_CourseBot/` | template | never | decided |
 | `Main.java`, `Robot.java` (AdvantageKit LoggedRobot, metadata RuntimeType/GitSHA/GitDirty, REAL/SIM/REPLAY) | template | never | decided |
-| `Constants.java` (mode) | template | never | decided |
+| `Constants.java` (mode) | template; replaced by 1.3 materials (`simMode` reads `-Dcourse.simMode`, so the grader can start REPLAY headless) | never | decided (1.3) |
 | `CourseHooks.java` (the only course hook) | template | never | decided |
 | `BuildConstants.java` | generated (gversion, git-ignored) | never | decided |
-| `RobotContainer.java` | template | 0.1 (indexer), then any chapter that binds its own commands (2.1, 2.2, 3.2, ...) | decided |
-| `MechanismBindings.java` (given mechanisms + their buttons) | template (empty) | never: replaced whole by materials of 1.1, 1.2, 1.4, 2.1, ... | decided (template, 1.1) |
+| `RobotContainer.java` | template | 0.1 (indexer), 1.3 (builds the arm with its IO by mode, passes it to `MechanismBindings`), Pro (the Pro arm IO when `ProMode.enabled()`), then any chapter that binds its own commands (2.1, 2.2, 3.2, ...) | decided |
+| `MechanismBindings.java` (given mechanisms + their buttons) | template (empty) | never: replaced whole by materials of 1.1, 1.2, 1.3, 1.4, 2.1, ... | decided (template, 1.1–1.4) |
 | `subsystems/drive/*`, `commands/DriveCommands.java`, `generated/TunerConstants.java`, `util/PhoenixUtil.java` (CTRE swerve wrapped in a drive IO, AdvantageKit-style; basic field-relative stick drive) | template | 3.1 (drive command, alliance helper), 3.3 (characterization, limits) | decided |
 | `subsystems/indexer/IndexerConstants.java` | template | never | decided |
 | `subsystems/indexer/Indexer.java` (motor handle stub) | template | 0.1 | decided |
 | `src/test/java/frc/robot/RobotSpecTest.java` | template | never | decided |
 | `subsystems/arm/ArmConstants.java`, `ArmSlowReads.java` (instrumented), `src/test/.../ArmSpecTest.java` | 1.1 materials | never | decided |
-| `subsystems/arm/Arm.java` (raw TalonFX stub, given `deploy()`/`stow()`) | 1.1 materials | 1.1 (config, signals), 1.2 (control), 1.3 (split into IO) | decided (1.1) |
-| `subsystems/arm/ArmPidOnRio.java` (main-controller PID pain variant), stall bindings in `MechanismBindings` | 1.2 materials | never | planned |
-| the misbehaving log + `commands/ArmAutoStow.java` | 1.3 materials | 1.3 task 4 (the fix) | planned |
-| `subsystems/arm/ArmIO.java`, `ArmIOTalonFX.java`, `ArmIOInputs` (`@AutoLog`), replay IO | 1.3 reference (students write them) | 1.4+ | planned |
-| `util/MotorIO.java`, `util/MotorIOTalonFX.java` (generic, method names per `grader/README.md` "Stepped mode") | 1.4 materials (handed over after 1.3) | never | planned |
-| `subsystems/elevator/*` on `MotorIO` | 1.4 materials | 1.4 (follower, homing) | planned |
+| `subsystems/arm/Arm.java` (raw TalonFX stub, given `deploy()`/`stow()`) | 1.1 materials | 1.1 (config, signals), 1.2 (control: `public Command goTo(double)`, `deploy()`, `stow()` on Motion Magic; logs `Arm/SetpointDegrees`), 1.3 (split into IO: `Arm(ArmIO)`) | decided |
+| `subsystems/arm/ArmConstants.java` | 1.1 materials | never: replaced by 1.2 (target angles 45°/20°/75°) and 1.4 (CANcoder magnet offset, ratio) materials | decided |
+| `subsystems/arm/ArmPidOnRio.java` (main-controller PID pain variant). 1.2's `MechanismBindings` runs it for every arm button until the student's `Arm` has a `goTo(double)` (a reflection check, so the start state builds); B/X/left bumper = 45°/20°/75° | 1.2 materials | never | decided (1.2) |
+| `replay/arm-autostow.wpilog` (the misbehaving log, made by `tools/make_replay_log.py`) + `commands/ArmAutoStow.java` (bound by 1.3's `MechanismBindings`; logs `ArmAutoStow/Stow`) | 1.3 materials | 1.3 task 4 (the fix) | decided (1.3) |
+| `subsystems/arm/ArmIO.java` (+ `@AutoLog ArmIOInputs` with fixed fields `connected, positionDegrees, velocityDegPerSec, appliedVolts, statorCurrentAmps, supplyCurrentAmps, tempCelsius, setpointDegrees`), `ArmIOTalonFX.java`, the replay IO (`new ArmIO() {}`) | 1.3 reference (students write them) | 1.4 (`ArmIOTalonFX`: CANcoder) | decided (1.3) |
+| `util/MotorIO.java` (+ `@AutoLog MotorIOInputs`, `MotorIO.create(canId)` by mode), `util/MotorIOTalonFX.java` (generic, method names per `grader/README.md` "Stepped mode") | 1.4 materials (handed over after 1.3, not 1.3's reference) | never | decided (1.4) |
+| `subsystems/elevator/ElevatorConstants.java`, `Elevator.java` on `MotorIO` (stub: config, moves, `manualUp()`, empty `home()`, logs `Elevator/HeightMeters`, `Elevator/Homed`, `Elevator/HomingFault`); `src/test/.../ElevatorSpecTest.java`; operator controller (port 1) bindings: A low, Y high, X home, right bumper manual up | 1.4 materials | 1.4 (follower, homing, soft limits, refusal, fault) | decided (1.4) |
+| `pro/ProMode.java` (Pro on only for the Pro chapter's scenarios, `-Dcourse.pro=true`, or a licensed real robot) | Pro materials | never | decided (Pro) |
+| `pro/ArmIOTalonFXPro.java` (FusedCANcoder + FOC; the core chapters' Pro scan skips `frc/robot/pro/`) | Pro reference (students write it) | Pro | decided (Pro) |
 | `util/LoggedTunableNumber.java`, SysId hookup | 1.5 materials | 1.5 | planned |
 | `subsystems/leds/*` (CANdle; reports its colour to `World.leds()` in sim) | 3.2 materials | 3.2 | planned |
 | intake roller, indexer `feed()`/`hasPiece()`, shooter `spinUp()`, elevator `low()`/`high()` on `MotorIO` | 2.1 materials (replacing the student's 0.1 indexer by the given one) | 2.x coordination only | planned |

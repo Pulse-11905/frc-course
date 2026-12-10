@@ -1,0 +1,100 @@
+{
+  "chapter": "pro",
+  "checks": {
+    "pro.1-fused": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "remote-cancoder": {
+          "n": 3,
+          "min": 6,
+          "max": 6,
+          "mean": 6.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "pro.2-foc": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "no-foc": {
+          "n": 3,
+          "min": 6,
+          "max": 6,
+          "mean": 6.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "pro.3-tracking": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 4.0,
+      "proposedLimit": 0.27,
+      "reference": {
+        "n": 6,
+        "min": 0.116592,
+        "max": 0.218693,
+        "mean": 0.143377,
+        "std": 0.03581789565752479
+      },
+      "wrong": {},
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "wrong": {
+    "no-foc": {
+      "fails": [
+        "pro.2-foc"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "remote-cancoder": {
+      "fails": [
+        "pro.1-fused"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ok": true,
+  "date": "2026-12-10T07:49:00Z",
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "graderVersion": "1.0.0"
+}
