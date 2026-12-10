@@ -1,0 +1,157 @@
+{
+  "chapter": "2.2",
+  "checks": {
+    "2.2.2-once": {
+      "kind": "stepped",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "periodic-if": {
+          "n": 3,
+          "min": 12,
+          "max": 18,
+          "mean": 15.0,
+          "std": 2.449489742783178,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "2.2.3-noisy": {
+      "kind": "stepped",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "no-debounce": {
+          "n": 3,
+          "min": 2,
+          "max": 7,
+          "mean": 5.0,
+          "std": 2.160246899469287,
+          "failedAll": true
+        },
+        "periodic-if": {
+          "n": 3,
+          "min": 12,
+          "max": 17,
+          "mean": 14.666666666666666,
+          "std": 2.0548046676563256,
+          "failedAll": true
+        },
+        "rising-debounce": {
+          "n": 3,
+          "min": 2,
+          "max": 5,
+          "mean": 3.3333333333333335,
+          "std": 1.247219128924647,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "2.2.3-toggle": {
+      "kind": "stepped",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "field-toggle": {
+          "n": 3,
+          "min": 2,
+          "max": 2,
+          "mean": 2.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "wrong": {
+    "field-toggle": {
+      "fails": [
+        "2.2.3-toggle"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "no-debounce": {
+      "fails": [
+        "2.2.3-noisy"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "periodic-if": {
+      "fails": [
+        "2.2.2-once",
+        "2.2.3-noisy"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "rising-debounce": {
+      "fails": [
+        "2.2.3-noisy"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ok": true,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "graderVersion": "1.0.0",
+  "shardSecsMax": 61.0,
+  "shardSecsSum": 325.7,
+  "runSecsMean": 18.0,
+  "wrongFails": {
+    "field-toggle": [
+      "2.2.3-toggle"
+    ],
+    "no-debounce": [
+      "2.2.3-noisy"
+    ],
+    "periodic-if": [
+      "2.2.2-once",
+      "2.2.3-noisy"
+    ],
+    "rising-debounce": [
+      "2.2.3-noisy"
+    ]
+  }
+}
