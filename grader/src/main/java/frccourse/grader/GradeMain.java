@@ -56,7 +56,8 @@ import java.util.stream.Stream;
  *       host-stall rule) and reports {@code unsure} if the two runs disagree; crashes and timeouts
  *       are {@code error} with the stack trace and sim time;
  *   <li>runs source-only contract checks and the Pro-feature scan;
- *   <li>runs the regression line (the latest written milestone's public scenarios);
+ *   <li>runs the regression line (the latest written milestone's public scenarios), unless {@code
+ *       --regression false};
  *   <li>draws a PNG per check (with the baseline's "before" series when asked), copies logs, and
  *       writes {@code results.json}.
  * </ol>
@@ -267,7 +268,11 @@ public final class GradeMain {
     } else {
       checks = gradeSet(chapterId, set, a.containsKey("seed") ? Long.parseLong(a.get("seed")) : null,
           a.get("scenario"), true);
-      if (!set.equals("robot") && !a.containsKey("scenario")) regression = regression(chapterId);
+      // -Pregression=false: callers that don't read it (calibration, the hidden set of a student's
+      // grade, a prove's start state and wrong solutions) skip the milestone's public scenarios
+      if (!a.containsKey("scenario") && !"false".equalsIgnoreCase(a.get("regression"))) {
+        regression = regression(chapterId);
+      }
     }
     res.put("checks", checks);
     res.put("regression", regression);

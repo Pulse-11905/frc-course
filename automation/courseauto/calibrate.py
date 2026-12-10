@@ -20,7 +20,7 @@ chapter.yml extension read here (optional)::
     calibration: {seeds: [101, 202, 303, 404, 505]}
 
 The grader is run as a subprocess (``gradlew -I <course>/gradle/course-init.gradle courseGrade
--Pchapter=<id> -Pset=hidden -Pseed=<seed> -Pout=<dir>``); tests inject a fake runner.
+-Pchapter=<id> -Pset=hidden -Pseed=<seed> -Pout=<dir> -Pregression=false``); tests inject a fake runner.
 """
 
 from __future__ import annotations
@@ -52,7 +52,9 @@ def gradle_runner(course_root: Path) -> Runner:
     def run(repo: Path, chapter: str, set_: str, seed: int | None, out: Path) -> dict:
         # absolute: on Windows a bare "gradlew.bat" is looked up next to python, not in cwd
         exe = str(Path(repo).resolve() / ("gradlew.bat" if os.name == "nt" else "gradlew"))
-        cmd = [exe, "-I", str(init), "courseGrade", f"-Pchapter={chapter}", f"-Pset={set_}", f"-Pout={out}"]
+        # calibration never reads the regression line (an older ref's grader ignores the flag)
+        cmd = [exe, "-I", str(init), "courseGrade", f"-Pchapter={chapter}", f"-Pset={set_}", f"-Pout={out}",
+               "-Pregression=false"]
         if seed is not None:
             cmd.append(f"-Pseed={seed}")
         out.mkdir(parents=True, exist_ok=True)

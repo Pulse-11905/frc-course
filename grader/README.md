@@ -29,6 +29,7 @@ checkout):
 ```
 ./gradlew -I <course>/gradle/course-init.gradle courseGrade -Pchapter=1.1 -Pset=public -Pout=<dir>
          [-Pseed=N] [-Pevent=<failureId>] [-Pparallel=N] [-Pbaseline=<checked-out materials commit>]
+         [-Pregression=false]
 ./gradlew -I <course>/gradle/course-init.gradle courseGrade -Pchapter=M1 -Pset=robot -Plog=<file> -Pout=<dir>
 ./gradlew -I <course>/gradle/course-init.gradle courseScenario -Pchapter=1.1 -Pscenario=jam [-Pseed=1001 -Pset=hidden]
 ```
@@ -86,7 +87,10 @@ desktop natives' `java.library.path`), then `GradeMain`:
    control requests that leave `EnableFOC` at its default `true`; the whole scan is skipped for
    the `pro` chapter);
 6. **regression**: the latest milestone before this chapter (order.yml) whose chapter.yml exists
-   is graded on its public set; `{milestone, status, failed}`;
+   is graded on its public set; `{milestone, status, failed}`. `-Pregression=false` skips it
+   (`regression: null`): it is the same runs on every set, so a student's grade runs it with the
+   public set only, and calibration, variance and a prove's start state, wrong solutions and hidden
+   sets never run it (prove_chapter checks it on the reference's public grade);
 7. graphs (`graphs/<checkId>.png`), logs (`logs/<scenario>-s<seed>.wpilog`, relative paths) and
    `results.json`. With `-Pbaseline=<dir>` and `baselineGraphs: true`, the baseline (the
    materials commit, checked out in `<dir>`) runs each scenario once and its series are drawn

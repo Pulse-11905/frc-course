@@ -139,8 +139,9 @@ jobs:
           set -o pipefail
           EXTRA=()
           if [ -n "$EVENT_FAILURE" ]; then EXTRA+=("-Pevent=$EVENT_FAILURE"); fi
+          # the regression line runs once, with the public set (results.merge takes it from there)
           ./gradlew --no-daemon -I .course/gradle/course-init.gradle courseGrade \
-            "-Pchapter=$CHAPTER" -Pset=hidden -Pout=build/course/hidden "${EXTRA[@]}" \
+            "-Pchapter=$CHAPTER" -Pset=hidden -Pregression=false -Pout=build/course/hidden "${EXTRA[@]}" \
             2>&1 | tee build/course/gradle-hidden.log
 
       # The course side reads this, verifies it came from this workflow at the pinned course tag,

@@ -5,7 +5,8 @@ course's init script, and checks:
 
 * the start state builds and the chapter's own checks are not all green (unless chapter.yml has
   ``startPasses: <reason>``, e.g. 5.4 with a dry-run upgrade kit: then it's reported, not a mismatch);
-* the reference passes every check (public, and hidden with --hidden);
+* the reference passes every check (public, and hidden with --hidden), and its public grade's
+  regression line (the latest milestone's public scenarios) passes;
 * each wrong solution fails exactly the checks its WRONG.yml names (public set);
 * a chapter with ``event:`` (5.3): each event failure, as tools/prove_event.py proves it.
 
@@ -74,18 +75,23 @@ def main() -> int:
         if kind == "reference" and ch.data.get("baselineGraphs") and start_repo.is_dir():
             extra = [f"-Pbaseline={start_repo}"]
         for set_ in sets:
-            res, secs = grade(repo, ch.id, set_, work / f"{st.replace(':', '-')}-{set_}", extra if set_ == "public" else None)
+            # the regression line (the latest milestone's public scenarios on this code) is read only
+            # on the reference's public grade; everywhere else it would be minutes of runs nobody reads
+            reads_regression = kind == "reference" and set_ == "public"
+            flags = (extra if set_ == "public" else []) + ([] if reads_regression else ["-Pregression=false"])
+            res, secs = grade(repo, ch.id, set_, work / f"{st.replace(':', '-')}-{set_}", flags)
             # a check the grader left unsure because the machine paused in every attempt measured
             # nothing: grade that state again (twice at most) rather than call the chapter wrong
             for again in range(2):
                 stalled = [c["id"] for c in res.get("checks") or []
                            if c.get("status") == "unsure" and c.get("reason") == "host stalled"]
+                if reads_regression and (res.get("regression") or {}).get("status") == "unsure":
+                    stalled.append("the regression line")    # results.json doesn't say why: assume a pause
                 if not stalled:
                     break
                 print(f"== {ch.id} {st} {set_}: {', '.join(stalled)} measured nothing (the machine paused in every "
                       f"attempt); grading again")
-                res, more = grade(repo, ch.id, set_, work / f"{st.replace(':', '-')}-{set_}",
-                                  extra if set_ == "public" else None)
+                res, more = grade(repo, ch.id, set_, work / f"{st.replace(':', '-')}-{set_}", flags)
                 secs += more
             print(f"== {ch.id} {st} {set_}: {secs:.0f} s (grader {res.get('durationSec')} s)")
             if not (res.get("build") or {}).get("ok", True):
@@ -113,6 +119,13 @@ def main() -> int:
                 if bad:
                     print(f"   MISMATCH: the reference doesn't pass {bad}")
                     ok = False
+                reg = res.get("regression")
+                if reads_regression and reg:
+                    print(f"   regression ({reg.get('milestone')} public scenarios): {reg.get('status')}"
+                          + (f" {reg.get('failed')}" if reg.get("failed") else ""))
+                    if reg.get("status") != "pass":
+                        print(f"   MISMATCH: the reference breaks the regression line ({reg.get('milestone')})")
+                        ok = False
                 if ch.id != "pro" and res.get("contract", {}).get("proFeatures"):
                     print("   MISMATCH: the reference uses Pro features in a core chapter")
                     ok = False
