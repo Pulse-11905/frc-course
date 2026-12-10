@@ -4,11 +4,11 @@ About **1 hour, once**. Do it before chapter 0.1. Most of the time is downloads,
 WPILib installer first and read on while it runs.
 
 The course is built on the **{{ stack.year }}** FRC software: WPILib {{ stack.wpilib }}, Phoenix 6
-({{ stack.phoenix }}) and AdvantageKit {{ stack.advantagekit }}. It moves to the
-{{ stack.next_year }} software (and SystemCore) once CTRE releases Phoenix 6 for
-{{ stack.next_year }}. That upgrade is also what the last chapter,
-[5.4 Season upgrade](chapters/ch5_4.md), teaches you to do. If you finished basicsim26 on this
-computer, most of this is already done: check each step anyway.
+({{ stack.phoenix }}) and AdvantageKit {{ stack.advantagekit }}, for the SystemCore robot controller.
+These are **pre-release** versions: the course moves to each newer {{ stack.year }} release as it
+comes out, the kind of upgrade the last chapter, [5.4 Season upgrade](chapters/ch5_4.md), teaches
+you to do. If you finished basicsim26 on this computer, you still need this WPILib: it installs
+next to the 2026 one. Check each step anyway.
 
 ## What you need {#need}
 
@@ -21,8 +21,9 @@ computer, most of this is already done: check each step anyway.
 
 ## 1. Install WPILib {{ stack.wpilib }} {#wpilib}
 
-Download the **WPILib {{ stack.wpilib }}** installer and follow the
-[WPILib installation guide](https://docs.wpilib.org/en/stable/docs/zero-to-robot/step-2/wpilib-setup.html).
+Download the **WPILib {{ stack.wpilib }}** installer (a pre-release: it is on the
+[WPILib releases page](https://github.com/wpilibsuite/allwpilib/releases), not on the main download
+page) and follow the [WPILib installation guide](https://docs.wpilib.org/en/stable/docs/zero-to-robot/step-2/wpilib-setup.html).
 Choose **Everything** and **Install for this user**. It installs:
 
 - **WPILib VS Code**, a VS Code with the WPILib extension and Java already set up. Use this one,

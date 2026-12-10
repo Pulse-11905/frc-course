@@ -31,13 +31,13 @@ public final class ArmFeedforward {
   public record Gains(double kS, double kV, double kA, double kG) {}
 
   public static Gains of(RobotSpec spec, ArmTruth t) {
-    Motor m = Motor.krakenX60();
+    Motor m = Motor.krakenX60(false); // the core requests run FOC off: Phoenix 26.70 models them so
     double ratio = spec.arm().gearRatio();
-    double voltsPerNm = m.resistanceOhms / (t.gearboxEfficiency() * ratio * m.ktNmPerAmp);
+    double voltsPerNm = m.resistance() / (t.gearboxEfficiency() * ratio * m.kt());
     double moi = t.massKg() * spec.arm().lengthM() * spec.arm().lengthM() / 3.0;
     return new Gains(
         t.frictionNm() * voltsPerNm,
-        2 * Math.PI * (ratio / m.kvRadPerSecPerVolt + t.viscousNmPerRadPerSec() * voltsPerNm),
+        2 * Math.PI * (ratio / m.kv() + t.viscousNmPerRadPerSec() * voltsPerNm),
         2 * Math.PI * moi * voltsPerNm,
         t.massKg() * 9.81 * t.centerOfMassM() * voltsPerNm);
   }

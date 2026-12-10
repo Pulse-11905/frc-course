@@ -47,6 +47,31 @@ public final class Motor {
     return new Motor(f.R, f.Kv, f.Kt, f.freeCurrent, n.R, n.Kv, n.Kt);
   }
 
+  /**
+   * The Kraken X60 with one constant set chosen up front: {@code foc = false} is the motor a core
+   * (non-Pro) request runs, the one chapter 1.2's kG, 1.5's grading and 1.7's replay use.
+   */
+  public static Motor krakenX60(boolean foc) {
+    Motor m = krakenX60();
+    m.setFoc(foc);
+    return m;
+  }
+
+  /** Winding resistance (Ω) of the constant set in use ({@link #setFoc}). */
+  public double resistance() {
+    return foc ? resistanceOhms : rNoFoc;
+  }
+
+  /** Speed per volt (rad/s per V) of the constant set in use. */
+  public double kv() {
+    return foc ? kvRadPerSecPerVolt : kvNoFoc;
+  }
+
+  /** Torque per amp (N·m per A) of the constant set in use. */
+  public double kt() {
+    return foc ? ktNmPerAmp : ktNoFoc;
+  }
+
   /** Which constant set {@link #current} and {@link #torque} use (true = FOC, the default). */
   public void setFoc(boolean foc) {
     this.foc = foc;

@@ -22,9 +22,9 @@ import org.wpilib.command2.button.Trigger;
  * {@link RobotContainer}, built with the IO for the current mode.
  *
  * <p>Operator (port 1), since chapter 1.4: the elevator. A = low shot height, Y = high shot height,
- * X = home, right bumper (held) = push up by hand. Since chapter 1.5: Back = the arm's SysId tests
- * ({@link ArmSysId#all()}), once your {@code Arm} has {@code public void runCharacterization(double
- * volts)}.
+ * X = home, right bumper (held) = push up by hand. Since chapter 1.5: View (Back) = the arm's SysId
+ * tests ({@link ArmSysId#all()}), once your {@code Arm} has {@code public void
+ * runCharacterization(double volts)}.
  */
 public final class MechanismBindings {
   private final Arm arm;
@@ -52,7 +52,7 @@ public final class MechanismBindings {
         .bind(() -> Logger.recordOutput("Course/Arm/PositionDegrees", arm.positionDegrees()));
 
     // Chapter 1.5: the SysId tests, through your Arm's runCharacterization(volts). Looked up by
-    // name so the project builds before you've written it; until then Back does nothing.
+    // name so the project builds before you've written it; until then View (Back) does nothing.
     Method characterize = characterizationMethod();
     if (characterize != null) {
       ArmSysId sysId = new ArmSysId(arm, volts -> invoke(characterize, arm, volts));

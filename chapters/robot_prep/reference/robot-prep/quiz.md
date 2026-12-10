@@ -35,7 +35,7 @@ each line: the grader reads them. Answer in this file or in `quiz.he.md` (Hebrew
 
 - [ ] It enables the robot. <!-- q5:a -->
 - [ ] It disables the robot until you press Enter. <!-- q5:b -->
-- [x] It's the emergency stop: the robot stays disabled until the roboRIO is restarted. <!-- q5:c -->
+- [x] It's the emergency stop: the robot stays disabled until the robot controller is restarted. <!-- q5:c -->
 
 ## 6. Several CAN devices disappear from Phoenix Tuner at the same time. Where do you look first?
 

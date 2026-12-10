@@ -26,7 +26,7 @@ import java.util.Locale;
  * moves start from the stowed stop, as in 1.2), no game pieces.
  *
  * <ul>
- *   <li>{@code sysid}: operator Back runs the given {@code ArmSysId.all()} (the four tests). Check
+ *   <li>{@code sysid}: operator View (Back) runs the given {@code ArmSysId.all()} (the four tests). Check
  *       1.5.2-sysid (how many of the four tests moved the arm through its range on the routine's
  *       voltage). Its log is what students fit in the SysId tool.
  *   <li>{@code moves}: off the stowed stop to 45° (not graded), then six goTo moves 2 s apart (B
@@ -44,7 +44,7 @@ public final class Scenarios implements ChapterScenarios {
 
   static final String VOLTS = "Arm/MotorVolts";
 
-  /** The sysid scenario: Back, then long enough for all four tests and the stows between them. */
+  /** The sysid scenario: View (Back), then long enough for all four tests and the stows between them. */
   public static DsScript sysidScript(DsScript ds) {
     return ds.enable()
         .waitS(0.5)

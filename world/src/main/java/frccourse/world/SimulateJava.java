@@ -1,7 +1,7 @@
 package frccourse.world;
 
 /**
- * Entry point for a normal {@code ./gradlew simulateJava} session: the template's {@code
+ * Entry point for a normal {@code ./gradlew run} session (2026: {@code simulateJava}): the template's {@code
  * CourseHooks} calls {@link #startIfSimulating()} in SIM mode, so the course robot's mechanisms move
  * when the robot drives them and show up in AdvantageScope. Graded runs never use this (the grader
  * builds its own world with the scenario's features, and sets {@code course.harness}).

@@ -39,18 +39,18 @@ public class ArmIOTalonFX implements ArmIO {
   // Slot 0 feedforward, in Phoenix's units for an arm measured in arm rotations (after the gear
   // ratio). Chapter 1.5: from SysId's fit of the "sysid" scenario (arm mechanism, Degrees, the four
   // tests in logs/sysid-s1.wpilog), converted from volts per degree to volts per rotation (x 360).
-  // The 1.2 values worked out from the spec's CAD numbers were 0.013 / 7.4 / 0.05 / 0.18.
+  // The 1.2 values worked out from the spec's CAD numbers were 0.013 / 7.4 / 0.05 / 0.24.
   /** Volts to overcome friction, in the direction of motion. */
   private static final double KS = 0.035;
 
   /** Volts per arm rotation per second. */
-  private static final double KV = 7.42;
+  private static final double KV = 7.20;
 
   /** Volts per arm rotation per second squared (SysId's fit; the 20 ms log barely sees it). */
   private static final double KA = 0.087;
 
   /** Volts that hold the arm level against gravity (scaled by the cosine of the angle). */
-  private static final double KG = 0.317;
+  private static final double KG = 0.418;
 
   /**
    * Chapter 1.6: the motor counts as disconnected once its signals have failed to arrive for this

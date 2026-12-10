@@ -16,7 +16,7 @@ import java.util.List;
 /**
  * Milestone M1 (arm and elevator self-test). One scenario, {@code selftest}, with every world
  * feature the course has taught so far: random boot (1.4) and the as-built arm (1.5); no faults.
- * The driver's Back button starts the student's self-test, which logs its progress as {@code
+ * The driver's View (Back) button starts the student's self-test, which logs its progress as {@code
  * SelfTest/Step}: {@code home}, {@code elevator}, {@code arm}, {@code moves}, {@code sysid}, {@code
  * done} (fixed names: each check finds its part of the run by them).
  *

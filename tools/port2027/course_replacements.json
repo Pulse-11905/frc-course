@@ -202,6 +202,34 @@
       {
         "from": "new Alert\\(\\s*((?:\"[^\"\\n]*\"|[\\w.]+(?:\\([^()\\n]*\\))?)(?:\\s*\\+\\s*(?:\"[^\"\\n]*\"|[\\w.]+(?:\\([^()\\n]*\\))?))*)\\s*,\\s*((?:Alert\\.)?Level\\.\\w+)\\s*\\)",
         "to": "new Alert($1, $1, $2)"
+      },
+      {
+        "from": "\\bDirection\\.kForward\\b",
+        "to": "Direction.FORWARD"
+      },
+      {
+        "from": "\\bDirection\\.kReverse\\b",
+        "to": "Direction.REVERSE"
+      },
+      {
+        "from": "\\bState\\.kQuasistaticForward\\b",
+        "to": "State.QUASISTATIC_FORWARD"
+      },
+      {
+        "from": "\\bState\\.kQuasistaticReverse\\b",
+        "to": "State.QUASISTATIC_REVERSE"
+      },
+      {
+        "from": "\\bState\\.kDynamicForward\\b",
+        "to": "State.DYNAMIC_FORWARD"
+      },
+      {
+        "from": "\\bState\\.kDynamicReverse\\b",
+        "to": "State.DYNAMIC_REVERSE"
+      },
+      {
+        "from": "\\bState\\.kNone\\b",
+        "to": "State.NONE"
       }
     ]
   }

@@ -54,11 +54,11 @@ extra_css:
 # these lines and nothing else in the page text. Vendor-doc links pinned to a version are separate.
 extra:
   stack:
-    year: "2026"          # the season whose software the course uses
-    wpilib: "2026"        # WPILib (and its VS Code, AdvantageScope)
-    phoenix: "26.x"       # Phoenix 6 library
-    advantagekit: "26"    # AdvantageKit
-    next_year: "2027"     # the next season's software, the upgrade chapter 5.4 is about
+    year: "2027"                    # the season whose software the course uses
+    wpilib: "2027.0.0-alpha-8"      # WPILib (and its VS Code, AdvantageScope); PORTING.md §1
+    phoenix: "26.70.0-alpha-2"      # Phoenix 6 library
+    advantagekit: "27.0.0-alpha-7"  # AdvantageKit
+    next_year: "2028"               # the next season's software, the upgrade chapter 5.4 is about
 
 hooks:
   - tools/docs_hooks.py

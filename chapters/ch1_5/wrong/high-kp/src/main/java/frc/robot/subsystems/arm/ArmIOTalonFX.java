@@ -35,7 +35,7 @@ public class ArmIOTalonFX implements ArmIO {
   // Slot 0 feedforward, in Phoenix's units for an arm measured in arm rotations (after the gear
   // ratio). Chapter 1.5: from SysId's fit of the "sysid" scenario (arm mechanism, Degrees, the four
   // tests in logs/sysid-s1.wpilog), converted from volts per degree to volts per rotation (x 360).
-  // The 1.2 values worked out from the spec's CAD numbers were 0.013 / 7.4 / 0.05 / 0.18.
+  // The 1.2 values worked out from the spec's CAD numbers were 0.013 / 7.4 / 0.05 / 0.24.
   /** Volts to overcome friction, in the direction of motion. */
   private static final double KS = 0.013;
 
@@ -46,7 +46,7 @@ public class ArmIOTalonFX implements ArmIO {
   private static final double KA = 0.05;
 
   /** Volts that hold the arm level against gravity (scaled by the cosine of the angle). */
-  private static final double KG = 0.18;
+  private static final double KG = 0.24;
 
   private final TalonFX motor = new TalonFX(ArmConstants.MOTOR_ID, new CANBus());
   private final CANcoder cancoder = new CANcoder(ArmConstants.CANCODER_ID, new CANBus());

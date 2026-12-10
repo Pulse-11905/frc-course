@@ -38,7 +38,7 @@ public class ArmIOTalonFX implements ArmIO {
   private static final double KA = 0.05;
 
   /** Volts that hold the arm level against gravity (scaled by the cosine of the angle). */
-  private static final double KG = 0.18;
+  private static final double KG = 0.24;
 
   /** Motion Magic: the arm's fastest speed (arm rotations per second; 0.5 = 180°/s). */
   private static final double CRUISE_RPS = 0.5;

@@ -67,19 +67,19 @@ public final class ArmSysId {
   }
 
   public Command quasistaticUp() {
-    return routine.quasistatic(Direction.kForward).until(this::aboveRange);
+    return routine.quasistatic(Direction.FORWARD).until(this::aboveRange);
   }
 
   public Command quasistaticDown() {
-    return routine.quasistatic(Direction.kReverse).until(this::belowRange);
+    return routine.quasistatic(Direction.REVERSE).until(this::belowRange);
   }
 
   public Command dynamicUp() {
-    return routine.dynamic(Direction.kForward).until(this::aboveRange);
+    return routine.dynamic(Direction.FORWARD).until(this::aboveRange);
   }
 
   public Command dynamicDown() {
-    return routine.dynamic(Direction.kReverse).until(this::belowRange);
+    return routine.dynamic(Direction.REVERSE).until(this::belowRange);
   }
 
   /**

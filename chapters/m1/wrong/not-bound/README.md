@@ -1,1 +1,1 @@
-SelfTest is written but nothing binds it to the driver's Back button: pressing Back does nothing.
+SelfTest is written but nothing binds it to the driver's View (Back) button: pressing View does nothing.

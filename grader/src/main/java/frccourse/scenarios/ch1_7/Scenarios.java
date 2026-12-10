@@ -107,7 +107,7 @@ public final class Scenarios implements ChapterScenarios {
     ArmPhysics phys =
         new ArmPhysics(
             new ArmPhysics.Params(
-                Motor.krakenX60(),
+                Motor.krakenX60(false), // the robot's SysId requests run FOC off
                 1,
                 a.gearRatio(),
                 t.massKg(),

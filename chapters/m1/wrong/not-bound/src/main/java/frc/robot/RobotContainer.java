@@ -27,9 +27,9 @@ import org.wpilib.math.geometry.Rotation2d;
  * <p>Course controller layout (driver Xbox controller, port 0):
  *
  * <ul>
- *   <li>left stick: drive (field relative); right stick X: turn; Start: reset the heading;
+ *   <li>left stick: drive (field relative); right stick X: turn; Menu (Start): reset the heading;
  *   <li>right bumper (held): the indexer, which you build in chapter 0.1;
- *   <li>Back: the M1 self-test (arm and elevator), which you build in milestone M1;
+ *   <li>View (Back): the M1 self-test (arm and elevator), which you build in milestone M1;
  *   <li>the buttons given mechanisms use are in {@link MechanismBindings}.
  * </ul>
  */
@@ -42,6 +42,13 @@ public class RobotContainer {
   private final Indexer indexer = new Indexer();
 
   public RobotContainer() {
+    // WPILib 2027 gamepads apply a 0.1 stick deadband of their own; DriveCommands applies the
+    // course's, so the built-in one is off (one deadband, raw stick values in the logs).
+    driver.getController().setLeftXDeadband(0.0);
+    driver.getController().setLeftYDeadband(0.0);
+    driver.getController().setRightXDeadband(0.0);
+    driver.getController().setRightYDeadband(0.0);
+
     drive =
         switch (Constants.currentMode) {
           // REAL and SIM run the same code: in SIM the course world drives the Phoenix devices
@@ -79,7 +86,7 @@ public class RobotContainer {
         DriveCommands.joystickDrive(
             drive, () -> -driver.getLeftY(), () -> -driver.getLeftX(), () -> -driver.getRightX()));
 
-    // Start: the way the robot faces now becomes "forward"
+    // Menu (the old Start button): the way the robot faces now becomes "forward"
     driver
         .menu()
         .onTrue(

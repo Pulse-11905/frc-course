@@ -4,6 +4,6 @@
 //   ./gradlew :world:publish -PmavenRepoDir=<dir>     publish frccourse:world to a file repo (docs.yml)
 //
 // A student's robot build also includes this build (composite build): the template's
-// settings.gradle does it for simulateJava, gradle/course-init.gradle does it for grading.
+// settings.gradle does it for `./gradlew run` (2026: simulateJava), gradle/course-init.gradle does it for grading.
 rootProject.name = 'course'
 include 'world', 'grader'

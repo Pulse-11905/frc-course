@@ -37,8 +37,8 @@ checks:
     hidden: true
     graph: {keys: [World/Elevator/HeightMeters, World/Arm/AngleDegrees, SelfTest/Step]}
     whereToLook:
-      en: "`SelfTest/Step` from the moment Back is pressed: it should go through `home`, `elevator`, `arm`, `moves`, `sysid` and end at `done`."
-      he: "`SelfTest/Step` מהרגע שלוחצים על Back: הוא צריך לעבור דרך `home`, ‏`elevator`, ‏`arm`, ‏`moves`, ‏`sysid` ולהסתיים ב־`done`."
+      en: "`SelfTest/Step` from the moment View (Back) is pressed: it should go through `home`, `elevator`, `arm`, `moves`, `sysid` and end at `done`."
+      he: "`SelfTest/Step` מהרגע שלוחצים על View ‏(Back): הוא צריך לעבור דרך `home`, ‏`elevator`, ‏`arm`, ‏`moves`, ‏`sysid` ולהסתיים ב־`done`."
     hints:
       - en: "Which part of the self-test is the last one that started? What is it waiting for?"
         he: "איזה חלק של הבדיקה העצמית הוא האחרון שהתחיל? למה הוא מחכה?"
@@ -48,7 +48,7 @@ checks:
         he: "קראו בעמוד אבן הדרך את החלק על השלבים של הבדיקה העצמית."
         link: "chapters/m1.md#steps"
     patterns:
-      never-started: {en: "SelfTest/Step never appeared: is the self-test bound to the driver's Back button?", he: "‏`SelfTest/Step` אף פעם לא הופיע: האם הבדיקה העצמית מחוברת לכפתור Back של הנהג?"}
+      never-started: {en: "SelfTest/Step never appeared: is the self-test bound to the driver's View (Back) button?", he: "‏`SelfTest/Step` אף פעם לא הופיע: האם הבדיקה העצמית מחוברת לכפתור View ‏(Back) של הנהג?"}
       stuck: {en: "The self-test started but never reached done: one of its steps never ends.", he: "הבדיקה העצמית התחילה אבל אף פעם לא הגיעה ל־done: אחד השלבים שלה לא מסתיים."}
   - id: "M1.1-elevator"
     task: 1

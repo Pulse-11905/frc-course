@@ -46,9 +46,10 @@ public class Arm extends SubsystemBase {
 
   /**
    * Volts that hold the arm level against gravity (scaled by the cosine of the angle): 4 kg at 0.22
-   * m is 8.6 N·m on the arm, 0.144 N·m on the rotor, 7.4 A, 0.18 V.
+   * m is 8.6 N·m on the arm, 0.144 N·m on the rotor, 7.4 A, 0.24 V (the non-FOC Kraken X60 the
+   * requests run on: 7.09 N·m and 366 A at stall).
    */
-  private static final double KG = 0.18;
+  private static final double KG = 0.24;
 
   /** Motion Magic: the arm's fastest speed (arm rotations per second; 0.5 = 180°/s). */
   private static final double CRUISE_RPS = 0.5;

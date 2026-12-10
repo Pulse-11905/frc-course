@@ -7,10 +7,10 @@
 WPILib והמשיכו לקרוא בזמן שהוא רץ.
 
 הקורס בנוי על תוכנת FRC של **{{ stack.year }}**: ‏WPILib {{ stack.wpilib }}, ‏Phoenix 6
-‏({{ stack.phoenix }}) ו־AdvantageKit {{ stack.advantagekit }}. הוא יעבור לתוכנה של
-{{ stack.next_year }} (ול־SystemCore) כש־CTRE ישחררו את Phoenix 6 ל־{{ stack.next_year }}. השדרוג
-הזה הוא גם מה שהפרק האחרון, [5.4 שדרוג עונה](chapters/ch5_4.md), מלמד אתכם לעשות. אם סיימתם את
-basicsim26 על המחשב הזה, רוב זה כבר מוכן: בדקו כל שלב בכל זאת.
+‏({{ stack.phoenix }}) ו־AdvantageKit {{ stack.advantagekit }}, לבקר הרובוט SystemCore. אלה
+גרסאות **מוקדמות (pre-release)**: הקורס עובר לכל גרסה חדשה יותר של {{ stack.year }} כשהיא יוצאת,
+סוג השדרוג שהפרק האחרון, [5.4 שדרוג עונה](chapters/ch5_4.md), מלמד אתכם לעשות. אם סיימתם את
+basicsim26 על המחשב הזה, עדיין צריך את ה־WPILib הזה: הוא מותקן לצד זה של 2026. בדקו כל שלב בכל זאת.
 
 ## מה צריך {#need}
 
@@ -23,7 +23,8 @@ basicsim26 על המחשב הזה, רוב זה כבר מוכן: בדקו כל ש
 
 ## 1. להתקין את WPILib {{ stack.wpilib }} {#wpilib}
 
-הורידו את המתקין של **WPILib {{ stack.wpilib }}** ועקבו אחרי
+הורידו את המתקין של **WPILib {{ stack.wpilib }}** (גרסה מוקדמת: הוא נמצא ב[דף הגרסאות של
+WPILib](https://github.com/wpilibsuite/allwpilib/releases), לא בדף ההורדה הראשי) ועקבו אחרי
 [מדריך ההתקנה של WPILib](https://docs.wpilib.org/en/stable/docs/zero-to-robot/step-2/wpilib-setup.html).
 בחרו **Everything** ו־**Install for this user**. הוא מתקין:
 

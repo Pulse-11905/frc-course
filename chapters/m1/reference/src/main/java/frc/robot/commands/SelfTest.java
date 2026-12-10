@@ -9,8 +9,8 @@ import org.wpilib.command2.Commands;
 
 /**
  * Milestone M1: one command that tests the arm and the elevator from wherever they woke up. The
- * driver's Back button starts it (RobotContainer); a disable stops it at any point, and it's safe
- * to run again from the start.
+ * driver's View (Back) button starts it (RobotContainer); a disable stops it at any point, and it's
+ * safe to run again from the start.
  *
  * <p>Each step logs its name as {@code SelfTest/Step} before it starts, so the log (and the grader)
  * can tell the parts apart: {@code home}, {@code elevator}, {@code arm}, {@code moves}, {@code

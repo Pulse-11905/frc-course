@@ -8,8 +8,10 @@ A real robot can hurt people. An arm swings with the force of a 60 : 1 gearbox, 
 when it loses power, and a flywheel at 4000 rpm throws whatever touches it. Read the safety part
 first, every time you're new to a robot.
 
-This page is written for the {{ stack.year }} control system (roboRIO 2, the FRC Driver Station), which the
-course uses until it moves to {{ stack.next_year }} and SystemCore.
+This page is written for the {{ stack.year }} control system: the **SystemCore** robot controller
+(it replaces the roboRIO) and the {{ stack.year }} Driver Station. Both are pre-release while the
+course is on WPILib {{ stack.wpilib }}: where a detail below hasn't been checked on a SystemCore
+robot yet, it says **Author to confirm**.
 
 ## Safety first {#safety}
 
@@ -39,7 +41,7 @@ Go through this every time:
    hold the laptop and don't touch the robot.
 5. **You at the Driver Station know the two keys:**
     - **Enter disables** the robot. Use it for anything unexpected.
-    - **Space is the emergency stop.** It disables the robot until the roboRIO is restarted. Use
+    - **Space is the emergency stop.** It disables the robot until the robot controller is restarted. Use
       it when something is wrong and getting worse.
 
     Keep one hand near them the whole time the robot is enabled.
@@ -61,9 +63,10 @@ All the course robot's motor controllers and sensors talk over **CAN**: one pair
 runs from device to device, like a chain.
 
 - **Two wires: yellow is CAN High, green is CAN Low.** They're twisted together and go from the
-  roboRIO through every device, one after another. Yellow always connects to yellow, green to
+  robot controller through every device, one after another. Yellow always connects to yellow, green to
   green.
-- **The chain needs a 120 Ω terminator at each end.** The roboRIO has one built in, at its end.
+- **The chain needs a 120 Ω terminator at each end.** **Author to confirm** whether SystemCore's
+  CAN port terminates its end, as the roboRIO's did.
   The far end needs one too: often the PDH (check its termination setting), or a separate
   terminator. **Author to confirm:** where the course robot's far-end termination is, and how the
   PDH's is set.
@@ -79,7 +82,7 @@ runs from device to device, like a chain.
 
 Phoenix Tuner X is CTRE's app for setting up its devices. Install it from the Microsoft Store (or
 CTRE's site) on the laptop you use with the robot. It talks to the devices through the robot
-program running on the roboRIO; when no robot program is running, Tuner can start a temporary
+program running on the robot controller; when no robot program is running, Tuner can start a temporary
 diagnostic server for you.
 
 Connect the laptop to the robot (USB, Ethernet or the robot's Wi-Fi), open Tuner and pick the
@@ -158,7 +161,7 @@ branch or with local changes won't count.
 
 ### 2. Deploy and run {#run-deploy}
 
-1. Plug a USB stick into the roboRIO. AdvantageKit writes the log there. **Author to confirm**
+1. Plug a USB stick into the robot controller. AdvantageKit writes the log there. **Author to confirm**
    where the course robot's code writes its logs (the template's `Robot` sets the REAL-mode log
    folder).
 2. Connect to the robot and deploy: `Ctrl+Shift+P` → **WPILib: Deploy Robot Code**.
