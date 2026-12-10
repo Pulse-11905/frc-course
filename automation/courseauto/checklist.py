@@ -15,7 +15,7 @@ from typing import Any
 from . import state as st
 from .chapters import Chapter, docs_url
 from .common import COMPARATOR_SYMBOL, code, fmt_num, tr
-from .results import BAD, regression_failed
+from .results import BAD, host_stall_note, regression_failed, stall_pause_ms
 
 SYMBOL = {"pass": "✓", "fail": "✗", "error": "✗", "unsure": "?", "skip": "–", "waiting": "–"}
 
@@ -44,6 +44,10 @@ S = {
                   "(real-time sim).",
         "unsure": "grader unsure (flaky): the two runs disagree ({runs}, limit {limit}). This doesn't "
                   "count against you; the mentor has been told.",
+        "unsure_stall": "grader unsure: the machine running the grader paused in every run of this check "
+                        "({n} runs, longest pause {ms}), so nothing was measured. This doesn't count "
+                        "against you; the mentor has been told.",
+        "stall_rerun": "re-run: the machine paused",
         "variation": "hidden scenario: {v}",
         "crash_at": "crashed at sim time {t}",
         "crash": "crashed or timed out",
@@ -90,6 +94,9 @@ S = {
                   "(סימולציה בזמן אמת).",
         "unsure": "הבודק לא בטוח (לא יציב): שתי הריצות לא מסכימות ({runs}, גבול {limit}). זה לא "
                   "נספר נגדכם; המנטור קיבל הודעה.",
+        "unsure_stall": "הבודק לא בטוח: המחשב שמריץ את הבודק נעצר בכל הרצה של הבדיקה הזו ({n} הרצות, "
+                        "העצירה הארוכה {ms}), ולכן שום דבר לא נמדד. זה לא נספר נגדכם; המנטור קיבל הודעה.",
+        "stall_rerun": "הורץ שוב: המחשב נעצר",
         "variation": "תרחיש נסתר: {v}",
         "crash_at": "קרס בזמן סימולציה {t}",
         "crash": "קרס או חרג מהזמן",
@@ -201,7 +208,12 @@ def render_check(c: dict, chapter: Chapter | None, state: dict, lang: str, docs_
     if unit_meta and not c.get("unit"):
         c = dict(c, unit=unit_meta)
 
-    if status == "unsure":
+    stall = host_stall_note(c)
+    if stall == "unsure":
+        st = c.get("stall") or {}
+        parts.append(s(lang, "unsure_stall", n=code(fmt_num(st.get("discardedRuns"))),
+                       ms=code(f"{fmt_num(stall_pause_ms(st))} ms")))
+    elif status == "unsure":
         runs = ", ".join(code(fmt_num(r)) for r in c.get("runs") or [c.get("value")])
         sym_ = COMPARATOR_SYMBOL.get(c.get("comparator") or "", "")
         lim = code(f"{sym_} {fmt_num(c.get('limit'))} {c.get('unit') or ''}".strip())
@@ -229,6 +241,8 @@ def render_check(c: dict, chapter: Chapter | None, state: dict, lang: str, docs_
         parts.append(s(lang, "hidden_pass"))
     if c.get("blocking") is False and status in BAD:
         parts.append(s(lang, "nonblocking"))
+    if stall == "rerun":
+        parts.append(s(lang, "stall_rerun"))
     lk = links(c, lang)
     line = head
     if parts:

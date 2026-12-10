@@ -1,0 +1,237 @@
+{
+  "schema": 1,
+  "chapter": "1.2",
+  "set": "public",
+  "graderVersion": "1.0.0",
+  "commit": null,
+  "build": {
+    "ok": true,
+    "message": null
+  },
+  "contract": {
+    "allowedFilesViolations": [],
+    "proFeatures": []
+  },
+  "checks": [
+    {
+      "id": "1.2.2-hold",
+      "task": 2,
+      "kind": "realtime",
+      "status": "pass",
+      "value": 0.276751,
+      "limit": 1.0,
+      "comparator": "<=",
+      "unit": "deg",
+      "hostStall": false,
+      "stall": {
+        "discardedRuns": 0,
+        "worstGapMs": 4.1,
+        "gapsOver": 0,
+        "loopWorstGapMs": 0.0,
+        "phoenixWorstGapMs": 0.0,
+        "starvedRuns": 0,
+        "thresholdMs": 60.0
+      },
+      "reason": null,
+      "scenario": "hold",
+      "seed": 1,
+      "variation": null,
+      "runs": [
+        0.276751
+      ],
+      "graph": "graphs/1.2.2-hold.png",
+      "log": "logs/hold-s1.wpilog",
+      "pattern": null,
+      "window": [
+        8.512,
+        9.512
+      ],
+      "simTime": null,
+      "stackTrace": null
+    },
+    {
+      "id": "1.2.2-no-foc",
+      "task": 2,
+      "kind": "contract",
+      "status": "pass",
+      "value": 0,
+      "limit": 0,
+      "comparator": "<=",
+      "unit": "probes",
+      "hostStall": false,
+      "stall": {
+        "discardedRuns": 0,
+        "worstGapMs": 4.1,
+        "gapsOver": 0,
+        "loopWorstGapMs": 0.0,
+        "phoenixWorstGapMs": 0.0,
+        "starvedRuns": 0,
+        "thresholdMs": 60.0
+      },
+      "reason": null,
+      "scenario": "hold",
+      "seed": 1,
+      "variation": null,
+      "runs": [
+        0
+      ],
+      "graph": "graphs/1.2.2-no-foc.png",
+      "log": "logs/hold-s1.wpilog",
+      "pattern": null,
+      "window": null,
+      "simTime": null,
+      "stackTrace": null
+    },
+    {
+      "id": "1.2.3-overshoot",
+      "task": 3,
+      "kind": "realtime",
+      "status": "unsure",
+      "value": null,
+      "limit": 1.0,
+      "comparator": "<=",
+      "unit": "deg",
+      "hostStall": true,
+      "stall": {
+        "discardedRuns": 3,
+        "worstGapMs": 251.9,
+        "gapsOver": 3,
+        "loopWorstGapMs": 271.0,
+        "phoenixWorstGapMs": 0.0,
+        "starvedRuns": 0,
+        "thresholdMs": 60.0
+      },
+      "reason": "host stalled",
+      "scenario": "moves",
+      "seed": 1,
+      "variation": null,
+      "runs": [],
+      "graph": "graphs/1.2.3-overshoot.png",
+      "log": "logs/moves-s1.wpilog",
+      "pattern": null,
+      "window": [
+        0.502,
+        2.503
+      ],
+      "simTime": null,
+      "stackTrace": null
+    },
+    {
+      "id": "1.2.3-settle",
+      "task": 3,
+      "kind": "realtime",
+      "status": "unsure",
+      "value": null,
+      "limit": 1.2,
+      "comparator": "<=",
+      "unit": "s",
+      "hostStall": true,
+      "stall": {
+        "discardedRuns": 3,
+        "worstGapMs": 251.9,
+        "gapsOver": 3,
+        "loopWorstGapMs": 271.0,
+        "phoenixWorstGapMs": 0.0,
+        "starvedRuns": 0,
+        "thresholdMs": 60.0
+      },
+      "reason": "host stalled",
+      "scenario": "moves",
+      "seed": 1,
+      "variation": null,
+      "runs": [],
+      "graph": "graphs/1.2.3-settle.png",
+      "log": "logs/moves-s1.wpilog",
+      "pattern": null,
+      "window": [
+        6.504,
+        8.507
+      ],
+      "simTime": null,
+      "stackTrace": null
+    },
+    {
+      "id": "1.2.3-tracking",
+      "task": 3,
+      "kind": "realtime",
+      "status": "unsure",
+      "value": null,
+      "limit": 3.0,
+      "comparator": "<=",
+      "unit": "deg",
+      "hostStall": true,
+      "stall": {
+        "discardedRuns": 3,
+        "worstGapMs": 251.9,
+        "gapsOver": 3,
+        "loopWorstGapMs": 271.0,
+        "phoenixWorstGapMs": 0.0,
+        "starvedRuns": 0,
+        "thresholdMs": 60.0
+      },
+      "reason": "host stalled",
+      "scenario": "moves",
+      "seed": 1,
+      "variation": null,
+      "runs": [],
+      "graph": "graphs/1.2.3-tracking.png",
+      "log": "logs/moves-s1.wpilog",
+      "pattern": null,
+      "window": [
+        6.519,
+        7.319
+      ],
+      "simTime": null,
+      "stackTrace": null
+    },
+    {
+      "id": "1.2.4-stall",
+      "task": 4,
+      "kind": "realtime",
+      "status": "pass",
+      "value": 0.004203,
+      "limit": 1.5,
+      "comparator": "<=",
+      "unit": "deg",
+      "hostStall": true,
+      "stall": {
+        "discardedRuns": 1,
+        "worstGapMs": 301.9,
+        "gapsOver": 1,
+        "loopWorstGapMs": 320.0,
+        "phoenixWorstGapMs": 0.0,
+        "starvedRuns": 0,
+        "thresholdMs": 60.0
+      },
+      "reason": null,
+      "scenario": "stall",
+      "seed": 1,
+      "variation": null,
+      "runs": [
+        0.004203
+      ],
+      "graph": "graphs/1.2.4-stall.png",
+      "log": "logs/stall-s1.wpilog",
+      "pattern": null,
+      "window": [
+        8.41,
+        9.41
+      ],
+      "simTime": null,
+      "stackTrace": null
+    }
+  ],
+  "regression": null,
+  "hostStalls": {
+    "thresholdMs": 60.0,
+    "realtimeRuns": 6,
+    "discardedRuns": 4,
+    "starvedRuns": 0,
+    "worstGapMs": 301.9,
+    "cpus": 4,
+    "cpuMax": 1.0,
+    "cpuMean": 0.62,
+    "loadMax": 5.1
+  },
+  "durationSec": 212.6
+}
