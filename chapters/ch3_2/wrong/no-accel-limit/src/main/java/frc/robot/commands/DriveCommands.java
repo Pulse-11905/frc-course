@@ -12,16 +12,6 @@ package frc.robot.commands;
 // perspective (through AllianceFlip); 3.2 the driver profile (deadband, curve, acceleration limit,
 // slow mode) and the automation switch.
 
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Transform2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
 import frc.robot.DriverProfile;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.util.AllianceFlip;
@@ -29,6 +19,16 @@ import frc.robot.util.Automation;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.math.controller.PIDController;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Transform2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.util.MathUtil;
+import org.wpilib.system.Timer;
 
 public class DriveCommands {
   /** Heading controller: rad/s of turn per radian of heading error. */
@@ -47,7 +47,7 @@ public class DriveCommands {
   private static final double HOLD_DELAY_S = 0.25;
 
   /** The translation the driver's commands asked for last (m/s), so the next one starts there. */
-  private static Translation2d lastRequestedMps = Translation2d.kZero;
+  private static Translation2d lastRequestedMps = Translation2d.ZERO;
 
   private DriveCommands() {}
 
@@ -56,7 +56,7 @@ public class DriveCommands {
    * then deflection^EXPONENT, keeping the sign. Input and output are -1..1.
    */
   static double curve(double stick) {
-    double d = MathUtil.applyDeadband(MathUtil.clamp(stick, -1.0, 1.0), DriverProfile.DEADBAND);
+    double d = MathUtil.applyDeadband(Math.clamp(stick, -1.0, 1.0), DriverProfile.DEADBAND);
     return Math.copySign(Math.pow(Math.abs(d), DriverProfile.EXPONENT), d);
   }
 
@@ -67,8 +67,8 @@ public class DriveCommands {
   private static Translation2d getLinearVelocityFromJoysticks(double x, double y) {
     double linearMagnitude = curve(Math.min(1.0, Math.hypot(x, y)));
     Rotation2d linearDirection = new Rotation2d(Math.atan2(y, x));
-    return new Pose2d(Translation2d.kZero, linearDirection)
-        .transformBy(new Transform2d(linearMagnitude, 0.0, Rotation2d.kZero))
+    return new Pose2d(Translation2d.ZERO, linearDirection)
+        .transformBy(new Transform2d(linearMagnitude, 0.0, Rotation2d.ZERO))
         .getTranslation();
   }
 
@@ -78,12 +78,12 @@ public class DriveCommands {
    * allowed more than a straight push.
    */
   private static final class AccelLimiter {
-    private Translation2d last = Translation2d.kZero;
+    private Translation2d last = Translation2d.ZERO;
     private double lastTime = Double.NaN;
 
     Translation2d calculate(Translation2d wanted) {
-      double now = Timer.getFPGATimestamp();
-      double dt = Double.isNaN(lastTime) ? 0.02 : MathUtil.clamp(now - lastTime, 0.0, 0.1);
+      double now = Timer.getTimestamp();
+      double dt = Double.isNaN(lastTime) ? 0.02 : Math.clamp(now - lastTime, 0.0, 0.1);
       lastTime = now;
       last = wanted;
       return last;
@@ -114,7 +114,7 @@ public class DriveCommands {
   private static double turnToward(Drive drive, PIDController pid, Rotation2d target) {
     double max = drive.getMaxAngularSpeedRadPerSec() * HEADING_MAX_FRACTION;
     Logger.recordOutput("DriveCommands/HeadingTargetDegrees", target.getDegrees());
-    return MathUtil.clamp(
+    return Math.clamp(
         pid.calculate(drive.getRotation().getRadians(), target.getRadians()), -max, max);
   }
 
@@ -123,11 +123,11 @@ public class DriveCommands {
    * alliance the robot is on (AllianceFlip turns blue's forward into red's).
    */
   private static void driveFromDriver(Drive drive, Translation2d linearMps, double omegaRadPerSec) {
-    ChassisSpeeds speeds = new ChassisSpeeds(linearMps.getX(), linearMps.getY(), omegaRadPerSec);
+    ChassisVelocities speeds =
+        new ChassisVelocities(linearMps.getX(), linearMps.getY(), omegaRadPerSec);
     lastRequestedMps = linearMps;
-    Rotation2d driverForward = AllianceFlip.apply(Rotation2d.kZero);
-    drive.runVelocity(
-        ChassisSpeeds.fromFieldRelativeSpeeds(speeds, drive.getRotation().minus(driverForward)));
+    Rotation2d driverForward = AllianceFlip.apply(Rotation2d.ZERO);
+    drive.runVelocity(speeds.toRobotRelative(drive.getRotation().minus(driverForward)));
   }
 
   /**
@@ -194,7 +194,7 @@ public class DriveCommands {
       Drive drive, DoubleSupplier xSupplier, DoubleSupplier ySupplier, BooleanSupplier slowMode) {
     PIDController pid = headingController();
     AccelLimiter limiter = new AccelLimiter();
-    Rotation2d[] target = {Rotation2d.kZero};
+    Rotation2d[] target = {Rotation2d.ZERO};
     return Commands.run(
             () ->
                 driveFromDriver(
@@ -215,7 +215,7 @@ public class DriveCommands {
 
   /** The angle in the set closest to {@code heading} (both through the alliance helper). */
   private static Rotation2d nearest(Rotation2d heading) {
-    Rotation2d best = Rotation2d.kZero;
+    Rotation2d best = Rotation2d.ZERO;
     double bestError = Double.POSITIVE_INFINITY;
     for (Rotation2d angle : SnapAngles.all()) {
       Rotation2d a = AllianceFlip.apply(angle);

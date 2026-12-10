@@ -1,13 +1,14 @@
 package frc.robot.subsystems.leds;
 
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.controls.SolidColor;
 import com.ctre.phoenix6.hardware.CANdle;
 import com.ctre.phoenix6.signals.RGBWColor;
-import edu.wpi.first.wpilibj.RobotBase;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frccourse.world.World;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.SubsystemBase;
+import org.wpilib.framework.RobotBase;
 
 /**
  * The robot's LEDs: a CANdle (robot-spec.yml {@code leds}) with its strip, one colour at a time.
@@ -44,7 +45,7 @@ public class Leds extends SubsystemBase {
     }
   }
 
-  private final CANdle candle = new CANdle(CANDLE_ID);
+  private final CANdle candle = new CANdle(CANDLE_ID, new CANBus());
   private final SolidColor request = new SolidColor(0, LED_COUNT - 1);
   private Color current = null;
 

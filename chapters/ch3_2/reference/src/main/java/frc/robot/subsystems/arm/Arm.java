@@ -1,16 +1,15 @@
 package frc.robot.subsystems.arm;
 
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.wpilibj.Alert;
-import edu.wpi.first.wpilibj.Alert.AlertType;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.util.LoggedTunableNumber;
 import java.util.function.DoublePredicate;
 import java.util.function.DoubleSupplier;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.command2.SubsystemBase;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.util.Alert;
+import org.wpilib.util.Alert.Level;
 
 /**
  * The intake arm. It decides where the arm goes; its {@link ArmIO} talks to the hardware (a TalonFX
@@ -40,7 +39,10 @@ public class Arm extends SubsystemBase {
 
   // Chapter 1.6: what the drive team sees on the dashboard when the arm's motor drops off the bus
   private final Alert disconnectedAlert =
-      new Alert("Arm motor disconnected (CAN ID " + ArmConstants.MOTOR_ID + ")", AlertType.kError);
+      new Alert(
+          "Arm motor disconnected (CAN ID " + ArmConstants.MOTOR_ID + ")",
+          "Arm motor disconnected (CAN ID " + ArmConstants.MOTOR_ID + ")",
+          Level.HIGH);
 
   private final ArmIO io;
   private final ArmIOInputsAutoLogged inputs = new ArmIOInputsAutoLogged();
@@ -64,10 +66,10 @@ public class Arm extends SubsystemBase {
     // keeps the last request through a disable). Enabled before anyone asked for a move (also the
     // first enable after boot), hold where it is: never finish a move nobody wants any more, and
     // never go limp
-    if (DriverStation.isDisabled() || !holding) {
+    if (RobotState.isDisabled() || !holding) {
       goalDegrees = inputs.positionDegrees;
       io.setGoal(goalDegrees);
-      holding = DriverStation.isEnabled();
+      holding = RobotState.isEnabled();
     }
     Logger.recordOutput("Arm/GoalDegrees", goalDegrees);
 
@@ -113,10 +115,9 @@ public class Arm extends SubsystemBase {
    */
   public Command manual(DoubleSupplier stick, DoublePredicate allowed) {
     return run(() -> {
-          double step = MathUtil.clamp(stick.getAsDouble(), -1.0, 1.0) * MANUAL_DEG_PER_S * 0.02;
+          double step = Math.clamp(stick.getAsDouble(), -1.0, 1.0) * MANUAL_DEG_PER_S * 0.02;
           double next =
-              MathUtil.clamp(
-                  goalDegrees + step, ArmConstants.DEPLOYED_DEG, ArmConstants.STOWED_DEG);
+              Math.clamp(goalDegrees + step, ArmConstants.DEPLOYED_DEG, ArmConstants.STOWED_DEG);
           if (allowed.test(next)) {
             goalDegrees = next;
           }

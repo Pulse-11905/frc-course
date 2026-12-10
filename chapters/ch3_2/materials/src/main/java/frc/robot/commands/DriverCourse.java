@@ -1,14 +1,14 @@
 package frc.robot.commands;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.RobotBase;
-import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import frc.robot.util.AllianceFlip;
 import frccourse.world.World;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.CommandScheduler;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.framework.RobotBase;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.system.Timer;
 
 /**
  * Chapter 3.2's timed driver course, in the simulator only (it reads where the course world really
@@ -54,14 +54,14 @@ public final class DriverCourse {
 
   private static void periodic() {
     World w = World.current();
-    if (w == null || !DriverStation.isEnabled()) {
+    if (w == null || !RobotState.isEnabled()) {
       return;
     }
     Pose2d robot = w.drive().pose();
     Pose2d[] gates = new Pose2d[GATES.length];
     for (int i = 0; i < GATES.length; i++) {
       gates[i] =
-          new Pose2d(AllianceFlip.apply(GATES[i]), AllianceFlip.apply(Pose2d.kZero).getRotation());
+          new Pose2d(AllianceFlip.apply(GATES[i]), AllianceFlip.apply(Pose2d.ZERO).getRotation());
     }
     Logger.recordOutput("DriverCourse/Gates", gates);
     if (next < GATES.length) {
