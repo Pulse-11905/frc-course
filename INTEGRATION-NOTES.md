@@ -122,3 +122,104 @@ limits unchanged) and the variance gate PASSED
 (recovery 0.035 s, gate 0 %, 3/3), burst-as-given gate 5.89-6.07 %, burst 1-2. One reference and
 one burst-as-given shard (5 runs each) didn't build: GradleRIO couldn't resolve gson from Maven on
 the runner, an infrastructure hiccup, which is why that run's calibration line says FAILED.
+
+## Phase 4 on main before Phase 3 (branch `integrate/phase4pre`)
+
+Phase 4 was built on `64f0660` (template + 0.1-1.4 + Pro) with stand-ins for everything between.
+This branch restacks it on main's end of Phase 2 and replaces the Phase 2 stand-ins; Phase 3 is
+still missing, so `chapters/.skip-unwritten` (read by `assemble.unwritten_ok`, TEMPORARY) lists
+exactly 3.1, 3.2, 3.3 and M3 as chapters that may be left out of an assembly. Every chapter's
+own files came from its final commit: 4.1 `40b552c` and 4.2 `70a0366` (`draft/phase4`), 4.3
+`6983947`, 4.4 `6c19c0b`, 4.5 `6fe6cf6`, M4 `c261fdf`. Not brought over: every skip-marker variant
+(`draftSkipMissing`, `COURSE_SKIP_UNWRITTEN`, `SKIP-UNWRITTEN`, `SKIP_UNWRITTEN`), 4.3's
+`frc.robot.standin` shooter and superstructure and its `MechanismBindings` (1.4's + the
+stand-ins: main's 2.4 one stays), 4.4's copy of 1.4's `ArmIOTalonFX` retries (main's stay). Each
+chapter's reference `RobotContainer` = the previous one + the chapter's own lines; each wrong = its
+reference + its mistake.
+
+- **Infrastructure** (additive): `DsScript.pov` / `Xbox.POV_*` / the POV centred at HAL init, the
+  same hunks as `integrate/phase3`'s `57c6058` (already applied on a rebase); from 4.3:
+  `Graph.xLabel`, `Graph.Style.POINTS` (GradeMain, ScenarioMain, GraphRenderer), and the world's
+  shot event reporting the RPM the ball left with (`GamePieces`, text only).
+- **The shot (API).** The given `HighShot` (4.3 materials, `frc.robot.commands`) is how Phase 4
+  asks for the high shot: `at(rpm, alsoReady)`, `at(rpm)`, `at(DoubleSupplier)` (built when it
+  starts, `Commands.defer` with the requirements of any high shot). The student makes it in
+  `RobotContainer` from `Scoring.shoot`, which gains (4.3 reference) an overload with a
+  `BooleanSupplier alsoReady` the feed also waits for; the old `shoot` passes `() -> true`.
+  `Scoring.java` is in 4.3's `allowedFiles`. Mapping from the stand-ins:
+  `superstructure.shootHigh(rpm)` → `highShot.at(rpm)`, `shootHigh(rpm, alsoReady)` →
+  `highShot.at(rpm, alsoReady)`, `shooterAtSpeed()` → `shooter.ready()` (2.5),
+  `superstructure.intake()` → `Scoring.intake(superstructure, intakeRoller, tracker)`,
+  `hasPiece()` → `tracker.hasBall()`. Given code never calls the student's `Scoring` itself:
+  `ShotSweep.create(drive, intakeSupplier, hasBall, highShot)` and `TimedAuto.create(drive,
+  highShot)`. Student signatures: `ShootFromAnywhere.create(drive, highShot)`,
+  `AutoAlign.alignAndShoot(drive, vision, shooter, highShot)`.
+- **Homing.** The real superstructure refuses to move an elevator that isn't homed (the stand-in
+  homed itself), and 2.4's interlock refuses operator X's homing while the arm is up (the first
+  prove, run 48619950299, shot every ball from 0.00 m). So every Phase 4 scenario starts as Phase
+  2's do, `Phase2.startSafe` (arm down, home, stow, each waited on the world): 4.3's three at
+  enable, 4.4's and M4's in teleop before the match (then disabled), 4.5's two instead of operator
+  X + 2 s. Real shots also stow after every ball (`Scoring.shoot` ends with STOW), so sweeps take
+  longer: 4.3's `sweep-once` timeout 100 → 150 s.
+- **Buttons.** Every driver button and trigger is taken by Phases 0-2: 4.3's shoot from anywhere
+  moves from driver right trigger (2.1's shoot) to **driver POV left, held**; 4.3's sweep from
+  operator B (2.1's held spin-up) to **operator POV up**; 4.5's auto-align from driver Back (M1's
+  self-test, the regression line) to **driver POV right, held**. Scenarios, chapter.yml texts,
+  javadocs and both pages follow. Phase 3 (on `integrate/phase3`) takes driver POV up (3.1 snap)
+  and POV down (3.2 slow mode) and the operator's right stick click (automation): no overlap.
+- **StandInAlliance stays** (4.4 materials, `frc.robot.standin`): it stands in for 3.1's
+  `AllianceFlip.isRed`. The 4.4 materials `Drive.java` (the template's + public
+  `getChassisSpeeds()`) also stays until it's merged with 3.3's.
+
+### Proof (prove only for 4.3-M4: their calibration waits for the Phase 3 rebase)
+
+- 4.1, 4.2 on `512fdbe` with `--calibrate` (https://github.com/Pulse-11905/frc-course/actions/runs/48617019041):
+  4.1 PROVED, calibration OK for both, limits unchanged (`2f75647` commits the calibration.json
+  files). 4.2's reference public run was *unsure* on `4.2.3-reasons` (runs [129, 0]: one loop of
+  the drive command stalled 4.85 s on the runner and 129 back-camera frames never reached the
+  robot; the re-run, all 6 calibration runs and the hidden set measured 0). 4.2 re-proved on
+  `2f75647`: PROVED (https://github.com/Pulse-11905/frc-course/actions/runs/48621787025).
+- 4.3, 4.4, 4.5, M4 on `473b315`: PROVED, public and hidden, every wrong failing exactly its
+  WRONG.yml (https://github.com/Pulse-11905/frc-course/actions/runs/48627986824). Reference values
+  under the stand-ins' limits: 4.3 aim 0.43-0.53°, hits 100 %; 4.4 path 0.033-0.047 m, red
+  0.066-0.085 m; 4.5 reach 0.015-0.020 m, time 1.88-2.02 s; M4 gated 0.011-0.021 m, tracking
+  0.048-0.050 m. M2's regression line passes on every 4.3-M4 reference (public and hidden). The
+  first prove (`d5ba6e3`, run 48619950299) failed on homing, fixed in `473b315` (above).
+
+### What's left for the Phase 3 rebase
+
+`integrate/phase3`'s INTEGRATION-NOTES ("What Phase 4 must change to stack on this") is the list;
+in this branch's terms:
+
+1. Delete `chapters/.skip-unwritten` and `unwritten_ok` in `automation/courseauto/assemble.py`
+   (`9db66d0`). `069f8fc` is already in Phase 3 (`57c6058`).
+2. **RobotContainers** (4.1's reference and wrongs, then each later chapter's): start from M3's
+   reference instead of M2's, and re-add each chapter's own lines: 4.1 the vision block; 4.3 the
+   `HighShot` lambda, driver POV left, operator POV up; 4.4 `PathPlannerSeam` configure /
+   register / chooser / alert; 4.5 driver POV right; M4 "AlignAndShoot" and the "Two Piece Vision"
+   option. 4.4's chooser rebuild must keep M3's "Square Test" option and
+   `DriveCharacterization.addTo(...)` (M3's public scenario, the regression line from 4.1 on,
+   picks "Square Test").
+3. **StandInAlliance → AllianceFlip**: `PathPlannerSeam.configure(drive, AllianceFlip::isRed)` in
+   4.4-M4's references and every 4.4-M4 wrong except `never-flipped` (`() -> false`); delete
+   `chapters/ch4_4/materials/src/main/java/frc/robot/standin/` and the "Until Phase 3" note on both
+   4.4 pages; check `PathPlannerSeam`'s flipping (rotational, 8 × 6 m) against 3.1's rule.
+4. **4.4's materials `Drive.java`**: rebuild from 3.3's materials `Drive` + a public
+   `getChassisSpeeds()` (or drop it if 3.3's is already public).
+5. **Automation (3.2)**: shoot-from-anywhere's aim and auto-align drive the robot by themselves;
+   decide whether they stand down while `Automation.enabled()` is false (3.1's heading hold and
+   snap do), and say so on the 4.3 / 4.5 pages.
+6. **Stick-driven scenarios** (4.1, 4.2, 4.3's turn-away, M3's driver profile): from 3.2 the
+   sticks go through `DriverProfile` (deadband, cubic curve, acceleration limit); check the stick
+   values and timings still do what each scenario means.
+7. **Re-prove and calibrate 4.1-M4** with `ci_prove.py --calibrate`, then copy the limits into
+   chapter.yml and the docs' tables. 4.3-M4's limits are still the stand-ins' (real shots: STOW
+   after each ball, 2.5's ready() gate, the real intake); 4.1 / 4.2's come from this branch.
+   The regression line becomes M3's public scenario (it is M2's here).
+8. **AUTHORING.md** (not edited here, to avoid a second conflict with Phase 3's rewrite of the
+   same paragraphs): the controller layout gains driver POV left (4.3) / right (4.5) held,
+   operator POV up (4.3 sweep); the file table gains `commands/HighShot.java` (4.3 materials),
+   `ShotSweep` / `ShotConstants` / `ShotTable` / `ShootFromAnywhere` (4.3), `PathPlannerSeam` /
+   `TimedAuto` / `pathplanner/` (4.4), `AutoAlign` / `AutoAlignConstants` (4.5), `Scoring` edited
+   in 4.3 (`alsoReady`), and the `RobotContainer` row through M4; the 4.1 / 4.4 "planned" rows
+   become "decided".
