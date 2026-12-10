@@ -6,6 +6,8 @@
 # which shouldn't, reaches ~0.11). The docs' grader-checks tables repeat them.
 # Built before Phases 1.5-3 existed; now stacked on main's end of Phase 2 + 4.1. Until Phase 3
 # lands, 3.1-M3 are left out of the assembly (chapters/.skip-unwritten). Re-prove after it.
+# Recalibrated on main's Phase 2 (run 48617019041, limits unchanged): no-jumps reference 0.07-0.08 m
+# (proposed 0.0925) vs no-off-field-rule 1.35-3.55 and no-stale-rule 0.24-0.26.
 id: "4.2"
 folder: ch4_2
 title: {en: Trusting vision, he: "מתי לסמוך על הראייה"}

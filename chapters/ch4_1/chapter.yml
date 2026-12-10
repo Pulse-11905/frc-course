@@ -7,6 +7,9 @@
 # Built before Phases 1.5-3 existed; now stacked on main's end of Phase 2 (M2's RobotContainer).
 # Until Phase 3 lands, 3.1-M3 are left out of the assembly (chapters/.skip-unwritten): the drive is
 # still the template's stick drive with nominal TunerConstants. Re-prove and recalibrate after it.
+# Recalibrated on main's Phase 2 (run 48617019041, limits unchanged): timestamp reference
+# 0.005-0.03 m vs arrival-time 0.10-0.11 (proposed 0.04); drift reference 0.015-0.02 m vs
+# back-camera-forward 0.20-0.52 (proposed 0.024; arrival-time's public drift was 0.051 m).
 id: "4.1"
 folder: ch4_1
 title: {en: Vision, he: "ראייה"}
