@@ -111,7 +111,8 @@ public class Arm extends SubsystemBase {
     return run(() -> {
           double step = MathUtil.clamp(stick.getAsDouble(), -1.0, 1.0) * MANUAL_DEG_PER_S * 0.02;
           double next =
-              MathUtil.clamp(goalDegrees + step, ArmConstants.DEPLOYED_DEG, ArmConstants.STOWED_DEG);
+              MathUtil.clamp(
+                  goalDegrees + step, ArmConstants.DEPLOYED_DEG, ArmConstants.STOWED_DEG);
           if (allowed.test(next)) {
             goalDegrees = next;
           }
