@@ -61,10 +61,11 @@ class HintLadderTest(unittest.TestCase):
                 job = act.caller("grade", "pull_request", E.pr_event("synchronize", pr, s.repo)).jobs["grade/grade"]
                 self.assertEqual(job.result, "failure")        # 0.1.2-stops fails
 
-            def hint(text, user="noa", user_type="User", on_pr=True):
+            def hint(text, user="noa", user_type="User", on_pr=True, association="COLLABORATOR"):
                 before = len(fake.comments.get((s.repo, 3), []))
                 run = act.caller("hint", "issue_comment",
-                                 E.comment_event(s.repo, 3, text, user=user, user_type=user_type, on_pr=on_pr))
+                                 E.comment_event(s.repo, 3, text, user=user, user_type=user_type, on_pr=on_pr,
+                                                 association=association))
                 if not run.jobs or run.jobs["hint/hint"].result == "skipped":
                     return None
                 self.assertEqual(run.jobs["hint/hint"].result, "success", run.jobs["hint/hint"].log())
@@ -91,8 +92,10 @@ class HintLadderTest(unittest.TestCase):
             self.assertIn("need help", r)
             r = hint("/hint 2")
             self.assertIn("All 3 hints", r)
-            # bots and plain issues never get hints
+            # bots, strangers (the repo is public) and plain issues never get hints
             self.assertEqual(hint("/hint 2", user="github-actions[bot]", user_type="Bot"), "")
+            self.assertEqual(hint("/hint 2", user="mallory", association="NONE"), "")
+            self.assertEqual(hint("/event-start", user="mallory", association="CONTRIBUTOR"), "")
             self.assertIsNone(hint("/hint 2", on_pr=False))
             state = E.checklist_state(fake, s.repo, 3)
             self.assertEqual([h["level"] for h in state["hintLog"]], [1, 2, 3])
@@ -271,9 +274,21 @@ class ReviewersTest(unittest.TestCase):
 class AiReviewTest(unittest.TestCase):
     """review CLI with the Claude API faked (never the real API)."""
 
-    def run_review(self, kind, event, net, key="sk-ant-fake", roster_dir=None):
+    @classmethod
+    def setUpClass(cls):
+        cls.root = Path(tempfile.mkdtemp(prefix="e2e-review-course-"))
+        shutil.copytree(REAL_COURSE / "chapters", cls.root / "chapters")
+        (cls.root / "roster.yml").write_text(
+            "org: pulse-test\nmentor: mentor-login\nstudents:\n  - {github: noa, name: Noa Levi, language: en}\n"
+            "  - {github: dan, name: Dan, language: en}\n", encoding="utf-8")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.root, ignore_errors=True)
+
+    def run_review(self, kind, event, net, key="sk-ant-fake"):
         with tempfile.TemporaryDirectory() as d, offline(net):
-            return cli(review.main, [kind, "--course-root", str(REAL_COURSE), "--student-root", d],
+            return cli(review.main, [kind, "--course-root", str(self.root), "--student-root", d],
                        event=event, repo="pulse-test/noa-robot",
                        env={"ANTHROPIC_API_KEY": key} if key else {"ANTHROPIC_API_KEY": None})
 
@@ -330,6 +345,13 @@ class AiReviewTest(unittest.TestCase):
         code, _, _, out = self.run_review("peer", E.review_event(pr, "pulse-test/noa-robot", 77, "dan", "LGTM"), net)
         self.assertEqual(code, 0, out)
         self.assertIn("lineComments=1 ok=false", fake.comments[("pulse-test/noa-robot", 4)][0]["body"])
+        # a stranger's review on the public repo: no AI call (cost), no comment
+        n = len(net.claude_requests)
+        code, _, _, out = self.run_review("peer", E.review_event(pr, "pulse-test/noa-robot", 78, "mallory", "nice",
+                                                                association="NONE"), net)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(net.claude_requests), n)
+        self.assertEqual(len(fake.comments[("pulse-test/noa-robot", 4)]), 1)
 
     def test_edit_triggers_rereview_only_with_revise_label(self):
         fake = FakeGitHub()
@@ -478,6 +500,16 @@ class RobotRunTest(unittest.TestCase):
         self.act.caller("robot-run", "issues", self.issue(body))
         self.assertFalse(any("evil.example" in u for u, _ in self.net.downloads))
         self.assertIn("couldn't find a zipped log", self.fake.comments[(self.s.repo, 21)][0]["body"])
+        # someone else opening the form on the public repo: nothing is downloaded or run
+        self.fake.comments.clear()
+        n = len(self.net.downloads)
+        self.net.files[self.url] = zipped("a.wpilog", robot_log(sha=self.sha))
+        job = self.act.caller("robot-run", "issues", E.issue_event(self.s.repo, 21, form_body("M1", self.url),
+                                                                   user="mallory", association="NONE")
+                              ).jobs["robot-run/robot-run"]
+        self.assertEqual(job.step("check").outputs.get("ok"), "false")
+        self.assertEqual(len(self.net.downloads), n)
+        self.assertEqual(self.fake.comments, {})
         # issues without the label don't run at all
         run = self.act.caller("robot-run", "issues", self.issue(body, labels=("question",)))
         self.assertEqual(run.jobs["robot-run"].result, "skipped")

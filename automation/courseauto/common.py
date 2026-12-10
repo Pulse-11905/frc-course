@@ -264,6 +264,41 @@ def load_course_yml(path: str | os.PathLike) -> dict:
     return data
 
 
+def load_roster(course_root: str | os.PathLike) -> dict:
+    p = Path(course_root) / "roster.yml"
+    return (load_yaml(p) or {}) if p.exists() else {}
+
+
+def student_of_repo(roster: dict, repo: str | None) -> str | None:
+    """The roster student whose repo this is (``<org>/<github>-robot``), or None."""
+    org = roster.get("org") or ""
+    for s in roster.get("students") or []:
+        if f"{org}/{s.get('github')}-robot".lower() == (repo or "").lower():
+            return str(s["github"])
+    return None
+
+
+TRUSTED_ASSOCIATIONS = ("OWNER", "MEMBER", "COLLABORATOR")
+
+
+def may_act_for_student(login: str | None, repo: str | None, roster: dict, *, also: tuple = (),
+                        association: str | None = None) -> bool:
+    """Student repos are public: anyone on GitHub can comment on a PR or open an issue there. A
+    course command (``/hint``, ``/event-start``, a robot run) counts only from the repo's student,
+    the mentor, or ``also`` (e.g. the PR's author). Without a roster entry for the repo (local
+    runs, tests), fall back to GitHub's author_association: org members and collaborators."""
+    login = (login or "").lower()
+    if not login:
+        return False
+    student = student_of_repo(roster, repo)
+    people = {x.lower() for x in (student, roster.get("mentor"), *also) if x}
+    if login in people:
+        return True
+    if student is None:
+        return (association or "").upper() in TRUSTED_ASSOCIATIONS
+    return False
+
+
 def run_cli(main) -> None:
     """Run a CLI ``main`` and turn CourseError into a clean message + exit code 2."""
     import sys

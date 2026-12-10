@@ -403,6 +403,14 @@ def main(argv: list[str] | None = None) -> int:
         if event.get("action") != "submitted" or not event.get("review"):
             print("not a submitted review")
             return 0
+        reviewer = ((event["review"].get("user") or {}).get("login") or "").lower()
+        students = {str(s.get("github")).lower() for s in roster.get("students") or []}
+        known = reviewer in students or reviewer == str(roster.get("mentor") or "").lower() or (
+            not students and (event["review"].get("author_association") or "").upper()
+            in ("OWNER", "MEMBER", "COLLABORATOR"))
+        if not known:   # public repos: a stranger's review gets no AI call (cost) and no comment
+            print(f"review by {reviewer}, not a course student; no advice")
+            return 0
         print("peer review:", peer_flow(gh, repo, pr, event["review"], chapter, lang, key, names))
     return 0
 

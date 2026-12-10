@@ -23,7 +23,8 @@ from typing import Any
 
 from . import checklist, event as event_mod, state as st
 from .chapters import Chapter, Course, docs_link
-from .common import docs_base_from_env, CourseError, code, iso, load_course_yml, load_event, run_cli, tr, utcnow
+from .common import (docs_base_from_env, CourseError, code, iso, load_course_yml, load_event, load_roster,
+                     may_act_for_student, run_cli, tr, utcnow)
 from .gh import GitHub
 from .results import BAD
 
@@ -178,8 +179,11 @@ def rerun_latest_grade(gh: GitHub, repo: str, head_sha: str, workflow_name: str 
 
 
 def handle_comment(gh: GitHub, event: dict, course: Course, lang: str, docs_base: str | None = None,
-                   repo: str | None = None) -> str | None:
-    """Handle one issue_comment event. Returns the reply posted (or None if not a command)."""
+                   repo: str | None = None, roster: dict | None = None) -> str | None:
+    """Handle one issue_comment event. Returns the reply posted (or None if not a command).
+    With a ``roster``, only the repo's student, the PR's author or the mentor may use the
+    commands: the repos are public, and anyone else's ``/hint`` would use up the student's hints
+    (or ``/event-start`` start their clock)."""
     issue = event.get("issue") or {}
     comment = event.get("comment") or {}
     if "pull_request" not in issue:
@@ -190,6 +194,11 @@ def handle_comment(gh: GitHub, event: dict, course: Course, lang: str, docs_base
     if (comment.get("user") or {}).get("type") == "Bot":
         return None
     repo = repo or (event.get("repository") or {}).get("full_name")
+    if roster is not None and not may_act_for_student(
+            (comment.get("user") or {}).get("login"), repo, roster,
+            also=((issue.get("user") or {}).get("login"),), association=comment.get("author_association")):
+        print(f"{(comment.get('user') or {}).get('login')} isn't this PR's student or the mentor; ignored")
+        return None
     number = issue["number"]
     existing = gh.find_comment(repo, number, st.CHECKLIST_MARKER)
     state = st.load(existing.get("body") if existing else None)
@@ -244,7 +253,7 @@ def main(argv: list[str] | None = None) -> int:
     lang = load_course_yml(Path(args.student_root) / "course.yml")["language"]
     gh = GitHub.from_env("GITHUB_TOKEN")
     reply = handle_comment(gh, event, Course(args.course_root), lang,
-                           docs_base_from_env(), os.environ.get("GITHUB_REPOSITORY"))
+                           docs_base_from_env(), os.environ.get("GITHUB_REPOSITORY"), load_roster(args.course_root))
     print(reply or "not a course command; nothing to do")
     return 0
 

@@ -24,8 +24,8 @@ from typing import Callable
 from . import results as res_mod, wpilog
 from .chapters import Course
 from .checklist import SYMBOL, measured
-from .common import (CourseError, code, load_course_yml, load_event, load_json, run_cli, set_output, tr,
-                     write_json)
+from .common import (CourseError, code, load_course_yml, load_event, load_json, load_roster, may_act_for_student,
+                     run_cli, set_output, tr, write_json)
 from .gh import GitHub, download
 
 MILESTONES = ("M1", "M2", "M3", "M4")
@@ -185,6 +185,12 @@ def cmd_check(args) -> int:
     gh = GitHub.from_env("GITHUB_TOKEN")
     form = parse_form(issue.get("body") or "")
     set_output("ok", "false")
+    author = (issue.get("user") or {}).get("login")
+    if not may_act_for_student(author, repo, load_roster(args.course_root),
+                               association=issue.get("author_association")):
+        # public repo: anyone can open an issue with the form; only the student's runs count
+        print(f"robot run issue by {author}, not this repo's student or the mentor; ignored")
+        return 0
     if form["milestone"] not in MILESTONES:
         gh.upsert_comment(repo, issue["number"], MARKER, MARKER + "\n" + t["no_ms"])
         return 0

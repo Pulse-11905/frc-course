@@ -83,27 +83,29 @@ def pr_event(action: str, pr: dict, repo: str, changes: dict | None = None) -> d
 
 
 def comment_event(repo: str, number: int, body: str, *, user: str = "noa", user_type: str = "User",
-                  at: str = PUSH_TIMES[1], on_pr: bool = True) -> dict:
+                  at: str = PUSH_TIMES[1], on_pr: bool = True, association: str = "COLLABORATOR") -> dict:
     issue = {"number": number, "title": "Chapter work", "user": {"login": "noa"}, "state": "open",
              "html_url": f"https://github.com/{repo}/{'pull' if on_pr else 'issues'}/{number}"}
     if on_pr:
         issue["pull_request"] = {"url": f"https://api.github.com/repos/{repo}/pulls/{number}"}
     return {"action": "created", "issue": issue, "repository": repository(repo),
-            "comment": {"id": 555000 + number, "body": body, "created_at": at,
+            "comment": {"id": 555000 + number, "body": body, "created_at": at, "author_association": association,
                         "user": {"login": user, "type": user_type}},
             "sender": {"login": user, "type": user_type}}
 
 
 def issue_event(repo: str, number: int, body: str, *, labels=("robot-run",), action: str = "opened",
-                title: str = "Robot run: M1") -> dict:
+                title: str = "Robot run: M1", user: str = "noa", association: str = "COLLABORATOR") -> dict:
     return {"action": action, "issue": {"number": number, "title": title, "body": body, "state": "open",
-                                        "labels": [{"name": l} for l in labels], "user": {"login": "noa"},
+                                        "labels": [{"name": l} for l in labels], "user": {"login": user},
+                                        "author_association": association,
                                         "html_url": f"https://github.com/{repo}/issues/{number}"},
             "repository": repository(repo), "sender": {"login": "noa", "type": "User"}}
 
 
-def review_event(pr: dict, repo: str, review_id: int, reviewer: str, body: str) -> dict:
+def review_event(pr: dict, repo: str, review_id: int, reviewer: str, body: str, association: str = "MEMBER") -> dict:
     return {"action": "submitted", "review": {"id": review_id, "body": body, "state": "commented",
+                                              "author_association": association,
                                               "user": {"login": reviewer, "type": "User"}},
             "pull_request": pr, "repository": repository(repo), "sender": {"login": reviewer}}
 
