@@ -76,8 +76,10 @@ def plan_unlock(course: Course, merged_id: str | None, pro: bool, lang: str, pro
 
     ``merged_id`` None + ``only`` = deliver those chapters (mentor catch-up)."""
     t = S.get(lang, S["en"])
-    progress = {"unlocked": list(progress.get("unlocked") or [course.first()]),
-                "merged": list(progress.get("merged") or [])}
+    # keep every other key (``reviews:`` is the reviewer rotation's history; dropping it here
+    # wiped that history on every merge)
+    progress = dict(progress or {}, unlocked=list((progress or {}).get("unlocked") or [course.first()]),
+                    merged=list((progress or {}).get("merged") or []))
     if merged_id and merged_id not in progress["merged"]:
         progress["merged"].append(merged_id)
     nxt = only if only is not None else course.next_chapters(merged_id, pro)

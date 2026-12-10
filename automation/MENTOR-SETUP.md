@@ -59,6 +59,10 @@ note, and you read proofs yourself in the weekly batch.
    - `/mentor/` your page (updated hourly by `mentor-page`).
 5. Optional repo variable `TEMPLATE_REPO` = `COURSE_ORG/robot-template` (calibration's default is
    exactly that).
+6. Optional but recommended: create a **private** repo (e.g. `COURSE_ORG/mentor-notes`; free
+   orgs can have private repos) and set the course repo variable `MENTOR_PRIVATE_REPO` to it. The
+   mentor page and the course repo's issues are public, so similarity flags there show only counts
+   per chapter; the weekly issue naming the pairs goes to this private repo.
 
 ## 6. The template repo
 1. Create `COURSE_ORG/robot-template` (public), push `pulse-course/template/` to it, and tick
@@ -111,6 +115,30 @@ python -m courseauto.materials deliver --course-root . --repo COURSE_ORG/noa-k-r
 - **Check-ins:** after each milestone, 10 minutes per student ("explain your PR"). When done, add
   the milestone to that student's `checkins:` in `roster.yml`, and it leaves the "due" list.
 - **Similarity flags:** worth a look, never an accusation (plan 10). Students never see them.
+
+## Security: what a student can reach
+
+Student repos run their workflows on `pull_request` from branches the student pushes, and a PR
+may change `.github/workflows/*` too. So **every org secret shared with student repos is readable
+by any student who wants it** (a workflow step in their own PR can print it). The course
+workflows keep the bot token out of the student's Gradle build (it's only in the steps that call
+GitHub), but that doesn't stop an edited workflow. Before real students:
+- share `COURSE_BOT_TOKEN` with as few repos as possible, and prefer a **fine-grained token
+  limited to the student repos and the course repo** over an org-owner classic PAT; rotate it
+  between cohorts;
+- give `ANTHROPIC_API_KEY` a low monthly spend cap (it is readable the same way);
+- the longer-term fix is to move the privileged steps (materials commit, reviewer history,
+  unsure alerts) to a workflow in the course repo or a GitHub App, so student repos need no
+  org secret at all.
+
+## First live run: check these once
+
+The local tests (TESTING.md) can't check GitHub itself. On the first student PR, confirm:
+- the checklist comment and labels appear (the jobs ask only for `pull-requests: write`, not
+  `issues: write`, for PR comments and labels);
+- `/event-start` re-runs the grade run (needs `actions: write` in `hint`);
+- a robot-run zip and a proof image attached by drag and drop can be downloaded by the workflow;
+- the required check shows as `grade / grade`.
 
 ## Troubleshooting
 - **No checklist on a PR:** Actions tab of the student repo → `grade`. A red "Set up" step usually

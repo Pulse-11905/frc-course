@@ -358,6 +358,32 @@ class AssembleTest(unittest.TestCase):
             self.assertFalse((out / "WRONG.yml").exists())
             self.assertFalse((out / "README.md").exists())
 
+    def test_git_template_leaves_out_ignored_files(self):
+        import shutil, subprocess
+        if not shutil.which("git"):
+            self.skipTest("git not installed")
+        with tempfile.TemporaryDirectory() as d:
+            tpl = Path(d) / "tpl"
+            shutil.copytree(TEMPLATE, tpl)
+            (tpl / ".gitignore").write_text("ctre_sim/\nlogs/\n")
+            env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@e", GIT_COMMITTER_NAME="t",
+                       GIT_COMMITTER_EMAIL="t@e")
+            subprocess.run(["git", "init", "-q"], cwd=tpl, check=True)
+            subprocess.run(["git", "add", "-A"], cwd=tpl, check=True, env=env)
+            subprocess.run(["git", "commit", "-qm", "t"], cwd=tpl, check=True, env=env)
+            (tpl / "ctre_sim").mkdir()
+            (tpl / "ctre_sim" / "TalonFX - 010 - 0 - ext.dat").write_bytes(b"sim state")
+            (tpl / "logs").mkdir()
+            (tpl / "logs" / "a.wpilog").write_bytes(b"x")
+            (tpl / "NewFile.java").write_text("class X {}")      # new, not ignored: kept
+            out = Path(d) / "s"
+            assemble.assemble(course(), tpl, "0.1", "start", out)
+            self.assertFalse((out / "ctre_sim").exists())
+            self.assertFalse((out / "logs").exists())
+            self.assertTrue((out / "NewFile.java").exists())
+            self.assertTrue((out / "build.gradle").exists())
+            self.assertFalse((out / ".git").exists())
+
     def test_errors(self):
         c = course()
         with tempfile.TemporaryDirectory() as d:

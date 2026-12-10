@@ -32,11 +32,42 @@ class GitHubError(CourseError):
         super().__init__(f"GitHub {method} {path} -> {status}: {msg}")
 
 
-def urllib_transport(method: str, url: str, headers: dict, body: Optional[bytes]):
+MAX_RESPONSE_BYTES = 600_000_000
+
+
+class _NoCrossHostAuth(urllib.request.HTTPRedirectHandler):
+    """urllib copies every header (Authorization included) onto a redirect. Attachment and image
+    URLs redirect to other hosts (signed storage URLs), so drop credentials when the host
+    changes, and never follow a redirect off https."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is None:
+            return None
+        old_host = urllib.parse.urlparse(req.full_url).hostname
+        u = urllib.parse.urlparse(new.full_url)
+        if u.scheme != "https" and urllib.parse.urlparse(req.full_url).scheme == "https":
+            return None          # don't follow: the 3xx surfaces as an HTTPError
+        if u.hostname != old_host:
+            for k in list(new.headers):
+                if k.lower() in ("authorization", "x-api-key"):
+                    del new.headers[k]
+            for k in list(new.unredirected_hdrs):
+                if k.lower() in ("authorization", "x-api-key"):
+                    del new.unredirected_hdrs[k]
+        return new
+
+
+_opener = urllib.request.build_opener(_NoCrossHostAuth)
+
+
+def urllib_transport(method: str, url: str, headers: dict, body: Optional[bytes],
+                     max_bytes: int = MAX_RESPONSE_BYTES):
     req = urllib.request.Request(url, data=body, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            return r.status, dict(r.headers), r.read()
+        with _opener.open(req, timeout=60) as r:
+            data = r.read(max_bytes + 1)
+            return r.status, dict(r.headers), data
     except urllib.error.HTTPError as e:
         return e.code, dict(e.headers or {}), e.read()
 
@@ -235,10 +266,30 @@ def git_blob_sha(content: bytes) -> str:
     return h.hexdigest()
 
 
+# Hosts that may receive the workflow's GITHUB_TOKEN when downloading (attachments, images).
+TOKEN_HOSTS = ("github.com", "api.github.com")
+# Hosts courseauto downloads student-supplied files from at all (issue/PR attachments).
+ATTACHMENT_HOSTS = ("github.com", "objects.githubusercontent.com", "private-user-images.githubusercontent.com",
+                    "user-images.githubusercontent.com", "raw.githubusercontent.com")
+
+
+def is_attachment_url(url: str) -> bool:
+    """An https URL on a GitHub attachment host. Student-written URLs (proof images, robot-run
+    logs) are fetched only from these, so a PR body can't make the runner fetch other hosts."""
+    u = urllib.parse.urlparse(url or "")
+    return u.scheme == "https" and (u.hostname or "") in ATTACHMENT_HOSTS and not u.username and not u.port
+
+
 def download(url: str, token: str | None = None, max_bytes: int = 50_000_000,
              transport: Transport | None = None) -> bytes:
-    """Download a URL (issue attachments, images). Tries anonymously first, then with the token."""
+    """Download a URL (issue attachments, images). Tries anonymously first, then with the token,
+    but only on a GitHub host (TOKEN_HOSTS): the token never goes to a URL a student wrote that
+    points anywhere else. Redirects to other hosts drop the token (see urllib_transport)."""
     transport = transport or urllib_transport
+    if urllib.parse.urlparse(url or "").scheme != "https":
+        raise CourseError(f"not an https URL: {url}")
+    if (urllib.parse.urlparse(url).hostname or "") not in TOKEN_HOSTS:
+        token = None
     last = None
     for tok in (None, token) if token else (None,):
         headers = {"User-Agent": "courseauto", "Accept": "*/*"}

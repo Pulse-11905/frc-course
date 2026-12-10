@@ -24,14 +24,15 @@ from typing import Callable
 from . import results as res_mod, wpilog
 from .chapters import Course
 from .checklist import SYMBOL, measured
-from .common import (CourseError, code, load_course_yml, load_event, load_json, run_cli, set_output, tr,
-                     write_json)
+from .common import (CourseError, code, load_course_yml, load_event, load_json, load_roster, may_act_for_student,
+                     run_cli, set_output, tr, write_json)
 from .gh import GitHub, download
 
 MILESTONES = ("M1", "M2", "M3", "M4")
 REAL_RUNTIMES = ("kRoboRIO", "kRoboRIO2", "kSystemCore")
 CLEAN_VALUES = ("0", "false", "all changes committed", "clean")
 MARKER = "<!-- courseauto:robot-run -->"
+SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 LOG_URL_RE = re.compile(
     r"(https://github\.com/(?:user-attachments/files/\d+/[^\s)\]]+|[^/\s]+/[^/\s]+/files/\d+/[^\s)\]]+))")
 
@@ -49,7 +50,10 @@ S = {  # Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK
         "no_log": "I couldn't find a zipped log in the issue. Drag the `.zip` with the `.wpilog` "
                   "into the \"Log\" box and edit the issue.",
         "no_ms": "Pick the milestone (M1–M4) in the form.",
-        "bad_zip": "The attachment isn't a zip with a `.wpilog` inside.",
+        "bad_zip": "The attachment isn't a zip with a readable `.wpilog` inside.",
+        "no_checks": "This milestone has no on-robot behavior checks yet, so there's nothing to award a "
+                     "mark for. The mentor has the log.",
+        "not_run": "The behavior checks didn't run (the grader produced no results for this log).",
     },
     "he": {
         "head": "### הרצה על הרובוט: {m}",
@@ -64,7 +68,10 @@ S = {  # Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK
         "no_log": "לא מצאתי לוג מכווץ ב־issue. גררו את קובץ ה־`.zip` עם ה־`.wpilog` לתיבת "
                   "\"Log\" וערכו את ה־issue.",
         "no_ms": "בחרו את אבן הדרך (M1–M4) בטופס.",
-        "bad_zip": "הקובץ המצורף אינו zip עם `.wpilog` בתוכו.",
+        "bad_zip": "הקובץ המצורף אינו zip עם `.wpilog` קריא בתוכו.",
+        "no_checks": "לאבן הדרך הזו עוד אין בדיקות התנהגות על הרובוט, אז אין על מה לתת סימון. הלוג "
+                     "אצל המנטור.",
+        "not_run": "בדיקות ההתנהגות לא רצו (הבודק לא הפיק תוצאות ללוג הזה).",
     },
 }
 
@@ -117,7 +124,7 @@ def check_metadata(meta: dict, sha_on_main: Callable[[str], bool]) -> list[dict]
     sha = real.get("GitSHA")
     dirty = real.get("GitDirty")
     checks = [{"id": "real", "status": "pass" if rt in REAL_RUNTIMES else "fail", "value": rt}]
-    on_main = bool(sha) and sha_on_main(str(sha))
+    on_main = bool(sha) and bool(SHA_RE.match(str(sha))) and sha_on_main(str(sha))
     checks.append({"id": "sha", "status": "pass" if on_main else "fail", "value": sha})
     clean = dirty is not None and str(dirty).strip().lower() in CLEAN_VALUES
     checks.append({"id": "clean", "status": "pass" if clean else "fail", "value": dirty})
@@ -147,6 +154,9 @@ def render(milestone: str, meta_checks: list[dict], behavior: dict | None, lang:
         if not (behavior.get("build") or {}).get("ok", True):
             ok = False
             out.append("- ✗ build: " + code((behavior["build"].get("message") or "")[:200]))
+        elif not behavior.get("checks"):
+            ok = False      # zero behavior checks is not a pass: never award the mark blind
+            out.append("- – " + t["no_checks"])
         for c in behavior.get("checks", []):
             meta = chapter.check(c["id"]) if chapter else None
             title = tr((meta or {}).get("title"), lang) or c["id"]
@@ -156,6 +166,7 @@ def render(milestone: str, meta_checks: list[dict], behavior: dict | None, lang:
                 ok = False
     elif ok:
         ok = False  # metadata fine but no behavior results: never award the mark blind
+        out += ["", t["not_run"]]
     out += ["", t["pass"].format(label=code(f"on-robot:{milestone}")) if ok else t["fail"]]
     body = "\n".join(out)
     if lang == "he":
@@ -174,6 +185,12 @@ def cmd_check(args) -> int:
     gh = GitHub.from_env("GITHUB_TOKEN")
     form = parse_form(issue.get("body") or "")
     set_output("ok", "false")
+    author = (issue.get("user") or {}).get("login")
+    if not may_act_for_student(author, repo, load_roster(args.course_root),
+                               association=issue.get("author_association")):
+        # public repo: anyone can open an issue with the form; only the student's runs count
+        print(f"robot run issue by {author}, not this repo's student or the mentor; ignored")
+        return 0
     if form["milestone"] not in MILESTONES:
         gh.upsert_comment(repo, issue["number"], MARKER, MARKER + "\n" + t["no_ms"])
         return 0
@@ -182,19 +199,22 @@ def cmd_check(args) -> int:
         return 0
     try:
         name, data = extract_wpilog(download(form["log_url"], os.environ.get("GITHUB_TOKEN")))
-    except CourseError:
+        meta = metadata(wpilog.read_bytes(data))
+    except (CourseError, wpilog.WpilogError, zipfile.BadZipFile, EOFError, OSError) as e:
+        # a corrupt or truncated upload gets the "not a readable log" answer, not a crashed job
+        print(f"log not usable: {e}")
         gh.upsert_comment(repo, issue["number"], MARKER, MARKER + "\n" + t["bad_zip"])
         return 0
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     log_path = out / "robot.wpilog"
     log_path.write_bytes(data)
-    meta = metadata(wpilog.read_bytes(data))
     checks = check_metadata(meta, sha_on_main_api(gh, repo))
     write_json(out / "meta-checks.json", {"milestone": form["milestone"], "checks": checks, "meta": meta})
     ok = all(c["status"] == "pass" for c in checks)
     set_output("milestone", form["milestone"])
-    set_output("sha", str((meta.get("real") or {}).get("GitSHA") or ""))
+    sha = str((meta.get("real") or {}).get("GitSHA") or "")
+    set_output("sha", sha if SHA_RE.match(sha) else "")   # log content: never let it shape the outputs
     set_output("log", str(log_path))
     set_output("ok", "true" if ok else "false")
     if not ok:  # report now; no point running behavior checks on a log that doesn't qualify

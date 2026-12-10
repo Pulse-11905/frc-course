@@ -34,12 +34,15 @@ jobs:
       COURSE_BOT_TOKEN: ${{ secrets.COURSE_BOT_TOKEN }}
       GITHUB_TOKEN: ${{ github.token }}
       MENTOR_PAGE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/mentor/
+      # optional repo variable: a PRIVATE repo for the weekly similarity issue (the page and
+      # this repo's issues are public, so they never name students in similarity flags)
+      MENTOR_PRIVATE_REPO: ${{ vars.MENTOR_PRIVATE_REPO }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
 
       - run: python -m pip install --quiet "PyYAML>=6,<7"
 

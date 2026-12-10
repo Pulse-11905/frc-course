@@ -26,16 +26,16 @@ jobs:
       group: robot-run-${{ github.repository }}-${{ github.event.issue.number }}
       cancel-in-progress: true
     permissions:
-      contents: read
-      issues: write
+      contents: read        # checkout, "is this SHA on main" (compare API)
+      issues: write         # the result comment and the on-robot label
     env:
       PYTHONPATH: .course/automation
-      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - name: Check out the student's repo
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false   # the student's build runs below; keep the token out of .git/config
 
       - name: Check out the course repo at the pinned ref
         uses: actions/checkout@v4
@@ -46,12 +46,14 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version-file: .course/.python-version
 
       - run: python -m pip install --quiet "PyYAML>=6,<7"
 
       - name: Download the log and check its metadata
         id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: python -m courseauto.robot_run check --course-root .course --student-root . --out "$RUNNER_TEMP/robot-run"
 
       - name: Check out the commit the robot ran
@@ -65,7 +67,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version-file: .course/.java-version   # the course pins the JDK in one place
 
       - name: Set up Gradle (with cache)
         if: steps.check.outputs.ok == 'true'
@@ -84,6 +86,8 @@ jobs:
 
       - name: Comment the result
         if: steps.check.outputs.ok == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: >-
           python -m courseauto.robot_run report --course-root .course --student-root .
           --out "$RUNNER_TEMP/robot-run" --results "$RUNNER_TEMP/robot-run/results"

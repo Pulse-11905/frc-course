@@ -162,6 +162,27 @@ class WorkflowTest(unittest.TestCase):
                         seen += 1
         self.assertGreaterEqual(seen, 10)
 
+    def test_toolchain_versions_in_one_place(self):
+        """Every workflow takes the JDK/Python version from the course's .java-version /
+        .python-version (the 2027 port changes one file), and the JDK matches the build."""
+        jdk = (REAL_COURSE / ".java-version").read_text().strip()
+        gradle = (REAL_COURSE / "build.gradle").read_text(encoding="utf-8")
+        self.assertRegex(gradle, rf"JavaVersion\.VERSION_{jdk}\b")
+        self.assertRegex(gradle, rf"options\.release = {jdk}\b")
+        self.assertRegex((REAL_COURSE / ".python-version").read_text().strip(), r"^3\.\d+$")
+        for name, wf in self.course.items():
+            for job in wf["jobs"].values():
+                for s in job.get("steps", []):
+                    w = s.get("with") or {}
+                    uses = str(s.get("uses"))
+                    if "setup-java" in uses or "setup-python" in uses:
+                        self.assertNotIn("java-version", w, name)
+                        self.assertNotIn("python-version", w, name)
+                        key = "java-version-file" if "setup-java" in uses else "python-version-file"
+                        prefix = ".course/" if name in REUSABLE else ""
+                        self.assertEqual(w.get(key), prefix + key.replace("-version-file", "").join([".", "-version"]),
+                                         name)
+
     def test_pythonpath_points_at_automation(self):
         for name in REUSABLE:
             job = next(iter(self.course[name]["jobs"].values()))
@@ -180,7 +201,7 @@ class WorkflowTest(unittest.TestCase):
         upload = next(s for s in job["steps"] if "upload-artifact" in str(s.get("uses")))
         self.assertIn("always()", upload["if"])
         java = next(s for s in job["steps"] if "setup-java" in str(s.get("uses")))
-        self.assertEqual(java["with"]["java-version"], "17")
+        self.assertEqual(java["with"]["java-version-file"], ".course/.java-version")
         self.assertTrue(any("setup-gradle" in str(s.get("uses")) for s in job["steps"]))
         run = "\n".join(s.get("run", "") for s in job["steps"])
         self.assertIn("-I .course/gradle/course-init.gradle courseGrade", run)

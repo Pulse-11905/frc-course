@@ -1,0 +1,341 @@
+"""End to end: the grade path, run through the real workflows (template caller -> course grade.yml)
+with wfrun, real courseauto CLIs in subprocesses, a fake GitHub and real recorded grader output.
+
+Covers: before/after (baseline) graphs, a regression of an earlier chapter, a build failure, a
+description edit (PR checks only, no Gradle), the grader-unsure alert, and 5.3 event mode.
+"""
+
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from helpers import RESULTS, REAL_COURSE, COURSE as FIXTURE_COURSE
+
+from courseauto import grade, prchecks, results, state as st
+from courseauto.chapters import Course
+import e2e_support as E
+from fakes import FakeGitHub
+from localgh import FakeNetwork, cli, offline
+
+REPO = f"{E.ORG}/noa-robot"
+
+
+def fill_template(tpl: str, proof: str | None = None, ai: str = "explanations") -> str:
+    """What a student does to the PR template: tick the required observations and one AI box,
+    write the proof under the proof marker."""
+    out = []
+    for line in tpl.splitlines():
+        if "- [ ]" in line and ("required -->" in line or f"<!-- ai:{ai} -->" in line):
+            line = line.replace("- [ ]", "- [x]", 1)
+        out.append(line)
+        if "<!-- courseauto:proof -->" in line and proof:
+            out.append(proof)
+    return "\n".join(out) + "\n"
+
+
+PROOF = ("![graph](https://github.com/user-attachments/assets/7f3c-arm-hold)\n"
+         "Before, the arm sagged under gravity; now kG holds it at the setpoint and Motion Magic "
+         "shapes each move, so the error stays small.")
+
+
+def changed_files(s: E.Student, base: str, head: str) -> list[dict]:
+    out = []
+    for line in E.git(s.dir, "diff", "--name-status", base, head).splitlines():
+        status, path = line.split("\t", 1)
+        out.append({"filename": path.split("\t")[-1], "status": {"M": "modified", "A": "added", "D": "removed"}.get(status[0], "modified")})
+    return out
+
+
+def publish_pr(fake: FakeGitHub, s: E.Student, number: int, body: str, base: str, head: str, *, ref: str,
+               draft=False, updated_at=E.PUSH_TIMES[0], message="Hold the arm with kG") -> dict:
+    pr = E.pr_object(s.repo, number, body=body, head_ref=ref, head_sha=head, base_sha=base, draft=draft,
+                     updated_at=updated_at)
+    fake.pulls[(s.repo, number)] = dict(pr)
+    fake.pull_files[(s.repo, number)] = changed_files(s, base, head)
+    fake.pull_commits[(s.repo, number)] = [{"sha": head, "commit": {"message": message}, "parents": [{}],
+                                            "author": {"login": s.login}}]
+    return pr
+
+
+@unittest.skipUnless(E.have_tools(), "needs git and bash")
+class GradeWorkflowTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="e2e-grade-"))
+        self.fake = FakeGitHub()
+        self.net = FakeNetwork(self.fake)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def assertNoStrayNetwork(self):
+        self.assertEqual(self.net.unexpected, [])
+
+    # ------------------------------------------------------------------ baseline / before-after graphs
+    def student_at_12(self):
+        s = E.Student(self.tmp, self.fake)
+        s.write_state("1.1", "reference", progress={"unlocked": ["0.1", "1.1"], "merged": ["0.1"]})
+        s.commit("Merge pull request #2 from noa/ch1_1")
+        s.write_state("1.2", "start", progress={"unlocked": ["0.1", "1.1", "1.2"], "merged": ["0.1", "1.1"]})
+        mats = s.commit("Unlock chapter 1.2")                     # the bot's materials commit
+        s.publish_main()
+        E.git(s.dir, "checkout", "-q", "-b", "ch1_2")
+        s.write_state("1.2", "reference", progress={"unlocked": ["0.1", "1.1", "1.2"], "merged": ["0.1", "1.1"]})
+        head = s.commit("Hold the arm with kG")
+        return s, mats, head
+
+    @unittest.skipUnless(E.have_graded("ch1_2-baseline"), "run record_graded.py first")
+    def test_baseline_graphs_through_the_workflow(self):
+        s, mats, head = self.student_at_12()
+        c = E.real_course()
+        body = fill_template(prchecks.render_pr_template(c.chapter("1.2"), "en"), PROOF)
+        pr = publish_pr(self.fake, s, 7, body, mats, head, ref="ch1_2", draft=True)
+        act = E.Actions(self.tmp, self.net, s.dir, s.repo)
+        act.stub_gradle(s.dir, E.graded("ch1_2-baseline"))
+        run = act.caller("grade", "pull_request", E.pr_event("synchronize", pr, s.repo))
+        job = run.jobs["grade/grade"]
+        prep = job.step("prep").outputs
+        self.assertEqual((prep["chapter"], prep["folder"], prep["run_hidden"], prep["pr_only"]),
+                         ("1.2", "ch1_2", "false", "false"), job.log())
+        self.assertEqual(prep["baseline"], mats)                  # the materials commit, not the student's
+        self.assertEqual(job.step("baseline").outcome, "success", job.log())
+        calls = act.grader_calls()
+        self.assertEqual(len(calls), 1, calls)                     # draft PR: public set only
+        p = calls[0]["props"]
+        self.assertEqual((p["chapter"], p["set"]), ("1.2", "public"))
+        bdir = Path(p["baseline"])
+        self.assertEqual(bdir.resolve(), (s.dir / "build/course/baseline-src").resolve())
+        # the "before" tree is the materials commit: the stub (not the student's code) of ArmControl
+        mats_arm = (REAL_COURSE / "chapters/ch1_2/materials").rglob("*.java")
+        for f in mats_arm:
+            rel = f.relative_to(REAL_COURSE / "chapters/ch1_2/materials")
+            self.assertEqual((bdir / rel).read_bytes().replace(b"\r\n", b"\n"),
+                             f.read_bytes().replace(b"\r\n", b"\n"), rel)
+            if (REAL_COURSE / "chapters/ch1_2/reference" / rel).exists():     # a file the student changes
+                self.assertNotEqual((bdir / rel).read_bytes(), (s.dir / rel).read_bytes(), rel)
+        self.assertEqual(job.result, "success", job.log())
+        body = E.checklist_body(self.fake, s.repo, 7)
+        self.assertIn("### Chapter 1.2 — Control on the motor", body)
+        self.assertIn("**All checks pass.**", body)
+        assets = self.fake.branch_files(s.repo, grade.ASSETS_BRANCH)
+        rec = json.loads((E.graded("ch1_2-baseline") / "public" / "results.json").read_text(encoding="utf-8"))
+        for chk in rec["checks"]:
+            if chk.get("graph"):
+                self.assertIn(f"7/4242/public/{chk['graph']}", assets)
+                self.assertIn(grade.raw_url(s.repo, f"7/4242/public/{chk['graph']}"), body)
+        # the grader really ran a baseline ("before") run per scenario when this was recorded
+        runs = json.loads((E.graded("ch1_2-baseline") / "baseline-runs.json").read_text())
+        self.assertEqual(sorted(runs), sorted({c["scenario"] for c in rec["checks"]}))
+        # least privilege and token use
+        self.assertEqual(job.permissions, {"contents": "write", "pull-requests": "write"})
+        self.assertEqual(job.concurrency["group"], f"grade-{s.repo}-7-run")
+        self.assertEqual(self.fake.tokens_for("PATCH", r"/git/refs/heads/grader-assets|POST /git/refs") |
+                         self.fake.tokens_for("POST", r"/git/"), {E.WORKFLOW_TOKEN})
+        self.assertNotIn(E.BOT_TOKEN, {t for _, _, t in self.fake.auth})   # no unsure: bot token unused
+        self.assertEqual(job.uploads[0]["name"], "grader-7-4242-1")
+        self.assertIn("public/results.json", job.uploads[0]["files"])
+        self.assertNoStrayNetwork()
+
+    def test_no_baseline_for_chapters_without_baseline_graphs(self):
+        s = E.Student(self.tmp, self.fake)
+        s.write_state("0.1", "start", progress={"unlocked": ["0.1"], "merged": []})
+        base = s.commit("Set up course settings")
+        E.git(s.dir, "checkout", "-q", "-b", "ch0_1")
+        s.write_state("0.1", "reference", progress={"unlocked": ["0.1"], "merged": []})
+        head = s.commit("Stop the indexer when B is released")
+        c = E.real_course()
+        pr = publish_pr(self.fake, s, 3, fill_template(prchecks.render_pr_template(c.chapter("0.1"), "en")), base, head,
+                        ref="ch0_1", draft=True)
+        act = E.Actions(self.tmp, self.net, s.dir, s.repo)
+        act.stub_gradle(s.dir, None)          # nothing recorded = the build fails
+        run = act.caller("grade", "pull_request", E.pr_event("opened", pr, s.repo))
+        job = run.jobs["grade/grade"]
+        self.assertEqual(job.step("prep").outputs["baseline"], "")
+        self.assertEqual(job.step("baseline").outcome, "skipped")
+        self.assertNotIn("baseline", act.grader_calls()[0]["props"])
+        # build failure: synthesized from the Gradle log, shown first, the job fails
+        self.assertEqual(job.result, "failure")
+        body = E.checklist_body(self.fake, s.repo, 3)
+        self.assertIn("The build failed", body)
+        self.assertIn("';' expected", body)
+        self.assertNoStrayNetwork()
+
+    # ------------------------------------------------------------------ description edits
+    @unittest.skipUnless(E.have_graded("ch0_1-reference"), "run record_graded.py first")
+    def test_description_edit_rechecks_only_the_pr(self):
+        s = E.Student(self.tmp, self.fake)
+        s.write_state("0.1", "start", progress={"unlocked": ["0.1"], "merged": []})
+        base = s.commit("Set up course settings")
+        E.git(s.dir, "checkout", "-q", "-b", "ch0_1")
+        s.write_state("0.1", "reference", progress={"unlocked": ["0.1"], "merged": []})
+        head = s.commit("Stop the indexer when B is released")
+        c = E.real_course()
+        empty = prchecks.render_pr_template(c.chapter("0.1"), "en")
+        pr = publish_pr(self.fake, s, 3, empty, base, head, ref="ch0_1")
+        act = E.Actions(self.tmp, self.net, s.dir, s.repo)
+        act.stub_gradle(s.dir, E.graded("ch0_1-reference"))
+        job = act.caller("grade", "pull_request", E.pr_event("opened", pr, s.repo)).jobs["grade/grade"]
+        self.assertEqual(job.step("prep").outputs["run_hidden"], "true")
+        self.assertEqual([x["props"]["set"] for x in act.grader_calls()], ["public", "hidden"])
+        self.assertEqual(job.result, "failure")          # behavior passes, the PR description is empty
+        state1 = E.checklist_state(self.fake, s.repo, 3)
+        self.assertTrue(all(c_["status"] == "pass" for c_ in state1["view"]["checks"]))
+        # the student fills in the description: an `edited` event, no Gradle, same push
+        filled = fill_template(empty, "Only the indexer's stop changed: B released now stops the roller.")
+        self.fake.pulls[(s.repo, 3)]["body"] = filled
+        ev = E.pr_event("edited", dict(pr, body=filled), s.repo, changes={"body": {"from": empty}})
+        job2 = act.caller("grade", "pull_request", ev).jobs["grade/grade"]
+        self.assertEqual(job2.step("prep").outputs["pr_only"], "true")
+        self.assertEqual(len(act.grader_calls()), 2)     # no new grader run
+        self.assertEqual(job2.concurrency["group"], f"grade-{s.repo}-3-edit")
+        self.assertEqual(job2.result, "success", job2.log())
+        self.assertEqual(job2.uploads, [])
+        state2 = E.checklist_state(self.fake, s.repo, 3)
+        self.assertEqual(st.pushes(state2), 1)
+        self.assertIn("**All checks pass.**", E.checklist_body(self.fake, s.repo, 3))
+        self.assertNoStrayNetwork()
+
+
+class RegressionTest(unittest.TestCase):
+    """A later chapter breaking an earlier one: real grader output where the regression run of
+    the previous milestone fails (record_graded.py marks 0.1 as a milestone in a course copy,
+    since no milestone chapter is written yet)."""
+
+    @unittest.skipUnless(E.have_graded("ch1_1-regressed"), "run record_graded.py first")
+    def test_regression_blocks_and_says_what_broke(self):
+        rec = E.graded("ch1_1-regressed") / "public"
+        raw = json.loads((rec / "results.json").read_text(encoding="utf-8"))
+        reg = raw["regression"]
+        self.assertEqual(reg["milestone"], "0.1")
+        self.assertEqual(reg["status"], "fail")
+        self.assertIn("0.1.2-stops", reg["failed"])
+        self.assertTrue(all(c["status"] == "pass" for c in raw["checks"]))     # 1.1 itself passes
+        fake = FakeGitHub()
+        net = FakeNetwork(fake)
+        c = E.real_course()
+        body = fill_template(prchecks.render_pr_template(c.chapter("1.1"), "en"),
+                             "![g](https://github.com/user-attachments/assets/1) The arm now goes the right way "
+                             "and brakes because inversion and brake mode are set.")
+        fake.pulls[(REPO, 4)] = E.pr_object(REPO, 4, body=body, head_ref="ch1_1", head_sha="b" * 40)
+        fake.pull_files[(REPO, 4)] = [{"filename": "src/main/java/frc/robot/subsystems/arm/Arm.java"}]
+        fake.pull_commits[(REPO, 4)] = [{"sha": "b" * 40, "commit": {"message": "Invert the arm motor"}, "parents": [{}]}]
+        ev = E.pr_event("synchronize", fake.pulls[(REPO, 4)], REPO)
+        with tempfile.TemporaryDirectory() as d, offline(net):
+            code, _, summary, out = cli(grade.main, ["report", "--course-root", str(REAL_COURSE), "--student-root", d,
+                                                     "--public", str(rec)], event=ev, repo=REPO)
+        self.assertEqual(code, 1, out)                              # a regression ✗ blocks the merge
+        body = E.checklist_body(fake, REPO, 4)
+        self.assertIn("Regression (`0.1` public scenario): ✗ `0.1.2-stops`", body)
+        self.assertNotIn("All checks pass", body)
+        self.assertIn("1 to fix", body.replace("**", ""))
+        state = E.checklist_state(fake, REPO, 4)
+        self.assertEqual(state["pushLog"][-1][1], 1)                # counted as a ✗ push
+        self.assertEqual(net.unexpected, [])
+
+
+class EventModeTest(unittest.TestCase):
+    """5.3 event mode end to end: /event-start -> the grade run is re-run with -Pevent -> a fix
+    pushed within 10 minutes passes, measured from the push, not from when grading finished."""
+
+    def results_dir(self, root: Path, status: str) -> Path:
+        d = root / status / "public"
+        d.mkdir(parents=True)
+        res = {"schema": 1, "chapter": "5.3", "set": "public", "graderVersion": "1.0.0", "commit": None,
+               "build": {"ok": True, "message": None}, "contract": {"allowedFilesViolations": [], "proFeatures": []},
+               "checks": [{"id": "5.3.2-fixed", "task": 2, "kind": "realtime", "status": status,
+                           "value": 1 if status == "pass" else 0, "limit": 1, "comparator": "==", "unit": None,
+                           "scenario": "match", "seed": 1, "variation": None, "runs": [1], "graph": None,
+                           "log": None, "pattern": None, "window": None, "simTime": None, "stackTrace": None}],
+               "regression": None, "durationSec": 30}
+        (d / "results.json").write_text(json.dumps(res), encoding="utf-8")
+        return d.parent
+
+    @unittest.skipUnless(E.have_tools(), "needs git and bash")
+    def test_event_round(self):
+        tmp = Path(tempfile.mkdtemp(prefix="e2e-event-"))
+        try:
+            fake = FakeGitHub()
+            net = FakeNetwork(fake)
+            s = E.Student(tmp, fake)
+            (s.dir / "course.yml").write_bytes(s.course_yml())
+            base = s.commit("Start 5.3")
+            E.git(s.dir, "checkout", "-q", "-b", "ch5_3")
+            (s.dir / "src").mkdir()
+            (s.dir / "src/Robot.java").write_text("class Robot {}\n")
+            head1 = s.commit("Run the event checklist")
+            body = ("<!-- courseauto:chapter=5.3 -->\n<!-- courseauto:proof -->\nThe robot recovers because the code "
+                    "now checks the sensor before using it.\n<!-- courseauto:ai -->\n- [x] nothing <!-- ai:nothing -->\n"
+                    "<!-- courseauto:end -->\n")
+
+            def course_with_53(dest, with_=None):     # real automation + the fixture course's 5.3
+                E.course_copy(dest)
+                shutil.rmtree(dest / "chapters")
+                shutil.copytree(FIXTURE_COURSE / "chapters", dest / "chapters")
+                shutil.copy2(FIXTURE_COURSE / "roster.yml", dest / "roster.yml")
+
+            act = E.Actions(tmp, net, s.dir, s.repo, checkouts={E.COURSE_REPO: course_with_53})
+            fail = self.results_dir(tmp / "rec", "fail")
+            ok = self.results_dir(tmp / "rec", "pass")
+            # push 1 at 10:00: event not started yet
+            pr = publish_pr(fake, s, 9, body, base, head1, ref="ch5_3", draft=True, updated_at="2027-03-01T10:00:00Z")
+            act.stub_gradle(s.dir, fail)
+            job = act.caller("grade", "pull_request", E.pr_event("synchronize", pr, s.repo)).jobs["grade/grade"]
+            self.assertEqual(job.step("prep").outputs["event_failure"], "")
+            self.assertIn("reply `/event-start`", E.checklist_body(fake, s.repo, 9))
+            # /event-start at 10:05 (the comment bumps the PR's updated_at, as GitHub does)
+            fake.runs[s.repo] = [{"id": 31337, "name": "grade", "event": "pull_request", "head_sha": head1}]
+            fake.pulls[(s.repo, 9)]["updated_at"] = "2027-03-01T10:05:30Z"
+            hjob = act.caller("hint", "issue_comment",
+                              E.comment_event(s.repo, 9, "/event-start", at="2027-03-01T10:05:00Z")).jobs["hint/hint"]
+            self.assertEqual(hjob.result, "success", hjob.log())
+            self.assertEqual(hjob.permissions["actions"], "write")
+            self.assertEqual(fake.reruns, [31337])
+            failure = E.checklist_state(fake, s.repo, 9)["event"]["failure"]
+            self.assertIn(failure, ("dead-sensor", "wrong-can-id"))
+            # the re-run: GitHub re-runs with the ORIGINAL event payload (push 1, 10:00)
+            job = act.caller("grade", "pull_request", E.pr_event("synchronize", pr, s.repo)).jobs["grade/grade"]
+            self.assertEqual(job.step("prep").outputs["event_failure"], failure)
+            self.assertIn(f"-Pevent={failure}", act.grader_calls()[-1]["args"])
+            self.assertIn("push your fix by `2027-03-01T10:15:00Z`", E.checklist_body(fake, s.repo, 9))
+            # push 2 at 10:09 fixes it; grading finishes at 10:16 (updated_at moved on meanwhile)
+            (s.dir / "src/Robot.java").write_text("class Robot { /* handle the fault */ }\n")
+            head2 = s.commit("Handle the dead sensor")
+            pr2 = publish_pr(fake, s, 9, body, base, head2, ref="ch5_3", draft=True, updated_at="2027-03-01T10:09:00Z")
+            fake.pulls[(s.repo, 9)]["updated_at"] = "2027-03-01T10:16:00Z"
+            act.stub_gradle(s.dir, ok)
+            job = act.caller("grade", "pull_request", E.pr_event("synchronize", pr2, s.repo)).jobs["grade/grade"]
+            self.assertIn(f"-Pevent={failure}", act.grader_calls()[-1]["args"])
+            body_now = E.checklist_body(fake, s.repo, 9)
+            self.assertIn("fixed in `4m 00s` (limit 10 min)", body_now, body_now)
+            self.assertEqual(job.result, "success", body_now)
+            # once passed, later runs don't inject the fault any more
+            self.assertEqual(E.checklist_state(fake, s.repo, 9)["event"]["passedAt"], "2027-03-01T10:09:00Z")
+            job = act.caller("grade", "pull_request", E.pr_event("synchronize", pr2, s.repo)).jobs["grade/grade"]
+            self.assertEqual(job.step("prep").outputs["event_failure"], "")
+            self.assertEqual(net.unexpected, [])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class UnsureAlertTest(unittest.TestCase):
+    def test_unsure_goes_to_the_course_repo_with_the_bot_token(self):
+        fake = FakeGitHub()
+        net = FakeNetwork(fake)
+        fake.pulls[(REPO, 7)] = E.pr_object(REPO, 7, body="<!-- courseauto:chapter=1.2 -->", head_ref="ch1_2",
+                                           head_sha="c" * 40)
+        ev = E.pr_event("synchronize", fake.pulls[(REPO, 7)], REPO)
+        with tempfile.TemporaryDirectory() as d, offline(net):
+            code, _, _, out = cli(grade.main, ["report", "--course-root", str(FIXTURE_COURSE), "--student-root", d,
+                                               "--chapter", "1.2", "--public", str(RESULTS / "hidden")],
+                                  event=ev, repo=REPO, env={"COURSE_BOT_TOKEN": E.BOT_TOKEN,
+                                                            "COURSE_REPO": "test-org/course"})
+        issues = fake.issues["test-org/course"]
+        self.assertEqual(len(issues), 1, out)
+        self.assertIn("@mentor-user", issues[0]["body"])
+        self.assertEqual(fake.tokens_for("POST", r"^/repos/test-org/course/issues$"), {E.BOT_TOKEN})
+        self.assertEqual(fake.tokens_for("POST", r"^/repos/%s/issues/7/comments$" % REPO), {"ghs_workflow_token"})
+
+
+if __name__ == "__main__":
+    unittest.main()

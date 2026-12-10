@@ -22,7 +22,10 @@ python -m unittest discover -s tests
 
 No network: GitHub is an in-memory fake (`tests/fakes.py`), the Claude API and the Gradle
 runner are injected fakes, and grader output is hand-written `results.json` fixtures
-(`tests/fixtures/results/`) that follow DESIGN §4 exactly. `tests/test_workflows.py` parses every
+(`tests/fixtures/results/`) that follow DESIGN §4 exactly, plus real grader output recorded by
+`tests/record_graded.py` (`tests/fixtures/graded/`). The end-to-end tests run the real workflow
+YAML with a small local runner (`tests/wfrun.py`) against that fake GitHub: see
+**[TESTING.md](TESTING.md)** for every path and how it is tested. `tests/test_workflows.py` parses every
 workflow YAML and checks that callers and reusable workflows agree (inputs, secrets, permissions,
 the required check name, step outputs, and that every `python -m courseauto...` line parses with
 the real CLI).
@@ -38,6 +41,7 @@ the real CLI).
 | `COURSE_REPO` | set by grade.yml from its input | | `owner/name` of the course repo, for unsure alerts |
 | `COURSE_DOCS_URL` | set from the `docs-url` input | | base URL of the docs site; checklist and hint links go to `<base>/[he/]chapters/<folder>/#task-N`. Empty: `https://<owner>.github.io/<course-repo>` from `COURSE_REPO` |
 | `MENTOR_PAGE_URL` | set by mentor-page.yml | | link in the weekly summary issue |
+| `MENTOR_PRIVATE_REPO` | repo **variable** (optional) | course repo | `owner/name` of a **private** repo: the weekly similarity issue with names goes there. The mentor page and the course repo's issues are public, so without it they show only counts |
 | `TEMPLATE_REPO` | repo **variable** (optional) | course repo | calibrate.yml: `owner/name` of the template repo (default `<owner>/robot-template`) |
 | `PYTHONPATH` | | | `.course/automation` or `automation` |
 
@@ -117,7 +121,8 @@ rubric prefix is shared by every student; short rubrics may be under the minimum
 which is harmless). Sent: the proof text (comments, links, @mentions, roster names/logins and
 repo names scrubbed) and up to 4 proof images as base64. Never sent: names, logins, repo names.
 Output: advice comment (`<!-- courseauto:ai-review -->`) and the `revise-suggested` label when
-any rubric answer is "no". Peer: counts line-tied review comments (< 2 is flagged in a comment
+any rubric answer is "no" (proof images are fetched only from GitHub attachment hosts; an API
+failure, `max_tokens` or refusal is a note in the job summary, never a failed job). Peer: counts line-tied review comments (< 2 is flagged in a comment
 carrying `<!-- courseauto:peer-review reviewer=... lineComments=N ok=... -->`).
 
 ### `robot_run` (robot-run.yml)
@@ -131,7 +136,9 @@ AdvantageKit metadata with the pure-Python WPILOG reader (`courseauto.wpilog`, W
 `RealMetadata/GitSHA` is on `main` (compare API: `ahead`/`identical`), `RealMetadata/GitDirty` ∈
 {`0`, `false`, `All changes committed`, `clean`}. Outputs `ok`, `milestone`, `sha`, `log`. The
 workflow then runs the grader's robot mode on that commit; `report` comments and adds
-`on-robot:<M>` when the log checks and every behavior check pass.
+`on-robot:<M>` when the log checks and every behavior check pass (at least one: a milestone with no
+robot-log checks earns nothing). Only `https://github.com/.../files/...` attachment links are
+fetched; a `GitSHA` that isn't a hex commit id fails the check and never reaches the outputs.
 
 ### `mentor_page` (mentor-page.yml)
 ```
@@ -139,7 +146,9 @@ python -m courseauto.mentor_page --course-root . --out site/mentor/index.html [-
 ```
 Reads `roster.yml` and each student repo through one `RepoReader` class; writes the static page
 (table, ⚠ rules, queue, check-ins due, how far ahead the build is); runs `similarity` on merged
-diffs per chapter. `--weekly` also opens the summary issue on the course repo. ⚠ rules:
+diffs per chapter (similarity flags never name students on the public page or weekly issue, only
+counts per chapter; with `--private-repo` / `MENTOR_PRIVATE_REPO` a weekly issue with the pairs
+goes to that private repo). `--weekly` also opens the summary issue on the course repo. ⚠ rules:
 days on chapter > 2 × (hours × 7 / 4 h-per-week); no push in 7 days; hint 3 reached;
 4+ ✗ pushes in a row (`STREAK_WARN`).
 
