@@ -192,7 +192,7 @@ reference + its mistake.
 in this branch's terms:
 
 1. Delete `chapters/.skip-unwritten` and `unwritten_ok` in `automation/courseauto/assemble.py`
-   (`9db66d0`). `069f8fc` is already in Phase 3 (`57c6058`).
+   (`cf95835`). `069f8fc` is already in Phase 3 (`57c6058`).
 2. **RobotContainers** (4.1's reference and wrongs, then each later chapter's): start from M3's
    reference instead of M2's, and re-add each chapter's own lines: 4.1 the vision block; 4.3 the
    `HighShot` lambda, driver POV left, operator POV up; 4.4 `PathPlannerSeam` configure /
