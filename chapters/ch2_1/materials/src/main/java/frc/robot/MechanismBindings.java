@@ -23,10 +23,10 @@ import org.littletonrobotics.junction.Logger;
  *
  * <p>Driver (port 0), since chapter 1.1: the intake arm. A = deploy, Y = stow; since 1.2: B =
  * goTo(45°), X = goTo(20°), left bumper = goTo(75°) (the angles are in {@link ArmConstants}); since
- * 1.3: the arm stows itself when it's left deployed ({@link ArmAutoStow}), and the arm comes from
- * {@link RobotContainer}, built with the IO for the current mode. The right bumper (held) runs the
- * indexer and Back runs the M1 self-test: those are your own bindings (chapter 0.1, milestone M1),
- * in {@link RobotContainer}.
+ * 1.3: the arm stows itself when it's left deployed ({@link ArmAutoStow}; since 2.1 only while no
+ * command owns the arm), and the arm comes from {@link RobotContainer}, built with the IO for the
+ * current mode. The right bumper (held) runs the indexer and Back runs the M1 self-test: those are
+ * your own bindings (chapter 0.1, milestone M1), in {@link RobotContainer}.
  *
  * <p>Operator (port 1), since chapter 1.4: the elevator. A = low shot height, Y = high shot height,
  * X = home, right bumper (held) = push up by hand. Since chapter 1.5: Back = the arm's SysId tests
@@ -60,8 +60,11 @@ public final class MechanismBindings {
     driver.b().onTrue(arm.goTo(ArmConstants.HOLD_DEG));
     driver.x().onTrue(arm.goTo(ArmConstants.LOW_DEG));
     driver.leftBumper().onTrue(arm.goTo(ArmConstants.HIGH_DEG));
+    // Since chapter 2.1 the auto-stow waits while a command owns the arm (your intake, waiting at
+    // the floor for a ball): it stows an arm left down only once the arm is free again
     ArmAutoStow autoStow = new ArmAutoStow(arm);
-    new Trigger(autoStow::shouldStow).onTrue(arm.stow());
+    Trigger armFree = new Trigger(() -> arm.getCurrentCommand() == null);
+    new Trigger(autoStow::shouldStow).and(armFree).onTrue(arm.stow());
 
     // Course instrumentation: the angle the arm's own code sees, every loop (in replay it must be
     // the recorded one; chapter 1.3's grader compares them)

@@ -140,7 +140,10 @@ shows a known mistake. Guidelines from 1.1:
   grade what the code *does* with it: an output it computes, or a `Course/...` value given code
   logs (1.3's `Course/Arm/PositionDegrees`).
 * Script moves so they don't trip given automation by accident (from 1.3 on, `ArmAutoStow` stows
-  an arm left deployed for 2 s: move sets leave "deploy" out, `ArmMoves.NO_DEPLOY`).
+  an arm left deployed for 2 s: move sets leave "deploy" out, `ArmMoves.NO_DEPLOY`; from 2.1 on it
+  stows only an arm no command owns, so a command that holds the arm down isn't cancelled).
+  Phase 2 scenarios wait on the world's state, not fixed times (`Phase2.home`, `start`,
+  `startSafe`).
 * Phoenix 6 requests default to `EnableFOC = true` and the simulator grants Pro: core code (the
   template's drive, 0.1 on) sends `withEnableFOC(false)`; only the Pro chapter turns it on. The Pro
   scan flags a FOC-capable request that doesn't turn it off.
@@ -376,7 +379,7 @@ says otherwise, and update this table when you build the chapter).
 | `subsystems/arm/Arm.java` (raw TalonFX stub, given `deploy()`/`stow()`) | 1.1 materials | 1.1 (config, signals), 1.2 (control: `public Command goTo(double)`, `deploy()`, `stow()` on Motion Magic; logs `Arm/SetpointDegrees`), 1.3 (split into IO: `Arm(ArmIO)`) | decided |
 | `subsystems/arm/ArmConstants.java` | 1.1 materials | never: replaced by 1.2 (target angles 45°/20°/75°) and 1.4 (CANcoder magnet offset, ratio) materials | decided |
 | `subsystems/arm/ArmPidOnRio.java` (main-controller PID pain variant). 1.2's `MechanismBindings` runs it for every arm button until the student's `Arm` has a `goTo(double)` (a reflection check, so the start state builds); B/X/left bumper = 45°/20°/75° | 1.2 materials | never | decided (1.2) |
-| `replay/arm-autostow.wpilog` (the misbehaving log, made by `tools/make_replay_log.py`) + `commands/ArmAutoStow.java` (bound by 1.3's `MechanismBindings`; logs `ArmAutoStow/Stow`) | 1.3 materials | 1.3 task 4 (the fix) | decided (1.3) |
+| `replay/arm-autostow.wpilog` (the misbehaving log, made by `tools/make_replay_log.py`) + `commands/ArmAutoStow.java` (bound by 1.3's `MechanismBindings`; logs `ArmAutoStow/Stow`; from 2.1's `MechanismBindings` on the binding fires only while no command owns the arm, so a scoring command waiting at the floor isn't cancelled) | 1.3 materials | 1.3 task 4 (the fix) | decided (1.3; gate 2.1) |
 | `subsystems/arm/ArmIO.java` (+ `@AutoLog ArmIOInputs` with fixed fields `connected, positionDegrees, velocityDegPerSec, appliedVolts, statorCurrentAmps, supplyCurrentAmps, tempCelsius, setpointDegrees`), `ArmIOTalonFX.java`, the replay IO (`new ArmIO() {}`) | 1.3 reference (students write them) | 1.4 (`ArmIOTalonFX`: CANcoder) | decided (1.3) |
 | `util/MotorIO.java` (+ `@AutoLog MotorIOInputs`, `MotorIO.create(canId)` by mode), `util/MotorIOTalonFX.java` (generic, method names per `grader/README.md` "Stepped mode") | 1.4 materials (handed over after 1.3, not 1.3's reference) | never | decided (1.4) |
 | `subsystems/elevator/ElevatorConstants.java`, `Elevator.java` on `MotorIO` (stub: config, moves, `manualUp()`, empty `home()`, logs `Elevator/HeightMeters`, `Elevator/Homed`, `Elevator/HomingFault`); `src/test/.../ElevatorSpecTest.java`; operator controller (port 1) bindings: A low, Y high, X home, right bumper manual up | 1.4 materials | 1.4 (follower, homing, soft limits, refusal, fault) | decided (1.4) |

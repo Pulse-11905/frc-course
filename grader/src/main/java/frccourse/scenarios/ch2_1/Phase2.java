@@ -57,23 +57,38 @@ public final class Phase2 {
     return pull(ds, Xbox.OPERATOR, high ? Xbox.RIGHT_TRIGGER : Xbox.LEFT_TRIGGER);
   }
 
+  /**
+   * Home the elevator (operator X) and wait on the world, not a fixed time: until the carriage is
+   * on its bottom stop, then 0.6 s for homing's stop debounce (0.25 s) to call it homed. Never
+   * shorter than 1 s after the press.
+   */
+  public static DsScript home(DsScript ds) {
+    op(ds, Xbox.X).waitS(0.4);
+    return ds.waitUntil("carriage on its bottom stop", w -> w.elevator().heightM() < 0.005, 5.0)
+        .waitS(0.6);
+  }
+
   /** Enable, home the elevator (it boots on its bottom stop), mark "ready". */
   public static DsScript start(DsScript ds) {
     ds.enable().waitS(0.5);
-    op(ds, Xbox.X).waitS(1.0);
+    home(ds);
     return ds.mark("ready");
   }
 
   /**
    * From chapter 2.4 (collisions on; the carriage boots resting on the stowed arm at 0.25 m):
-   * enable, deploy the arm (driver A), home the elevator (operator X), ask the student's
-   * superstructure for STOW (driver X), mark "ready".
+   * enable, deploy the arm (driver A), home the elevator (operator X) and wait until it's down and
+   * homed, then ask the student's superstructure for STOW (driver X) and wait until the arm is up,
+   * mark "ready". Every wait is on the world's state: homing from 0.25 m takes longer than a
+   * second, and a STOW that requires the elevator before homing ends would interrupt it and leave
+   * the elevator un-homed (every later move refused).
    */
   public static DsScript startSafe(DsScript ds) {
     ds.enable().waitS(0.5).press(Xbox.A);
     ds.waitUntil("arm down", w -> w.arm().angleDeg() < 0, 3.0).waitS(0.2);
-    op(ds, Xbox.X).waitS(1.0);
-    ds.press(Xbox.X).waitS(2.5);
+    home(ds);
+    ds.press(Xbox.X);
+    ds.waitUntil("stowed", w -> w.arm().angleDeg() > 100, 5.0).waitS(0.5);
     return ds.mark("ready");
   }
 
