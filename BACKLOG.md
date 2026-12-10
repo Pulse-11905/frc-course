@@ -25,7 +25,7 @@ Measured: 5.3's proof went from 34 to 10.6 min, 3.2's from 9.1 to 3.9, and 2.5's
 | Time dilation (libfaketime ×2–×4 for real-time Phoenix scenarios) | `parked/timewarp` | `-Ptimewarp=N`, `tools/timewarp/cwshim.c` (fixes `pthread_cond_clockwait`), pinned libfaketime by sha256. Works at ×2 and ×4 on Linux; ×8 degrades | Variance A/B at ×1, ×2 and ×4 on the real-time chapters, then turn on ×2 |
 | Two-tier grading (stepped course Talon model for pushes, real Phoenix as the gate, a nightly fidelity check) | `parked/twotier` | Fidelity harness, Talon bench, `fidelity.yml`, `ci_prove --fidelity` | Run the nightly fidelity on every chapter and fix the drifts. A student push would drop from about 5 to about 1.5 min |
 | More checks moved to stepped mode | none | 3.2, 5.3 and 2.5 are done | 1.6, 5.3.1, M1 complete / sysid / safe, 5.1 trace / config / file |
-| Prebuilt grader and world jars, separate runner pools for students and authors | none | Only ideas so far | |
+| Prebuilt grader and world jars | none | An idea only (author jobs already leave runners for students) | |
 
 Decided against (author's call): caching grading results or measurements, for example re-judging from stored values or
 a cached baseline series. It invites hard-to-debug stale results. The Gradle dependency cache is fine.
