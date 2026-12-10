@@ -1,6 +1,7 @@
 package frc.robot.util;
 
 import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.SoftwareLimitSwitchConfigs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
@@ -13,11 +14,11 @@ import com.ctre.phoenix6.controls.VelocityVoltage;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
-import edu.wpi.first.units.measure.Angle;
-import edu.wpi.first.units.measure.AngularVelocity;
-import edu.wpi.first.units.measure.Current;
-import edu.wpi.first.units.measure.Temperature;
-import edu.wpi.first.units.measure.Voltage;
+import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.units.measure.Current;
+import org.wpilib.units.measure.Temperature;
+import org.wpilib.units.measure.Voltage;
 
 /**
  * {@link MotorIO} on a TalonFX: what you did for the arm in chapters 1.1–1.3, once for every
@@ -43,7 +44,7 @@ public class MotorIOTalonFX implements MotorIO {
   private final SoftwareLimitSwitchConfigs softLimits = new SoftwareLimitSwitchConfigs();
 
   public MotorIOTalonFX(int canId) {
-    motor = new TalonFX(canId);
+    motor = new TalonFX(canId, new CANBus());
     position = motor.getPosition();
     velocity = motor.getVelocity();
     appliedVolts = motor.getMotorVoltage();

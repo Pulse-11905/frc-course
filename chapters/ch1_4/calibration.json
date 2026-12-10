@@ -5,21 +5,21 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.5,
-      "proposedLimit": 0.0343,
+      "proposedLimit": 0.0349,
       "reference": {
         "n": 6,
-        "min": 0.004326,
+        "min": 0.003015,
         "max": 0.024303,
-        "mean": 0.009458333333333334,
-        "std": 0.0068178064817228596
+        "mean": 0.010552666666666667,
+        "std": 0.006589559081523505
       },
       "wrong": {
         "no-cancoder": {
           "n": 5,
-          "min": 4.3862,
-          "max": 89.474,
-          "mean": 51.67175999999999,
-          "std": 33.925335931518795,
+          "min": 4.4119,
+          "max": 89.5619,
+          "mean": 51.69448,
+          "std": 33.937775567199445,
           "failedAll": true
         }
       },
@@ -31,21 +31,21 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 25.0,
-      "proposedLimit": 11.6,
+      "proposedLimit": 10.2,
       "reference": {
         "n": 6,
-        "min": 8.5035,
-        "max": 10.5578,
-        "mean": 9.469566666666667,
-        "std": 0.7646522230545219
+        "min": 8.5403,
+        "max": 9.2422,
+        "mean": 8.808483333333333,
+        "std": 0.26629099006329326
       },
       "wrong": {
         "follower-aligned": {
           "n": 5,
-          "min": 97.071,
-          "max": 107.91,
-          "mean": 99.60422,
-          "std": 4.159638945100884,
+          "min": 84.596,
+          "max": 86.4942,
+          "mean": 85.56786,
+          "std": 0.7716068988805124,
           "failedAll": true
         }
       },
@@ -68,10 +68,10 @@
       "wrong": {
         "no-refuse": {
           "n": 5,
-          "min": 0.186975,
-          "max": 0.514134,
-          "mean": 0.3645098,
-          "std": 0.10707086048855682,
+          "min": 0.186972,
+          "max": 0.51413,
+          "mean": 0.3644972,
+          "std": 0.10706688564145311,
           "failedAll": true
         }
       },
@@ -83,13 +83,13 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.01,
-      "proposedLimit": 0.000164,
+      "proposedLimit": 0.000574,
       "reference": {
         "n": 6,
-        "min": 0.00014,
-        "max": 0.000149,
-        "mean": 0.00014366666666666664,
-        "std": 3.590109871423002e-06
+        "min": 0.000515,
+        "max": 0.000522,
+        "mean": 0.0005191666666666667,
+        "std": 2.544056253745611e-06
       },
       "wrong": {
         "follower-aligned": {
@@ -113,13 +113,13 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.645,
-      "proposedLimit": 0.696,
+      "proposedLimit": 0.698,
       "reference": {
         "n": 6,
-        "min": 0.632148,
-        "max": 0.632982,
-        "mean": 0.6327010000000001,
-        "std": 0.0003113989937898638
+        "min": 0.632237,
+        "max": 0.634947,
+        "mean": 0.6333688333333334,
+        "std": 0.0008819908194281536
       },
       "wrong": {},
       "notes": [],
@@ -130,13 +130,13 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 6.0,
-      "proposedLimit": 4.46,
+      "proposedLimit": 4.47,
       "reference": {
         "n": 6,
-        "min": 4.0384,
-        "max": 4.0573,
-        "mean": 4.041783333333334,
-        "std": 0.006941761704031148
+        "min": 4.0375,
+        "max": 4.0591,
+        "mean": 4.0480833333333335,
+        "std": 0.00998706107365389
       },
       "wrong": {
         "follower-aligned": {
@@ -198,7 +198,7 @@
     }
   },
   "ok": true,
-  "date": "2026-12-10T07:43:05Z",
+  "date": "2026-12-10T14:07:36Z",
   "seeds": [
     1001,
     1002,

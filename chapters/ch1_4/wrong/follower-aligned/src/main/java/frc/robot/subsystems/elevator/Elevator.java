@@ -4,16 +4,16 @@ import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.signals.GravityTypeValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
-import edu.wpi.first.math.filter.Debouncer;
-import edu.wpi.first.math.filter.Debouncer.DebounceType;
-import edu.wpi.first.wpilibj.Alert;
-import edu.wpi.first.wpilibj.Alert.AlertType;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.util.MotorIO;
 import frc.robot.util.MotorIOInputsAutoLogged;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.command2.SubsystemBase;
+import org.wpilib.math.filter.Debouncer;
+import org.wpilib.math.filter.Debouncer.DebounceType;
+import org.wpilib.util.Alert;
+import org.wpilib.util.Alert.Level;
 
 /**
  * The elevator: two Krakens on one drum, the second mounted facing the other way. No absolute
@@ -41,8 +41,10 @@ public class Elevator extends SubsystemBase {
 
   /** Homing: the carriage counts as stopped below this speed (m/s) ... */
   private static final double STOPPED_MPS = 0.01;
+
   /** ... for this long (s), so a slow start or a bump isn't taken for the bottom stop. */
   private static final double STOPPED_FOR_S = 0.25;
+
   /** From the top at the homing push takes about 2.5 s: after this long, something is wrong. */
   private static final double HOMING_TIMEOUT_S = 4.0;
 
@@ -56,8 +58,9 @@ public class Elevator extends SubsystemBase {
 
   // Task 4: homing. Keep these two: they're logged as Elevator/Homed and Elevator/HomingFault.
   private boolean homed = false;
-  private final Alert homingFault = new Alert("Elevator: homing took too long", AlertType.kError);
-  private final Debouncer stopped = new Debouncer(STOPPED_FOR_S, DebounceType.kRising);
+  private final Alert homingFault =
+      new Alert("Elevator: homing took too long", "Elevator: homing took too long", Level.HIGH);
+  private final Debouncer stopped = new Debouncer(STOPPED_FOR_S, DebounceType.RISING);
   private boolean stopSeen = false;
 
   public Elevator() {
