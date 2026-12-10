@@ -100,7 +100,7 @@ checks:
         he: "קראו בעמוד הפרק את החלק על הגבלות זרם."
         link: "chapters/ch1_1.md#current-limits"
     patterns:
-      no-limit: {en: "This is the current the motor draws with nothing limiting it.", he: "זה הזרם שהמנוע מושך כשאין שום הגבלה."}
+      no-limit: {en: "This is the current the motor draws when nothing limits its stator current. A supply current limit doesn't cap it in a stall.", he: "זה הזרם שהמנוע מושך כששום דבר לא מגביל את זרם ה־stator שלו. הגבלת זרם supply לא מגבילה אותו בתקיעה."}
   - id: "1.1.3-brake"
     task: 3
     kind: realtime

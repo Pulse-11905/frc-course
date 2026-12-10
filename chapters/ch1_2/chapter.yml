@@ -118,8 +118,8 @@ checks:
       en: "`World/Arm/AngleDegrees` against `Arm/SetpointDegrees` (the Talon's closed-loop reference) while the arm moves, around the shaded time."
       he: "`World/Arm/AngleDegrees` מול `Arm/SetpointDegrees` (ה־closed-loop reference של ה־Talon) בזמן שהזרוע זזה, סביב הזמן הצבוע."
     hints:
-      - en: "While the arm cruises at a steady speed, what voltage does it need, even with no error at all?"
-        he: "כשהזרוע נעה במהירות קבועה, איזה מתח היא צריכה, גם בלי שום שגיאה?"
+      - en: "On the graph, does `Arm/SetpointDegrees` move with the arm, in degrees? If it does: while the arm cruises at a steady speed, what voltage does it need, even with no error at all?"
+        he: "בגרף, האם `Arm/SetpointDegrees` זז יחד עם הזרוע, במעלות? אם כן: כשהזרוע נעה במהירות קבועה, איזה מתח היא צריכה, גם בלי שום שגיאה?"
       - en: "If only the error makes voltage, the arm has to fall behind to move at all. A feedforward that's proportional to the profile's speed gives that voltage up front."
         he: "אם רק השגיאה יוצרת מתח, הזרוע חייבת לפגר כדי לזוז בכלל. feedforward שיחסי למהירות הפרופיל נותן את המתח הזה מראש."
       - en: "Read the chapter page's section on kS and kV, and check that you log the setpoint as the page describes."

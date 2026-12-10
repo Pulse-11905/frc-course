@@ -170,7 +170,10 @@ To run one scenario while you work, and get its log:
 ./gradlew courseScenario -Pchapter=1.2 -Pscenario=stall
 ```
 
-The first time, this clones the course repo into `.course/` in your repo (Git ignores it).
+The first time, this clones the course repo into `.course/` in your repo (Git ignores it) and builds
+the simulator, so it needs a network connection and a few minutes. Locally you get one `pass`/`fail`
+line per check and the graphs, which shade where to look on a ✗; hints are only on the PR. If it
+can't get the course, push and read the checklist on your PR.
 
 Real-time checks vary a little from run to run, so your local number may differ slightly from the
 checklist's. The checklist's number is the one that counts.

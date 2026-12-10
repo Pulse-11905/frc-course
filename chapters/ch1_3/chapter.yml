@@ -76,8 +76,8 @@ checks:
     hints:
       - en: "In replay there's no motor to read. Where does your arm get its position from then?"
         he: "ב־replay אין מנוע לקרוא ממנו. מאיפה הזרוע שלכם מקבלת אז את המיקום שלה?"
-      - en: "AdvantageKit fills logged inputs back in from the log, and it finds each one by its name. An output, or an input with a different name, stays empty."
-        he: "‏AdvantageKit ממלא את הקלטים בחזרה מהלוג, והוא מוצא כל אחד לפי השם שלו. output, או קלט בשם אחר, נשאר ריק."
+      - en: "AdvantageKit fills logged inputs back in from the log, during processInputs, and it finds each one by its name. An output, or an input with a different name, stays empty; code that reads an input before processInputs sees the previous loop's value."
+        he: "‏AdvantageKit ממלא את הקלטים בחזרה מהלוג, בתוך processInputs, והוא מוצא כל אחד לפי השם שלו. output, או קלט בשם אחר, נשאר ריק; קוד שקורא קלט לפני processInputs רואה את הערך של הלולאה הקודמת."
       - en: "Read the chapter page's section on annotations and on the fixed input names."
         he: "קראו בעמוד הפרק את החלק על אנוטציות ועל השמות הקבועים של הקלטים."
         link: "chapters/ch1_3.md#java-annotations"
