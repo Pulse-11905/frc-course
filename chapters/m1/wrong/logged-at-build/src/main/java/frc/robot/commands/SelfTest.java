@@ -1,16 +1,16 @@
 package frc.robot.commands;
 
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
 import frc.robot.subsystems.arm.Arm;
 import frc.robot.subsystems.arm.ArmConstants;
 import frc.robot.subsystems.elevator.Elevator;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
 
 /**
  * Milestone M1: one command that tests the arm and the elevator from wherever they woke up. The
- * driver's Back button starts it (RobotContainer); a disable stops it at any point, and it's safe
- * to run again from the start.
+ * driver's View (Back) button starts it (RobotContainer); a disable stops it at any point, and it's
+ * safe to run again from the start.
  *
  * <p>The order keeps the arm and the carriage apart (robot-spec superstructure: the carriage may
  * not be below 0.25 m while the arm is above 30°): the arm goes below 30° before the carriage goes

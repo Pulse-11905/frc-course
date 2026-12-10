@@ -3,11 +3,6 @@
 
 package frc.robot;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import frc.robot.commands.DriveCommands;
 import frc.robot.commands.SelfTest;
 import frc.robot.generated.TunerConstants;
@@ -20,7 +15,12 @@ import frc.robot.subsystems.drive.GyroIOPigeon2;
 import frc.robot.subsystems.drive.ModuleIO;
 import frc.robot.subsystems.drive.ModuleIOTalonFX;
 import frc.robot.subsystems.indexer.Indexer;
-import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
+import org.littletonrobotics.junction.networktables.LoggedNetworkChooser;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.command2.button.CommandXboxController;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
 
 /**
  * Where the robot is put together: subsystems, commands and controller bindings.
@@ -28,9 +28,9 @@ import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
  * <p>Course controller layout (driver Xbox controller, port 0):
  *
  * <ul>
- *   <li>left stick: drive (field relative); right stick X: turn; Start: reset the heading;
+ *   <li>left stick: drive (field relative); right stick X: turn; Menu (Start): reset the heading;
  *   <li>right bumper (held): the indexer, which you build in chapter 0.1;
- *   <li>Back: the M1 self-test (arm and elevator), which you build in milestone M1;
+ *   <li>View (Back): the M1 self-test (arm and elevator), which you build in milestone M1;
  *   <li>the buttons given mechanisms use are in {@link MechanismBindings}.
  * </ul>
  */
@@ -38,11 +38,18 @@ public class RobotContainer {
   private final CommandXboxController driver = new CommandXboxController(0);
   private final Drive drive;
   private final MechanismBindings mechanisms;
-  private final LoggedDashboardChooser<Command> autoChooser;
+  private final LoggedNetworkChooser<Command> autoChooser;
 
   private final Indexer indexer = new Indexer();
 
   public RobotContainer() {
+    // WPILib 2027 gamepads apply a 0.1 stick deadband of their own; DriveCommands applies the
+    // course's, so the built-in one is off (one deadband, raw stick values in the logs).
+    driver.getController().setLeftXDeadband(0.0);
+    driver.getController().setLeftYDeadband(0.0);
+    driver.getController().setRightXDeadband(0.0);
+    driver.getController().setRightYDeadband(0.0);
+
     drive =
         switch (Constants.currentMode) {
           // REAL and SIM run the same code: in SIM the course world drives the Phoenix devices
@@ -69,8 +76,8 @@ public class RobotContainer {
         };
     mechanisms = new MechanismBindings(driver, arm);
 
-    autoChooser = new LoggedDashboardChooser<>("Auto Choices");
-    autoChooser.addDefaultOption("Do nothing", Commands.none());
+    autoChooser = new LoggedNetworkChooser<>("Auto Choices");
+    autoChooser.addDefault("Do nothing", Commands.none());
 
     configureButtonBindings();
   }
@@ -80,22 +87,22 @@ public class RobotContainer {
         DriveCommands.joystickDrive(
             drive, () -> -driver.getLeftY(), () -> -driver.getLeftX(), () -> -driver.getRightX()));
 
-    // Start: the way the robot faces now becomes "forward"
+    // Menu (the old Start button): the way the robot faces now becomes "forward"
     driver
-        .start()
+        .menu()
         .onTrue(
             Commands.runOnce(
                     () ->
                         drive.setPose(
-                            new Pose2d(drive.getPose().getTranslation(), Rotation2d.kZero)),
+                            new Pose2d(drive.getPose().getTranslation(), Rotation2d.ZERO)),
                     drive)
                 .ignoringDisable(true));
 
     // The indexer runs while the right bumper is held
     driver.rightBumper().whileTrue(indexer.run());
 
-    // M1: Back runs the arm and elevator self-test (a disable stops it)
-    driver.back().onTrue(SelfTest.m1(mechanisms.arm(), mechanisms.elevator()));
+    // M1: View (the old Back button) runs the arm and elevator self-test (a disable stops it)
+    driver.view().onTrue(SelfTest.m1(mechanisms.arm(), mechanisms.elevator()));
   }
 
   public Command getAutonomousCommand() {

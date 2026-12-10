@@ -143,8 +143,8 @@ checks:
     hidden: true
     graph: {keys: [World/Elevator/HeightMeters, World/Arm/AngleDegrees, SelfTest/Step]}
     whereToLook:
-      en: "`World/Elevator/HeightMeters` against 0.25 m and `World/Arm/AngleDegrees` against 30° from the moment Back is pressed: the shaded part is the first moment the carriage was below the line with the arm above it, and the console says in which step."
-      he: "`World/Elevator/HeightMeters` מול `0.25 m` ו־`World/Arm/AngleDegrees` מול `30°` מהרגע שלוחצים על Back: החלק הצבוע הוא הרגע הראשון שבו הקרון היה מתחת לקו כשהזרוע מעליו, והקונסול אומר באיזה שלב."
+      en: "`World/Elevator/HeightMeters` against 0.25 m and `World/Arm/AngleDegrees` against 30° from the moment View (Back) is pressed: the shaded part is the first moment the carriage was below the line with the arm above it, and the console says in which step."
+      he: "`World/Elevator/HeightMeters` מול `0.25 m` ו־`World/Arm/AngleDegrees` מול `30°` מהרגע שלוחצים על View ‏(Back): החלק הצבוע הוא הרגע הראשון שבו הקרון היה מתחת לקו כשהזרוע מעליו, והקונסול אומר באיזה שלב."
     hints:
       - en: "Where is the arm while the carriage goes down to home, and while it sits at the low height? What is in the carriage's way?"
         he: "איפה הזרוע בזמן שהקרון יורד ל־homing, ובזמן שהוא נמצא בגובה הנמוך? מה עומד בדרכו של הקרון?"

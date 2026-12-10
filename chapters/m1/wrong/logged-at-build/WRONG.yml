@@ -1,5 +1,5 @@
 # The reference with each step's name logged while the self-test is built (RobotContainer, at
-# boot) instead of from a command when the step runs: SelfTest/Step reads "done" before Back is
+# boot) instead of from a command when the step runs: SelfTest/Step reads "done" before View (Back) is
 # pressed (the playtest's -4.33 s "pass"), and no step is logged after the press.
 fails: ["M1.1-complete", "M1.1-elevator", "M1.1-arm", "M1.1-sysid"]
 pattern: logged-early

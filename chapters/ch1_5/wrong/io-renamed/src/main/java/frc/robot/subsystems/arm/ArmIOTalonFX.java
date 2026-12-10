@@ -1,6 +1,7 @@
 package frc.robot.subsystems.arm;
 
 import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.configs.MotionMagicConfigs;
@@ -14,13 +15,13 @@ import com.ctre.phoenix6.signals.FeedbackSensorSourceValue;
 import com.ctre.phoenix6.signals.GravityTypeValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
-import edu.wpi.first.math.util.Units;
-import edu.wpi.first.units.measure.Angle;
-import edu.wpi.first.units.measure.AngularVelocity;
-import edu.wpi.first.units.measure.Current;
-import edu.wpi.first.units.measure.Temperature;
-import edu.wpi.first.units.measure.Voltage;
 import frc.robot.util.PhoenixUtil;
+import org.wpilib.math.util.Units;
+import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.units.measure.Current;
+import org.wpilib.units.measure.Temperature;
+import org.wpilib.units.measure.Voltage;
 
 /**
  * The arm on its TalonFX: chapter 1.1's configuration and reads, chapter 1.2's closed loop, (1.4)
@@ -35,21 +36,21 @@ public class ArmIOTalonFX implements ArmIO {
   // Slot 0 feedforward, in Phoenix's units for an arm measured in arm rotations (after the gear
   // ratio). Chapter 1.5: from SysId's fit of the "sysid" scenario (arm mechanism, Degrees, the four
   // tests in logs/sysid-s1.wpilog), converted from volts per degree to volts per rotation (x 360).
-  // The 1.2 values worked out from the spec's CAD numbers were 0.013 / 7.4 / 0.05 / 0.18.
+  // The 1.2 values worked out from the spec's CAD numbers were 0.013 / 7.4 / 0.05 / 0.24.
   /** Volts to overcome friction, in the direction of motion. */
   private static final double KS = 0.035;
 
   /** Volts per arm rotation per second. */
-  private static final double KV = 7.42;
+  private static final double KV = 7.16;
 
   /** Volts per arm rotation per second squared (SysId's fit; the 20 ms log barely sees it). */
-  private static final double KA = 0.087;
+  private static final double KA = 0.020;
 
   /** Volts that hold the arm level against gravity (scaled by the cosine of the angle). */
-  private static final double KG = 0.317;
+  private static final double KG = 0.413;
 
-  private final TalonFX motor = new TalonFX(ArmConstants.MOTOR_ID);
-  private final CANcoder cancoder = new CANcoder(ArmConstants.CANCODER_ID);
+  private final TalonFX motor = new TalonFX(ArmConstants.MOTOR_ID, new CANBus());
+  private final CANcoder cancoder = new CANcoder(ArmConstants.CANCODER_ID, new CANBus());
   // EnableFOC defaults to true, a Phoenix Pro feature: the core course drives without it
   private final MotionMagicVoltage motionRequest =
       new MotionMagicVoltage(0).withSlot(0).withEnableFOC(false);
