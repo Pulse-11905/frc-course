@@ -1,0 +1,2 @@
+# The indexer is bound to A instead of the right bumper: holding the right bumper does nothing.
+fails: ["0.1.2-spins"]

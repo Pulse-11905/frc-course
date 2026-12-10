@@ -1,0 +1,25 @@
+package frc.robot.subsystems.indexer;
+
+import com.ctre.phoenix6.controls.VoltageOut;
+import com.ctre.phoenix6.hardware.TalonFX;
+import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.SubsystemBase;
+
+/** The indexer: one roller that moves a ball from the intake to the shooter. */
+public class Indexer extends SubsystemBase {
+  private final TalonFX motor = new TalonFX(IndexerConstants.MOTOR_ID);
+  private final VoltageOut request = new VoltageOut(0);
+
+  /** Runs the roller towards the shooter while scheduled, and stops it when it ends. */
+  public Command run() {
+    return startEnd(
+            () -> motor.setControl(request.withOutput(IndexerConstants.RUN_VOLTS)),
+            () -> motor.setControl(request.withOutput(0)))
+        .withName("Indexer.run");
+  }
+
+  /** Stops the roller. */
+  public Command stop() {
+    return runOnce(() -> motor.setControl(request.withOutput(0))).withName("Indexer.stop");
+  }
+}

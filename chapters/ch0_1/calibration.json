@@ -1,0 +1,83 @@
+{
+  "chapter": "0.1",
+  "checks": {
+    "0.1.2-spins": {
+      "kind": "realtime",
+      "comparator": ">=",
+      "currentLimit": 9.0,
+      "proposedLimit": 10.7,
+      "reference": {
+        "n": 6,
+        "min": 11.8414,
+        "max": 11.8414,
+        "mean": 11.8414,
+        "std": 0.0
+      },
+      "wrong": {
+        "wrong-button": {
+          "n": 3,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "0.1.2-stops": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0.5,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "no-stop": {
+          "n": 3,
+          "min": 11.8414,
+          "max": 11.8414,
+          "mean": 11.8414,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "wrong": {
+    "no-stop": {
+      "fails": [
+        "0.1.2-stops"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "wrong-button": {
+      "fails": [
+        "0.1.2-spins"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ok": true,
+  "date": "2026-12-10T04:29:45Z",
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "graderVersion": "1.0.0"
+}

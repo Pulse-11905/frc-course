@@ -1,0 +1,4 @@
+# The run command sets the voltage but nothing sets it back to zero: the roller keeps spinning
+# after the button is released.
+fails: ["0.1.2-stops"]
+pattern: never-stops

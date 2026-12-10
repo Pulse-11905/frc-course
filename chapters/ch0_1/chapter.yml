@@ -1,0 +1,87 @@
+# Chapter 0.1: First PR. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# Limits: from courseauto.calibrate (calibration.json, 2026-12-10): 0.1.2-spins proposed 10.7
+# (reference 11.8 rot/s), set to 10.0; 0.1.2-stops keeps 0.5 (reference 0, the no-stop wrong 11.8).
+id: "0.1"
+folder: ch0_1
+title: {en: First PR, he: "ה־PR הראשון"}
+hours: 2
+phase: 0
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/subsystems/indexer/Indexer.java
+  - src/main/java/frc/robot/RobotContainer.java
+proofKeys: [World/Indexer/VelocityRps]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "Clone, build, run the sim", he: "לשכפל, לבנות, להריץ את הסימולציה"}
+  - n: 2
+    title: {en: "The indexer", he: "ה־indexer"}
+  - n: 3
+    title: {en: "Fix the PR the right way", he: "לתקן את ה־PR נכון"}
+  - n: 4
+    title: {en: "Answer the checklist", he: "לענות לרשימת הבדיקה"}
+  - n: 5
+    title: {en: "Your first peer review", he: "ה־review הראשון שלכם"}
+checks:
+  - id: "0.1.2-spins"
+    task: 2
+    kind: realtime
+    scenario: indexer
+    title: {en: "Indexer spins while the button is held", he: "ה־indexer מסתובב כשהכפתור לחוץ"}
+    unit: rot/s
+    comparator: ">="
+    limit: 10.0
+    hidden: true
+    graph: {keys: [World/Indexer/VelocityRps]}
+    whereToLook:
+      en: "`World/Indexer/VelocityRps` while the right bumper is held (the shaded part of the graph)."
+      he: "`World/Indexer/VelocityRps` בזמן שה־right bumper לחוץ (החלק הצבוע בגרף)."
+    hints:
+      - en: "While the right bumper is held, which command is running on the indexer? Does anything tell the motor to turn?"
+        he: "בזמן שה־right bumper לחוץ, איזו פקודה רצה על ה־indexer? האם משהו אומר למנוע להסתובב?"
+      - en: "A binding connects a button to a command. Check which button, and which trigger method: the course wants the indexer to run while the button is held."
+        he: "binding מחבר כפתור לפקודה. בדקו איזה כפתור, ואיזו מתודת trigger: הקורס רוצה שה־indexer ירוץ כל עוד הכפתור לחוץ."
+      - en: "Read the binding part of the chapter page, and compare your roller from basicsim26."
+        he: "קראו את החלק על bindings בעמוד הפרק, והשוו לגלגלת שלכם מ־basicsim26."
+        link: "chapters/ch0_1.md#bindings"
+    patterns:
+      wrong-direction: {en: "The indexer turns, but backwards (away from the shooter).", he: "ה־indexer מסתובב, אבל הפוך (הרחק מהמשגר)."}
+  - id: "0.1.2-stops"
+    task: 2
+    kind: realtime
+    scenario: indexer
+    title: {en: "Indexer stops when the button is released", he: "ה־indexer עוצר כשמשחררים את הכפתור"}
+    unit: rot/s
+    comparator: "<="
+    limit: 0.5
+    hidden: true
+    graph: {keys: [World/Indexer/VelocityRps]}
+    whereToLook:
+      en: "`World/Indexer/VelocityRps` from just after the right bumper is released."
+      he: "`World/Indexer/VelocityRps` מרגע שמשחררים את ה־right bumper."
+    hints:
+      - en: "When you let go of the button, what does your command do on its way out?"
+        he: "כשאתם עוזבים את הכפתור, מה הפקודה שלכם עושה כשהיא מסתיימת?"
+      - en: "A motor keeps its last request until something changes it. Which of your factories, or which command method, sets it back to zero?"
+        he: "מנוע ממשיך עם הבקשה האחרונה שלו עד שמשהו משנה אותה. איזה factory שלכם, או איזו מתודה של פקודה, מחזירה אותו לאפס?"
+      - en: "Read the part of the chapter page about run and stop factories."
+        he: "קראו את החלק בעמוד הפרק על factories של run ו־stop."
+        link: "chapters/ch0_1.md#task-2"
+    patterns:
+      never-stops: {en: "This looks like the indexer is never told to stop: it keeps the last voltage it got.", he: "נראה שאף אחד לא אומר ל־indexer לעצור: הוא ממשיך עם המתח האחרון שקיבל."}
+proof:
+  task: 2
+  needsGraph: false
+  rubric:
+    en: "1. Does the PR contain only the indexer change (Indexer.java and the binding)? 2. Do the commit messages say what each commit does? 3. Did the review comments point at specific lines?"
+    he: "1. האם ה־PR מכיל רק את השינוי של ה־indexer (‏Indexer.java וה־binding)? 2. האם הודעות הקומיט אומרות מה כל קומיט עושה? 3. האם הערות ה־review מצביעות על שורות מסוימות?"
+summary:
+  en: "You made a clean PR: one change, small commits, green CI, and a review of someone else's code."
+  he: "יצרתם PR נקי: שינוי אחד, קומיטים קטנים, CI ירוק, ו־review לקוד של מישהו אחר."
+reviewChecklist:
+  - {en: "Does the PR change only the files the task needs?", he: "האם ה־PR משנה רק את הקבצים שהמשימה צריכה?"}
+  - {en: "Does each command name say what it does?", he: "האם השם של כל פקודה אומר מה היא עושה?"}
+  - {en: "Is anything left commented out?", he: "האם נשאר קוד בהערה?"}
+  - {en: "Does each commit message say what the commit does, as a command?", he: "האם כל הודעת קומיט אומרת מה הקומיט עושה, כפקודה?"}
+calibration: {seeds: [1001, 1002, 1003]}
