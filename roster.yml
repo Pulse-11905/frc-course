@@ -19,13 +19,13 @@
 #                checkins: milestones whose "explain your PR" check-in is done (the mentor edits it)
 #
 # Keep `students:` as the LAST key: setup_student appends entries at the end of the file.
-org: COURSE_ORG
-courseRepo: COURSE_REPO
+org: Pulse-11905
+courseRepo: frc-course
 templateRepo: robot-template
 courseRef: v1
-mentor: mentor-login
-appSlug: course-app-slug
-appId: 0
+mentor: laviRZ
+appSlug: pulse-11905-course
+appId: 6159291
 studentTeam: course-students
 students:
   - github: example-noa

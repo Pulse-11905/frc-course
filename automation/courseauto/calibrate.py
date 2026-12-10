@@ -7,7 +7,10 @@ set N times spread across the hidden seeds, then:
 - stepped checks must give identical values per seed (determinism);
 - for each numeric check: propose a limit = reference extreme + margin (wider than the measured
   spread). For real-time checks the limit must separate *all* reference runs from *all* wrong
-  runs; overlap is a calibration failure (plan 14's fallback: grade it against a stepped model).
+  runs; overlap is a calibration failure (plan 14's fallback: grade it against a stepped model);
+- counts the real-time runs the grader discarded because the machine paused (``hostStalls``,
+  DESIGN §4): those never give a value, and a check whose every run paused is ``unsure``
+  ("host stalled"), which still counts against the reference here.
 Writes ``chapters/<folder>/calibration.json``.
 
     python -m courseauto.calibrate --chapter 1.2 [--runs 100] [--wrong-runs 50] [--work build/calib]
@@ -97,6 +100,33 @@ def _stats(vals: list[float]) -> dict:
             "std": statistics.pstdev(vals) if len(vals) > 1 else 0.0}
 
 
+def stall_summary(runs: list[dict]) -> dict:
+    """Host stalls over grader results (or ciprove's run summaries): real-time runs, runs discarded
+    because the machine paused, the longest pause, and checks left ``unsure`` by it."""
+    out = {"results": len(runs), "realtimeRuns": 0, "discardedRuns": 0, "worstGapMs": 0.0, "unsureHostStalled": 0,
+           "cpus": None, "cpuMax": None, "cpuMean": None, "loadMax": None}
+    means = []
+    for r in runs:
+        hs = r.get("hostStalls") or {}
+        out["realtimeRuns"] += hs.get("realtimeRuns") or 0
+        out["discardedRuns"] += hs.get("discardedRuns") or 0
+        out["worstGapMs"] = max(out["worstGapMs"], hs.get("worstGapMs") or 0.0)
+        for k in ("cpus", "cpuMax", "loadMax"):
+            if hs.get(k) is not None:
+                out[k] = hs[k] if out[k] is None else max(out[k], hs[k])
+        if hs.get("cpuMean") is not None:
+            means.append(hs["cpuMean"])
+        out["unsureHostStalled"] += sum(1 for c in r.get("checks") or []
+                                        if c.get("status") == "unsure" and c.get("reason") == results.REASON_HOST_STALLED)
+    out["cpuMean"] = round(statistics.fmean(means), 3) if means else None
+    return out
+
+
+def _host_stalled(x: tuple) -> bool:
+    """(status, value, seed, build_ok, reason): unsure because every attempt paused (no measurement)."""
+    return x[0] == "unsure" and x[-1] == results.REASON_HOST_STALLED
+
+
 def analyze(chapter, ref_runs: list[dict], wrong_runs: dict[str, list[dict]], wrong_fails: dict[str, list[str]]) -> dict:
     """Pure: turn grader results into the calibration report."""
     meta = {c["id"]: c for c in chapter.checks}
@@ -108,7 +138,8 @@ def analyze(chapter, ref_runs: list[dict], wrong_runs: dict[str, list[dict]], wr
         for r in runs:
             build_ok = (r.get("build") or {}).get("ok", True)
             for c in r.get("checks", []):
-                by.setdefault(c["id"], []).append((c.get("status"), c.get("value"), c.get("seed"), build_ok))
+                by.setdefault(c["id"], []).append((c.get("status"), c.get("value"), c.get("seed"), build_ok,
+                                                   c.get("reason")))
         return by
     ref = collect(ref_runs)
     wro = {n: collect(rs) for n, rs in wrong_runs.items()}
@@ -125,13 +156,20 @@ def analyze(chapter, ref_runs: list[dict], wrong_runs: dict[str, list[dict]], wr
         rv = ref.get(cid, [])
         if not rv:
             probs.append("no reference runs reported this check")
-        bad = [s for s, *_ in rv if s != "pass"]
+        # a check left unsure because the machine paused in every attempt measured nothing: it is no
+        # verdict on the code, so it doesn't count against the reference (or a wrong), unless so many
+        # runs were lost that the calibration can't conclude
+        stalled = [x for x in rv if _host_stalled(x)]
+        bad = [x[0] for x in rv if x[0] != "pass" and not _host_stalled(x)]
         if bad:
             probs.append(f"reference not all-pass: {len(bad)}/{len(rv)} runs were {sorted(set(bad))}")
+        if rv and len(stalled) * 2 > len(rv):
+            probs.append(f"reference: {len(stalled)}/{len(rv)} runs measured nothing (the machine paused in every "
+                         f"attempt): too few to calibrate")
         ref_vals = [v for _, v, *_ in rv if isinstance(v, (int, float))]
         if kind == "stepped":
             per_seed: dict = {}
-            for _, v, seed, _ in rv:
+            for _, v, seed, *_ in rv:
                 per_seed.setdefault(seed, set()).add(v)
             nd = [s for s, vs in per_seed.items() if len(vs) > 1]
             if nd:
@@ -142,7 +180,11 @@ def analyze(chapter, ref_runs: list[dict], wrong_runs: dict[str, list[dict]], wr
             if cid not in fails:
                 continue
             wv = wro.get(name, {}).get(cid, [])
-            not_failed = [s for s, *_ in wv if s not in ("fail", "error")]
+            not_failed = [x[0] for x in wv if x[0] not in ("fail", "error") and not _host_stalled(x)]
+            w_stalled = sum(1 for x in wv if _host_stalled(x))
+            if wv and w_stalled * 2 > len(wv):
+                probs.append(f"wrong/{name}: {w_stalled}/{len(wv)} runs measured nothing (the machine paused in "
+                             f"every attempt): too few to calibrate")
             vals = [v for _, v, *_ in wv if isinstance(v, (int, float))]
             w_vals += vals
             w_stats[name] = dict(_stats(vals), failedAll=bool(wv) and not not_failed)
@@ -161,6 +203,10 @@ def analyze(chapter, ref_runs: list[dict], wrong_runs: dict[str, list[dict]], wr
         }
         if probs:
             report["ok"] = False
+    report["hostStalls"] = {"reference": stall_summary(ref_runs),
+                            "wrong": {n: stall_summary(rs) for n, rs in wrong_runs.items()}}
+    report["hostStalls"]["discardedRuns"] = (report["hostStalls"]["reference"]["discardedRuns"]
+                                             + sum(w["discardedRuns"] for w in report["hostStalls"]["wrong"].values()))
     for name, fails in wrong_fails.items():
         missing = [f for f in fails if f not in report["checks"]]
         report["wrong"][name] = {"fails": fails,
@@ -170,6 +216,37 @@ def analyze(chapter, ref_runs: list[dict], wrong_runs: dict[str, list[dict]], wr
         if not report["wrong"][name]["ok"]:
             report["ok"] = False
     return report
+
+
+def stall_line(report: dict) -> str:
+    """One line: real-time runs discarded for host stalls (reference / wrong)."""
+    hs = report.get("hostStalls") or {}
+    ref = hs.get("reference") or {}
+    wrong = list((hs.get("wrong") or {}).values())
+    w_d = sum(w.get("discardedRuns") or 0 for w in wrong)
+    w_n = sum(w.get("realtimeRuns") or 0 for w in wrong)
+    worst = max([ref.get("worstGapMs") or 0] + [w.get("worstGapMs") or 0 for w in wrong])
+    unsure = (ref.get("unsureHostStalled") or 0) + sum(w.get("unsureHostStalled") or 0 for w in wrong)
+    return (f"host stalls: {ref.get('discardedRuns', 0)} of {ref.get('realtimeRuns', 0)} reference and {w_d} of "
+            f"{w_n} wrong real-time runs discarded (longest pause {worst:.0f} ms); "
+            f"{unsure} check results unsure because every attempt paused" + machine_text([ref] + wrong))
+
+
+def machine_text(summaries: list[dict]) -> str:
+    """'; runner: 4 CPUs, CPU load mean 0.62 / max 1.0, load average max 5.1' (what was recorded)."""
+    have = [s for s in summaries if s.get("cpus")]
+    if not have:
+        return ""
+    def mx(k):
+        vals = [s[k] for s in have if s.get(k) is not None]
+        return max(vals) if vals else None
+    means = [s["cpuMean"] for s in have if s.get("cpuMean") is not None]
+    parts = [f"{mx('cpus')} CPUs"]
+    if means:
+        parts.append(f"CPU load mean {statistics.fmean(means):.2f} / max {mx('cpuMax'):.2f}")
+    if mx("loadMax") is not None:
+        parts.append(f"load average max {mx('loadMax'):.1f}")
+    return "; runner: " + ", ".join(parts)
 
 
 def seeds_for(chapter) -> list[int]:
@@ -228,6 +305,7 @@ def main(argv: list[str] | None = None) -> int:
     out = Path(args.out) if args.out else course.chapter(args.chapter).path / "calibration.json"
     write_json(out, report)
     print(f"wrote {out}: {'OK' if report['ok'] else 'CALIBRATION FAILED'}")
+    print("  " + stall_line(report))
     for cid, c in report["checks"].items():
         print(f"  {cid}: limit {c['currentLimit']} -> proposed {c['proposedLimit']}  " +
               ("; ".join(c["problems"]) if c["problems"] else "ok"))

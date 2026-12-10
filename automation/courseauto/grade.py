@@ -124,8 +124,13 @@ def notify_unsure(bot: GitHub, course_repo: str, mentor: str | None, repo: str, 
     for c in view.get("checks", []):
         if c["id"] in check_ids:
             runs = ", ".join(str(r) for r in c.get("runs") or [c.get("value")])
+            why = ""
+            if c.get("reason") == results.REASON_HOST_STALLED:
+                st = c.get("stall") or {}
+                why = (f" — host stalled: the runner paused in every run ({st.get('discardedRuns')} discarded, "
+                       f"longest {results.stall_pause_ms(st)} ms); re-run the grade, nothing to recalibrate")
             lines.append(f"- `{c['id']}` runs {runs} (limit {c.get('comparator')} {c.get('limit')}), "
-                         f"seed {c.get('seed')}, commit `{(view.get('commit') or '')[:7]}`")
+                         f"seed {c.get('seed')}, commit `{(view.get('commit') or '')[:7]}`{why}")
     body = (f"{'@' + mentor + ' ' if mentor else ''}The grader was unsure on "
             f"https://github.com/{repo}/pull/{pr}:\n\n" + "\n".join(lines) +
             "\n\nThe student isn't blocked by these. If one keeps flaking, recalibrate its limit.")

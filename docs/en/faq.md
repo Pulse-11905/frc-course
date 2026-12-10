@@ -112,8 +112,13 @@ blocks the next milestone, so fix it while you remember what you changed.
 
 ### "Grader unsure" {#unsure}
 
-The check ran twice and the runs disagreed. It doesn't count against you, and your mentor has
-been told. Carry on.
+The check ran twice and the runs disagreed, or the machine running the grader paused in every
+try. It doesn't count against you, and your mentor has been told. Carry on.
+
+### "re-run: the machine paused" {#machine-paused}
+
+The grader's machine paused while your check ran, so that run was thrown away and the scenario ran
+again. The number on the line comes from a run that didn't pause. Nothing to do.
 
 ## Proofs and reviews {#proofs}
 
