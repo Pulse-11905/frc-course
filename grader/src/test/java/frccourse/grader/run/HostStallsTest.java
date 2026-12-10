@@ -118,6 +118,10 @@ class HostStallsTest {
     assertTrue(run.stats(0, 10).hostStall(), "on a starved machine: a host stall");
     run.withRobotBusy(List.of(new Window(3.0, 3.3)));
     assertFalse(run.stats(0, 10).hostStall(), "the robot's code held the loop (5.1's hotspot): its own");
+    var physics = new HostStalls.Run(List.of(physics(3.05, 116)), List.of(), List.of(), List.of(0.0));
+    assertTrue(physics.stats(0, 10).hostStall());
+    physics.withRobotBusy(List.of(new Window(3.0, 3.3)));
+    assertFalse(physics.stats(0, 10).hostStall(), "the physics thread waited on Phoenix behind the code's config apply");
   }
 
   @Test
