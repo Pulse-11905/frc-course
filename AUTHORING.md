@@ -231,7 +231,10 @@ It pushes your **committed** HEAD to `ci/<branch>-<sha>` (scratch branches, forc
 same lines `prove_chapter.py` prints, then the calibration lines (measured min … max per state,
 proposed limit). Exit code 0 only if every chapter is PROVED (and calibrated). The run's summary
 page has the tables; its `prove-result` artifact has `result.json`, and `work-prove-<chapter>` has
-each state's results, graphs and logs. `--no-wait` just dispatches. If your branch doesn't have
+each state's results, graphs and logs. `--no-wait` just dispatches. The JDK follows what the ref's and the template's `build.gradle`
+declare (17 on the 2026 stack, 25 on the 2027 port; `--java N` overrides), so the port proves the
+same way: `python tools/ci_prove.py --chapters 0.1 --template-dir <the port's template worktree>`
+(pushes it as a `ci/*` branch of robot-template). If your branch doesn't have
 `tools/ci_prove.py` yet, run it from a main checkout's path: it works on the current directory.
 
 ## 9. The docs pages
