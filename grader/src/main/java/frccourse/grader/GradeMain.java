@@ -288,11 +288,11 @@ public final class GradeMain {
     Check c = o.check;
     Map<String, Object> e = base(c);
     e.put("status", o.status);
-    e.put("value", o.value == null ? null : round(o.value));
+    e.put("value", o.value == null ? null : num(o.value));
     e.put("scenario", c.scenario());
     e.put("seed", o.seed);
     e.put("variation", o.run == null ? null : o.run.variation());
-    e.put("runs", o.runs.stream().map(GradeMain::round).toList());
+    e.put("runs", o.runs.stream().map(GradeMain::num).toList());
     JsonNode cj = o.run == null ? null : o.run.check(c.id());
     String pattern = cj != null && cj.hasNonNull("pattern") ? cj.get("pattern").asText() : null;
     if (pattern != null && !c.patterns().contains(pattern)) pattern = null;
@@ -364,11 +364,11 @@ public final class GradeMain {
       double v = m.value();
       boolean pass = ChapterYaml.compare(v, c.comparator(), c.limit());
       e.put("status", pass ? "pass" : "fail");
-      e.put("value", round(v));
+      e.put("value", num(v));
       e.put("scenario", null);
       e.put("seed", null);
       e.put("variation", null);
-      e.put("runs", List.of(round(v)));
+      e.put("runs", List.of(num(v)));
       e.put("graph", null);
       e.put("log", null);
       e.put("pattern", pass || m.pattern() == null || !c.patterns().contains(m.pattern()) ? null : m.pattern());
@@ -529,11 +529,11 @@ public final class GradeMain {
         e.put("limit", limit);
         boolean pass = ChapterYaml.compare(r.value(), c.comparator(), limit);
         e.put("status", pass ? "pass" : "fail");
-        e.put("value", round(r.value()));
+        e.put("value", num(r.value()));
         e.put("scenario", null);
         e.put("seed", null);
         e.put("variation", "robot log");
-        e.put("runs", List.of(round(r.value())));
+        e.put("runs", List.of(num(r.value())));
         e.put("graph", null);
         e.put("log", null);
         e.put("pattern", null);
@@ -623,6 +623,13 @@ public final class GradeMain {
     } catch (Exception e) {
       return null;
     }
+  }
+
+  /** A value for results.json: whole numbers (counts) as integers, others rounded; NaN/inf = null. */
+  static Object num(double v) {
+    if (!Double.isFinite(v)) return null;
+    if (v == Math.rint(v) && Math.abs(v) < 1e15) return (long) v;
+    return round(v);
   }
 
   static double round(double v) {

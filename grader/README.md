@@ -33,6 +33,10 @@ checkout):
 ./gradlew -I <course>/gradle/course-init.gradle courseScenario -Pchapter=1.1 -Pscenario=jam [-Pseed=1001 -Pset=hidden]
 ```
 
+Chapter builders: `PYTHONPATH=automation python tools/prove_chapter.py --chapter 1.1 --hidden
+--work <dir>` assembles and grades the start state, the reference and every wrong solution and
+checks them against WRONG.yml; `tools/render_checklist.py` shows the resulting PR comment.
+
 In a student repo (the template) the same work is one command, no `-I`:
 `./gradlew courseGrade -Pchapter=1.1` (and `courseScenario`); the template's `build.gradle`
 finds a course checkout (`-PcourseDir`, `COURSE_DIR`, `.course`, `../course`; else it clones the
@@ -217,6 +221,21 @@ writes `chapters/<folder>/calibration.json`: the reference must pass everything,
 must fail what its WRONG.yml names, stepped values must be identical per seed, and it proposes a
 limit = reference extreme + margin. Copy the proposed limits into chapter.yml and the docs table
 (see AUTHORING.md).
+
+## Harness self-test
+
+`frccourse.scenarios.selftest` checks the machinery itself (not a chapter) on a new machine or
+runner, against any robot project built from the template:
+
+```
+./gradlew -I <course>/gradle/course-init.gradle courseArgfile
+java @build/course/java.args -javaagent:<the grader jar> frccourse.grader.run.ScenarioMain \
+    --folder selftest --scenario stepped --seed 1 --runDir build/course/selftest --checks selftest-stepped
+```
+
+`stepped` runs WPILib simulated time with a stepped world (the arm's Motion Magic to 45° on the
+fake Talon; the value is bit-identical every run); `realtime` (`--checks selftest-tick`) runs the
+Phoenix sim with the 1 ms physics thread (mean tick ≈ 1 ms). Results in `run.json`.
 
 ## Tests
 
