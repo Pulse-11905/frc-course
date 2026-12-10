@@ -1,7 +1,9 @@
 """Grade-job orchestration, used by ``.github/workflows/grade.yml``.
 
     python -m courseauto.grade prepare --course-root .course --student-root .
-        -> step outputs: chapter, folder, run_hidden, event_failure, language, pr
+        -> step outputs: chapter, folder, run_hidden, event_failure, language, pr, baseline
+           (baseline: for a ``baselineGraphs`` chapter, the commit that delivered its materials,
+           which the workflow checks out and passes as ``-Pbaseline``; empty otherwise)
     python -m courseauto.grade report --course-root .course --student-root . \
         --public build/course/public [--hidden build/course/hidden] \
         [--public-log gradle-public.log] [--hidden-log gradle-hidden.log]
@@ -19,6 +21,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -132,6 +135,44 @@ def notify_unsure(bot: GitHub, course_repo: str, mentor: str | None, repo: str, 
         bot.post(f"/repos/{course_repo}/issues", {"title": title, "body": body, "labels": [UNSURE_LABEL]})
 
 
+# ------------------------------------------------------------------ baseline ("before" graphs)
+
+def materials_paths(course: Course, chapter_id: str) -> list[str]:
+    """Repo paths the chapter's materials deliver, without the PR templates (every unlock rewrites
+    those)."""
+    ch = course.chapter(chapter_id)
+    mats = ch.path / "materials" if ch.exists else None
+    if not mats or not mats.is_dir():
+        return []
+    return sorted(p.relative_to(mats).as_posix() for p in mats.rglob("*")
+                  if p.is_file() and not p.relative_to(mats).as_posix().startswith(".github/"))
+
+
+def find_baseline(course: Course, chapter_id: str, student_root: str | os.PathLike,
+                  base: str | None, git=None) -> str | None:
+    """The materials commit of a ``baselineGraphs`` chapter: the newest commit on the PR's base
+    (at its merge-base with the PR head) that touched the chapter's materials. That's the commit
+    the course bot made on unlock (prove_chapter.py grades the same "start" state). None when the
+    chapter has no baseline graphs, ships no materials, or git can't tell."""
+    ch = course.chapter(chapter_id)
+    if not ch.exists or not ch.data.get("baselineGraphs"):
+        return None
+    paths = materials_paths(course, chapter_id)
+    if not paths:
+        return None
+    git = git or (lambda *a: subprocess.run(["git", *a], cwd=student_root, capture_output=True, text=True,
+                                            check=False))
+    start = "HEAD"
+    if base:
+        mb = git("merge-base", "HEAD", base)
+        if mb.returncode != 0 or not mb.stdout.strip():
+            return None
+        start = mb.stdout.strip()
+    out = git("log", "-1", "--format=%H", start, "--", *paths)
+    sha = out.stdout.strip() if out.returncode == 0 else ""
+    return sha or None
+
+
 # ------------------------------------------------------------------ prepare
 
 def cmd_prepare(args) -> int:
@@ -161,6 +202,8 @@ def cmd_prepare(args) -> int:
     set_output("language", cfg["language"])
     set_output("pr", str(number or ""))
     set_output("pr_only", "true" if event.get("action") == "edited" else "false")
+    base = args.base if args.base is not None else (pr.get("base") or {}).get("sha")
+    set_output("baseline", find_baseline(course, cid, args.student_root, base) or "")
     return 0
 
 
@@ -310,6 +353,9 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--student-root", default=".")
         p.add_argument("--event", default=None, help="event JSON (default $GITHUB_EVENT_PATH)")
         p.add_argument("--chapter", default=None, help="override chapter detection")
+        if name == "prepare":
+            p.add_argument("--base", default=None,
+                           help="the PR's base commit (default: from the event); for the baseline")
         if name == "report":
             p.add_argument("--repo", default=None)
             p.add_argument("--public", default=None)

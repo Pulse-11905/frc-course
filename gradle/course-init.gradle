@@ -137,10 +137,12 @@ rootProject { p ->
                     def proc = new ProcessBuilder(cmd).directory(bdir).redirectErrorStream(true).start()
                     proc.inputStream.eachLine { println "[baseline] ${it}" }
                     if (proc.waitFor() != 0) {
-                        throw new GradleException("[course] the baseline at ${bdir} didn't build")
+                        // Only the graphs' faded "before" depends on it: grade without it
+                        println "[course] WARNING: the baseline at ${bdir} didn't build; graphs show the after only"
+                    } else {
+                        args += ['--baseline', shortPath(bdir),
+                                 '--baselineArgfile', shortPath(new File(bdir, 'build/course/java.args'))]
                     }
-                    args += ['--baseline', shortPath(bdir),
-                             '--baselineArgfile', shortPath(new File(bdir, 'build/course/java.args'))]
                 }
                 t.args = args
                 t.environment.remove('HALSIM_EXTENSIONS')
