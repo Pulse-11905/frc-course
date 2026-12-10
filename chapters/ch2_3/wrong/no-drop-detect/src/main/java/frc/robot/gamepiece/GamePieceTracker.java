@@ -1,10 +1,10 @@
 package frc.robot.gamepiece;
 
-import edu.wpi.first.math.filter.Debouncer;
-import edu.wpi.first.math.filter.Debouncer.DebounceType;
-import edu.wpi.first.wpilibj.Timer;
 import java.util.function.BooleanSupplier;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.math.filter.Debouncer;
+import org.wpilib.math.filter.Debouncer.DebounceType;
+import org.wpilib.system.Timer;
 
 /**
  * Where the ball is: a state machine driven by the indexer's sensor, with a timeout on every state
@@ -23,9 +23,9 @@ public class GamePieceTracker {
   public static final double SENSOR_DEBOUNCE_S = 0.1;
 
   private final BooleanSupplier sensorSeesBall;
-  private final Debouncer debouncer = new Debouncer(SENSOR_DEBOUNCE_S, DebounceType.kBoth);
+  private final Debouncer debouncer = new Debouncer(SENSOR_DEBOUNCE_S, DebounceType.BOTH);
   private GamePiece state = GamePiece.NONE;
-  private double enteredS = Timer.getFPGATimestamp();
+  private double enteredS = Timer.getTimestamp();
 
   /**
    * @param sensorSeesBall the raw ball sensor; the tracker debounces it itself
@@ -61,7 +61,7 @@ public class GamePieceTracker {
   /** Read the sensor, move to the next state if something happened, and log. Once per loop. */
   public void update() {
     boolean seesBall = debouncer.calculate(sensorSeesBall.getAsBoolean());
-    boolean timedOut = Timer.getFPGATimestamp() - enteredS > state.timeoutS();
+    boolean timedOut = Timer.getTimestamp() - enteredS > state.timeoutS();
     switch (state) {
       case NONE -> {
         if (seesBall) enter(GamePiece.HELD); // loaded by hand
@@ -83,6 +83,6 @@ public class GamePieceTracker {
 
   private void enter(GamePiece next) {
     state = next;
-    enteredS = Timer.getFPGATimestamp();
+    enteredS = Timer.getTimestamp();
   }
 }

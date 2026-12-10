@@ -1,8 +1,8 @@
 package frc.robot;
 
-import edu.wpi.first.hal.HAL;
-import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.wpilibj.simulation.SimHooks;
+import org.wpilib.hardware.hal.HAL;
+import org.wpilib.simulation.SimHooks;
+import org.wpilib.system.Timer;
 
 /**
  * Simulated time for unit tests (chapter 2.3). Given by the course: don't edit it.
@@ -26,7 +26,7 @@ public final class SimTime {
 
   /** Start the simulation with the clock paused at 1 s (call it first, in {@code @BeforeEach}). */
   public static void start() {
-    HAL.initialize(500, 0);
+    HAL.initialize();
     SimHooks.pauseTiming();
     SimHooks.restartTiming();
     SimHooks.stepTiming(1.0);
@@ -57,6 +57,6 @@ public final class SimTime {
 
   /** The robot's clock now (seconds). */
   public static double now() {
-    return Timer.getFPGATimestamp();
+    return Timer.getTimestamp();
   }
 }
