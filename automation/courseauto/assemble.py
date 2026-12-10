@@ -66,6 +66,22 @@ def copy_template(template: Path, dest: Path) -> None:
         shutil.copy2(template / rel, target)
 
 
+def unwritten_ok(course: Course) -> set[str]:
+    """TEMPORARY, while chapters land out of order: the chapter ids listed in
+    ``chapters/.skip-unwritten`` (one per line, ``#`` comments) may be missing; a later chapter's
+    state is then assembled without them. Only listed ids: any other missing chapter is still an
+    error. The integrator deletes the file once those chapters exist."""
+    p = course.root / "chapters" / ".skip-unwritten"
+    if not p.is_file():
+        return set()
+    ids = set()
+    for line in p.read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            ids.add(line)
+    return ids
+
+
 def layers(course: Course, upto: str, stage: str, wrong: str | None = None,
            pro: bool = False) -> list[tuple[str, Path]]:
     """The ordered overlays (label, dir) for a state. Raises CourseError on anything missing."""
@@ -75,8 +91,11 @@ def layers(course: Course, upto: str, stage: str, wrong: str | None = None,
         raise CourseError("--wrong goes on top of the start state; use --stage start")
     target = course.chapter(upto)
     out: list[tuple[str, Path]] = []
+    skippable = unwritten_ok(course)
     for cid in course.before(upto, pro) + [upto]:
         ch = course.chapter(cid)
+        if not ch.exists and cid != upto and cid in skippable:
+            continue
         if not ch.exists:
             raise CourseError(f"chapter {cid} ({ch.folder}) isn't written yet: chapters/{ch.folder}/chapter.yml "
                               f"is missing, so the state at {upto} can't be assembled")
