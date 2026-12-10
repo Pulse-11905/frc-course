@@ -7,10 +7,11 @@
 # The check is source-only: it reads the student's src/main/deploy/sim-config.json (read by no other
 # chapter, plan 08 §7), drives the course's arm model (ArmPhysics) with the log's own applied
 # voltages through each SysId test, and compares the simulated angle with the log's.
-# 2027 port: the log re-recorded on WPILib 2027 (non-FOC requests); the reference sim-config is
-# the SysId-style fit of it (tools/fit_arm_sysid.py: kS 0.066, kV 7.157, kG 0.476 -> 7.82 kg at
-# 0.22 m, friction 2.33 N*m, viscous 0). CI calibration (run 48571458196): reference 1.17°,
-# mass-only 3.13°, sim-from-1.5 6.19°, mass-times-com 20.5°; proposed 1.28°. Limit 1.5° (2026:
+# 2027 port: the log re-recorded on WPILib 2027 (non-FOC requests) and again after M1's safe step
+# order; the reference sim-config is the SysId-style fit of it (tools/fit_arm_sysid.py: kS 0.0696,
+# kV 7.155, kG 0.4627 -> 7.59 kg at 0.22 m, friction 2.46 N*m, viscous 0). First 2027 CI
+# calibration (run 48571458196, the earlier log): reference 1.17°, mass-only 3.13°, sim-from-1.5
+# 6.19°, mass-times-com 20.5°; proposed 1.28°; the new log's calibration is in calibration.json. Limit 1.5° (2026:
 # 1.2° from an offline replica, never calibrated): the fit a student gets from SysId lands near
 # 1.2°, and the nearest wrong fit is still twice the limit.
 id: "1.7"

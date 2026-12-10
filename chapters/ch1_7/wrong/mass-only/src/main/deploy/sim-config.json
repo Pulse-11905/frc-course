@@ -1,14 +1,14 @@
 {
   "about": "Chapter 1.7: the arm's physical numbers for the course's sim. They start as the robot spec's CAD numbers; fit them to the robot log (robot-logs/). Read only by chapter 1.7's check: the course world itself never uses this file.",
   "arm": {
-    "massKg": 7.82,
+    "massKg": 7.59,
     "centerOfMassM": 0.22,
     "frictionNm": 0.6,
     "viscousNmPerRadPerSec": 0.15,
     "gearboxEfficiency": 1.0
   },
   "notes": {
-    "massKg": "SysId on robot-logs/reference-robot-m1.wpilog (arm, Degrees): kG 0.476 V -> mass x com = kG*N*Kt/(R*9.81) = 1.72 kg*m, / 0.22 m",
+    "massKg": "SysId on robot-logs/reference-robot-m1.wpilog (arm, Degrees): kG 0.4627 V -> mass x com = kG*N*Kt/(R*9.81) = 1.67 kg*m, / 0.22 m",
     "centerOfMassM": "kept the spec's: the log can't separate mass from where it sits",
     "frictionNm": "robot spec",
     "viscousNmPerRadPerSec": "robot spec",
