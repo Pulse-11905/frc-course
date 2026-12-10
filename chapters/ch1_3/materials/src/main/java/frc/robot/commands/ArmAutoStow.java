@@ -1,9 +1,9 @@
 package frc.robot.commands;
 
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.Timer;
 import frc.robot.subsystems.arm.Arm;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.system.Timer;
 
 /**
  * Stows the arm by itself when the driver leaves it deployed: once the robot is enabled and the arm
@@ -33,7 +33,7 @@ public final class ArmAutoStow {
 
   /** Called once per robot loop (by a Trigger): true when the arm should stow itself now. */
   public boolean shouldStow() {
-    boolean deployed = DriverStation.isEnabled() && arm.positionDegrees() < DEPLOYED_BELOW_DEG;
+    boolean deployed = RobotState.isEnabled() && arm.positionDegrees() < DEPLOYED_BELOW_DEG;
     if (deployed) {
       deployedTimer.start();
     } else {

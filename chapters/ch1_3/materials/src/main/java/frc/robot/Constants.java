@@ -1,6 +1,6 @@
 package frc.robot;
 
-import edu.wpi.first.wpilibj.RobotBase;
+import org.wpilib.framework.RobotBase;
 
 /**
  * The runtime mode AdvantageKit uses. On a roboRIO it is always REAL. In simulation it is {@link

@@ -5,21 +5,21 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 1.0,
-      "proposedLimit": 0.322,
+      "proposedLimit": 0.371,
       "reference": {
         "n": 6,
-        "min": 0.237894,
-        "max": 0.292353,
-        "mean": 0.2734371666666667,
-        "std": 0.020644606958530893
+        "min": 0.33053,
+        "max": 0.337133,
+        "mean": 0.3347903333333333,
+        "std": 0.0030152869773133768
       },
       "wrong": {
         "forgot-motion-magic": {
           "n": 3,
-          "min": 92,
-          "max": 92,
-          "mean": 92.0,
-          "std": 0.0,
+          "min": 91.892,
+          "max": 91.8934,
+          "mean": 91.8926,
+          "std": 0.0005887840577570357,
           "failedAll": true
         }
       },
@@ -42,9 +42,9 @@
       "wrong": {
         "renamed-input": {
           "n": 3,
-          "min": 823,
-          "max": 823,
-          "mean": 823.0,
+          "min": 820,
+          "max": 820,
+          "mean": 820.0,
           "std": 0.0,
           "failedAll": true
         }
@@ -113,7 +113,7 @@
     }
   },
   "ok": true,
-  "date": "2026-12-10T07:13:32Z",
+  "date": "2026-12-10T13:24:19Z",
   "seeds": [
     1001,
     1002,
