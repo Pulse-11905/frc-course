@@ -1,9 +1,14 @@
 # Chapter 5.1: Performance. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
 #
-# DRAFT BASE: proved on the end-of-Phase-1 reference (0.1–1.4) with chapters/SKIP-UNWRITTEN (unwritten chapters left out), because
-# 1.5–M4 aren't merged yet. The flywheel (subsystems/shooter/Flywheel.java) is a STAND-IN for the
-# 2.5 shooter, and the shot buttons in MechanismBindings are a STAND-IN for M4's: re-prove on the
-# full reference after the merge (see the commit message).
+# BASE: Phase 5 landed on main before Phases 3-4, so 5.1 is proved on the end of M2, with 3.1-M4
+# left out by assemble's TEMPORARY TEMP_SKIP_UNWRITTEN (INTEGRATION-NOTES.md, "5.1 and 5.2 on
+# main"). Re-prove and recalibrate on the end of M4 once Phases 3-4 land, and merge 5.1's
+# MechanismBindings and Shooter with whatever 3.x-4.x change in them.
+#
+# The shooter is 2.5's: 5.1's materials replace Shooter.java with a teammate's event version (the
+# 2.5 reference with its configuration applied in periodic() while it spins, plus setGoalRpm for
+# PrepareShot), and operator B (held) runs PrepareShot for the selected shot (operator triggers)
+# instead of 2.1's fixed high-shot spin-up.
 #
 # The two planted hotspots are given code with counters (plan 08 §4: count calls, don't time them):
 # the given MotorIOTalonFX.configure() (Course/Perf/ConfigApplies, 15 ms each in sim) and the given
@@ -22,12 +27,12 @@ hours: 1
 phase: 5
 milestone: false
 allowedFiles:
-  - src/main/java/frc/robot/subsystems/shooter/Flywheel.java
+  - src/main/java/frc/robot/subsystems/shooter/Shooter.java
   - src/main/java/frc/robot/commands/PrepareShot.java
   - src/main/java/frc/robot/subsystems/arm/Arm.java
   - src/main/java/frc/robot/subsystems/elevator/Elevator.java
   - src/main/java/frc/robot/RobotContainer.java
-proofKeys: [LoggedRobot/UserCodeMS, LoopTrace/FlywheelMs, LoopTrace/PrepareShotMs]
+proofKeys: [LoggedRobot/UserCodeMS, LoopTrace/ShooterMs, LoopTrace/PrepareShotMs]
 baselineGraphs: true
 tasks:
   - n: 1
@@ -57,7 +62,7 @@ checks:
     comparator: ">="
     limit: 2
     hidden: true
-    graph: {keys: [LoggedRobot/UserCodeMS, LoopTrace/FlywheelMs]}
+    graph: {keys: [LoggedRobot/UserCodeMS, LoopTrace/ShooterMs]}
     whereToLook:
       en: "The `LoopTrace/...` keys in the run's log while the robot is enabled: there should be at least two sections, one around each part of the loop you suspect."
       he: "המפתחות `LoopTrace/...` בלוג של ההרצה כשהרובוט מאופשר: צריכים להיות לפחות שני חלקים, אחד סביב כל חלק של הלולאה שאתם חושדים בו."
@@ -128,7 +133,7 @@ checks:
     comparator: "<="
     limit: 1.5
     hidden: true
-    graph: {keys: [World/Shooter/VelocityRps, Flywheel/VelocityRpm]}
+    graph: {keys: [World/Shooter/VelocityRps, Shooter/VelocityRpm]}
     whereToLook:
       en: "`World/Shooter/VelocityRps` (true, ×60 = rpm) against the table's speed in the shaded shot: it should get within 3 % soon after the button."
       he: "‏`World/Shooter/VelocityRps` (אמת, ‎×60 = rpm) מול המהירות שבטבלה בירייה הצבועה: היא צריכה להגיע לטווח של `3 %` זמן קצר אחרי הכפתור."

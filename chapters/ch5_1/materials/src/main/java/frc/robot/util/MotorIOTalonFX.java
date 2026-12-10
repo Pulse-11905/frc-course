@@ -1,6 +1,7 @@
 package frc.robot.util;
 
 import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.StatusCode;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.SoftwareLimitSwitchConfigs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
@@ -18,13 +19,18 @@ import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.units.measure.Current;
 import edu.wpi.first.units.measure.Temperature;
 import edu.wpi.first.units.measure.Voltage;
+import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.RobotBase;
+import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
 
 /**
  * {@link MotorIO} on a TalonFX: what you did for the arm in chapters 1.1–1.3, once for every
  * mechanism. Every control request is made once and reused; every signal is refreshed together,
- * once per loop, at 50 Hz, with nothing else on the bus. Given by the course: don't edit it.
+ * once per loop, at 50 Hz, with nothing else on the bus. Every configuration call is checked and
+ * retried: at boot a device may not answer in time (a busy bus, a slow start), and a config that
+ * silently didn't apply leaves a mechanism with no gains and no Motion Magic, so it never moves.
+ * Given by the course: don't edit it.
  *
  * <p>Chapter 5.1: {@link #configure} is slow on a real robot. Phoenix sends every part of the
  * configuration to the device and waits for it to answer, typically 10 to 50 ms on a busy CAN bus,
@@ -40,6 +46,12 @@ public class MotorIOTalonFX implements MotorIO {
 
   private static long configApplies;
 
+  /** Attempts and the timeout (s) of each configuration call. */
+  private static final int CONFIG_ATTEMPTS = 5;
+
+  private static final double CONFIG_TIMEOUT_S = 0.25;
+
+  private final int canId;
   private final TalonFX motor;
   private final StatusSignal<Angle> position;
   private final StatusSignal<AngularVelocity> velocity;
@@ -58,6 +70,7 @@ public class MotorIOTalonFX implements MotorIO {
   private final SoftwareLimitSwitchConfigs softLimits = new SoftwareLimitSwitchConfigs();
 
   public MotorIOTalonFX(int canId) {
+    this.canId = canId;
     motor = new TalonFX(canId);
     position = motor.getPosition();
     velocity = motor.getVelocity();
@@ -89,7 +102,7 @@ public class MotorIOTalonFX implements MotorIO {
     configApplies++;
     Logger.recordOutput("Course/Perf/ConfigApplies", configApplies);
     long t0 = System.nanoTime();
-    motor.getConfigurator().apply(config);
+    retry("apply the configuration", () -> motor.getConfigurator().apply(config, CONFIG_TIMEOUT_S));
     if (RobotBase.isSimulation()) {
       long end = t0 + SIM_CONFIGURE_MS * 1_000_000L;
       while (System.nanoTime() < end) {
@@ -147,13 +160,28 @@ public class MotorIOTalonFX implements MotorIO {
 
   @Override
   public void resetPosition(double positionRot) {
-    motor.setPosition(positionRot);
+    retry("reset the position", () -> motor.setPosition(positionRot, CONFIG_TIMEOUT_S));
   }
 
   @Override
   public void enableSoftLimits(boolean enable) {
     softLimits.ForwardSoftLimitEnable = enable;
     softLimits.ReverseSoftLimitEnable = enable;
-    motor.getConfigurator().apply(softLimits);
+    retry(
+        (enable ? "enable" : "disable") + " the soft limits",
+        () -> motor.getConfigurator().apply(softLimits, CONFIG_TIMEOUT_S));
+  }
+
+  /** Run a configuration call until the device confirms it; report it if it never does. */
+  private void retry(String what, Supplier<StatusCode> call) {
+    StatusCode status = StatusCode.OK;
+    for (int i = 0; i < CONFIG_ATTEMPTS; i++) {
+      status = call.get();
+      if (status.isOK()) {
+        return;
+      }
+    }
+    DriverStation.reportError(
+        "TalonFX " + canId + ": couldn't " + what + " (" + status + ")", false);
   }
 }

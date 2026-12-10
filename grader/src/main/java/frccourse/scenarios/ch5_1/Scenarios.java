@@ -8,21 +8,24 @@ import frccourse.grader.api.RunContext;
 import frccourse.grader.api.RunContext.TimeSeries;
 import frccourse.grader.api.Xbox;
 import frccourse.grader.log.WpilogData;
+import frccourse.scenarios.ch2_1.Phase2;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 
 /**
- * Chapter 5.1 (Performance): two planted hotspots make the loop overrun while the flywheel spins up
- * for a shot: a configuration applied in {@code Flywheel.periodic()} and the shot table read from
- * its file in {@code PrepareShot.execute()}. Both are given code with a counter (plan 08 §4: "count
+ * Chapter 5.1 (Performance): two planted hotspots make the loop overrun while the shooter spins up
+ * for a shot: a configuration applied in {@code Shooter.periodic()} (5.1's materials replace 2.5's
+ * {@code Shooter} with a teammate's version) and the shot table read from its file in {@code
+ * PrepareShot.execute()}. Both are given code with a counter (plan 08 §4: "count
  * calls, don't time them"): {@code Course/Perf/ConfigApplies} (the given {@code MotorIOTalonFX})
  * and {@code Course/Perf/ShotTableLoads} (the given {@code ShotTable}).
  *
  * <ul>
- *   <li>{@code shoot} (real time): the operator spins the flywheel up for a few shots (B = high,
- *       left bumper = low, held). Checks 5.1.2-trace (the loop tracer is in use: distinct {@code
+ *   <li>{@code shoot} (real time): the operator spins the shooter up for a few shots: select the
+ *       shot (left / right trigger = low / high, {@code ShotSelector}), then hold B ({@code
+ *       PrepareShot}, bound by 5.1's {@code MechanismBindings}). Checks 5.1.2-trace (the loop tracer is in use: distinct {@code
  *       LoopTrace/...} sections logged while enabled), 5.1.3-config and 5.1.3-file (calls while
  *       enabled) and 5.1.3-shot (the shot still works: worst time from the button to the true
  *       flywheel speed within 3 % of the table's, so the hotspots weren't "fixed" by deleting them).
@@ -60,9 +63,9 @@ public final class Scenarios implements ChapterScenarios {
                   ds -> {
                     ds.enable().waitS(1.0);
                     for (int i = 0; i < shots; i++) {
-                      int button = which.get(i).equals("high") ? Xbox.B : Xbox.LEFT_BUMPER;
-                      ds.mark("shot:" + i + ":" + which.get(i)).hold(Xbox.OPERATOR, button);
-                      ds.waitS(holds.get(i)).release(Xbox.OPERATOR, button).mark("release:" + i);
+                      Phase2.select(ds, which.get(i).equals("high")).waitS(0.1);
+                      ds.mark("shot:" + i + ":" + which.get(i)).hold(Xbox.OPERATOR, Xbox.B);
+                      ds.waitS(holds.get(i)).release(Xbox.OPERATOR, Xbox.B).mark("release:" + i);
                       ds.waitS(1.5);
                     }
                     ds.mark("end");
@@ -158,10 +161,10 @@ public final class Scenarios implements ChapterScenarios {
     List<Shot> shots = shots(run);
     double worst = 0, worstAt = 0;
     double maxRps = 0;
-    Graph g = new Graph("Flywheel speed (true) against the shot table", "speed (rpm)");
+    Graph g = new Graph("Shooter speed (true) against the shot table", "speed (rpm)");
     g.add(run.truth(SPEED, 0, run.markS("end"), 0.005).map("World/Shooter/VelocityRpm (true)", x -> Math.abs(x) * 60), Graph.Style.TRUTH);
-    TimeSeries logged = run.logged("Flywheel/VelocityRpm");
-    if (logged != null) g.add(logged.map("Flywheel/VelocityRpm (robot)", Math::abs), Graph.Style.MEASURED);
+    TimeSeries logged = run.logged("Shooter/VelocityRpm");
+    if (logged != null) g.add(logged.map("Shooter/VelocityRpm (robot)", Math::abs), Graph.Style.MEASURED);
     for (Shot s : shots) {
       double goalRps = TABLE_RPM.get(s.name()) / 60.0;
       g.add(
