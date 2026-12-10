@@ -4,7 +4,9 @@
 # wrong solution failing only what its WRONG.yml names: hold 1.0° (the plan's; ref <= 0.28°),
 # overshoot 1.0° (ref <= 0.004°, wrongs >= 4.7°), settle 1.2 s (ref <= 0.95 s, no-kv >= 1.39 s),
 # tracking 3.0° (ref <= 0.91°, missing-kg ~1.4-1.9° must pass, aggressive-mm >= 4.5°), stall 1.5°
-# (ref <= 0.004°, wrongs >= 5°). The docs' grader-checks tables repeat them.
+# (ref <= 0.004°, wrongs >= 5°); no-foc 0 probes (a count: the reference's control mode is
+# MotionMagicVoltage, foc-default's MotionMagicVoltageFOC in every hold). The docs' grader-checks
+# tables repeat them.
 id: "1.2"
 folder: ch1_2
 title: {en: Control on the motor, he: "בקרה על המנוע"}
@@ -56,6 +58,29 @@ checks:
         link: "chapters/ch1_2.md#gravity"
     patterns:
       missing-kg: {en: "This looks like the arm isn't compensating for gravity: it sags below every goal, most at 20° and least at 75°.", he: "נראה שהזרוע לא מפצה על כוח הכובד: היא שוקעת מתחת לכל יעד, הכי הרבה ב־`20°` והכי מעט ב־`75°`."}
+  - id: "1.2.2-no-foc"
+    task: 2
+    kind: contract
+    scenario: hold
+    title: {en: "Drives the arm without FOC (a Pro feature)", he: "מפעילה את הזרוע בלי FOC (יכולת של Pro)"}
+    unit: probes
+    comparator: "<="
+    limit: 0
+    hidden: true
+    graph: {keys: [World/Arm/AngleDegrees, Arm/PositionDegrees]}
+    whereToLook:
+      en: "The control request your arm sends: half a second into each hold (the shaded part) the grader reads the Talon's control mode, and a mode whose name ends in `FOC` means the request left `EnableFOC` at its default."
+      he: "בקשת הבקרה שהזרוע שלכם שולחת: חצי שנייה אחרי תחילת כל החזקה (החלק הצבוע) הבודק קורא את ה־control mode של ה־Talon, ו־mode ששמו נגמר ב־`FOC` אומר שהבקשה השאירה את `EnableFOC` בברירת המחדל."
+    hints:
+      - en: "The simulator gives you every Phoenix Pro feature for free. Would a robot without a Pro license drive your arm the same way?"
+        he: "הסימולטור נותן לכם כל יכולת של Phoenix Pro בחינם. האם רובוט בלי רישיון Pro היה מפעיל את הזרוע שלכם באותה דרך?"
+      - en: "FOC is a setting on each control request, not on the configuration, and Phoenix 6 turns it on unless you say otherwise."
+        he: "‏FOC הוא הגדרה של כל בקשת בקרה, לא של ההגדרות הכלליות, ו־Phoenix 6 מדליק אותו אם לא אומרים לו אחרת."
+      - en: "Read the chapter page's section on keeping FOC off."
+        he: "קראו בעמוד הפרק את החלק על השארת FOC כבוי."
+        link: "chapters/ch1_2.md#no-foc"
+    patterns:
+      foc-on: {en: "The Talon runs the arm with FOC, a Phoenix Pro feature the simulator grants for free: a control request leaves `EnableFOC` at its default (on). A robot without a Pro license would drive the arm differently.", he: "ה־Talon מפעיל את הזרוע עם FOC, יכולת של Phoenix Pro שהסימולטור נותן בחינם: בקשת בקרה משאירה את `EnableFOC` בברירת המחדל (דלוק). רובוט בלי רישיון Pro היה מפעיל את הזרוע אחרת."}
   - id: "1.2.3-overshoot"
     task: 3
     kind: realtime

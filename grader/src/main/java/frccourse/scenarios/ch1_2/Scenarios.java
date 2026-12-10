@@ -7,6 +7,9 @@ import frccourse.grader.api.Measurement;
 import frccourse.grader.api.RunContext;
 import frccourse.scenarios.ch1_2.ArmMoves.Segment;
 import frccourse.scenarios.ch1_2.ArmMoves.Target;
+import frccourse.world.World;
+import frccourse.world.WorldEvent;
+import frccourse.world.io.PhoenixTalonPort;
 import java.util.List;
 import java.util.Locale;
 
@@ -20,7 +23,9 @@ import java.util.Locale;
  * <ul>
  *   <li>{@code hold}: B, X, LB, each held a few seconds, no loop stalls. Check 1.2.2-hold (mean
  *       error over the last second of each hold, worst hold); pattern {@code missing-kg} when the
- *       arm sags below every goal and the sag grows with the cosine of the angle.
+ *       arm sags below every goal and the sag grows with the cosine of the angle. Half a second
+ *       into each hold the scenario reads the Talon's control mode: check 1.2.2-no-foc (probes
+ *       that found an FOC mode, a Phoenix Pro feature the simulator grants for free).
  *   <li>{@code moves}: six moves 2 s apart through all five targets. Checks 1.2.3-overshoot,
  *       1.2.3-settle (within 1°), 1.2.3-tracking (true angle vs the logged profile setpoint).
  *   <li>{@code stall}: six goTo moves while the main loop stalls 100 ms every 2 s, each move
@@ -45,7 +50,17 @@ public final class Scenarios implements ChapterScenarios {
           double holdS = v.uniform(3.0, 2.6, 3.4, "each held %.1f s");
           s.realtime()
               .world(w -> w.gamePieces(false))
-              .script(ds -> ArmMoves.run(ds.enable().waitS(0.5), "hold", seq, holdS));
+              .script(
+                  ds -> {
+                    // ArmMoves.run's timeline, plus a look at the Talon's control mode in each hold
+                    ds.enable().waitS(0.5);
+                    for (int i = 0; i < seq.size(); i++) {
+                      Target t = seq.get(i);
+                      ds.mark("hold:" + i + ":" + t.deg()).press(t.button()).waitS(0.5);
+                      ds.world("probe the arm's control mode", Scenarios::probeControlMode).waitS(holdS - 0.6);
+                    }
+                    ds.mark("end");
+                  });
         });
 
     c.scenario(
@@ -84,6 +99,7 @@ public final class Scenarios implements ChapterScenarios {
         });
 
     c.metric("1.2.2-hold", Scenarios::hold);
+    c.metric("1.2.2-no-foc", Scenarios::noFoc);
     c.metric("1.2.3-overshoot", r -> overshoot(r, "Arm moves: overshoot"));
     c.metric("1.2.3-settle", Scenarios::settle);
     c.metric("1.2.3-tracking", Scenarios::tracking);
@@ -111,6 +127,43 @@ public final class Scenarios implements ChapterScenarios {
             .note(note.toString());
     if (w != null) m.window(w.endS() - 1.0, w.endS());
     if (worst > 0.5 && sagsLikeGravity(holds, e)) m.pattern("missing-kg");
+    return m;
+  }
+
+  /**
+   * The arm Talon's control mode, read through the world's own handle (as the Pro chapter's
+   * probes do): Phoenix reports a request with {@code EnableFOC} as its own mode ({@code
+   * MotionMagicVoltageFOC}, ...), whichever way the code built it (a request left at its default, a
+   * TalonFX convenience setter, a fully qualified class name).
+   */
+  static void probeControlMode(World w) {
+    String detail;
+    try {
+      var mode = ((PhoenixTalonPort) w.arm().motor()).talon().getControlMode(false);
+      mode.refresh();
+      detail = String.valueOf(mode.getValue());
+    } catch (RuntimeException e) {
+      detail = "probe failed: " + e;
+    }
+    w.truth().event(new WorldEvent(w.timeUs(), "control-mode", detail, Double.NaN));
+  }
+
+  /** Probes (one per hold) that found the Talon running an FOC control mode, a Phoenix Pro feature. */
+  static Measurement noFoc(RunContext run) {
+    List<WorldEvent> ps = run.events("control-mode");
+    List<Segment> holds = ArmMoves.segments(run, "hold");
+    long foc = ps.stream().filter(p -> p.detail().contains("FOC")).count();
+    Measurement m =
+        Measurement.of(ps.isEmpty() ? Double.POSITIVE_INFINITY : foc)
+            .graph(ArmMoves.angleGraph(run, "Arm holding its goals (the Talon's control mode probed in each hold)", holds))
+            .note(ps.isEmpty() ? "no control-mode probes" : "control modes: " + String.join(", ", ps.stream().map(WorldEvent::detail).toList()));
+    for (WorldEvent p : ps) {
+      if (p.detail().contains("FOC")) {
+        double t = run.toS(p.timeUs());
+        m.window(t - 0.3, t + 0.3).pattern("foc-on");
+        break;
+      }
+    }
     return m;
   }
 
