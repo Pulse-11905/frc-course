@@ -156,6 +156,50 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  bench:
+    # the Talon bench (grader run/TalonBench): the model vs a Phoenix sim TalonFX, request by
+    # request, on the course's mechanisms. Informational: its table goes to the run summary.
+    name: talon bench
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          path: course
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/robot-template
+          ref: ${{ env.TEMPLATE_REF }}
+          path: template
+          persist-credentials: false
+      - name: Toolchain versions (the ref's own)
+        run: cp course/.python-version .python-version && cp course/.java-version .java-version
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Bench
+        working-directory: template
+        run: |
+          chmod +x gradlew
+          ./gradlew -q -I "$GITHUB_WORKSPACE/course/gradle/course-init.gradle" courseArgfile
+          mkdir -p "$RUNNER_TEMP/bench"
+          java @build/course/java.args frccourse.grader.run.TalonBench --out "$RUNNER_TEMP/bench" | tee "$RUNNER_TEMP/bench/console.txt"
+          { echo '## Talon bench (Phoenix sim vs the course model)'; echo '```'; grep '\[bench\]' "$RUNNER_TEMP/bench/console.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: talon-bench
+          path: ${{ runner.temp }}/bench
+          if-no-files-found: ignore
+          retention-days: 14
+
   report:
     name: report
     needs: [plan, run]
