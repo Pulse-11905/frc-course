@@ -68,8 +68,8 @@ public final class Scenarios implements ChapterScenarios {
 
   static final double PRESS_S = 0.3;
 
-  /** The acceleration check's window (s): six robot loops. */
-  static final double ACCEL_WINDOW_S = 0.12;
+  /** The acceleration check's window (s): ten robot loops. */
+  static final double ACCEL_WINDOW_S = 0.2;
 
   /** The automation switch: the operator's right stick click. */
   static DsScript automationSwitch(DsScript ds) {
@@ -282,10 +282,11 @@ public final class Scenarios implements ChapterScenarios {
    * The fastest change of the requested translation (m/s per s) over the run: the robot-relative
    * request turned into the field frame with the robot's own heading ({@code Odometry/Robot}), so a
    * robot turning while it drives isn't counted as accelerating, and measured over {@value
-   * #ACCEL_WINDOW_S} s (six loops), so loop-timing jitter doesn't count either: the code runs at a
+   * #ACCEL_WINDOW_S} s (ten loops), so loop-timing jitter doesn't count either: the code runs at a
    * different point of each loop than the log's timestamp, and with Phase 2's subsystems ahead of
    * it one loop's change can look 20-40 % steeper than it was. The log holds a value until it
-   * changes, so the request {@value #ACCEL_WINDOW_S} s earlier is the last one logged by then.
+   * changes, so the request {@value #ACCEL_WINDOW_S} s earlier is the last one logged by then
+   * (ten loop changes in the window, never eleven). One late loop then adds ~4 %, not 40 %.
    */
   static Measurement accel(RunContext run) {
     TimeSeries vx = run.logged(SETPOINT + "/vx"), vy = run.logged(SETPOINT + "/vy");
@@ -301,7 +302,9 @@ public final class Scenarios implements ChapterScenarios {
       fy[i] = vx.v()[i] * Math.sin(th) + vy.v()[i] * Math.cos(th);
     }
     for (int i = 1, j = 0; i < n; i++) {
-      double from = vx.t()[i] - ACCEL_WINDOW_S;
+      // (+5 ms: the log's loop timestamps jitter by microseconds, and a record that lands just
+      // after the window's start must count as inside it, or the window holds seven changes)
+      double from = vx.t()[i] - ACCEL_WINDOW_S + 0.005;
       while (j + 1 < i && vx.t()[j + 1] <= from) j++;
       if (vx.t()[i] < 0.5 || vx.t()[j] > from) continue;
       double a = Math.hypot(fx[i] - fx[j], fy[i] - fy[j]) / ACCEL_WINDOW_S;
