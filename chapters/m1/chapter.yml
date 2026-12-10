@@ -90,7 +90,7 @@ checks:
       he: "`World/Arm/AngleDegrees` מול `Arm/SetpointDegrees` בשלב `moves`."
     hints:
       - en: "Is this the arm you tuned in 1.5, with the gains you measured?"
-        he: "האם זו הזרוע שכיווננתם ב־1.5, עם ה־gains שמדדתם?"
+        he: "האם זו הזרוע שכיילתם ב־1.5, עם ה־gains שמדדתם?"
       - en: "The move set should be the arm's own commands (stow, deploy, its goTo angles), one after the other, each finishing before the next."
         he: "סט התנועות צריך להיות הפקודות של הזרוע עצמה (stow, ‏deploy, זוויות ה־goTo שלה), אחת אחרי השנייה, כל אחת מסתיימת לפני הבאה."
       - en: "Read the milestone page's section on the self-test's steps."
@@ -116,7 +116,7 @@ checks:
       - en: "Which four tests does SysId need, and does your self-test run all of them?"
         he: "אילו ארבע בדיקות SysId צריך, והאם הבדיקה העצמית שלכם מריצה את כולן?"
       - en: "Chapter 1.5 gave you the whole set as one command. A robot run records them in the log, and chapter 1.7 fits the sim to them."
-        he: "פרק 1.5 נתן לכם את כל הסט כפקודה אחת. הרצה על הרובוט שומרת אותן ב־log, ופרק 1.7 מתאים אליהן את הסימולציה."
+        he: "פרק 1.5 נתן לכם את כל הסט כפקודה אחת. הרצה על הרובוט שומרת אותן בלוג, ופרק 1.7 מתאים אליהן את הסימולציה."
       - en: "Read the milestone page's section on the self-test's steps."
         he: "קראו בעמוד אבן הדרך את החלק על השלבים של הבדיקה העצמית."
         link: "chapters/m1.md#steps"
