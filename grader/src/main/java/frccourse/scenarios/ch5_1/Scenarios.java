@@ -35,7 +35,7 @@ import java.util.TreeSet;
  * before/after, but never graded: wall-clock time depends on the machine.
  *
  * <p>Hidden variations: the number of shots (2–3), which shot each one is, how long the button is
- * held.
+ * held (2.5–3.5 s).
  */
 public final class Scenarios implements ChapterScenarios {
   static final String SPEED = "Shooter/VelocityRps";
@@ -55,14 +55,15 @@ public final class Scenarios implements ChapterScenarios {
           List<Double> holds = new ArrayList<>();
           for (int i = 0; i < shots; i++) {
             which.add(i == 0 ? "high" : v.pick("then %s", "low", "high", "low"));
-            holds.add(v.uniform(2.0, 1.6, 2.4, null));
+            // Long holds: on a starved CI runner the first spin-up of a run can start up to ~1.1 s
+            // late (robot loops of ~100 ms, so the Talon times out its request), and the check
+            // must still see the shot reach its speed inside the hold.
+            holds.add(v.uniform(3.0, 2.5, 3.5, null));
           }
           s.realtime()
               .world(w -> w.gamePieces(false))
               .script(
                   ds -> {
-                    // 2 s to settle: on a busy CI runner the first loops after enable can stall
-                    // the simulated CAN bus long enough to delay the first spin-up by up to ~1 s
                     ds.enable().waitS(2.0);
                     for (int i = 0; i < shots; i++) {
                       Phase2.select(ds, which.get(i).equals("high")).waitS(0.1);
