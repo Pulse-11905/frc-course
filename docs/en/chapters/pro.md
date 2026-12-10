@@ -106,7 +106,7 @@ seeds: other boot positions and another order of moves.
 ## Links {#links}
 
 - [The course robot: the intake arm](../robot.md#arm), [chapter 1.4's remote CANcoder](ch1_4.md#remote-cancoder)
-- Phoenix 6 (26.x): [Remote sensors (FusedCANcoder)](https://v6.docs.ctr-electronics.com/en/stable/docs/api-reference/device-specific/talonfx/remote-sensors.html),
+- Phoenix 6 ({{ stack.phoenix }}): [Remote sensors (FusedCANcoder)](https://v6.docs.ctr-electronics.com/en/stable/docs/api-reference/device-specific/talonfx/remote-sensors.html),
   [Phoenix Pro features](https://v6.docs.ctr-electronics.com/en/stable/docs/licensing/licensing.html),
   [Control requests (FOC)](https://v6.docs.ctr-electronics.com/en/stable/docs/api-reference/api-usage/control-requests.html)
 - Exemplar: 6328's competition swerve modules run a FusedCANcoder and torque-current FOC

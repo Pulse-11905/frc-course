@@ -8,8 +8,8 @@ A real robot can hurt people. An arm swings with the force of a 60 : 1 gearbox, 
 when it loses power, and a flywheel at 4000 rpm throws whatever touches it. Read the safety part
 first, every time you're new to a robot.
 
-This page is written for the 2026 control system (roboRIO 2, the FRC Driver Station), which the
-course uses until it moves to 2027 and SystemCore.
+This page is written for the {{ stack.year }} control system (roboRIO 2, the FRC Driver Station), which the
+course uses until it moves to {{ stack.next_year }} and SystemCore.
 
 ## Safety first {#safety}
 
@@ -98,7 +98,7 @@ ID from the table before you plug in the next. Two devices with the same ID can'
 
 ### Firmware {#tuner-firmware}
 
-Every device needs the **2026 Phoenix 6 firmware**, to match the Phoenix 6 26.x library in your
+Every device needs the **{{ stack.year }} Phoenix 6 firmware**, to match the Phoenix 6 {{ stack.phoenix }} library in your
 repo. Tuner shows each device's firmware version and can update one device or many at once (field
 upgrade). Don't update firmware with the robot enabled.
 

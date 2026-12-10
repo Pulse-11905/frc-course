@@ -79,5 +79,5 @@
 ## קישורים {#links}
 
 - [רובוט הקורס: זרוע האיסוף](../robot.md#arm), [ה־CANcoder המרוחק של פרק 1.4](ch1_4.md#remote-cancoder)
-- ‏Phoenix 6 ‏(26.x): [חיישנים מרוחקים (FusedCANcoder)](https://v6.docs.ctr-electronics.com/en/stable/docs/api-reference/device-specific/talonfx/remote-sensors.html), [יכולות Phoenix Pro](https://v6.docs.ctr-electronics.com/en/stable/docs/licensing/licensing.html), [בקשות בקרה (FOC)](https://v6.docs.ctr-electronics.com/en/stable/docs/api-reference/api-usage/control-requests.html)
+- ‏Phoenix 6 ‏({{ stack.phoenix }}): [חיישנים מרוחקים (FusedCANcoder)](https://v6.docs.ctr-electronics.com/en/stable/docs/api-reference/device-specific/talonfx/remote-sensors.html), [יכולות Phoenix Pro](https://v6.docs.ctr-electronics.com/en/stable/docs/licensing/licensing.html), [בקשות בקרה (FOC)](https://v6.docs.ctr-electronics.com/en/stable/docs/api-reference/api-usage/control-requests.html)
 - דוגמה: מודולי ה־swerve התחרותיים של 6328 רצים עם FusedCANcoder ו־FOC של torque-current ‏([ModuleIOComp.java, שורות 54–111](https://github.com/Mechanical-Advantage/RobotCode2025Public/blob/3ea1eb036b2dc06e4ecb14d98bba7f602a1cd62a/src/main/java/org/littletonrobotics/frc2025/subsystems/drive/ModuleIOComp.java#L54-L111)).
