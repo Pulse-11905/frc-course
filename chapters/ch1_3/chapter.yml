@@ -71,8 +71,8 @@ checks:
     hidden: true
     graph: {keys: [Arm/PositionDegrees, Course/Arm/PositionDegrees]}
     whereToLook:
-      en: "In the replayed log (`logs/replay-s1.wpilog`), `Course/Arm/PositionDegrees` (the angle your arm's code sees, logged by the given `MechanismBindings`) against the recorded input `Arm/PositionDegrees`: they should be the same at every loop."
-      he: "בלוג שעבר replay ‏(`logs/replay-s1.wpilog`), ‏`Course/Arm/PositionDegrees` (הזווית שהקוד של הזרוע שלכם רואה, שנרשמת על ידי `MechanismBindings` שקיבלתם) מול הקלט שהוקלט `Arm/PositionDegrees`: הם צריכים להיות שווים בכל לולאה."
+      en: "In the replayed log (`logs/replay-s1.wpilog`), `Course/Arm/PositionDegrees` (the angle your arm's code sees, logged by the given `MechanismBindings`) against the recorded input `Arm/PositionDegrees`: they should be the same at every loop. When the two lines seem to overlap, look closely at a fast move (the graph zooms in on one): a line one loop behind the other means the code reads the inputs too early."
+      he: "בלוג שעבר replay ‏(`logs/replay-s1.wpilog`), ‏`Course/Arm/PositionDegrees` (הזווית שהקוד של הזרוע שלכם רואה, שנרשמת על ידי `MechanismBindings` שקיבלתם) מול הקלט שהוקלט `Arm/PositionDegrees`: הם צריכים להיות שווים בכל לולאה. כששני הקווים נראים חופפים, הסתכלו מקרוב על תנועה מהירה (הגרף מתקרב לאחת כזאת): קו שמפגר לולאה אחת אחרי השני אומר שהקוד קורא את הקלטים מוקדם מדי."
     hints:
       - en: "In replay there's no motor to read. Where does your arm get its position from then?"
         he: "ב־replay אין מנוע לקרוא ממנו. מאיפה הזרוע שלכם מקבלת אז את המיקום שלה?"
@@ -83,6 +83,7 @@ checks:
         link: "chapters/ch1_3.md#java-annotations"
     patterns:
       outputs-not-inputs: {en: "In replay the arm's code still reads something other than the log: its values aren't logged inputs, or REPLAY still reads the hardware.", he: "ב־replay הקוד של הזרוע עדיין קורא משהו אחר מהלוג: הערכים שלו לא נרשמים כקלטים, או ש־REPLAY עדיין קורא מהחומרה."}
+      one-loop-late: {en: "In replay your code sees every recorded angle one loop (20 ms) late: it copies the inputs before `Logger.processInputs` has filled them in from the log, so it gets the previous loop's value. Look at the zoomed graph: the replayed line is shifted one loop to the right. Read the inputs after `processInputs`.", he: "ב־replay הקוד שלכם רואה כל זווית שהוקלטה באיחור של לולאה אחת (`20 ms`): הוא מעתיק את הקלטים לפני ש־`Logger.processInputs` מילא אותם מהלוג, ולכן מקבל את הערך של הלולאה הקודמת. הסתכלו בגרף המוגדל: הקו של ה־replay מוזז לולאה אחת ימינה. קראו את הקלטים אחרי `processInputs`."}
       renamed-inputs: {en: "In replay the arm sees 0° all the time: its position input has a different name from the given log's, so it stays at its default.", he: "ב־replay הזרוע רואה `0°` כל הזמן: לקלט המיקום שלה יש שם אחר מאשר בלוג שקיבלתם, ולכן הוא נשאר בערך ברירת המחדל."}
   - id: "1.3.4-fix"
     task: 4
