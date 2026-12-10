@@ -435,39 +435,29 @@ public final class ScenarioMain {
     return loops.isEmpty() ? 0 : loops.get(loops.size() - 1);
   }
 
-  /** Robot loops above this share of their period in the robot's own code ({@code LoggedRobot/UserCodeMS}) ... */
-  static final double BUSY_SHARE = 0.6;
-  /** ... and longer than this (ms), the robot's own code made late: Phoenix mismatches near them are its own. */
-  static final double BUSY_MS = 40;
-  /** A Talon times out its request a little after the loop that didn't renew it. */
+  /** A Talon times out its request a little after the call that held the loop. */
   static final double BUSY_AFTER_S = 0.2;
 
   /**
-   * The windows (s since enable) in which the robot loop was late because of the robot's own code:
-   * a loop whose user-code time ({@code LoggedRobot/UserCodeMS}, AdvantageKit) was most of a long
-   * loop. A Talon that stops following its request there (its control timed out) is the code's
-   * doing (5.1's planted hotspots: a configuration applied every loop), not a host stall; on a
-   * starved machine the code's share of a stretched loop stays small.
+   * The windows (s since enable) in which the robot's own code was inside a Talon configuration
+   * call ({@link frccourse.grader.instrument.ConfigCalls}, via the agent), plus {@value
+   * #BUSY_AFTER_S} s: such a call waits on Phoenix's simulator, and the world's physics thread and
+   * the Talons' control can stall behind it (5.1's planted per-loop applies). Gaps there are the
+   * code's doing, not host stalls. (A first version used LoggedRobot/UserCodeMS, which a host
+   * pause inflates too: on GitHub it hid every stall.)
    */
-  static List<HostStalls.Window> robotBusy(RunContext ctx) {
+  private List<HostStalls.Window> robotBusy() {
     List<HostStalls.Window> out = new ArrayList<>();
-    RunContext.TimeSeries user;
-    try {
-      user = ctx.logged("LoggedRobot/UserCodeMS");
-    } catch (RuntimeException e) {
-      return out;
-    }
-    if (user == null) return out;
-    double[] t = user.t(), v = user.v();
-    for (int i = 0; i + 1 < t.length; i++) {
-      double period = (t[i + 1] - t[i]) * 1000;
-      if (v[i] > BUSY_MS && v[i] > BUSY_SHARE * period) out.add(new HostStalls.Window(t[i], t[i + 1] + BUSY_AFTER_S));
+    long offsetUs = RobotController.getFPGATime() - System.nanoTime() / 1000;
+    for (long[] w : frccourse.grader.instrument.ConfigCalls.windows()) {
+      double a = s(w[0] / 1000 + offsetUs), b = s(w[1] / 1000 + offsetUs);
+      if (b >= -1) out.add(new HostStalls.Window(a, b + BUSY_AFTER_S));
     }
     return out;
   }
 
-  private static HostStalls.Run withBusy(HostStalls.Run r, RunContext ctx) {
-    return r == null ? null : r.withRobotBusy(robotBusy(ctx));
+  private HostStalls.Run withBusy(HostStalls.Run r, RunContext ctx) {
+    return r == null ? null : r.withRobotBusy(robotBusy());
   }
 
   /** Real time: this run's gaps and injected stalls, in seconds since enable (null otherwise). */

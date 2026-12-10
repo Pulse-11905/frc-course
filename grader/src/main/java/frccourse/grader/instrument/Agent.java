@@ -38,7 +38,9 @@ public final class Agent {
         return replayExit(name, bytes);
       }
       if ("com/ctre/phoenix6/configs/TalonFXConfigurator".equals(name)) {
-        return configFault(name, bytes);
+        byte[] b = configFault(name, bytes);
+        byte[] timed = configWindows(name, b != null ? b : bytes);
+        return timed != null ? timed : b;
       }
       if ("com/ctre/phoenix6/hardware/ParentDevice".equals(name)) {
         return registerDevices(name, bytes);
@@ -116,7 +118,43 @@ public final class Agent {
       }
     }
 
-    /** Logger.periodicBeforeUser: System.exit(I)V becomes ReplayEnd.exit(I)V. */
+    /** TalonFXConfigurator.apply/refresh: ConfigCalls.enter() first, ConfigCalls.exit() before each return. */
+    static byte[] configWindows(String name, byte[] bytes) {
+      try {
+        ClassReader r = new ClassReader(bytes);
+        ClassWriter w = new ClassWriter(r, ClassWriter.COMPUTE_MAXS);
+        r.accept(new ClassVisitor(Opcodes.ASM9, w) {
+          @Override
+          public MethodVisitor visitMethod(int access, String m, String desc, String sig, String[] ex) {
+            MethodVisitor mv = super.visitMethod(access, m, desc, sig, ex);
+            if (!(m.equals("apply") || m.equals("refresh")) || (access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT)) != 0) {
+              return mv;
+            }
+            String cc = "frccourse/grader/instrument/ConfigCalls";
+            return new MethodVisitor(Opcodes.ASM9, mv) {
+              @Override
+              public void visitCode() {
+                super.visitCode();
+                super.visitMethodInsn(Opcodes.INVOKESTATIC, cc, "enter", "()V", false);
+              }
+
+              @Override
+              public void visitInsn(int op) {
+                if (op >= Opcodes.IRETURN && op <= Opcodes.RETURN) {
+                  super.visitMethodInsn(Opcodes.INVOKESTATIC, cc, "exit", "()V", false);
+                }
+                super.visitInsn(op);
+              }
+            };
+          }
+        }, 0);
+        return w.toByteArray();
+      } catch (Throwable t) {
+        System.err.println("[course] instrumentation of " + name + " failed: " + t);
+        return null;
+      }
+    }
+
     /** ParentDevice.<init>: before each return, PhoenixDevices.created(this). */
     static byte[] registerDevices(String name, byte[] bytes) {
       try {

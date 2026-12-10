@@ -29,10 +29,9 @@ import java.util.Map;
  *       pause did to the robot. A loop gap alone never discards a run.
  * </ul>
  *
- * A gap is <b>explained</b> (never a host stall) when it overlaps a loop the robot's own code held
- * (its user-code time over 40 ms and 60 % of the loop, {@code ScenarioMain.robotBusy}: on GitHub,
- * 5.1's planted per-loop configuration applies stalled the world's physics thread too, behind
- * Phoenix), or a stall the scenario injected
+ * A gap is <b>explained</b> (never a host stall) when it overlaps one of the robot's own Talon
+ * configuration calls ({@code ScenarioMain.robotBusy}: on GitHub, 5.1's planted per-loop applies
+ * stalled the world's physics thread too, behind Phoenix), or a stall the scenario injected
  * on purpose ({@code DsScript.stallOnce/stallEvery}, marked by the grader's loop hook around its
  * sleep), or, for the robot loop and Phoenix, when it starts within {@link #LOOP_WARMUP_S} after an
  * enable (the first enabled loop is slow by nature, spike pitfall 6; devices see the enable late).
@@ -153,9 +152,8 @@ public final class HostStalls {
     /** Explained: overlaps an injected stall, or (robot loop) is the warm-up right after an enable. */
     public boolean explained(Gap g) {
       for (Window w : injected) if (g.overlaps(w.fromS(), w.toS())) return true;
-      // the robot's own code held the loop (a configuration applied every loop, 5.1): Phoenix
-      // calls the world's physics thread makes can wait behind it, and a Talon can time out:
-      // both are the code's doing
+      // the robot's own code was configuring a Talon (5.1's per-loop applies): Phoenix calls the
+      // world's physics thread makes can wait behind it, and a Talon can time out: the code's doing
       for (Window w : robotBusy) if (g.overlaps(w.fromS(), w.toS())) return true;
       if (g.source() != Source.PHYSICS) {
         for (double e : enablesS) if (g.fromS() >= e - 1e-9 && g.fromS() < e + LOOP_WARMUP_S) return true;

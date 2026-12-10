@@ -290,11 +290,11 @@ runs the scenario again (`run/HostStalls`, `GradeMain.runClean`):
   where the OS has one, the JVM's stop-the-world GC pauses); results.json `hostStalls` carries the
   CPU/load maxima, and the CI summaries print them, to tell whether the runner is CPU-starved. A
   physics stall that overlaps a GC pause is labelled so in `hostStall.stalls` (and on the console).
-* **The robot's own slow loops**: a loop whose user-code time (`LoggedRobot/UserCodeMS`) is over
-  40 ms and over 60 % of the loop is the code's doing (5.1's planted per-loop configuration
-  applies): physics gaps and Talon mismatches overlapping it (+0.2 s) are explained, not host
-  stalls. On GitHub such loops made the physics thread wait behind Phoenix and made the hotspot
-  wrongs' runs "pause" 3-4 times as often as the reference's.
+* **The robot's own configuration calls**: while the robot's code is inside a Talon configuration
+  call (`TalonFXConfigurator.apply`/`refresh`; the agent times them, `instrument/ConfigCalls`) it
+  waits on Phoenix's sim, and on GitHub the world's physics thread and the Talons' control stalled
+  behind it (5.1's planted per-loop applies: those wrongs "paused" 3-4 times as often as the
+  reference). Physics gaps and Talon mismatches overlapping such a call (+0.2 s) are explained.
 * **Explained gaps**: stalls the scenario injects on purpose (`DsScript.stallOnce/stallEvery`; the
   loop hook marks the window around its own sleep, `run.json` `injectedStalls`) never count, and
   neither do robot-loop gaps in the first 0.5 s after an enable (the first loop is slow, spike
