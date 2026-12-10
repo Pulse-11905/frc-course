@@ -1,0 +1,173 @@
+# Chapter 3.1: Driving well. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# Limits: calibrated on GitHub (calibration.json: 6 reference runs + 3 per wrong over 3 seeds, run
+# 48556207026). Kept at the course's numbers where calibration proposed tighter ones, every wrong
+# far outside: hold 3° (ref <= 0.28°, no-hold >= 16.6°), snap 3° (ref <= 1.36°: a P-only heading
+# controller against the drive's untuned kS leaves ~1.3°; long-way >= 171°), short 15° (ref 0,
+# long-way >= 532°), blue/red 10° (ref <= 0.72°, wrongs ~180°). Docs' grader-checks tables repeat them.
+# Known flake: the public blue run is sometimes 'unsure' (one push barely moves the simulated robot;
+# the re-run passes): seen only in wrong states so far, cause in the maple-sim drive not found.
+# Drafted in parallel with Phase 2 on template + 0.1–1.4; restacked on M2's reference (integrate/phase3).
+# The driver's snap button is POV up (held): the left trigger it was drafted on is 2.1's intake.
+id: "3.1"
+folder: ch3_1
+title: {en: "Driving well", he: "לנהוג טוב"}
+hours: 2
+phase: 3
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/commands/DriveCommands.java
+  - src/main/java/frc/robot/util/AllianceFlip.java
+  - src/main/java/frc/robot/RobotContainer.java
+proofKeys: [World/Drive/HeadingDegrees, Odometry/Robot, World/RobotPose3d, DriveCommands/HeadingTargetDegrees]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "Feel it: strafe, then play red", he: "להרגיש: לנסוע הצידה, ואז לשחק באדום"}
+    pain: true
+    painCheckboxes:
+      - {id: bump, en: "after the bump, the robot stays turned: nothing turns it back", he: "אחרי המכה, הרובוט נשאר מסובב: שום דבר לא מחזיר אותו", required: true}
+      - {id: drift, en: "while strafing, the heading changes a little although nobody turns it", he: "בזמן נסיעה הצידה הכיוון משתנה קצת למרות שאף אחד לא מסובב אותו"}
+      - {id: red, en: "on red, pushing the stick forward drives the robot toward the driver", he: "באדום, דחיפת הסטיק קדימה מסיעה את הרובוט לכיוון הנהג", required: true}
+      - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
+  - n: 2
+    title: {en: "Heading hold", he: "החזקת כיוון"}
+  - n: 3
+    title: {en: "Snap to an angle", he: "קפיצה לזווית"}
+  - n: 4
+    title: {en: "The alliance helper", he: "עוזר הברית"}
+  - n: 5
+    title: {en: "Proof", he: "הוכחה"}
+checks:
+  - id: "3.1.2-hold"
+    task: 2
+    kind: realtime
+    scenario: strafe
+    title: {en: "Holds its heading while strafing", he: "שומר על הכיוון בזמן נסיעה הצידה"}
+    unit: deg
+    comparator: "<="
+    limit: 3.0
+    hidden: true
+    graph: {keys: [World/Drive/HeadingDegrees, Odometry/Robot]}
+    whereToLook:
+      en: "`World/Drive/HeadingDegrees` from when the robot settled after the turn (the dashed line) to the end: strafing left, right, diagonally, and the bump on the way."
+      he: "`World/Drive/HeadingDegrees` מהרגע שהרובוט נרגע אחרי הסיבוב (הקו המקווקו) ועד הסוף: נסיעה שמאלה, ימינה, באלכסון, והמכה בדרך."
+    hints:
+      - en: "Nobody touches the turn stick while the robot strafes, so the code asks for no turning at all. What could turn the robot anyway, and what in your code would notice?"
+        he: "אף אחד לא נוגע בסטיק הסיבוב בזמן שהרובוט נוסע הצידה, אז הקוד מבקש אפס סיבוב. מה בכל זאת יכול לסובב את הרובוט, ומה בקוד שלכם ישים לב לזה?"
+      - en: "When the turn stick is let go, remember a heading, and from then on turn toward it with a controller instead of asking for zero turn. Take the heading a moment after release, once the robot has stopped turning."
+        he: "כשמשחררים את סטיק הסיבוב, זכרו כיוון, ומאז סובבו אליו עם בקר במקום לבקש אפס סיבוב. קחו את הכיוון רגע אחרי השחרור, כשהרובוט כבר הפסיק להסתובב."
+      - en: "Read the chapter page's section on heading hold."
+        he: "קראו בעמוד הפרק את החלק על החזקת כיוון."
+        link: "chapters/ch3_1.md#heading-hold"
+    patterns:
+      no-hold: {en: "After the bump the robot stayed turned: nothing pulls the heading back.", he: "אחרי המכה הרובוט נשאר מסובב: שום דבר לא מחזיר את הכיוון."}
+      snapback: {en: "The robot turned back to where the stick was let go, not to where it settled: is the heading taken too early?", he: "הרובוט חזר לכיוון שבו שוחרר הסטיק, לא לכיוון שבו הוא נרגע: האם הכיוון נלקח מוקדם מדי?"}
+  - id: "3.1.3-snap"
+    task: 3
+    kind: realtime
+    scenario: snap
+    title: {en: "Snaps to the nearest angle", he: "קופץ לזווית הקרובה"}
+    unit: deg
+    comparator: "<="
+    limit: 3.0
+    hidden: true
+    graph: {keys: [World/Drive/HeadingDegrees, DriveCommands/HeadingTargetDegrees]}
+    whereToLook:
+      en: "`World/Drive/HeadingDegrees` at the end of each snap (POV up held): it should sit on the set angle nearest where it started."
+      he: "`World/Drive/HeadingDegrees` בסוף כל קפיצה (`POV up` לחוץ): הוא צריך לשבת על הזווית מהסט הקרובה ביותר למקום שבו התחיל."
+    hints:
+      - en: "Which of the four set angles is closest to where the robot faces when POV up goes down? Is that the angle it ends at?"
+        he: "איזו מארבע הזוויות בסט הכי קרובה לכיוון שאליו הרובוט פונה כשלוחצים על `POV up`? האם זו הזווית שבה הוא נגמר?"
+      - en: "Pick the target once, when the snap starts, by comparing the heading with each set angle the way angles should be compared (the difference between 179° and −179° is 2°). Then turn toward it with the same kind of controller as heading hold."
+        he: "בחרו את היעד פעם אחת, כשהקפיצה מתחילה, על ידי השוואה של הכיוון לכל זווית בסט כמו שצריך להשוות זוויות (ההפרש בין `179°` ל־`−179°` הוא `2°`). אחר כך סובבו אליו עם אותו סוג בקר כמו בהחזקת הכיוון."
+      - en: "Read the chapter page's section on snap-to-angle."
+        he: "קראו בעמוד הפרק את החלק על קפיצה לזווית."
+        link: "chapters/ch3_1.md#snap"
+    patterns:
+      no-snap: {en: "The robot didn't turn while POV up was held: is the snap bound to the driver's POV up?", he: "הרובוט לא הסתובב בזמן ש־`POV up` היה לחוץ: האם הקפיצה מחוברת ל־`POV up` של הנהג?"}
+  - id: "3.1.3-short"
+    task: 3
+    kind: realtime
+    scenario: snap
+    title: {en: "Snaps the short way round", he: "קופץ בדרך הקצרה"}
+    unit: deg
+    comparator: "<="
+    limit: 15.0
+    hidden: true
+    graph: {keys: [World/Drive/HeadingDegrees]}
+    whereToLook:
+      en: "`World/Drive/HeadingDegrees` during the first snap: the robot faces just past ±180° and the nearest angle is 180°. How far does it turn to get there?"
+      he: "`World/Drive/HeadingDegrees` בזמן הקפיצה הראשונה: הרובוט פונה קצת אחרי `±180°` והזווית הקרובה היא `180°`. כמה הוא מסתובב כדי להגיע אליה?"
+    hints:
+      - en: "Facing −170°, the robot is 10° away from 180°. What does a plain subtraction say?"
+        he: "כשהוא פונה ל־`−170°`, הרובוט במרחק `10°` מ־`180°`. מה אומר חיסור פשוט?"
+      - en: "Angles wrap around. A controller can be told that its input is an angle, so its error is always the short way round."
+        he: "זוויות מסתובבות מסביב. אפשר להגיד לבקר שהקלט שלו הוא זווית, ואז השגיאה שלו תמיד בדרך הקצרה."
+      - en: "Read the chapter page's section on angles that wrap."
+        he: "קראו בעמוד הפרק את החלק על זוויות שמסתובבות מסביב."
+        link: "chapters/ch3_1.md#wrap"
+    patterns:
+      long-way: {en: "The robot turned almost a full circle to reach an angle a few degrees away: the error isn't taken the short way round.", he: "הרובוט הסתובב כמעט סיבוב שלם כדי להגיע לזווית שנמצאת במרחק כמה מעלות: השגיאה לא מחושבת בדרך הקצרה."}
+  - id: "3.1.4-blue"
+    task: 4
+    kind: realtime
+    scenario: blue
+    title: {en: "Drives from the driver's side on blue", he: "נוסע מהצד של הנהג בכחול"}
+    unit: deg
+    comparator: "<="
+    limit: 10.0
+    hidden: true
+    graph: {keys: [World/Drive/XMeters, World/Drive/YMeters]}
+    whereToLook:
+      en: "`World/Drive/XMeters` and `World/Drive/YMeters` during each push (forward, left, then Start and forward again). On blue, forward is +x and left is +y."
+      he: "`World/Drive/XMeters` ו־`World/Drive/YMeters` בזמן כל דחיפה (קדימה, שמאלה, ואז Start וקדימה שוב). בכחול, קדימה זה `+x` ושמאלה זה `+y`."
+    hints:
+      - en: "When does your robot find out which alliance it's on? On a real field the robot is on long before the field tells it."
+        he: "מתי הרובוט שלכם מגלה באיזו ברית הוא? במגרש אמיתי הרובוט דולק הרבה לפני שהמגרש אומר לו."
+      - en: "Ask the driver station every time you need the answer, and decide blue when it doesn't know yet."
+        he: "שאלו את ה־driver station בכל פעם שאתם צריכים את התשובה, והחליטו כחול כשהוא עוד לא יודע."
+      - en: "Read the chapter page's section on the alliance helper."
+        he: "קראו בעמוד הפרק את החלק על עוזר הברית."
+        link: "chapters/ch3_1.md#alliance"
+    patterns:
+      wrong-way: {en: "On blue the robot drove the wrong way: does it think it's red?", he: "בכחול הרובוט נסע לכיוון הלא נכון: האם הוא חושב שהוא אדום?"}
+      start-not-flipped: {en: "Driving was right until Start was pressed: the reset sets a heading that isn't forward for this alliance.", he: "הנהיגה הייתה נכונה עד שלחצו על Start: האיפוס קובע כיוון שהוא לא 'קדימה' בשביל הברית הזו."}
+  - id: "3.1.4-red"
+    task: 4
+    kind: realtime
+    scenario: red
+    title: {en: "Drives from the driver's side on red", he: "נוסע מהצד של הנהג באדום"}
+    unit: deg
+    comparator: "<="
+    limit: 10.0
+    hidden: true
+    graph: {keys: [World/Drive/XMeters, World/Drive/YMeters]}
+    whereToLook:
+      en: "`World/Drive/XMeters` and `World/Drive/YMeters` during each push. On red, forward is −x (away from the red wall at x = 8 m) and left is −y."
+      he: "`World/Drive/XMeters` ו־`World/Drive/YMeters` בזמן כל דחיפה. באדום, קדימה זה `−x` (הרחק מהקיר האדום ב־`x = 8 m`) ושמאלה זה `−y`."
+    hints:
+      - en: "The red driver stands at the other end of the field, facing the other way. Which way is 'forward' for them, in field coordinates?"
+        he: "הנהג האדום עומד בצד השני של המגרש, ופונה לכיוון ההפוך. לאיזה כיוון 'קדימה' בשבילו, בקואורדינטות של המגרש?"
+      - en: "Field-relative driving turns the driver's request by the robot's heading. On red, the driver's 'forward' is blue's forward turned half a turn, and so is the heading Start should reset to. Let one helper do that turning."
+        he: "נהיגה יחסית למגרש מסובבת את הבקשה של הנהג לפי הכיוון של הרובוט. באדום, ה'קדימה' של הנהג הוא הקדימה של הכחול מסובב בחצי סיבוב, וכך גם הכיוון שאליו Start צריך לאפס. תנו לעוזר אחד לעשות את הסיבוב הזה."
+      - en: "Read the chapter page's section on the driver's perspective."
+        he: "קראו בעמוד הפרק את החלק על נקודת המבט של הנהג."
+        link: "chapters/ch3_1.md#perspective"
+    patterns:
+      wrong-way: {en: "On red the robot drove toward the driver: the driver's request isn't turned for the red alliance.", he: "באדום הרובוט נסע לכיוון הנהג: הבקשה של הנהג לא מסובבת בשביל הברית האדומה."}
+      start-not-flipped: {en: "Driving was right until Start was pressed: on red, 'forward' after the reset must face away from the red wall.", he: "הנהיגה הייתה נכונה עד שלחצו על Start: באדום, 'קדימה' אחרי האיפוס צריך לפנות הרחק מהקיר האדום."}
+proof:
+  task: 5
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show the true heading while strafing (with the bump), and the red/blue test's true paths? 2. Does the text say why the heading changed without heading hold (what turned the robot), and why the controller takes the short way round? 3. Is any difference left unexplained, for example how far the bump turned the robot before heading hold pulled it back, or the small offset while strafing?"
+    he: "1. האם הגרף מראה את הכיוון האמיתי בזמן נסיעה הצידה (עם המכה), ואת המסלולים האמיתיים של מבחן האדום/כחול? 2. האם הטקסט מסביר למה הכיוון השתנה בלי החזקת כיוון (מה סובב את הרובוט), ולמה הבקר בוחר בדרך הקצרה? 3. האם נשאר הבדל לא מוסבר, למשל כמה המכה סובבה את הרובוט לפני שהחזקת הכיוון החזירה אותו, או הסטייה הקטנה בזמן נסיעה הצידה?"
+summary:
+  en: "You proved the robot keeps its heading while it strafes and when it's bumped, snaps to the nearest set angle the short way round, and drives from the driver's point of view on both alliances, with all the flipping in one helper."
+  he: "הוכחתם שהרובוט שומר על הכיוון שלו כשהוא נוסע הצידה וכשמכים בו, קופץ לזווית הקרובה מהסט בדרך הקצרה, ונוסע מנקודת המבט של הנהג בשתי הבריתות, כשכל ההיפוך נמצא בעוזר אחד."
+reviewChecklist:
+  - {en: "Is AllianceFlip the only place that reads the alliance or flips a pose, point or direction?", he: "האם `AllianceFlip` הוא המקום היחיד שקורא את הברית או הופך מיקום, נקודה או כיוון?"}
+  - {en: "Is the alliance asked for every time, not remembered from boot?", he: "האם שואלים את הברית בכל פעם, ולא זוכרים אותה מהאתחול?"}
+  - {en: "Do the heading controller's gains, the hold delay and the turn limit have names and units?", he: "האם להגברים של בקר הכיוון, להשהיה לפני ההחזקה ולמגבלת הסיבוב יש שמות ויחידות?"}
+  - {en: "Are angles compared through Rotation2d or a continuous-input controller, never by plain subtraction?", he: "האם משווים זוויות דרך `Rotation2d` או בקר עם קלט רציף, ואף פעם לא בחיסור פשוט?"}
+calibration: {seeds: [1001, 1002, 1003]}

@@ -1,0 +1,314 @@
+{
+  "chapter": "3.1",
+  "checks": {
+    "3.1.2-hold": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 3.0,
+      "proposedLimit": 0.306,
+      "reference": {
+        "n": 6,
+        "min": 0.231015,
+        "max": 0.27777,
+        "mean": 0.257346,
+        "std": 0.018605504669317628
+      },
+      "wrong": {
+        "no-hold": {
+          "n": 3,
+          "min": 16.6182,
+          "max": 26.84,
+          "mean": 23.222133333333336,
+          "std": 4.676804066406412,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "3.1.3-snap": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 3.0,
+      "proposedLimit": 1.49,
+      "reference": {
+        "n": 6,
+        "min": 1.3436,
+        "max": 1.3569,
+        "mean": 1.3497833333333336,
+        "std": 0.004973066346720997
+      },
+      "wrong": {
+        "long-way": {
+          "n": 3,
+          "min": 170.7,
+          "max": 179.97,
+          "mean": 174.92999999999998,
+          "std": 3.827557968208976,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "3.1.3-short": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 15.0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "long-way": {
+          "n": 3,
+          "min": 531.83,
+          "max": 544.47,
+          "mean": 536.93,
+          "std": 5.441053819497346,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "3.1.4-blue": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 10.0,
+      "proposedLimit": 0.77,
+      "reference": {
+        "n": 6,
+        "min": 0.600316,
+        "max": 0.700231,
+        "mean": 0.6394965,
+        "std": 0.0383449425728696
+      },
+      "wrong": {
+        "cached-alliance": {
+          "n": 3,
+          "min": 179.99,
+          "max": 180.0,
+          "mean": 179.99666666666667,
+          "std": 0.004714045207906029,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "3.1.4-red": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 10.0,
+      "proposedLimit": 0.796,
+      "reference": {
+        "n": 6,
+        "min": 0.591808,
+        "max": 0.723317,
+        "mean": 0.6348223333333333,
+        "std": 0.04336461298749886
+      },
+      "wrong": {
+        "cached-alliance": {
+          "n": 3,
+          "min": 179.7,
+          "max": 179.96,
+          "mean": 179.87333333333333,
+          "std": 0.12256517540567735,
+          "failedAll": true
+        },
+        "start-not-flipped": {
+          "n": 3,
+          "min": 179.35,
+          "max": 179.43,
+          "mean": 179.38666666666666,
+          "std": 0.03299831645537762,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "wrong": {
+    "cached-alliance": {
+      "fails": [
+        "3.1.4-blue",
+        "3.1.4-red"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "long-way": {
+      "fails": [
+        "3.1.3-snap",
+        "3.1.3-short"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "no-hold": {
+      "fails": [
+        "3.1.2-hold"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "start-not-flipped": {
+      "fails": [
+        "3.1.4-red"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ok": true,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "graderVersion": "1.0.0",
+  "shardSecsMax": 258.2,
+  "shardSecsSum": 1230.0,
+  "runSecsMean": 68.3,
+  "wrongFails": {
+    "cached-alliance": [
+      "3.1.4-blue",
+      "3.1.4-red"
+    ],
+    "long-way": [
+      "3.1.3-snap",
+      "3.1.3-short"
+    ],
+    "no-hold": [
+      "3.1.2-hold"
+    ],
+    "start-not-flipped": [
+      "3.1.4-red"
+    ]
+  },
+  "attempts": {
+    "3.1.2-hold": {
+      "reference": [
+        0.259648,
+        0.231015,
+        0.275611,
+        0.233889,
+        0.266143,
+        0.27777
+      ],
+      "wrong": {
+        "no-hold": [
+          26.84,
+          26.8006,
+          26.2082,
+          26.2352,
+          16.6182,
+          16.6167
+        ]
+      }
+    },
+    "3.1.3-snap": {
+      "reference": [
+        1.3569,
+        1.3436,
+        1.3547,
+        1.3504,
+        1.3439,
+        1.3492
+      ],
+      "wrong": {
+        "long-way": [
+          179.97,
+          179.73,
+          170.7,
+          170.08,
+          174.12,
+          174.47
+        ]
+      }
+    },
+    "3.1.3-short": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "long-way": [
+          544.47,
+          546.85,
+          531.83,
+          531.2,
+          534.49,
+          535.97
+        ]
+      }
+    },
+    "3.1.4-blue": {
+      "reference": [
+        0.605139,
+        0.700231,
+        0.646286,
+        0.600316,
+        0.676808,
+        0.608199
+      ],
+      "wrong": {
+        "cached-alliance": [
+          179.99,
+          180.0,
+          180.0,
+          179.96,
+          180.0,
+          180.0
+        ]
+      }
+    },
+    "3.1.4-red": {
+      "reference": [
+        0.591808,
+        0.644323,
+        0.630338,
+        0.59918,
+        0.723317,
+        0.619968
+      ],
+      "wrong": {
+        "cached-alliance": [
+          179.7,
+          179.99,
+          179.96,
+          180.0,
+          179.96,
+          180.0
+        ],
+        "start-not-flipped": [
+          179.43,
+          179.42,
+          179.35,
+          179.37,
+          179.38,
+          179.39
+        ]
+      }
+    }
+  },
+  "source": "GitHub prove.yml run 48556207026 (commit c2e71d4)"
+}
