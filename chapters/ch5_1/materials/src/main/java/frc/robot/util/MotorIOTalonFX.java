@@ -1,6 +1,7 @@
 package frc.robot.util;
 
 import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusCode;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.SoftwareLimitSwitchConfigs;
@@ -14,15 +15,15 @@ import com.ctre.phoenix6.controls.VelocityVoltage;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
-import edu.wpi.first.units.measure.Angle;
-import edu.wpi.first.units.measure.AngularVelocity;
-import edu.wpi.first.units.measure.Current;
-import edu.wpi.first.units.measure.Temperature;
-import edu.wpi.first.units.measure.Voltage;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.RobotBase;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.framework.RobotBase;
+import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.units.measure.Current;
+import org.wpilib.units.measure.Temperature;
+import org.wpilib.units.measure.Voltage;
 
 /**
  * {@link MotorIO} on a TalonFX: what you did for the arm in chapters 1.1–1.3, once for every
@@ -36,9 +37,9 @@ import org.littletonrobotics.junction.Logger;
  * configuration to the device and waits for it to answer, typically 10 to 50 ms on a busy CAN bus,
  * and the robot loop waits with it. Configure once, in the constructor, while the robot is
  * disabled. In simulation the course makes each configure take {@value #SIM_CONFIGURE_MS} ms, so a
- * laptop shows what the roboRIO would. Course instrumentation: every configure is counted and
- * logged as {@code Course/Perf/ConfigApplies}; chapter 5.1's grader checks there are none while the
- * robot is enabled.
+ * laptop shows what the robot controller would. Course instrumentation: every configure is counted
+ * and logged as {@code Course/Perf/ConfigApplies}; chapter 5.1's grader checks there are none while
+ * the robot is enabled.
  */
 public class MotorIOTalonFX implements MotorIO {
   /** What one {@link #configure} costs in simulation (milliseconds). */
@@ -71,7 +72,7 @@ public class MotorIOTalonFX implements MotorIO {
 
   public MotorIOTalonFX(int canId) {
     this.canId = canId;
-    motor = new TalonFX(canId);
+    motor = new TalonFX(canId, new CANBus());
     position = motor.getPosition();
     velocity = motor.getVelocity();
     appliedVolts = motor.getMotorVoltage();
@@ -181,7 +182,7 @@ public class MotorIOTalonFX implements MotorIO {
         return;
       }
     }
-    DriverStation.reportError(
+    DriverStationErrors.reportError(
         "TalonFX " + canId + ": couldn't " + what + " (" + status + ")", false);
   }
 }

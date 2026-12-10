@@ -3,14 +3,14 @@ package frc.robot.subsystems.shooter;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
-import edu.wpi.first.math.filter.Debouncer;
-import edu.wpi.first.math.filter.Debouncer.DebounceType;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.util.LoopTracer;
 import frc.robot.util.MotorIO;
 import frc.robot.util.MotorIOInputsAutoLogged;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.SubsystemBase;
+import org.wpilib.math.filter.Debouncer;
+import org.wpilib.math.filter.Debouncer.DebounceType;
 
 /**
  * The shooter: a flywheel on two Krakens, the second mounted facing the other way.
@@ -30,11 +30,11 @@ public class Shooter extends SubsystemBase {
   private double goalRpm = 0.0;
 
   // Slot 0, in Phoenix's units for a flywheel measured in flywheel rotations (ratio 1).
-  /** Volts per rotation per second: 12 V over the Kraken's free speed, 5800 rpm = 96.7 rot/s. */
-  private static final double KV = 12.0 / (5800.0 / 60.0);
+  /** Volts per rotation per second: 12 V over the Kraken's free speed, 6000 rpm = 100 rot/s. */
+  private static final double KV = 12.0 / (6000.0 / 60.0);
 
   /** Volts to overcome the flywheel's friction. */
-  private static final double KS = 0.03;
+  private static final double KS = 0.04;
 
   /** Volts per rotation per second of error: pushes the speed back after a shot. */
   private static final double KP = 0.8;
@@ -45,7 +45,7 @@ public class Shooter extends SubsystemBase {
   /** ... for this long (seconds), so a speed passing through the band on its way isn't ready. */
   private static final double READY_FOR_S = 0.06;
 
-  private final Debouncer readyDebouncer = new Debouncer(READY_FOR_S, DebounceType.kRising);
+  private final Debouncer readyDebouncer = new Debouncer(READY_FOR_S, DebounceType.RISING);
   private boolean ready = false;
   private final TalonFXConfiguration config = new TalonFXConfiguration();
 

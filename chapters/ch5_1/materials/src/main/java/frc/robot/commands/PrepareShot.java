@@ -1,8 +1,8 @@
 package frc.robot.commands;
 
-import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.subsystems.shooter.Shooter;
 import frc.robot.util.ShotTable;
+import org.wpilib.command2.Command;
 
 /**
  * Spin the shooter up for the operator's selected shot (low or high), at the speed in the shot

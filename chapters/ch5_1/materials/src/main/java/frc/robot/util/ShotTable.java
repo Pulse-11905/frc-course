@@ -2,23 +2,23 @@ package frc.robot.util;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import edu.wpi.first.wpilibj.Filesystem;
-import edu.wpi.first.wpilibj.RobotBase;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.framework.RobotBase;
+import org.wpilib.system.Filesystem;
 
 /**
  * The shot table: for each named shot, the flywheel speed and the elevator height. Read from {@code
  * src/main/deploy/shot-table.json} (deployed to the robot with the code, so the drive team can
  * retune a shot without touching Java). Given by the course: don't edit it.
  *
- * <p>Reading it is slow: {@link #load()} opens a file on the roboRIO's flash and parses JSON, a few
- * to tens of milliseconds there. In simulation the course makes each load take {@value
- * #SIM_READ_MS} ms, so a laptop shows what the roboRIO would.
+ * <p>Reading it is slow: {@link #load()} opens a file on the robot controller's flash and parses
+ * JSON, a few to tens of milliseconds there. In simulation the course makes each load take {@value
+ * #SIM_READ_MS} ms, so a laptop shows what the robot controller would.
  *
  * <p>Course instrumentation: every {@link #load()} is counted and logged as {@code
  * Course/Perf/ShotTableLoads}. Chapter 5.1's grader checks that nothing loads it while the robot is
@@ -31,7 +31,9 @@ public final class ShotTable {
   /** The file in the deploy directory. */
   public static final String FILE = "shot-table.json";
 
-  /** What a load costs in simulation (milliseconds): about what the roboRIO's flash takes. */
+  /**
+   * What a load costs in simulation (milliseconds): about what the robot controller's flash takes.
+   */
   public static final long SIM_READ_MS = 10;
 
   private static long loads;

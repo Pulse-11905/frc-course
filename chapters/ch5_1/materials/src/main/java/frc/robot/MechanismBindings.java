@@ -1,10 +1,5 @@
 package frc.robot;
 
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.CommandScheduler;
-import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
-import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.commands.ArmAutoStow;
 import frc.robot.commands.ArmSysId;
 import frc.robot.commands.DriverCourse;
@@ -24,6 +19,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.CommandScheduler;
+import org.wpilib.command2.Commands;
+import org.wpilib.command2.button.CommandXboxController;
+import org.wpilib.command2.button.Trigger;
 
 /**
  * The course robot's mechanisms that chapters hand you, bound to the course controller layout.
@@ -34,13 +34,13 @@ import org.littletonrobotics.junction.Logger;
  * and left bumper test angles are retired in chapter 2.4: those buttons are yours now); since 1.3:
  * the arm stows itself when it's left deployed ({@link ArmAutoStow}; since 2.1 only while no
  * command owns the arm), and the arm comes from {@link RobotContainer}, built with the IO for the
- * current mode. The right bumper (held) runs the indexer and Back runs the M1 self-test: those are
- * your own bindings (chapter 0.1, milestone M1), in {@link RobotContainer}.
+ * current mode. The right bumper (held) runs the indexer and View (Back) runs the M1 self-test:
+ * those are your own bindings (chapter 0.1, milestone M1), in {@link RobotContainer}.
  *
  * <p>Operator (port 1), since chapter 1.4: the elevator. A = low shot height, Y = high shot height,
- * X = home, right bumper (held) = push up by hand. Since chapter 1.5: Back = the arm's SysId tests
- * ({@link ArmSysId#all()}), once your {@code Arm} has {@code public void runCharacterization(double
- * volts)}.
+ * X = home, right bumper (held) = push up by hand. Since chapter 1.5: View (Back) = the arm's SysId
+ * tests ({@link ArmSysId#all()}), once your {@code Arm} has {@code public void
+ * runCharacterization(double volts)}.
  *
  * <p>Since chapter 2.1, one button per mechanism (operator): left bumper (held) = intake roller, B
  * (held) = spin the shooter up to the high shot's speed; left trigger / right trigger = select the
@@ -52,7 +52,7 @@ import org.littletonrobotics.junction.Logger;
  * deploy / stow, elevator low / high / home / manual) is still bound: your superstructure's
  * interlock decides whether each one may run, and the auto-stow too ({@link ArmAutoStow}). The
  * superstructure's own requests are yours to bind (driver X = stow, B = intake, left bumper = low
- * shot, right stick click = high shot). The arm's SysId tests (operator Back) stay unguarded: run
+ * shot, right stick click = high shot). The arm's SysId tests (operator View) stay unguarded: run
  * them with the carriage up.
  *
  * <p>Since chapter 3.2: the auto-stow only runs while {@link Automation#enabled()}, and the timed
@@ -109,11 +109,11 @@ public final class MechanismBindings {
         .bind(() -> Logger.recordOutput("Superstructure/Refusals", refusals));
 
     // Chapter 1.5: the SysId tests, through your Arm's runCharacterization(volts). Looked up by
-    // name so the project builds before you've written it; until then Back does nothing.
+    // name so the project builds before you've written it; until then View (Back) does nothing.
     Method characterize = characterizationMethod();
     if (characterize != null) {
       ArmSysId sysId = new ArmSysId(arm, volts -> invoke(characterize, arm, volts));
-      operator.back().onTrue(sysId.all());
+      operator.view().onTrue(sysId.all());
     }
 
     operator.a().onTrue(guardElevator(ElevatorConstants.LOW_M, elevator::low));
