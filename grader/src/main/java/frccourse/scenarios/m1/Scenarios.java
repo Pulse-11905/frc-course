@@ -21,7 +21,10 @@ import java.util.List;
  * done} (fixed names: each check finds its part of the run by them).
  *
  * <ul>
- *   <li>M1.1-complete: seconds from the press until {@code done}.
+ *   <li>M1.1-complete: seconds from the press until {@code done}. Only steps logged after the
+ *       press count (every check): a {@code done} logged earlier, at boot, or less than {@value
+ *       #MIN_RUN_S} s after the press, is a step name logged while the command was built, not a
+ *       step that ran (pattern logged-early; it once read as a pass of -4.33 s).
  *   <li>M1.1-elevator: in the {@code elevator} step, how close the true height comes to {@code
  *       Elevator/GoalMeters} in each move (worst move): a mis-homed elevator misses every goal by
  *       its homing error.
@@ -89,14 +92,35 @@ public final class Scenarios implements ChapterScenarios {
     return g;
   }
 
+  /** No self-test is done this soon after Back (homing alone takes longer): seconds. */
+  static final double MIN_RUN_S = 1.0;
+
+  /**
+   * The steps this run's self-test logged: from the Back press on. A step name logged earlier (at
+   * boot, while the command was being built) is not a step that ran.
+   */
+  static List<RunContext.Text> steps(RunContext run) {
+    double press = run.markS("start");
+    return run.loggedText(STEP).stream().filter(t -> t.t() >= press).toList();
+  }
+
   static Measurement complete(RunContext run) {
     double start = run.markS("start");
-    List<RunContext.Text> steps = run.loggedText(STEP);
+    List<RunContext.Text> all = run.loggedText(STEP);
+    List<RunContext.Text> steps = steps(run);
     Window done = step(steps, "done", run.endS());
     Graph g = overview(run, "The self-test: steps, the elevator's true height, the arm's true angle");
-    if (done == null) {
+    if (done == null || done.fromS() - start < MIN_RUN_S) {
       Measurement m = Measurement.of(Double.POSITIVE_INFINITY).graph(g).window(start, run.markS("end"));
-      if (steps.isEmpty()) return m.pattern("never-started").note("SelfTest/Step was never logged");
+      RunContext.Text early = null;
+      for (RunContext.Text t : all) if (t.t() < start && "done".equals(t.value())) early = t;
+      if (early != null || done != null) {
+        double at = early != null ? early.t() : done.fromS();
+        return m.pattern("logged-early").note(String.format(java.util.Locale.ROOT,
+            "SelfTest/Step said done at %.2f s, %s Back was pressed at %.2f s", at,
+            early != null ? "before" : "too soon after", start));
+      }
+      if (steps.isEmpty()) return m.pattern("never-started").note("SelfTest/Step was never logged after Back");
       return m.pattern("stuck").note("last step: " + steps.get(steps.size() - 1).value());
     }
     return Measurement.of(done.fromS() - start).graph(g).window(start, done.fromS());
@@ -125,8 +149,7 @@ public final class Scenarios implements ChapterScenarios {
   }
 
   static Measurement elevator(RunContext run) {
-    List<RunContext.Text> steps = run.loggedText(STEP);
-    Window w = step(steps, "elevator", run.endS());
+    Window w = step(steps(run), "elevator", run.endS());
     double end = run.markS("end");
     Graph g = new Graph("The self-test's elevator step: true height vs goal", "height (m)")
         .add(run.truth(HEIGHT, 0, end, 0.005), Graph.Style.TRUTH);
@@ -162,8 +185,7 @@ public final class Scenarios implements ChapterScenarios {
   }
 
   static Measurement arm(RunContext run) {
-    List<RunContext.Text> steps = run.loggedText(STEP);
-    Window w = step(steps, "moves", run.endS());
+    Window w = step(steps(run), "moves", run.endS());
     if (w == null) {
       return Measurement.of(Double.POSITIVE_INFINITY).graph(overview(run, "The self-test")).pattern("no-moves").note("no `moves` step");
     }
@@ -177,8 +199,7 @@ public final class Scenarios implements ChapterScenarios {
   }
 
   static Measurement sysid(RunContext run) {
-    List<RunContext.Text> steps = run.loggedText(STEP);
-    Window w = step(steps, "sysid", run.endS());
+    Window w = step(steps(run), "sysid", run.endS());
     Graph g = overview(run, "The self-test: steps, the elevator's true height, the arm's true angle");
     if (w == null) return Measurement.of(0).graph(g).pattern("no-sysid").note("no `sysid` step");
     double[] r = frccourse.scenarios.ch1_5.Scenarios.sysidCount(run, w.fromS(), w.toS());
@@ -217,7 +238,10 @@ public final class Scenarios implements ChapterScenarios {
     RobotStep done = robotStep(log, "done");
     if (steps.isEmpty()) return Measurement.of(Double.POSITIVE_INFINITY).pattern("never-started");
     if (done == null) return Measurement.of(Double.POSITIVE_INFINITY).pattern("stuck").note("last step: " + steps.get(steps.size() - 1).name());
-    return Measurement.of((done.fromUs() - steps.get(0).fromUs()) / 1e6);
+    double s = (done.fromUs() - steps.get(0).fromUs()) / 1e6;
+    // every step logged at once (while the command was built): nothing ran
+    if (s < MIN_RUN_S) return Measurement.of(Double.POSITIVE_INFINITY).pattern("logged-early").note("SelfTest/Step said done " + s + " s after its first step");
+    return Measurement.of(s);
   }
 
   static Measurement robotElevator(WpilogData log) {

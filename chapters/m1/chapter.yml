@@ -37,8 +37,8 @@ checks:
     hidden: true
     graph: {keys: [World/Elevator/HeightMeters, World/Arm/AngleDegrees, SelfTest/Step]}
     whereToLook:
-      en: "`SelfTest/Step` from the moment Back is pressed: it should go through `home`, `elevator`, `arm`, `moves`, `sysid` and end at `done`."
-      he: "`SelfTest/Step` מהרגע שלוחצים על Back: הוא צריך לעבור דרך `home`, ‏`elevator`, ‏`arm`, ‏`moves`, ‏`sysid` ולהסתיים ב־`done`."
+      en: "`SelfTest/Step` from the moment Back is pressed: it should go through `home`, `elevator`, `arm`, `moves`, `sysid` and end at `done`. Only names logged after the press count."
+      he: "`SelfTest/Step` מהרגע שלוחצים על Back: הוא צריך לעבור דרך `home`, ‏`elevator`, ‏`arm`, ‏`moves`, ‏`sysid` ולהסתיים ב־`done`. רק שמות שנרשמו אחרי הלחיצה נחשבים."
     hints:
       - en: "Which part of the self-test is the last one that started? What is it waiting for?"
         he: "איזה חלק של הבדיקה העצמית הוא האחרון שהתחיל? למה הוא מחכה?"
@@ -50,6 +50,7 @@ checks:
     patterns:
       never-started: {en: "SelfTest/Step never appeared: is the self-test bound to the driver's Back button?", he: "‏`SelfTest/Step` אף פעם לא הופיע: האם הבדיקה העצמית מחוברת לכפתור Back של הנהג?"}
       stuck: {en: "The self-test started but never reached done: one of its steps never ends, or another command that needs the arm or the elevator (a button, the arm's auto-stow) cancelled it.", he: "הבדיקה העצמית התחילה אבל אף פעם לא הגיעה ל־done: אחד השלבים שלה לא מסתיים, או שפקודה אחרת שצריכה את הזרוע או את המעלית (כפתור, ה־auto-stow של הזרוע) ביטלה אותה."}
+      logged-early: {en: "SelfTest/Step said done before Back was pressed, or just after it: the step names were logged while the self-test was being built (at boot), not as each step ran. Log each name from a command in the sequence.", he: "‏`SelfTest/Step` אמר done לפני שלחצו על Back, או מיד אחרי: שמות השלבים נרשמו בזמן שהבדיקה העצמית נבנתה (באתחול), ולא כשכל שלב רץ. רשמו כל שם מתוך פקודה ברצף."}
   - id: "M1.1-elevator"
     task: 1
     kind: realtime
