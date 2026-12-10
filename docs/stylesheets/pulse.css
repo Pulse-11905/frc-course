@@ -217,7 +217,11 @@
   .md-nav--primary > .md-nav__title .md-nav__button.md-logo img {
     height: 3.4rem;
   }
+  /* Not sticky (Material's default): the logo block scrolls away with the list instead of
+     covering the items under it when the sidebar is scrolled to the current page. */
   .md-nav--primary > .md-nav__title {
+    position: static;
+    box-shadow: none;
     display: flex;
     gap: 0.6rem;
     align-items: center;
