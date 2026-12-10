@@ -70,10 +70,14 @@ bad roster, GitHub error).
 ```
 python -m courseauto.grade prepare --course-root .course --student-root . [--event FILE] [--chapter ID]
         [--handoff FILE] [--preview FILE]
+python -m courseauto.grade public-green --course-root .course --chapter ID --public DIR [--public-log FILE]
 python -m courseauto.grade preview --course-root .course --student-root . [--chapter ID] [--dir build/course]
 python -m courseauto.grade report  --course-root .course --student-root . [--chapter ID]
         --public DIR [--public-log FILE] [--hidden DIR] [--hidden-log FILE] [--from-state]
 ```
+- `public-green` sets output `green`: the public grade has no ✗ (build, blocking check, regression
+  line). grade.yml runs the hidden set on a ready PR only then (without the regression line, which
+  ran with the public set); the checklist then says the hidden scenarios wait (`hiddenWaits`).
 - `prepare` works out the chapter (PR-body marker `<!-- courseauto:chapter=1.2 -->` > branch name
   like `ch1_2`/`m1`/`pro` > the lowest unlocked unmerged chapter in `.github/course-progress.yml`)
   and sets outputs `chapter`, `folder`, `exists`, `run_hidden` (PR not a draft), `event_failure`

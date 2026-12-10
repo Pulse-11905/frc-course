@@ -55,7 +55,12 @@ def prove_events(course: Course, ch, template: Path, work: Path, hidden: bool, o
                     continue
                 assemble.overlay(fix_dir, repo)
             for gset in ("public", "hidden") if hidden else ("public",):
-                res, secs = grade(repo, ch.id, gset, work / f"event-{fid}-{state}-{gset}", [f"-Pevent={fid}"])
+                # nothing here reads the regression line (prove_chapter checks it on the reference), and
+                # the ✗ the failure is meant to cause needn't be confirmed by the real-time rerun
+                flags = [f"-Pevent={fid}", "-Pregression=false"]
+                if state == "reference" and expect:
+                    flags.append("-PnoRerun=" + ",".join(expect))
+                res, secs = grade(repo, ch.id, gset, work / f"event-{fid}-{state}-{gset}", flags)
                 print(f"== {ch.id} event {fid}, {state}, {gset}: {secs:.0f} s")
                 if not (res.get("build") or {}).get("ok", True):
                     print("   BUILD FAILED:\n" + str(res["build"].get("message"))[:2000])
