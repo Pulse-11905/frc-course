@@ -54,7 +54,8 @@ public final class Scenarios implements ChapterScenarios {
                   ds -> {
                     // only the front camera: this check is about timestamps, not mounts (a wrong
                     // back mount is 4.1.2's and 4.1.4's business)
-                    ds.fault(new Fault.CameraDead("back"))
+                    PoseChecks.blue(ds)
+                        .fault(new Fault.CameraDead("back"))
                         .enable()
                         .waitS(0.5)
                         .world(
@@ -88,7 +89,7 @@ public final class Scenarios implements ChapterScenarios {
                           .driveOptions(o -> o.bumps(bumpEvery, 1.5)))
               .script(
                   ds -> {
-                    ds.enable().waitS(1.0).mark("go");
+                    PoseChecks.blue(ds).enable().waitS(1.0).mark("go");
                     for (int lap = 0; lap < 4; lap++) {
                       drive(ds, Xbox.LEFT_Y, -stick, 1.2);
                       drive(ds, Xbox.LEFT_X, -stick, 0.9);
@@ -101,13 +102,21 @@ public final class Scenarios implements ChapterScenarios {
     c.metric("4.1.4-drift", Scenarios::drift);
   }
 
-  /** Strafe along y (field relative): a negative stick value drives toward +y. */
+  /**
+   * Strafe along y (field relative): a negative stick value drives toward +y. Stick values are the
+   * template drive's ({@link PoseChecks#stick}).
+   */
   static DsScript strafe(DsScript ds, double stick, double seconds) {
-    return ds.axis(Xbox.DRIVER, Xbox.LEFT_X, stick).waitS(seconds).axis(Xbox.DRIVER, Xbox.LEFT_X, 0);
+    return ds.axis(Xbox.DRIVER, Xbox.LEFT_X, PoseChecks.stick(stick))
+        .waitS(seconds)
+        .axis(Xbox.DRIVER, Xbox.LEFT_X, 0);
   }
 
   static DsScript drive(DsScript ds, int axis, double stick, double seconds) {
-    return ds.axis(Xbox.DRIVER, axis, stick).waitS(seconds).axis(Xbox.DRIVER, axis, 0).waitS(0.2);
+    return ds.axis(Xbox.DRIVER, axis, PoseChecks.stick(stick))
+        .waitS(seconds)
+        .axis(Xbox.DRIVER, axis, 0)
+        .waitS(0.2);
   }
 
   static Measurement transforms(RunContext run) {

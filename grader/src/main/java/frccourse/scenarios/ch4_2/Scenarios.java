@@ -68,7 +68,8 @@ public final class Scenarios implements ChapterScenarios {
               .world(w -> w.gamePieces(false).vision(true).startPose(new Pose2d(2.5, y0, Rotation2d.kZero)))
               .script(
                   ds -> {
-                    ds.enable()
+                    PoseChecks.blue(ds)
+                        .enable()
                         .waitS(0.5)
                         .world(
                             "the robot is moved; odometry doesn't know",
@@ -97,7 +98,11 @@ public final class Scenarios implements ChapterScenarios {
   }
 
   static DsScript strafe(DsScript ds, double stick, double seconds) {
-    return ds.axis(Xbox.DRIVER, Xbox.LEFT_X, stick).waitS(seconds).axis(Xbox.DRIVER, Xbox.LEFT_X, 0).waitS(0.1);
+    // stick values are the template drive's (PoseChecks.stick)
+    return ds.axis(Xbox.DRIVER, Xbox.LEFT_X, PoseChecks.stick(stick))
+        .waitS(seconds)
+        .axis(Xbox.DRIVER, Xbox.LEFT_X, 0)
+        .waitS(0.1);
   }
 
   /**

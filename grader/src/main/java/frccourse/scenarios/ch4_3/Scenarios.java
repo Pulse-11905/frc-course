@@ -11,6 +11,7 @@ import frccourse.grader.api.Measurement;
 import frccourse.grader.api.RunContext;
 import frccourse.grader.api.Xbox;
 import frccourse.scenarios.ch2_1.Phase2;
+import frccourse.scenarios.ch4_1.PoseChecks;
 import frccourse.world.RobotSpec;
 import frccourse.world.WorldEvent;
 import frccourse.world.pieces.ShotModel;
@@ -119,6 +120,7 @@ public final class Scenarios implements ChapterScenarios {
                           .startPose(at[0]))
               .script(
                   ds -> {
+                    PoseChecks.blue(ds);
                     Phase2.startSafe(ds);
                     ds.waitS(0.5);
                     for (int i = 0; i < SHOTS; i++) {
@@ -169,6 +171,7 @@ public final class Scenarios implements ChapterScenarios {
                           .startPose(new Pose2d(x, 3.0, Rotation2d.k180deg)))
               .script(
                   ds -> {
+                    PoseChecks.blue(ds);
                     Phase2.startSafe(ds);
                     sweep(ds.mark("sweep"))
                         .waitUntil(SWEEP_SHOTS + " shots", w -> w.pieces().shots() >= SWEEP_SHOTS, 120)
@@ -193,6 +196,7 @@ public final class Scenarios implements ChapterScenarios {
                           .startPose(new Pose2d(SWEEP_FIRST_M, 3.0, Rotation2d.k180deg)))
               .script(
                   ds -> {
+                    PoseChecks.blue(ds);
                     Phase2.startSafe(ds);
                     for (int i = 0; i < SWEEP_DISTANCES; i++) {
                       final double x = SWEEP_FIRST_M + i * SWEEP_STEP_M;
@@ -245,7 +249,11 @@ public final class Scenarios implements ChapterScenarios {
 
   /** The driver turns the robot away from the goal: right stick X for a moment, then let go. */
   static void turnAway(DsScript ds, double sign, double seconds) {
-    ds.axis(Xbox.DRIVER, Xbox.RIGHT_X, 0.6 * sign).waitS(seconds).axis(Xbox.DRIVER, Xbox.RIGHT_X, 0).waitS(0.6);
+    // 0.6 on the template's drive (PoseChecks.stick: the same turn rate through 3.2's profile)
+    ds.axis(Xbox.DRIVER, Xbox.RIGHT_X, PoseChecks.stick(0.6 * sign))
+        .waitS(seconds)
+        .axis(Xbox.DRIVER, Xbox.RIGHT_X, 0)
+        .waitS(0.6);
   }
 
   /** The world's own shot model (what decides a hit), without its noise. */

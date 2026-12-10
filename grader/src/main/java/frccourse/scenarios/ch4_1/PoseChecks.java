@@ -1,8 +1,11 @@
 package frccourse.scenarios.ch4_1;
 
 import edu.wpi.first.math.geometry.Transform3d;
+import edu.wpi.first.hal.AllianceStationID;
 import edu.wpi.first.math.geometry.Translation3d;
+import edu.wpi.first.wpilibj.simulation.DriverStationSim;
 import frccourse.grader.api.DriveMetrics;
+import frccourse.grader.api.DsScript;
 import frccourse.grader.api.RunContext;
 import frccourse.grader.api.RunContext.TimeSeries;
 import java.util.ArrayList;
@@ -16,6 +19,35 @@ public final class PoseChecks {
   public static final String ESTIMATE = "Odometry/Robot";
 
   private PoseChecks() {}
+
+  /** The driver profile's deadband (chapter 3.2's {@code DriverProfile}, and the template's). */
+  static final double DEADBAND = 0.1;
+
+  /**
+   * The stick deflection that asks for the speed the template's drive gave at {@code
+   * templateStick}. Phase 4's scenarios were designed on the template's stick drive (deadband 0.1,
+   * then squared); from chapter 3.2 the student's drive cubes the deflection instead ({@code
+   * DriverProfile}), so the same stick would ask for much less. Keeps each scenario's speeds.
+   */
+  public static double stick(double templateStick) {
+    double d = Math.max(0.0, (Math.abs(templateStick) - DEADBAND) / (1.0 - DEADBAND));
+    double cubed = Math.pow(d * d, 1.0 / 3.0);
+    return Math.copySign(DEADBAND + (1.0 - DEADBAND) * cubed, templateStick);
+  }
+
+  /**
+   * The driver station says blue. The simulated DS's own default isn't blue, and from chapter 3.1
+   * the student's field-relative drive and the alliance helper turn everything around on red; the
+   * Phase 4 scenarios are written from blue's side.
+   */
+  public static DsScript blue(DsScript ds) {
+    return ds.world(
+        "the driver station says blue",
+        w -> {
+          DriverStationSim.setAllianceStationId(AllianceStationID.Blue1);
+          DriverStationSim.notifyNewData();
+        });
+  }
 
   /** Translation error of the estimate (m) at every robot loop, with a small lag allowance. */
   public static TimeSeries error(RunContext run) {
