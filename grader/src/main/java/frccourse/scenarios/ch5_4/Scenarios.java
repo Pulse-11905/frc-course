@@ -101,7 +101,8 @@ public final class Scenarios implements ChapterScenarios {
    * 1.4's homing script (marks home, high, settled, manual, end) with the arm booted down: on its
    * deploy stop with the carriage at 0.21 m in the public set; in the hidden set the arm anywhere
    * below the interlock's 25° and the carriage anywhere in its travel (1.4's random boot puts the
-   * arm anywhere, up included).
+   * arm anywhere, up included). Driver A (deploy) first: 2.4's interlock goes by the arm's last
+   * goal too, which is the boot goal (stowed) until an arm move is asked.
    */
   static void homing(Chapter c) {
     c.scenario(
@@ -114,7 +115,10 @@ public final class Scenarios implements ChapterScenarios {
               .world(w -> w.gamePieces(false).armBootDeg(arm).elevatorBootM(elev))
               .script(
                   ds -> {
-                    ds.enable().waitS(0.5).mark("early");
+                    // Deploy (the arm is already down): the student's interlock remembers the
+                    // arm's boot goal (stowed, "up") until an arm move is asked, and refuses homing
+                    ds.enable().waitS(0.5).hold(Xbox.A).waitS(0.3).release(Xbox.A).waitS(0.2);
+                    ds.mark("early");
                     op(ds, Xbox.Y).waitS(1.4).mark("home");
                     op(ds, Xbox.X)
                         .waitUntil("bottomed out", w -> w.elevator().heightM() < 0.002, 8.0)
