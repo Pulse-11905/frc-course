@@ -5,13 +5,13 @@
       "kind": "realtime",
       "comparator": ">=",
       "currentLimit": 10.0,
-      "proposedLimit": 10.6,
+      "proposedLimit": 10.9,
       "reference": {
         "n": 6,
-        "min": 11.813,
-        "max": 11.813,
-        "mean": 11.813,
-        "std": 0.0
+        "min": 12.1559,
+        "max": 12.2998,
+        "mean": 12.247533333333335,
+        "std": 0.0624880699725062
       },
       "wrong": {
         "wrong-button": {
@@ -42,9 +42,9 @@
       "wrong": {
         "no-stop": {
           "n": 3,
-          "min": 11.813,
-          "max": 11.813,
-          "mean": 11.813,
+          "min": 12.2998,
+          "max": 12.2998,
+          "mean": 12.2998,
           "std": 0.0,
           "failedAll": true
         }
@@ -71,7 +71,7 @@
     }
   },
   "ok": true,
-  "date": "2026-12-10T11:09:38Z",
+  "date": "2026-12-10T11:58:22Z",
   "seeds": [
     1001,
     1002,
