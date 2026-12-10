@@ -112,7 +112,8 @@ class GradeWorkflowTest(unittest.TestCase):
             rel = f.relative_to(REAL_COURSE / "chapters/ch1_2/materials")
             self.assertEqual((bdir / rel).read_bytes().replace(b"\r\n", b"\n"),
                              f.read_bytes().replace(b"\r\n", b"\n"), rel)
-            self.assertNotEqual((bdir / rel).read_bytes(), (s.dir / rel).read_bytes(), rel)
+            if (REAL_COURSE / "chapters/ch1_2/reference" / rel).exists():     # a file the student changes
+                self.assertNotEqual((bdir / rel).read_bytes(), (s.dir / rel).read_bytes(), rel)
         self.assertEqual(job.result, "success", job.log())
         body = E.checklist_body(self.fake, s.repo, 7)
         self.assertIn("### Chapter 1.2 — Control on the motor", body)

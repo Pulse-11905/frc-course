@@ -66,7 +66,8 @@ class HintLadderTest(unittest.TestCase):
                 run = act.caller("hint", "issue_comment",
                                  E.comment_event(s.repo, 3, text, user=user, user_type=user_type, on_pr=on_pr,
                                                  association=association))
-                if not run.jobs or run.jobs["hint/hint"].result == "skipped":
+                if "hint/hint" not in run.jobs:          # the caller's `if:` skipped the job
+                    return None
                     return None
                 self.assertEqual(run.jobs["hint/hint"].result, "success", run.jobs["hint/hint"].log())
                 cs = fake.comments.get((s.repo, 3), [])

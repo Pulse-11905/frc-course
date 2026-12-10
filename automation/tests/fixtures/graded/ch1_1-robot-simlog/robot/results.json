@@ -1,0 +1,18 @@
+{
+ "schema": 1,
+ "chapter": "1.1",
+ "set": "robot",
+ "graderVersion": "1.0.0",
+ "commit": null,
+ "build": {
+  "ok": true,
+  "message": null
+ },
+ "contract": {
+  "allowedFilesViolations": [],
+  "proFeatures": []
+ },
+ "checks": [],
+ "regression": null,
+ "durationSec": 0.5
+}
