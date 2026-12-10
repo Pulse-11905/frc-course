@@ -20,6 +20,7 @@ COURSE_WF = REAL_COURSE / ".github" / "workflows"
 TEMPLATE_WF = REAL_TEMPLATE / ".github" / "workflows"
 REUSABLE = {"grade", "materials", "review", "hint", "robot-run"}
 SCHEDULED = {"mentor-page", "calibrate", "docs"}
+DISPATCH = {"prove", "variance"}       # tools/ci_prove.py
 LEVEL = {"none": 0, "read": 1, "write": 2}
 
 
@@ -58,7 +59,7 @@ class WorkflowTest(unittest.TestCase):
         self.template = {p.stem: load(p) for p in TEMPLATE_WF.glob("*.yml")}
 
     def test_all_files_parse(self):
-        self.assertEqual(set(self.course), REUSABLE | SCHEDULED)
+        self.assertEqual(set(self.course), REUSABLE | SCHEDULED | DISPATCH)
         self.assertEqual(set(self.template), {"grade", "next-chapter", "robot-run", "hint"})
         for p in [REAL_TEMPLATE / ".github" / "ISSUE_TEMPLATE" / "robot-run.yml", REAL_TEMPLATE / "course.yml",
                   REAL_COURSE / "roster.yml", REAL_COURSE / "chapters" / "order.yml"]:
