@@ -52,10 +52,6 @@ here; the compiler finds most of it, but some changes compile silently.
 * **Gamepads apply a 0.1 stick deadband by default.** The template's `RobotContainer` sets the
   driver's four stick deadbands to 0 (DriveCommands applies the course's own). Every chapter's
   `RobotContainer` overlay must keep those four lines.
-* **Swerve math is immutable.** `SwerveModuleVelocity.optimize()`/`cosineScale()` and
-  `SwerveDriveKinematics.desaturateWheelVelocities()` return new objects (2026 mutated in place;
-  a 2026-style call now compiles and does nothing). The template's `Module.runSetpoint` returns
-  the optimized state.
 * `Rotation2d.getDegrees()/getRadians()/getRotations()` return a **wrapped** angle. Use a double
   or a `Measure` for anything that turns past ±180°.
 * `Translation2d.getAngle()` returns `Optional<Rotation2d>` (compile error, but the fix is a
@@ -74,6 +70,11 @@ here; the compiler finds most of it, but some changes compile silently.
   the default `new CANBus()` (the template's `TunerConstants.kCANBus` too; 2026's `"rio"` name is
   gone with the roboRIO).
 
+### What to expect
+On a real end-of-5.3 student repo (the 5.4 rehearsal, `kits/2027/REHEARSAL.md` on
+`chapter/ch5_4`) the package moves alone break 30 of 48 Java files; after `tools/port2027.py`
+the first build stops at about 9 errors in 3 files, all from the "By hand" list below.
+
 ### Renames the port tool does
 Packages `edu.wpi.first.*` → `org.wpilib.*` (WPILib's own importer list), `wpilibj2.command` →
 `command2`, `*Init()` → same in alpha-8 except `testInit` → `utilityInit` (Test mode is "Utility"),
@@ -85,11 +86,19 @@ Packages `edu.wpi.first.*` → `org.wpilib.*` (WPILib's own importer list), `wpi
 `s.toRobotRelative(a)`, constants `kZero` → `ZERO`, `k180deg` → `PI`, `DCMotor` fields
 (`KtNMPerAmp` → `Kt`, `freeSpeedRadPerSec` → `freeSpeed`, ...), `Alert(…, AlertType.kError)` →
 `Level.HIGH`, `AprilTagFieldLayout`/`AprilTag` → `org.wpilib.fields.Field`/`FieldTag`,
-`HAL.initialize(500, 0)` → `HAL.initialize()`, `LoggedDashboardChooser` → `LoggedNetworkChooser`
+`HAL.initialize(500, 0)` → `HAL.initialize()`, `SwerveModulePosition.distanceMeters` →
+`distance` (only on a receiver whose name contains `position`, so other classes' `distanceMeters`
+fields are left alone), a two-argument `new Alert(text, level)` → `new Alert(text, text, level)`
+(2027 alerts take an id; the text doubles as it, across lines and `+` concatenations), `LoggedDashboardChooser` → `LoggedNetworkChooser`
 (`addDefaultOption`/`addOption` → `addDefault`/`add`), Phoenix device constructors get `new
 CANBus()`.
 
 ### By hand (the compiler points at each)
+* **Swerve math is immutable.** `SwerveModuleVelocity.optimize()`/`cosineScale()` and
+  `SwerveDriveKinematics.desaturateWheelVelocities()` return new objects (2026 mutated in place).
+  In a robot project a 2026-style call is a **build error** (WPILib's javac plugin enforces their
+  `@NoDiscard`); outside GradleRIO it would compile and do nothing. Use the result: the template's
+  `Module.runSetpoint` returns the optimized state and `Drive.runVelocity` logs that.
 * `FieldTag` has getters: `tag.ID` → `tag.getID()`, `tag.pose` → `tag.getPose()`. `Field` has a
   new JSON shape (`field-dimensions`, ...): the world's `CourseField.tags()` builds it from the
   2026-shaped resource.
@@ -143,8 +152,9 @@ For chapter N (folder `chX_Y`), on top of a 2027 foundation (this commit or late
 1. `python tools/port2027.py chapters/chX_Y grader/src/main/java/frccourse/scenarios/chX_Y`
    (and any world/grader file the chapter added). It is idempotent: run it again after merging.
 2. Fix what the compiler reports (§2 "By hand"). Check each **silent** item in §2 against the
-   chapter's code: µs vs ns, Xbox numbers written as literals instead of `Xbox.*`, mutated swerve
-   states, wrapped `Rotation2d` angles, `RobotContainer`'s four deadband lines.
+   chapter's code: µs vs ns, Xbox numbers written as literals instead of `Xbox.*`, FOC vs non-FOC
+   motor constants (kG, kV derived from the motor), wrapped `Rotation2d` angles,
+   `RobotContainer`'s four deadband lines.
 3. Given/stub files that construct Phoenix devices: `new TalonFX(id, new CANBus())`; never a
    named bus.
 4. Materials, references and wrongs must be **Spotless-formatted** again (the renames change
@@ -159,7 +169,21 @@ For chapter N (folder `chX_Y`), on top of a 2027 foundation (this commit or late
 
 ## 5. Re-proved chapters and recalibrated limits
 
-(filled in below as chapters are proved)
+`prove_chapter.py --hidden` and `courseauto.calibrate --runs 6 --wrong-runs 3` on the laptop
+(Windows 11, JDK 25.0.4.1). Reference ranges are over the calibration runs; "2026" is the last
+2026 calibration (commit 64f0660).
+
+| Chapter | Result | Check | 2026 reference → proposed | 2027 reference → proposed | Limit 2026 → 2027 |
+|---|---|---|---|---|---|
+| 0.1 | PROVED, calibration OK | `0.1.2-spins` (≥, rps) | 11.84 → 10.7 | 12.16–12.30 → 10.9 | 10 → 10 |
+| 1.1 | PROVED, calibration OK | `1.1.3-current` (≤, A) | 48.5–49.5 → 54.5 | 42.1–51.5 → 56.6 | 55 → **60** |
+| | | `1.1.3-brake` (≤, °) | 18.7–21.3 → 23.4 | 18.8–22.2 (a proof run: 23.1) → 24.4 | 24 → **30** |
+| | | the other four | unchanged | unchanged | unchanged |
+
+Why 1.1 moved: the arm's `VoltageOut` now runs FOC off (core code doesn't need Pro), and
+Phoenix 26.70 limits stator current differently without FOC (the limit is enforced on the
+duty cycle: wider spread, higher peaks in the jam). The gaps to the wrong solutions stay large
+(no-current-limit 121–146 A; coast-mode 100–106°).
 
 ## 6. Doesn't work yet / open
 

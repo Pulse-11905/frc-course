@@ -180,8 +180,8 @@
         "to": "org.wpilib.driverstation.internal.DriverStationBackend.refreshData()"
       },
       {
-        "from": "\\.distanceMeters\\b",
-        "to": ".distance"
+        "from": "(\\b\\w*[Pp]osition\\w*(?:\\[[^\\]\\n]*\\])?)\\.distanceMeters\\b",
+        "to": "$1.distance"
       },
       {
         "from": "DebounceType\\.kFalling\\b",
@@ -200,7 +200,7 @@
         "to": "$1.getController().set$2Deadband("
       },
       {
-        "from": "new Alert\\(\\s*(\"[^\"]*\")\\s*,\\s*(Level\\.\\w+|Alert\\.Level\\.\\w+)\\s*\\)",
+        "from": "new Alert\\(\\s*((?:\"[^\"\\n]*\"|[\\w.]+(?:\\([^()\\n]*\\))?)(?:\\s*\\+\\s*(?:\"[^\"\\n]*\"|[\\w.]+(?:\\([^()\\n]*\\))?))*)\\s*,\\s*((?:Alert\\.)?Level\\.\\w+)\\s*\\)",
         "to": "new Alert($1, $1, $2)"
       }
     ]
