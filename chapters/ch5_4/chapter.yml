@@ -163,7 +163,7 @@ checks:
     title: {en: "Same as before: the flywheel spin-up (5.1's check)", he: "כמו קודם: ההאצה של גלגל התנופה (הבדיקה של 5.1)"}
     unit: s
     comparator: "<="
-    limit: 2.0
+    limit: 1.5
     hidden: true
     graph: {keys: [World/Shooter/VelocityRps, Shooter/VelocityRpm]}
     whereToLook:
@@ -194,7 +194,7 @@ reviewChecklist:
   - {en: "Are deprecation warnings fixed now rather than left for next season?", he: "האם אזהרות deprecation תוקנו עכשיו ולא נשארו לעונה הבאה?"}
   - {en: "Was the upgrade one commit (or a few) that is easy to revert?", he: "האם השדרוג היה קומיט אחד (או כמה) שקל לעשות לו revert?"}
 # LIMITS: 5.4.1-arm/-elevator/-shot keep the limits of the checks they re-run (1.3.2-sim, 1.4.4-home,
-# 5.1.3-shot, which is 2.0 s on main): "the same checks pass after the upgrade" means the same bar,
+# 5.1.3-shot, 1.5 s): "the same checks pass after the upgrade" means the same bar,
 # not a tighter one. The arm and homing scenarios are this chapter's own since the move to main
 # (1.2's test-angle buttons are the superstructure's from 2.4 on, and the interlock refuses 1.4's
 # homing with the arm up): see Scenarios.java.
