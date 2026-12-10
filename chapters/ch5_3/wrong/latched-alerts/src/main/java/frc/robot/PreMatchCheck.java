@@ -1,17 +1,17 @@
 package frc.robot;
 
-import edu.wpi.first.math.filter.Debouncer;
-import edu.wpi.first.math.filter.Debouncer.DebounceType;
-import edu.wpi.first.wpilibj.Alert;
-import edu.wpi.first.wpilibj.Alert.AlertType;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.RobotController;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.subsystems.arm.Arm;
 import frc.robot.subsystems.arm.ArmConstants;
 import frc.robot.subsystems.elevator.Elevator;
 import java.util.function.BooleanSupplier;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.SubsystemBase;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.math.filter.Debouncer;
+import org.wpilib.math.filter.Debouncer.DebounceType;
+import org.wpilib.system.RobotController;
+import org.wpilib.util.Alert;
+import org.wpilib.util.Alert.Level;
 
 /**
  * Chapter 5.3 task 1: the pre-match self-check. Every loop while the robot is disabled it checks
@@ -30,14 +30,22 @@ public class PreMatchCheck extends SubsystemBase {
   private final BooleanSupplier autoSelected;
 
   private final Alert notHomed =
-      new Alert("Pre-match: elevator not homed (operator X)", AlertType.kWarning);
-  private final Alert lowBattery = new Alert("Pre-match: battery low, swap it", AlertType.kWarning);
-  private final Alert noAuto = new Alert("Pre-match: no auto selected", AlertType.kWarning);
+      new Alert(
+          "Pre-match: elevator not homed (operator X)",
+          "Pre-match: elevator not homed (operator X)",
+          Level.MEDIUM);
+  private final Alert lowBattery =
+      new Alert("Pre-match: battery low, swap it", "Pre-match: battery low, swap it", Level.MEDIUM);
+  private final Alert noAuto =
+      new Alert("Pre-match: no auto selected", "Pre-match: no auto selected", Level.MEDIUM);
   private final Alert armSensor =
-      new Alert("Pre-match: arm angle impossible, check its CANcoder", AlertType.kError);
+      new Alert(
+          "Pre-match: arm angle impossible, check its CANcoder",
+          "Pre-match: arm angle impossible, check its CANcoder",
+          Level.HIGH);
 
   // The battery sags for a moment when anything moves: only a voltage that stays low counts
-  private final Debouncer batteryLow = new Debouncer(0.5, DebounceType.kBoth);
+  private final Debouncer batteryLow = new Debouncer(0.5, DebounceType.BOTH);
 
   // Once a problem is seen it stays up, "so nobody misses it"
   private boolean seenHoming, seenBattery, seenAuto, seenArm;
@@ -50,7 +58,7 @@ public class PreMatchCheck extends SubsystemBase {
 
   @Override
   public void periodic() {
-    boolean disabled = DriverStation.isDisabled();
+    boolean disabled = RobotState.isDisabled();
     boolean battery = batteryLow.calculate(RobotController.getBatteryVoltage() < MIN_BATTERY_VOLTS);
     double armDeg = arm.positionDegrees();
     boolean armImpossible =
