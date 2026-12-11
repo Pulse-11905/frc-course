@@ -1,169 +1,4 @@
 {
-  "chapter": "4.2",
-  "checks": {
-    "4.2.2-stddevs": {
-      "kind": "contract",
-      "comparator": "<=",
-      "currentLimit": 0,
-      "proposedLimit": 1e-06,
-      "reference": {
-        "n": 6,
-        "min": 0,
-        "max": 0,
-        "mean": 0.0,
-        "std": 0.0
-      },
-      "wrong": {
-        "no-distance-scaling": {
-          "n": 3,
-          "min": 20,
-          "max": 20,
-          "mean": 20.0,
-          "std": 0.0,
-          "failedAll": true
-        },
-        "single-tag-heading-trusted": {
-          "n": 3,
-          "min": 6,
-          "max": 6,
-          "mean": 6.0,
-          "std": 0.0,
-          "failedAll": true
-        }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
-    },
-    "4.2.3-reasons": {
-      "kind": "realtime",
-      "comparator": "<=",
-      "currentLimit": 0,
-      "proposedLimit": 1e-06,
-      "reference": {
-        "n": 6,
-        "min": 0,
-        "max": 0,
-        "mean": 0.0,
-        "std": 0.0
-      },
-      "wrong": {
-        "no-off-field-rule": {
-          "n": 3,
-          "min": 12,
-          "max": 49,
-          "mean": 27.666666666666668,
-          "std": 15.627610892974722,
-          "failedAll": true
-        },
-        "no-stale-rule": {
-          "n": 3,
-          "min": 25,
-          "max": 51,
-          "mean": 35.0,
-          "std": 11.430952132988164,
-          "failedAll": true
-        }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
-    },
-    "4.2.4-no-jumps": {
-      "kind": "realtime",
-      "comparator": "<=",
-      "currentLimit": 0.12,
-      "proposedLimit": 0.0925,
-      "reference": {
-        "n": 6,
-        "min": 0.070946,
-        "max": 0.084128,
-        "mean": 0.07793866666666667,
-        "std": 0.0051459799736191065
-      },
-      "wrong": {
-        "no-off-field-rule": {
-          "n": 3,
-          "min": 1.3531,
-          "max": 3.5464,
-          "mean": 2.285,
-          "std": 0.9252275071570236,
-          "failedAll": true
-        },
-        "no-stale-rule": {
-          "n": 3,
-          "min": 0.243278,
-          "max": 0.257327,
-          "mean": 0.25207599999999997,
-          "std": 0.006259899200466403,
-          "failedAll": true
-        }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
-    }
-  },
-  "wrong": {
-    "no-distance-scaling": {
-      "fails": [
-        "4.2.2-stddevs"
-      ],
-      "ok": true,
-      "unknownChecks": []
-    },
-    "no-off-field-rule": {
-      "fails": [
-        "4.2.3-reasons",
-        "4.2.4-no-jumps"
-      ],
-      "ok": true,
-      "unknownChecks": []
-    },
-    "no-stale-rule": {
-      "fails": [
-        "4.2.3-reasons",
-        "4.2.4-no-jumps"
-      ],
-      "ok": true,
-      "unknownChecks": []
-    },
-    "single-tag-heading-trusted": {
-      "fails": [
-        "4.2.2-stddevs"
-      ],
-      "ok": true,
-      "unknownChecks": []
-    }
-  },
-  "ok": true,
-  "seeds": [
-    1001,
-    1002,
-    1003
-  ],
-  "runs": 6,
-  "wrongRuns": 3,
-  "graderVersion": "1.0.0",
-  "shardSecsMax": 204.0,
-  "shardSecsSum": 907.3,
-  "runSecsMean": 50.3,
-  "wrongFails": {
-    "no-distance-scaling": [
-      "4.2.2-stddevs"
-    ],
-    "no-off-field-rule": [
-      "4.2.3-reasons",
-      "4.2.4-no-jumps"
-    ],
-    "no-stale-rule": [
-      "4.2.3-reasons",
-      "4.2.4-no-jumps"
-    ],
-    "single-tag-heading-trusted": [
-      "4.2.2-stddevs"
-    ]
-  },
   "attempts": {
     "4.2.2-stddevs": {
       "reference": [
@@ -198,52 +33,277 @@
       ],
       "wrong": {
         "no-off-field-rule": [
+          50,
           49,
-          48,
-          22,
           27,
-          12,
-          10
+          21,
+          22,
+          21
         ],
         "no-stale-rule": [
           51,
           52,
-          29,
-          28,
+          30,
+          32,
           25,
-          25
+          33
         ]
       }
     },
     "4.2.4-no-jumps": {
       "reference": [
-        0.0809,
-        0.084128,
-        0.076791,
-        0.08296,
-        0.071907,
-        0.070946
+        0.075952,
+        0.073637,
+        0.05746,
+        0.072636,
+        0.061904,
+        0.072364
       ],
       "wrong": {
         "no-off-field-rule": [
-          1.9555,
-          1.7309,
-          1.3531,
-          1.8571,
-          3.5464,
-          3.5555
+          2.1874,
+          1.6457,
+          1.973,
+          0.99647,
+          3.676,
+          3.675
         ],
         "no-stale-rule": [
-          0.257327,
-          0.241706,
-          0.255623,
-          0.232089,
-          0.243278,
-          0.244631
+          0.340617,
+          0.316831,
+          0.292112,
+          0.287637,
+          0.319021,
+          0.335704
         ]
       }
     }
   },
-  "date": "2026-12-10",
-  "source": "https://github.com/Pulse-11905/frc-course/actions/runs/48617019041"
+  "chapter": "4.2",
+  "checks": {
+    "4.2.2-stddevs": {
+      "comparator": "<=",
+      "currentLimit": 0,
+      "kind": "contract",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 1e-06,
+      "reference": {
+        "max": 0,
+        "mean": 0.0,
+        "min": 0,
+        "n": 6,
+        "std": 0.0
+      },
+      "wrong": {
+        "no-distance-scaling": {
+          "failedAll": true,
+          "max": 20,
+          "mean": 20.0,
+          "min": 20,
+          "n": 3,
+          "std": 0.0
+        },
+        "single-tag-heading-trusted": {
+          "failedAll": true,
+          "max": 6,
+          "mean": 6.0,
+          "min": 6,
+          "n": 3,
+          "std": 0.0
+        }
+      }
+    },
+    "4.2.3-reasons": {
+      "comparator": "<=",
+      "currentLimit": 0,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 1e-06,
+      "reference": {
+        "max": 0,
+        "mean": 0.0,
+        "min": 0,
+        "n": 6,
+        "std": 0.0
+      },
+      "wrong": {
+        "no-off-field-rule": {
+          "failedAll": true,
+          "max": 50,
+          "mean": 33.0,
+          "min": 22,
+          "n": 3,
+          "std": 12.192894105447921
+        },
+        "no-stale-rule": {
+          "failedAll": true,
+          "max": 51,
+          "mean": 35.333333333333336,
+          "min": 25,
+          "n": 3,
+          "std": 11.264496832477201
+        }
+      }
+    },
+    "4.2.4-no-jumps": {
+      "comparator": "<=",
+      "currentLimit": 0.12,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 0.0852,
+      "reference": {
+        "max": 0.075952,
+        "mean": 0.06899216666666667,
+        "min": 0.05746,
+        "n": 6,
+        "std": 0.006805555485941044
+      },
+      "wrong": {
+        "no-off-field-rule": {
+          "failedAll": true,
+          "max": 3.676,
+          "mean": 2.6121333333333334,
+          "min": 1.973,
+          "n": 3,
+          "std": 0.7573423062848721
+        },
+        "no-stale-rule": {
+          "failedAll": true,
+          "max": 0.340617,
+          "mean": 0.31725,
+          "min": 0.292112,
+          "n": 3,
+          "std": 0.019841641178760062
+        }
+      }
+    }
+  },
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48685388635",
+  "date": "2026-12-11",
+  "graderVersion": "1.0.0",
+  "hostStalls": {
+    "discardedRuns": 2,
+    "reference": {
+      "cpuMax": 0.738,
+      "cpuMean": 0.191,
+      "cpus": 4,
+      "discardedRuns": 0,
+      "loadMax": 3.537,
+      "realtimeRuns": 6,
+      "results": 6,
+      "unsureHostStalled": 0,
+      "worstGapMs": 0.0
+    },
+    "wrong": {
+      "no-distance-scaling": {
+        "cpuMax": 0.614,
+        "cpuMean": 0.135,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 2.632,
+        "realtimeRuns": 4,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "no-off-field-rule": {
+        "cpuMax": 0.647,
+        "cpuMean": 0.129,
+        "cpus": 4,
+        "discardedRuns": 1,
+        "loadMax": 1.252,
+        "realtimeRuns": 7,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 254.6
+      },
+      "no-stale-rule": {
+        "cpuMax": 0.75,
+        "cpuMean": 0.174,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 3.104,
+        "realtimeRuns": 6,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "single-tag-heading-trusted": {
+        "cpuMax": 0.674,
+        "cpuMean": 0.211,
+        "cpus": 4,
+        "discardedRuns": 1,
+        "loadMax": 3.976,
+        "realtimeRuns": 4,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 162.9
+      }
+    }
+  },
+  "ok": true,
+  "runSecsMean": 54.4,
+  "runs": 6,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "shardSecsMax": 214.9,
+  "shardSecsSum": 980.8,
+  "wrong": {
+    "no-distance-scaling": {
+      "fails": [
+        "4.2.2-stddevs"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "no-off-field-rule": {
+      "fails": [
+        "4.2.3-reasons",
+        "4.2.4-no-jumps"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "no-stale-rule": {
+      "fails": [
+        "4.2.3-reasons",
+        "4.2.4-no-jumps"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "single-tag-heading-trusted": {
+      "fails": [
+        "4.2.2-stddevs"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "wrongFails": {
+    "no-distance-scaling": [
+      "4.2.2-stddevs"
+    ],
+    "no-off-field-rule": [
+      "4.2.3-reasons",
+      "4.2.4-no-jumps"
+    ],
+    "no-stale-rule": [
+      "4.2.3-reasons",
+      "4.2.4-no-jumps"
+    ],
+    "single-tag-heading-trusted": [
+      "4.2.2-stddevs"
+    ]
+  },
+  "wrongRuns": 3
 }

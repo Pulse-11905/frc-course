@@ -1,107 +1,246 @@
 {
+  "attempts": {
+    "5.1.2-trace": {
+      "reference": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "wrong": {
+        "no-tracing": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "5.1.3-config": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "apply-on-change": [
+          3,
+          2,
+          3
+        ]
+      }
+    },
+    "5.1.3-file": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "table-in-initialize": [
+          3,
+          2,
+          3
+        ]
+      }
+    },
+    "5.1.3-shot": {
+      "reference": [
+        0.445435,
+        0.495747,
+        0.490659,
+        0.501739,
+        0.474733,
+        0.495475
+      ],
+      "wrong": {
+        "config-removed": []
+      }
+    }
+  },
   "chapter": "5.1",
   "checks": {
     "5.1.2-trace": {
-      "kind": "contract",
       "comparator": ">=",
       "currentLimit": 2,
+      "kind": "contract",
+      "notes": [],
+      "ok": true,
+      "problems": [],
       "proposedLimit": 1.8,
       "reference": {
-        "n": 6,
-        "min": 2,
         "max": 2,
         "mean": 2.0,
+        "min": 2,
+        "n": 6,
         "std": 0.0
       },
       "wrong": {
         "no-tracing": {
-          "n": 3,
-          "min": 0,
+          "failedAll": true,
           "max": 0,
           "mean": 0.0,
-          "std": 0.0,
-          "failedAll": true
+          "min": 0,
+          "n": 3,
+          "std": 0.0
         }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+      }
     },
     "5.1.3-config": {
-      "kind": "contract",
       "comparator": "<=",
       "currentLimit": 0,
+      "kind": "contract",
+      "notes": [],
+      "ok": true,
+      "problems": [],
       "proposedLimit": 1e-06,
       "reference": {
-        "n": 6,
-        "min": 0,
         "max": 0,
         "mean": 0.0,
+        "min": 0,
+        "n": 6,
         "std": 0.0
       },
       "wrong": {
         "apply-on-change": {
-          "n": 3,
-          "min": 2,
+          "failedAll": true,
           "max": 3,
           "mean": 2.6666666666666665,
-          "std": 0.4714045207910317,
-          "failedAll": true
+          "min": 2,
+          "n": 3,
+          "std": 0.4714045207910317
         }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+      }
     },
     "5.1.3-file": {
-      "kind": "contract",
       "comparator": "<=",
       "currentLimit": 0,
+      "kind": "contract",
+      "notes": [],
+      "ok": true,
+      "problems": [],
       "proposedLimit": 1e-06,
       "reference": {
-        "n": 6,
-        "min": 0,
         "max": 0,
         "mean": 0.0,
+        "min": 0,
+        "n": 6,
         "std": 0.0
       },
       "wrong": {
         "table-in-initialize": {
-          "n": 3,
-          "min": 2,
+          "failedAll": true,
           "max": 3,
           "mean": 2.6666666666666665,
-          "std": 0.4714045207910317,
-          "failedAll": true
+          "min": 2,
+          "n": 3,
+          "std": 0.4714045207910317
         }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+      }
     },
     "5.1.3-shot": {
-      "kind": "realtime",
       "comparator": "<=",
-      "currentLimit": 2.0,
-      "proposedLimit": 0.459,
+      "currentLimit": 1.5,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 0.552,
       "reference": {
+        "max": 0.501739,
+        "mean": 0.48396466666666665,
+        "min": 0.445435,
         "n": 6,
-        "min": 0.412334,
-        "max": 0.41695,
-        "mean": 0.41455116666666664,
-        "std": 0.0014569937561827676
+        "std": 0.01915642215782709
       },
       "wrong": {
         "config-removed": {
-          "n": 0,
-          "failedAll": true
+          "failedAll": true,
+          "n": 0
         }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+      }
     }
   },
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48674048695",
+  "date": "2026-12-11",
+  "graderVersion": "1.0.0",
+  "hostStalls": {
+    "discardedRuns": 3,
+    "reference": {
+      "cpuMax": 0.641,
+      "cpuMean": 0.152,
+      "cpus": 4,
+      "discardedRuns": 2,
+      "loadMax": 1.854,
+      "realtimeRuns": 14,
+      "results": 6,
+      "unsureHostStalled": 0,
+      "worstGapMs": 261.1
+    },
+    "wrong": {
+      "apply-on-change": {
+        "cpuMax": 0.608,
+        "cpuMean": 0.124,
+        "cpus": 4,
+        "discardedRuns": 1,
+        "loadMax": 2.377,
+        "realtimeRuns": 7,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 240.4
+      },
+      "config-removed": {
+        "cpuMax": 0.593,
+        "cpuMean": 0.125,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 1.762,
+        "realtimeRuns": 9,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "no-tracing": {
+        "cpuMax": 0.612,
+        "cpuMean": 0.128,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 1.952,
+        "realtimeRuns": 6,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "table-in-initialize": {
+        "cpuMax": 0.608,
+        "cpuMean": 0.133,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 1.384,
+        "realtimeRuns": 6,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      }
+    }
+  },
+  "ok": true,
+  "runSecsMean": 62.4,
+  "runs": 6,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "shardSecsMax": 228.2,
+  "shardSecsSum": 1125.2,
   "wrong": {
     "apply-on-change": {
       "fails": [
@@ -132,18 +271,6 @@
       "unknownChecks": []
     }
   },
-  "ok": true,
-  "seeds": [
-    1001,
-    1002,
-    1003
-  ],
-  "runs": 6,
-  "wrongRuns": 3,
-  "graderVersion": "1.0.0",
-  "shardSecsMax": 159.2,
-  "shardSecsSum": 666.3,
-  "runSecsMean": 36.9,
   "wrongFails": {
     "apply-on-change": [
       "5.1.3-config"
@@ -158,7 +285,5 @@
       "5.1.3-file"
     ]
   },
-  "date": "2026-12-10",
-  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48624108841",
-  "ciSha": "11f2a8ea86157480bfc933400da3ee33368e65ba"
+  "wrongRuns": 3
 }

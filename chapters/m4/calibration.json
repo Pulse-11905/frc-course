@@ -1,84 +1,205 @@
 {
+  "attempts": {
+    "M4.1-gated": {
+      "reference": [
+        0.017223,
+        0.016039,
+        0.008881,
+        0.017175,
+        0.004097,
+        0.016728
+      ],
+      "wrong": {
+        "shoot-from-anywhere": [
+          0.200348,
+          0.200351,
+          0.267816,
+          0.267814
+        ]
+      }
+    },
+    "M4.1-scored": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "short-of-the-zone": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "slow-paths": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "M4.1-tracking": {
+      "reference": [
+        0.053486,
+        0.05614,
+        0.059153,
+        0.053349,
+        0.059804,
+        0.058085
+      ],
+      "wrong": {}
+    }
+  },
   "chapter": "M4",
   "checks": {
-    "M4.1-scored": {
+    "M4.1-gated": {
+      "comparator": "<=",
+      "currentLimit": 0.06,
       "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 0.0238,
+      "reference": {
+        "max": 0.017223,
+        "mean": 0.013357166666666665,
+        "min": 0.004097,
+        "n": 6,
+        "std": 0.005063957951927414
+      },
+      "wrong": {
+        "shoot-from-anywhere": {
+          "failedAll": true,
+          "max": 0.267816,
+          "mean": 0.234082,
+          "min": 0.200348,
+          "n": 2,
+          "std": 0.033734
+        }
+      }
+    },
+    "M4.1-scored": {
       "comparator": "<=",
       "currentLimit": 0,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
       "proposedLimit": 1e-06,
       "reference": {
-        "n": 6,
-        "min": 0,
         "max": 0,
         "mean": 0.0,
+        "min": 0,
+        "n": 6,
         "std": 0.0
       },
       "wrong": {
         "short-of-the-zone": {
-          "n": 3,
-          "min": 1,
+          "failedAll": true,
           "max": 1,
           "mean": 1.0,
-          "std": 0.0,
-          "failedAll": true
+          "min": 1,
+          "n": 3,
+          "std": 0.0
         },
         "slow-paths": {
-          "n": 3,
-          "min": 1,
+          "failedAll": true,
           "max": 1,
           "mean": 1.0,
-          "std": 0.0,
-          "failedAll": true
+          "min": 1,
+          "n": 3,
+          "std": 0.0
         }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
-    },
-    "M4.1-gated": {
-      "kind": "realtime",
-      "comparator": "<=",
-      "currentLimit": 0.06,
-      "proposedLimit": 0.0399,
-      "reference": {
-        "n": 6,
-        "min": 0.015702,
-        "max": 0.031846,
-        "mean": 0.024062166666666666,
-        "std": 0.006697776308016133
-      },
-      "wrong": {
-        "shoot-from-anywhere": {
-          "n": 2,
-          "min": 0.20031,
-          "max": 0.267814,
-          "mean": 0.234062,
-          "std": 0.033752000000000004,
-          "failedAll": true
-        }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+      }
     },
     "M4.1-tracking": {
-      "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.15,
-      "proposedLimit": 0.0554,
-      "reference": {
-        "n": 6,
-        "min": 0.036881,
-        "max": 0.049258,
-        "mean": 0.04350483333333333,
-        "std": 0.004835853851412616
-      },
-      "wrong": {},
+      "kind": "realtime",
       "notes": [],
+      "ok": true,
       "problems": [],
-      "ok": true
+      "proposedLimit": 0.0658,
+      "reference": {
+        "max": 0.059804,
+        "mean": 0.056669500000000005,
+        "min": 0.053349,
+        "n": 6,
+        "std": 0.002563762388235956
+      },
+      "wrong": {}
     }
   },
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48685388635",
+  "date": "2026-12-11",
+  "graderVersion": "1.0.0",
+  "hostStalls": {
+    "discardedRuns": 2,
+    "reference": {
+      "cpuMax": 0.628,
+      "cpuMean": 0.179,
+      "cpus": 4,
+      "discardedRuns": 1,
+      "loadMax": 3.397,
+      "realtimeRuns": 7,
+      "results": 6,
+      "unsureHostStalled": 0,
+      "worstGapMs": 122.1
+    },
+    "wrong": {
+      "shoot-from-anywhere": {
+        "cpuMax": 0.674,
+        "cpuMean": 0.189,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 2.429,
+        "realtimeRuns": 6,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "short-of-the-zone": {
+        "cpuMax": 0.629,
+        "cpuMean": 0.218,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 2.066,
+        "realtimeRuns": 6,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "slow-paths": {
+        "cpuMax": 0.571,
+        "cpuMean": 0.135,
+        "cpus": 4,
+        "discardedRuns": 1,
+        "loadMax": 1.69,
+        "realtimeRuns": 7,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 64.3
+      }
+    }
+  },
+  "ok": true,
+  "runSecsMean": 57.4,
+  "runs": 6,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "shardSecsMax": 211.1,
+  "shardSecsSum": 863.7,
   "wrong": {
     "shoot-from-anywhere": {
       "fails": [
@@ -102,15 +223,16 @@
       "unknownChecks": []
     }
   },
-  "ok": true,
-  "date": "2026-12-10T13:24:32Z",
-  "seeds": [
-    1001,
-    1002,
-    1003
-  ],
-  "runs": 6,
-  "wrongRuns": 3,
-  "graderVersion": "1.0.0",
-  "source": "GitHub prove.yml run https://github.com/Pulse-11905/frc-course/actions/runs/48548908381 (320534b7a1)"
+  "wrongFails": {
+    "shoot-from-anywhere": [
+      "M4.1-gated"
+    ],
+    "short-of-the-zone": [
+      "M4.1-scored"
+    ],
+    "slow-paths": [
+      "M4.1-scored"
+    ]
+  },
+  "wrongRuns": 3
 }

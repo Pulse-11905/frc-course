@@ -1,197 +1,4 @@
 {
-  "source": "https://github.com/Pulse-11905/frc-course/actions/runs/48662108113 @ 046f4b4d8d",
-  "chapter": "5.3",
-  "checks": {
-    "5.3.1-alerts": {
-      "kind": "stepped",
-      "comparator": "<=",
-      "currentLimit": 0,
-      "proposedLimit": 1e-06,
-      "reference": {
-        "n": 6,
-        "min": 0,
-        "max": 0,
-        "mean": 0.0,
-        "std": 0.0
-      },
-      "wrong": {
-        "no-battery-check": {
-          "n": 3,
-          "min": 1,
-          "max": 1,
-          "mean": 1.0,
-          "std": 0.0,
-          "failedAll": true
-        },
-        "ready-ignores": {
-          "n": 3,
-          "min": 2,
-          "max": 2,
-          "mean": 2.0,
-          "std": 0.0,
-          "failedAll": true
-        }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
-    },
-    "5.3.1-quiet": {
-      "kind": "stepped",
-      "comparator": "<=",
-      "currentLimit": 0,
-      "proposedLimit": 1e-06,
-      "reference": {
-        "n": 6,
-        "min": 0,
-        "max": 0,
-        "mean": 0.0,
-        "std": 0.0
-      },
-      "wrong": {
-        "latched-alerts": {
-          "n": 3,
-          "min": 510,
-          "max": 561,
-          "mean": 527.0,
-          "std": 24.041630560342615,
-          "failedAll": true
-        }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
-    },
-    "5.3.2-elevator": {
-      "kind": "realtime",
-      "comparator": "<=",
-      "currentLimit": 0.02,
-      "proposedLimit": 0.000329,
-      "reference": {
-        "n": 6,
-        "min": 0.000245,
-        "max": 0.000299,
-        "mean": 0.00027216666666666665,
-        "std": 2.1851137778665492e-05
-      },
-      "wrong": {},
-      "notes": [],
-      "problems": [],
-      "ok": true
-    },
-    "5.3.2-arm": {
-      "kind": "realtime",
-      "comparator": "<=",
-      "currentLimit": 3.0,
-      "proposedLimit": 0.889,
-      "reference": {
-        "n": 6,
-        "min": 0.757079,
-        "max": 0.808216,
-        "mean": 0.7784185,
-        "std": 0.015119131575038764
-      },
-      "wrong": {},
-      "notes": [],
-      "problems": [],
-      "ok": true
-    }
-  },
-  "wrong": {
-    "latched-alerts": {
-      "fails": [
-        "5.3.1-quiet"
-      ],
-      "ok": true,
-      "unknownChecks": []
-    },
-    "no-battery-check": {
-      "fails": [
-        "5.3.1-alerts"
-      ],
-      "ok": true,
-      "unknownChecks": []
-    },
-    "ready-ignores": {
-      "fails": [
-        "5.3.1-alerts"
-      ],
-      "ok": true,
-      "unknownChecks": []
-    }
-  },
-  "ok": true,
-  "hostStalls": {
-    "reference": {
-      "results": 6,
-      "realtimeRuns": 13,
-      "discardedRuns": 1,
-      "worstGapMs": 236.8,
-      "unsureHostStalled": 0,
-      "cpus": 4,
-      "cpuMax": 0.579,
-      "cpuMean": 0.162,
-      "loadMax": 2.023
-    },
-    "wrong": {
-      "latched-alerts": {
-        "results": 3,
-        "realtimeRuns": 6,
-        "discardedRuns": 0,
-        "worstGapMs": 0.0,
-        "unsureHostStalled": 0,
-        "cpus": 4,
-        "cpuMax": 0.612,
-        "cpuMean": 0.141,
-        "loadMax": 2.5
-      },
-      "no-battery-check": {
-        "results": 3,
-        "realtimeRuns": 6,
-        "discardedRuns": 0,
-        "worstGapMs": 0.0,
-        "unsureHostStalled": 0,
-        "cpus": 4,
-        "cpuMax": 0.404,
-        "cpuMean": 0.097,
-        "loadMax": 1.98
-      },
-      "ready-ignores": {
-        "results": 3,
-        "realtimeRuns": 6,
-        "discardedRuns": 0,
-        "worstGapMs": 0.0,
-        "unsureHostStalled": 0,
-        "cpus": 4,
-        "cpuMax": 0.489,
-        "cpuMean": 0.114,
-        "loadMax": 2.913
-      }
-    },
-    "discardedRuns": 1
-  },
-  "seeds": [
-    1001,
-    1002,
-    1003
-  ],
-  "runs": 6,
-  "wrongRuns": 3,
-  "graderVersion": "1.0.0",
-  "shardSecsMax": 182.5,
-  "shardSecsSum": 808.4,
-  "runSecsMean": 53.7,
-  "wrongFails": {
-    "latched-alerts": [
-      "5.3.1-quiet"
-    ],
-    "no-battery-check": [
-      "5.3.1-alerts"
-    ],
-    "ready-ignores": [
-      "5.3.1-alerts"
-    ]
-  },
   "attempts": {
     "5.3.1-alerts": {
       "reference": [
@@ -232,27 +39,221 @@
         ]
       }
     },
-    "5.3.2-elevator": {
+    "5.3.2-arm": {
       "reference": [
-        0.000299,
-        0.000245,
-        0.000289,
-        0.000291,
-        0.000246,
-        0.000263
+        0.767871,
+        0.761471,
+        0.772955,
+        0.759677,
+        0.769793,
+        0.759004
       ],
       "wrong": {}
     },
-    "5.3.2-arm": {
+    "5.3.2-elevator": {
       "reference": [
-        0.777647,
-        0.77816,
-        0.808216,
-        0.774788,
-        0.757079,
-        0.774621
+        0.000248,
+        0.000193,
+        0.000243,
+        0.000242,
+        0.000211,
+        0.000235
       ],
       "wrong": {}
     }
-  }
+  },
+  "chapter": "5.3",
+  "checks": {
+    "5.3.1-alerts": {
+      "comparator": "<=",
+      "currentLimit": 0,
+      "kind": "stepped",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 1e-06,
+      "reference": {
+        "max": 0,
+        "mean": 0.0,
+        "min": 0,
+        "n": 6,
+        "std": 0.0
+      },
+      "wrong": {
+        "no-battery-check": {
+          "failedAll": true,
+          "max": 1,
+          "mean": 1.0,
+          "min": 1,
+          "n": 3,
+          "std": 0.0
+        },
+        "ready-ignores": {
+          "failedAll": true,
+          "max": 2,
+          "mean": 2.0,
+          "min": 2,
+          "n": 3,
+          "std": 0.0
+        }
+      }
+    },
+    "5.3.1-quiet": {
+      "comparator": "<=",
+      "currentLimit": 0,
+      "kind": "stepped",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 1e-06,
+      "reference": {
+        "max": 0,
+        "mean": 0.0,
+        "min": 0,
+        "n": 6,
+        "std": 0.0
+      },
+      "wrong": {
+        "latched-alerts": {
+          "failedAll": true,
+          "max": 561,
+          "mean": 527.0,
+          "min": 510,
+          "n": 3,
+          "std": 24.041630560342615
+        }
+      }
+    },
+    "5.3.2-arm": {
+      "comparator": "<=",
+      "currentLimit": 3.0,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 0.85,
+      "reference": {
+        "max": 0.772955,
+        "mean": 0.7651285,
+        "min": 0.759004,
+        "n": 6,
+        "std": 0.0053407026301164695
+      },
+      "wrong": {}
+    },
+    "5.3.2-elevator": {
+      "comparator": "<=",
+      "currentLimit": 0.02,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 0.000276,
+      "reference": {
+        "max": 0.000248,
+        "mean": 0.00022866666666666665,
+        "min": 0.000193,
+        "n": 6,
+        "std": 1.9922070396645246e-05
+      },
+      "wrong": {}
+    }
+  },
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48685388635",
+  "date": "2026-12-11",
+  "graderVersion": "1.0.0",
+  "hostStalls": {
+    "discardedRuns": 1,
+    "reference": {
+      "cpuMax": 0.643,
+      "cpuMean": 0.154,
+      "cpus": 4,
+      "discardedRuns": 1,
+      "loadMax": 2.35,
+      "realtimeRuns": 7,
+      "results": 6,
+      "unsureHostStalled": 0,
+      "worstGapMs": 151.4
+    },
+    "wrong": {
+      "latched-alerts": {
+        "cpuMax": 0.57,
+        "cpuMean": 0.144,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 1.594,
+        "realtimeRuns": 3,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "no-battery-check": {
+        "cpuMax": 0.544,
+        "cpuMean": 0.14,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 2.261,
+        "realtimeRuns": 3,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "ready-ignores": {
+        "cpuMax": 0.608,
+        "cpuMean": 0.155,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 1.696,
+        "realtimeRuns": 3,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      }
+    }
+  },
+  "ok": true,
+  "runSecsMean": 35.4,
+  "runs": 6,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "shardSecsMax": 121.8,
+  "shardSecsSum": 534.3,
+  "wrong": {
+    "latched-alerts": {
+      "fails": [
+        "5.3.1-quiet"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "no-battery-check": {
+      "fails": [
+        "5.3.1-alerts"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "ready-ignores": {
+      "fails": [
+        "5.3.1-alerts"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "wrongFails": {
+    "latched-alerts": [
+      "5.3.1-quiet"
+    ],
+    "no-battery-check": [
+      "5.3.1-alerts"
+    ],
+    "ready-ignores": [
+      "5.3.1-alerts"
+    ]
+  },
+  "wrongRuns": 3
 }

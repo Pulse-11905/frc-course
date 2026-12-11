@@ -1,137 +1,303 @@
 {
+  "attempts": {
+    "3.3.2-drive-ff": {
+      "reference": [
+        3.831,
+        3.831,
+        3.831,
+        3.831,
+        3.831,
+        3.831
+      ],
+      "wrong": {
+        "catalog-drive-ff": [
+          34.5245,
+          34.5245,
+          34.5245
+        ]
+      }
+    },
+    "3.3.2-steer-ff": {
+      "reference": [
+        2.7808,
+        2.7808,
+        2.7808,
+        2.7808,
+        2.7808,
+        2.7808
+      ],
+      "wrong": {
+        "steer-defaults": [
+          34.6007,
+          34.6007,
+          34.6007
+        ]
+      }
+    },
+    "3.3.3-radius": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "nominal-radius": [
+          1.3,
+          1.3,
+          1.3
+        ]
+      }
+    },
+    "3.3.4-slip": {
+      "reference": [
+        0.007606,
+        0.007619,
+        0.007627,
+        0.007622,
+        0.007556,
+        0.007569
+      ],
+      "wrong": {
+        "slip-120": [
+          0.276712,
+          0.280095,
+          0.272901,
+          0.279192,
+          0.26688,
+          0.278899
+        ]
+      }
+    },
+    "3.3.5-ghost": {
+      "reference": [
+        0.004362,
+        0.004392,
+        0.00441,
+        0.004414,
+        0.004392,
+        0.004401
+      ],
+      "wrong": {
+        "nominal-radius": [
+          0.143162,
+          0.138831,
+          0.140658,
+          0.139268,
+          0.14348,
+          0.143516
+        ]
+      }
+    }
+  },
   "chapter": "3.3",
   "checks": {
     "3.3.2-drive-ff": {
-      "kind": "contract",
       "comparator": "<=",
       "currentLimit": 6.0,
-      "proposedLimit": 3.01,
+      "kind": "contract",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 4.21,
       "reference": {
+        "max": 3.831,
+        "mean": 3.831,
+        "min": 3.831,
         "n": 6,
-        "min": 2.7359,
-        "max": 2.7359,
-        "mean": 2.7358999999999996,
         "std": 0.0
       },
       "wrong": {
         "catalog-drive-ff": {
+          "failedAll": true,
+          "max": 34.5245,
+          "mean": 34.5245,
+          "min": 34.5245,
           "n": 3,
-          "min": 35.5258,
-          "max": 35.5258,
-          "mean": 35.5258,
-          "std": 0.0,
-          "failedAll": true
+          "std": 0.0
         }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+      }
     },
     "3.3.2-steer-ff": {
-      "kind": "contract",
       "comparator": "<=",
       "currentLimit": 6.0,
-      "proposedLimit": 2.97,
+      "kind": "contract",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 3.06,
       "reference": {
+        "max": 2.7808,
+        "mean": 2.7808000000000006,
+        "min": 2.7808,
         "n": 6,
-        "min": 2.7031,
-        "max": 2.7031,
-        "mean": 2.7031000000000005,
         "std": 0.0
       },
       "wrong": {
         "steer-defaults": {
+          "failedAll": true,
+          "max": 34.6007,
+          "mean": 34.6007,
+          "min": 34.6007,
           "n": 3,
-          "min": 36.7288,
-          "max": 36.7288,
-          "mean": 36.7288,
-          "std": 0.0,
-          "failedAll": true
+          "std": 0.0
         }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+      }
     },
     "3.3.3-radius": {
-      "kind": "contract",
       "comparator": "<=",
       "currentLimit": 0.3,
+      "kind": "contract",
+      "notes": [],
+      "ok": true,
+      "problems": [],
       "proposedLimit": 1e-06,
       "reference": {
-        "n": 6,
-        "min": 0,
         "max": 0,
         "mean": 0.0,
+        "min": 0,
+        "n": 6,
         "std": 0.0
       },
       "wrong": {
         "nominal-radius": {
-          "n": 3,
-          "min": 1.3,
+          "failedAll": true,
           "max": 1.3,
           "mean": 1.3,
-          "std": 0.0,
-          "failedAll": true
+          "min": 1.3,
+          "n": 3,
+          "std": 0.0
         }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+      }
     },
     "3.3.4-slip": {
-      "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.15,
-      "proposedLimit": 0.0104,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 0.00839,
       "reference": {
+        "max": 0.007627,
+        "mean": 0.0075998333333333334,
+        "min": 0.007556,
         "n": 6,
-        "min": 0.009295,
-        "max": 0.009412,
-        "mean": 0.009358166666666666,
-        "std": 4.219564221838823e-05
+        "std": 2.7406913158706618e-05
       },
       "wrong": {
         "slip-120": {
+          "failedAll": true,
+          "max": 0.276712,
+          "mean": 0.27216433333333334,
+          "min": 0.26688,
           "n": 3,
-          "min": 0.33125,
-          "max": 0.33544,
-          "mean": 0.333259,
-          "std": 0.0017148786157237784,
-          "failedAll": true
+          "std": 0.004047555997828267
         }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+      }
     },
     "3.3.5-ghost": {
-      "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.12,
-      "proposedLimit": 0.0481,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 0.00486,
       "reference": {
+        "max": 0.004414,
+        "mean": 0.004395166666666667,
+        "min": 0.004362,
         "n": 6,
-        "min": 0.041571,
-        "max": 0.04377,
-        "mean": 0.0425225,
-        "std": 0.0007648971063700899
+        "std": 1.697465430837655e-05
       },
       "wrong": {
         "nominal-radius": {
+          "failedAll": true,
+          "max": 0.14348,
+          "mean": 0.14243333333333333,
+          "min": 0.140658,
           "n": 3,
-          "min": 0.172598,
-          "max": 0.185561,
-          "mean": 0.177584,
-          "std": 0.005699087821748321,
-          "failedAll": true
+          "std": 0.0012620452536348367
         }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+      }
     }
   },
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48674048695",
+  "date": "2026-12-11",
+  "graderVersion": "1.0.0",
+  "hostStalls": {
+    "discardedRuns": 11,
+    "reference": {
+      "cpuMax": 0.613,
+      "cpuMean": 0.241,
+      "cpus": 4,
+      "discardedRuns": 2,
+      "loadMax": 3.395,
+      "realtimeRuns": 14,
+      "results": 6,
+      "unsureHostStalled": 0,
+      "worstGapMs": 273.4
+    },
+    "wrong": {
+      "catalog-drive-ff": {
+        "cpuMax": 0.544,
+        "cpuMean": 0.178,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 1.856,
+        "realtimeRuns": 6,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "nominal-radius": {
+        "cpuMax": 0.566,
+        "cpuMean": 0.203,
+        "cpus": 4,
+        "discardedRuns": 4,
+        "loadMax": 2.026,
+        "realtimeRuns": 13,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 278.1
+      },
+      "slip-120": {
+        "cpuMax": 0.557,
+        "cpuMean": 0.197,
+        "cpus": 4,
+        "discardedRuns": 1,
+        "loadMax": 1.651,
+        "realtimeRuns": 10,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 161.0
+      },
+      "steer-defaults": {
+        "cpuMax": 0.619,
+        "cpuMean": 0.228,
+        "cpus": 4,
+        "discardedRuns": 4,
+        "loadMax": 3.506,
+        "realtimeRuns": 9,
+        "results": 3,
+        "unsureHostStalled": 1,
+        "worstGapMs": 250.7
+      }
+    }
+  },
+  "ok": true,
+  "runSecsMean": 58.1,
+  "runs": 6,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "shardSecsMax": 211.4,
+  "shardSecsSum": 1049.5,
   "wrong": {
     "catalog-drive-ff": {
       "fails": [
@@ -163,18 +329,6 @@
       "unknownChecks": []
     }
   },
-  "ok": true,
-  "seeds": [
-    1001,
-    1002,
-    1003
-  ],
-  "runs": 6,
-  "wrongRuns": 3,
-  "graderVersion": "1.0.0",
-  "shardSecsMax": 174.4,
-  "shardSecsSum": 794.5,
-  "runSecsMean": 44.0,
   "wrongFails": {
     "catalog-drive-ff": [
       "3.3.2-drive-ff"
@@ -190,97 +344,5 @@
       "3.3.2-steer-ff"
     ]
   },
-  "attempts": {
-    "3.3.2-drive-ff": {
-      "reference": [
-        2.7359,
-        2.7359,
-        2.7359,
-        2.7359,
-        2.7359,
-        2.7359
-      ],
-      "wrong": {
-        "catalog-drive-ff": [
-          35.5258,
-          35.5258,
-          35.5258
-        ]
-      }
-    },
-    "3.3.2-steer-ff": {
-      "reference": [
-        2.7031,
-        2.7031,
-        2.7031,
-        2.7031,
-        2.7031,
-        2.7031
-      ],
-      "wrong": {
-        "steer-defaults": [
-          36.7288,
-          36.7288,
-          36.7288
-        ]
-      }
-    },
-    "3.3.3-radius": {
-      "reference": [
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-      ],
-      "wrong": {
-        "nominal-radius": [
-          1.3,
-          1.3,
-          1.3
-        ]
-      }
-    },
-    "3.3.4-slip": {
-      "reference": [
-        0.009323,
-        0.009295,
-        0.009338,
-        0.009412,
-        0.009396,
-        0.009385
-      ],
-      "wrong": {
-        "slip-120": [
-          0.333087,
-          0.339265,
-          0.33544,
-          0.344089,
-          0.33125,
-          0.343197
-        ]
-      }
-    },
-    "3.3.5-ghost": {
-      "reference": [
-        0.04377,
-        0.041571,
-        0.042144,
-        0.041829,
-        0.042662,
-        0.043159
-      ],
-      "wrong": {
-        "nominal-radius": [
-          0.174593,
-          0.170975,
-          0.185561,
-          0.192988,
-          0.172598,
-          0.171202
-        ]
-      }
-    }
-  }
+  "wrongRuns": 3
 }

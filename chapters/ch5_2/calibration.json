@@ -1,102 +1,226 @@
 {
+  "attempts": {
+    "5.2.2-generic": {
+      "reference": [
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "wrong": {
+        "no-helper": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "5.2.3-hopper": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "misses-bug": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "5.2.3-state": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {}
+    },
+    "5.2.3-turn": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "asserts-bug": [
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  },
   "chapter": "5.2",
   "checks": {
     "5.2.2-generic": {
-      "kind": "contract",
       "comparator": ">=",
       "currentLimit": 2,
+      "kind": "contract",
+      "notes": [],
+      "ok": true,
+      "problems": [],
       "proposedLimit": 2.7,
       "reference": {
-        "n": 6,
-        "min": 3,
         "max": 3,
         "mean": 3.0,
+        "min": 3,
+        "n": 6,
         "std": 0.0
       },
       "wrong": {
         "no-helper": {
-          "n": 3,
-          "min": 0,
+          "failedAll": true,
           "max": 0,
           "mean": 0.0,
-          "std": 0.0,
-          "failedAll": true
+          "min": 0,
+          "n": 3,
+          "std": 0.0
         }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+      }
     },
     "5.2.3-hopper": {
-      "kind": "contract",
       "comparator": "<=",
       "currentLimit": 0,
+      "kind": "contract",
+      "notes": [],
+      "ok": true,
+      "problems": [],
       "proposedLimit": 1e-06,
       "reference": {
-        "n": 6,
-        "min": 0,
         "max": 0,
         "mean": 0.0,
+        "min": 0,
+        "n": 6,
         "std": 0.0
       },
       "wrong": {
         "misses-bug": {
-          "n": 3,
-          "min": 1,
+          "failedAll": true,
           "max": 1,
           "mean": 1.0,
-          "std": 0.0,
-          "failedAll": true
+          "min": 1,
+          "n": 3,
+          "std": 0.0
         }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+      }
     },
-    "5.2.3-turn": {
-      "kind": "contract",
+    "5.2.3-state": {
       "comparator": "<=",
       "currentLimit": 0,
+      "kind": "contract",
+      "notes": [],
+      "ok": true,
+      "problems": [],
       "proposedLimit": 1e-06,
       "reference": {
-        "n": 6,
-        "min": 0,
         "max": 0,
         "mean": 0.0,
+        "min": 0,
+        "n": 6,
+        "std": 0.0
+      },
+      "wrong": {}
+    },
+    "5.2.3-turn": {
+      "comparator": "<=",
+      "currentLimit": 0,
+      "kind": "contract",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 1e-06,
+      "reference": {
+        "max": 0,
+        "mean": 0.0,
+        "min": 0,
+        "n": 6,
         "std": 0.0
       },
       "wrong": {
         "asserts-bug": {
-          "n": 3,
-          "min": 1,
+          "failedAll": true,
           "max": 1,
           "mean": 1.0,
-          "std": 0.0,
-          "failedAll": true
+          "min": 1,
+          "n": 3,
+          "std": 0.0
         }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
-    },
-    "5.2.3-state": {
-      "kind": "contract",
-      "comparator": "<=",
-      "currentLimit": 0,
-      "proposedLimit": 1e-06,
-      "reference": {
-        "n": 6,
-        "min": 0,
-        "max": 0,
-        "mean": 0.0,
-        "std": 0.0
-      },
-      "wrong": {},
-      "notes": [],
-      "problems": [],
-      "ok": true
+      }
     }
   },
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48674048695",
+  "date": "2026-12-11",
+  "graderVersion": "1.0.0",
+  "hostStalls": {
+    "discardedRuns": 0,
+    "reference": {
+      "cpuMax": 0.603,
+      "cpuMean": 0.179,
+      "cpus": 4,
+      "discardedRuns": 0,
+      "loadMax": 2.359,
+      "realtimeRuns": 6,
+      "results": 6,
+      "unsureHostStalled": 0,
+      "worstGapMs": 0.0
+    },
+    "wrong": {
+      "asserts-bug": {
+        "cpuMax": 0.657,
+        "cpuMean": 0.186,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 3.325,
+        "realtimeRuns": 3,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "misses-bug": {
+        "cpuMax": 0.565,
+        "cpuMean": 0.159,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 1.694,
+        "realtimeRuns": 3,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "no-helper": {
+        "cpuMax": 0.547,
+        "cpuMean": 0.166,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 2.105,
+        "realtimeRuns": 3,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      }
+    }
+  },
+  "ok": true,
+  "runSecsMean": 37.1,
+  "runs": 6,
+  "seeds": [
+    1001
+  ],
+  "shardSecsMax": 120.5,
+  "shardSecsSum": 559.2,
   "wrong": {
     "asserts-bug": {
       "fails": [
@@ -120,16 +244,6 @@
       "unknownChecks": []
     }
   },
-  "ok": true,
-  "seeds": [
-    1001
-  ],
-  "runs": 6,
-  "wrongRuns": 3,
-  "graderVersion": "1.0.0",
-  "shardSecsMax": 52.7,
-  "shardSecsSum": 225.4,
-  "runSecsMean": 14.9,
   "wrongFails": {
     "asserts-bug": [
       "5.2.3-turn"
@@ -141,7 +255,5 @@
       "5.2.2-generic"
     ]
   },
-  "date": "2026-12-10",
-  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48617177881",
-  "ciSha": "9c02a1b7e2c8a868e45e3beb6042d88b644ecd7a"
+  "wrongRuns": 3
 }

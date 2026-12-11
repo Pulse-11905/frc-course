@@ -1,57 +1,138 @@
 {
+  "attempts": {
+    "1.7.2-match": {
+      "reference": [
+        2.3511,
+        2.3511,
+        2.3511,
+        2.3511,
+        2.3511,
+        2.3511
+      ],
+      "wrong": {
+        "mass-only": [
+          4.2951,
+          4.2951,
+          4.2951
+        ],
+        "mass-times-com": [
+          20.4899,
+          20.4899,
+          20.4899
+        ],
+        "sim-from-1.5": [
+          6.498,
+          6.498,
+          6.498
+        ]
+      }
+    }
+  },
   "chapter": "1.7",
   "checks": {
     "1.7.2-match": {
-      "kind": "contract",
       "comparator": "<=",
-      "currentLimit": 1.5,
-      "proposedLimit": 1.28,
+      "currentLimit": 3.0,
+      "kind": "contract",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 2.59,
       "reference": {
+        "max": 2.3511,
+        "mean": 2.3511,
+        "min": 2.3511,
         "n": 6,
-        "min": 1.1663,
-        "max": 1.1663,
-        "mean": 1.1663,
         "std": 0.0
       },
       "wrong": {
         "mass-only": {
+          "failedAll": true,
+          "max": 4.2951,
+          "mean": 4.2951,
+          "min": 4.2951,
           "n": 3,
-          "min": 3.1305,
-          "max": 3.1305,
-          "mean": 3.1305,
-          "std": 0.0,
-          "failedAll": true
+          "std": 0.0
         },
         "mass-times-com": {
+          "failedAll": true,
+          "max": 20.4899,
+          "mean": 20.4899,
+          "min": 20.4899,
           "n": 3,
-          "min": 20.4504,
-          "max": 20.4504,
-          "mean": 20.4504,
-          "std": 0.0,
-          "failedAll": true
+          "std": 0.0
         },
         "sim-from-1.5": {
+          "failedAll": true,
+          "max": 6.498,
+          "mean": 6.498,
+          "min": 6.498,
           "n": 3,
-          "min": 6.1934,
-          "max": 6.1934,
-          "mean": 6.1934,
-          "std": 0.0,
-          "failedAll": true
+          "std": 0.0
         }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+      }
     }
   },
-  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48620823646",
-  "date": "2026-12-10T21:08:28Z",
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48674048695",
+  "date": "2026-12-11",
   "graderVersion": "1.0.0",
+  "hostStalls": {
+    "discardedRuns": 2,
+    "reference": {
+      "cpuMax": 0.696,
+      "cpuMean": 0.107,
+      "cpus": 4,
+      "discardedRuns": 1,
+      "loadMax": 2.235,
+      "realtimeRuns": 7,
+      "results": 6,
+      "unsureHostStalled": 0,
+      "worstGapMs": 419.3
+    },
+    "wrong": {
+      "mass-only": {
+        "cpuMax": 0.456,
+        "cpuMean": 0.087,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 2.136,
+        "realtimeRuns": 3,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "mass-times-com": {
+        "cpuMax": 0.522,
+        "cpuMean": 0.094,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 1.644,
+        "realtimeRuns": 3,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "sim-from-1.5": {
+        "cpuMax": 0.822,
+        "cpuMean": 0.114,
+        "cpus": 4,
+        "discardedRuns": 1,
+        "loadMax": 2.059,
+        "realtimeRuns": 4,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 128.5
+      }
+    }
+  },
   "ok": true,
+  "runSecsMean": 68.0,
   "runs": 6,
   "seeds": [
     1001
   ],
+  "shardSecsMax": 241.2,
+  "shardSecsSum": 1021.9,
   "wrong": {
     "mass-only": {
       "fails": [
@@ -74,6 +155,17 @@
       "ok": true,
       "unknownChecks": []
     }
+  },
+  "wrongFails": {
+    "mass-only": [
+      "1.7.2-match"
+    ],
+    "mass-times-com": [
+      "1.7.2-match"
+    ],
+    "sim-from-1.5": [
+      "1.7.2-match"
+    ]
   },
   "wrongRuns": 3
 }

@@ -1,123 +1,4 @@
 {
-  "chapter": "4.1",
-  "checks": {
-    "4.1.2-transforms": {
-      "kind": "contract",
-      "comparator": "<=",
-      "currentLimit": 0.01,
-      "proposedLimit": 1e-06,
-      "reference": {
-        "n": 6,
-        "min": 0,
-        "max": 0,
-        "mean": 0.0,
-        "std": 0.0
-      },
-      "wrong": {
-        "back-camera-forward": {
-          "n": 3,
-          "min": 2.0,
-          "max": 2.0,
-          "mean": 2.0,
-          "std": 0.0,
-          "failedAll": true
-        }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
-    },
-    "4.1.3-timestamp": {
-      "kind": "realtime",
-      "comparator": "<=",
-      "currentLimit": 0.08,
-      "proposedLimit": 0.0401,
-      "reference": {
-        "n": 6,
-        "min": 0.004507,
-        "max": 0.028228,
-        "mean": 0.014865999999999999,
-        "std": 0.008509624100589482
-      },
-      "wrong": {
-        "arrival-time": {
-          "n": 3,
-          "min": 0.096494,
-          "max": 0.114803,
-          "mean": 0.102647,
-          "std": 0.008595808164448533,
-          "failedAll": true
-        }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
-    },
-    "4.1.4-drift": {
-      "kind": "realtime",
-      "comparator": "<=",
-      "currentLimit": 0.08,
-      "proposedLimit": 0.0235,
-      "reference": {
-        "n": 6,
-        "min": 0.01455,
-        "max": 0.020531,
-        "mean": 0.0184185,
-        "std": 0.0021613824087066747
-      },
-      "wrong": {
-        "back-camera-forward": {
-          "n": 3,
-          "min": 0.196263,
-          "max": 0.51959,
-          "mean": 0.41111733333333333,
-          "std": 0.15192735431631646,
-          "failedAll": true
-        }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
-    }
-  },
-  "wrong": {
-    "arrival-time": {
-      "fails": [
-        "4.1.3-timestamp"
-      ],
-      "ok": true,
-      "unknownChecks": []
-    },
-    "back-camera-forward": {
-      "fails": [
-        "4.1.2-transforms",
-        "4.1.4-drift"
-      ],
-      "ok": true,
-      "unknownChecks": []
-    }
-  },
-  "ok": true,
-  "seeds": [
-    1001,
-    1002,
-    1003
-  ],
-  "runs": 6,
-  "wrongRuns": 3,
-  "graderVersion": "1.0.0",
-  "shardSecsMax": 257.3,
-  "shardSecsSum": 800.8,
-  "runSecsMean": 66.6,
-  "wrongFails": {
-    "arrival-time": [
-      "4.1.3-timestamp"
-    ],
-    "back-camera-forward": [
-      "4.1.2-transforms",
-      "4.1.4-drift"
-    ]
-  },
   "attempts": {
     "4.1.2-transforms": {
       "reference": [
@@ -138,45 +19,220 @@
     },
     "4.1.3-timestamp": {
       "reference": [
-        0.004507,
-        0.015334,
-        0.009159,
-        0.028228,
-        0.008456,
-        0.023512
+        0.014594,
+        0.008154,
+        0.009849,
+        0.00239,
+        0.015454,
+        0.013161
       ],
       "wrong": {
         "arrival-time": [
-          0.096644,
-          0.102192,
-          0.096494,
-          0.098953,
-          0.114803,
-          0.121949
+          0.091245,
+          0.066914,
+          0.092639,
+          0.099565,
+          0.10474,
+          0.102832
         ]
       }
     },
     "4.1.4-drift": {
       "reference": [
-        0.020531,
-        0.016892,
-        0.01455,
-        0.020242,
-        0.020118,
-        0.018178
+        0.023533,
+        0.01665,
+        0.021432,
+        0.023062,
+        0.018599,
+        0.021025
       ],
       "wrong": {
+        "arrival-time": [
+          0.058345,
+          0.060796,
+          0.057626,
+          0.058863,
+          0.050961,
+          0.050714
+        ],
         "back-camera-forward": [
-          0.196263,
-          0.29504,
-          0.51959,
-          0.525982,
-          0.517499,
-          0.517602
+          0.554935,
+          0.157381,
+          0.31635,
+          0.170098,
+          0.51393,
+          0.323679
         ]
       }
     }
   },
-  "date": "2026-12-10",
-  "source": "https://github.com/Pulse-11905/frc-course/actions/runs/48617019041"
+  "chapter": "4.1",
+  "checks": {
+    "4.1.2-transforms": {
+      "comparator": "<=",
+      "currentLimit": 0.01,
+      "kind": "contract",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 1e-06,
+      "reference": {
+        "max": 0,
+        "mean": 0.0,
+        "min": 0,
+        "n": 6,
+        "std": 0.0
+      },
+      "wrong": {
+        "back-camera-forward": {
+          "failedAll": true,
+          "max": 2.0,
+          "mean": 2.0,
+          "min": 2.0,
+          "n": 3,
+          "std": 0.0
+        }
+      }
+    },
+    "4.1.3-timestamp": {
+      "comparator": "<=",
+      "currentLimit": 0.05,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 0.022,
+      "reference": {
+        "max": 0.015454,
+        "mean": 0.010600333333333335,
+        "min": 0.00239,
+        "n": 6,
+        "std": 0.004472566178629694
+      },
+      "wrong": {
+        "arrival-time": {
+          "failedAll": true,
+          "max": 0.10474,
+          "mean": 0.096208,
+          "min": 0.091245,
+          "n": 3,
+          "std": 0.006059817213965009
+        }
+      }
+    },
+    "4.1.4-drift": {
+      "comparator": "<=",
+      "currentLimit": 0.035,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 0.027,
+      "reference": {
+        "max": 0.023533,
+        "mean": 0.020716833333333334,
+        "min": 0.01665,
+        "n": 6,
+        "std": 0.0024173464388778762
+      },
+      "wrong": {
+        "arrival-time": {
+          "failedAll": true,
+          "max": 0.058345,
+          "mean": 0.055644,
+          "min": 0.050961,
+          "n": 3,
+          "std": 0.003324365302831003
+        },
+        "back-camera-forward": {
+          "failedAll": true,
+          "max": 0.554935,
+          "mean": 0.46173833333333336,
+          "min": 0.31635,
+          "n": 3,
+          "std": 0.10415910300539691
+        }
+      }
+    }
+  },
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48685388635",
+  "date": "2026-12-11",
+  "graderVersion": "1.0.0",
+  "hostStalls": {
+    "discardedRuns": 0,
+    "reference": {
+      "cpuMax": 0.729,
+      "cpuMean": 0.221,
+      "cpus": 4,
+      "discardedRuns": 0,
+      "loadMax": 3.145,
+      "realtimeRuns": 12,
+      "results": 6,
+      "unsureHostStalled": 0,
+      "worstGapMs": 0.0
+    },
+    "wrong": {
+      "arrival-time": {
+        "cpuMax": 0.661,
+        "cpuMean": 0.208,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 2.042,
+        "realtimeRuns": 12,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "back-camera-forward": {
+        "cpuMax": 0.91,
+        "cpuMean": 0.259,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 2.367,
+        "realtimeRuns": 9,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      }
+    }
+  },
+  "ok": true,
+  "runSecsMean": 76.4,
+  "runs": 6,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "shardSecsMax": 307.5,
+  "shardSecsSum": 919.0,
+  "wrong": {
+    "arrival-time": {
+      "fails": [
+        "4.1.3-timestamp",
+        "4.1.4-drift"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "back-camera-forward": {
+      "fails": [
+        "4.1.2-transforms",
+        "4.1.4-drift"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "wrongFails": {
+    "arrival-time": [
+      "4.1.3-timestamp",
+      "4.1.4-drift"
+    ],
+    "back-camera-forward": [
+      "4.1.2-transforms",
+      "4.1.4-drift"
+    ]
+  },
+  "wrongRuns": 3
 }
