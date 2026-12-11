@@ -96,7 +96,17 @@ public final class StudentTests {
       Path out = work.resolve("results.tsv");
       Path argfile = work.resolve("java.args");
       String joined = String.join(File.pathSeparator, cp);
-      Files.writeString(argfile, "-cp\n\"" + joined.replace("\\", "\\\\") + "\"\n", StandardCharsets.UTF_8);
+      String nativeDir = System.getProperty("course.nativeDir");
+      if (nativeDir == null || nativeDir.isBlank()) {
+        Path fallback = project.resolve("build/jni/release");
+        if (Files.isDirectory(fallback)) nativeDir = fallback.toAbsolutePath().toString();
+      }
+      StringBuilder af = new StringBuilder();
+      af.append("-cp\n\"").append(joined.replace("\\", "\\\\")).append("\"\n");
+      if (nativeDir != null && !nativeDir.isBlank()) {
+        af.append("-Djava.library.path=\"").append(nativeDir.replace("\\", "\\\\")).append("\"\n");
+      }
+      Files.writeString(argfile, af.toString(), StandardCharsets.UTF_8);
       List<String> cmd = new ArrayList<>();
       cmd.add(Path.of(System.getProperty("java.home"), "bin", File.separatorChar == '\\' ? "java.exe" : "java").toString());
       cmd.add("-Xmx256m");
@@ -105,8 +115,20 @@ public final class StudentTests {
       cmd.add(JUnitMain.class.getName());
       cmd.add(out.toString());
       cmd.addAll(testClasses);
-      Process p = new ProcessBuilder(cmd).directory(work.toFile()).redirectErrorStream(true)
-          .redirectOutput(work.resolve("console.log").toFile()).start();
+      ProcessBuilder pb = new ProcessBuilder(cmd).directory(work.toFile()).redirectErrorStream(true)
+          .redirectOutput(work.resolve("console.log").toFile());
+      if (nativeDir != null && !nativeDir.isBlank()) {
+        Map<String, String> env = pb.environment();
+        if (System.getProperty("os.name", "").toLowerCase().contains("win")) {
+          String key = env.keySet().stream().filter(k -> k.equalsIgnoreCase("PATH")).findFirst().orElse("PATH");
+          env.put(key, env.getOrDefault(key, "") + File.pathSeparator + nativeDir);
+        } else {
+          env.put("LD_LIBRARY_PATH", nativeDir);
+          env.put("DYLD_LIBRARY_PATH", nativeDir);
+          env.put("DYLD_FALLBACK_LIBRARY_PATH", nativeDir);
+        }
+      }
+      Process p = pb.start();
       if (!p.waitFor(120, TimeUnit.SECONDS)) {
         p.destroyForcibly();
         throw new IllegalStateException("the tests (" + variantName + ") didn't finish within 120 s");

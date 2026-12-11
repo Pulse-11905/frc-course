@@ -220,6 +220,7 @@ public final class GradeMain {
     System.setProperty("course.home", course.toString());
     System.setProperty("course.project", project.toString());
     if (args.containsKey("agentJar")) System.setProperty("course.graderJar", args.get("agentJar"));
+    if (args.containsKey("nativeDir")) System.setProperty("course.nativeDir", args.get("nativeDir"));
     int cores = Runtime.getRuntime().availableProcessors();
     this.parallel = Integer.parseInt(args.getOrDefault("parallel", String.valueOf(Math.max(1, Math.min(4, cores / 4)))));
     double rate = frccourse.grader.run.TimeWarp.parseRate(
