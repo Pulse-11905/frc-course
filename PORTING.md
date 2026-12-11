@@ -496,25 +496,18 @@ evenly in the jam (wider spread, a higher sustained peak in some seeds). The gap
   and `kits/README.md` says the first real kit is 2027 → 2028. **Careful:** `port_rebase --parts
   materials,reference` copies 2026 files that are new in a layer (the kit's 2026 vendordeps) over
   the port's: regenerate the kit after it.
-* **Template (2027)**: ModuleIOTalonFX retries the CANcoder's configuration too, and
-  `Drive.getChassisVelocities()` (2026: `getChassisSpeeds()`) is public for path following.
+* **Template (2027)**: `ModuleIOTalonFX` retries all config applies (drive, setPosition, turn, CANcoder) 10 × 0.5 s (matching 3.3), and `Drive.getChassisVelocities()` (2026: `getChassisSpeeds()`) is public for path following.
 
-### What to expect in Phase 4 (4.1–4.5, M4; not ported yet)
+### What Phase 4 and final 2027 calibration needed (ported 2026-12-11)
 
-* **4.1–4.3 (vision).** PhotonLib's dev vendordep (§1) plus WPILib's `AprilTag.json` and
-  `CameraServer.json` vendordeps in the materials; `captureTimestampNanos` (ns) vs
-  `getTimestampSeconds()`; `Field`/`FieldTag` getters instead of `AprilTagFieldLayout`
-  (`getTagPose` → check), the deployed `course-field-tags.json` in 2026's shape.
-  `addVisionMeasurement` timestamps are seconds on both stacks.
-* **4.4 (autonomous).** PathPlannerLib 2027.0.0-alpha-4.1 (untested here); `.path`/`.auto` files
-  are unchanged. AutoBuilder wants a `Supplier<ChassisVelocities>`: the template's public
-  `getChassisVelocities()`; the port tool turns 2026's `getChassisSpeeds` into it. Autos picked
-  by scenarios go through `AutoChooser` (§2).
-* **4.5, M4.** `Translation2d.getAngle()` is `Optional` (aim-at-target code), wrapped
-  `Rotation2d` angles in heading control.
-* **After Phase 4 lands**, 5.1–5.4 sit on the end of M4: re-prove, recalibrate, drop
-  `TEMP_SKIP_UNWRITTEN`, and do INTEGRATION-NOTES' "Left for when 4.4 / 4.5 land" list (5.3's
-  RobotContainers, 5.4's `seam`).
+* **4.1–4.2 (vision).** `ch4_1/materials/vendordeps/` carries PhotonLib's dev vendordep (`dev-v2027.0.0-alpha-2-90-g36248706`) plus WPILib's `AprilTag.json` and `CameraServer.json`. `FieldTags.load(Path)` parses `course-field-tags.json` into WPILib 2027's `org.wpilib.fields.Field` (`FieldTag` getters `getID()`/`getPose()`). `Vision.java` (4.2, 4.5) uses `Timer.getTimestamp()`. `ch4_2/Decisions.java` divides `DataLogRecord.getTimestamp()` by 1000 (ns → µs).
+* **4.3–4.5, M4 (shooting, PathPlanner, auto-align).** `ch4_3/ShootFromAnywhere.java` handles `Optional<Rotation2d>` via `.getAngle().orElse(Rotation2d.ZERO)`. `ch4_4/materials/vendordeps/` swaps in `PathplannerLibSystemCoreAlpha.json` (2027.0.0-alpha-4.1, UTF-8 without BOM); `PathPlannerSeam` calls `drive::getChassisVelocities`. `ch4_5/AutoAlign.java` converts the 4-arg field-relative speeds call to `new ChassisVelocities(...).toRobotRelative(pose.getRotation())`. `ch4_4` and `m4` scenarios pick autos via `AutoChooser.SELECT`, and `4.4.3-alert` reads AdvantageKit's logged WPILib `Alert`s via `RunContext.alerts()` (instead of the removed `SmartDashboard/Alerts` NT table).
+* **`LoggedOutputs` (cispeed/M1).** AdvantageKit 27's `LogTable.getTimestamp()` returns nanoseconds; `LoggedOutputs.put()` divides by 1000 to stay in µs.
+* **Final 2027 calibration adjustments (all 31 chapters PROVED and CALIBRATED on GitHub Actions, runs `48674048695`, `48685388635`, `48691093948`, `48695906747`):**
+  * `M1.1-arm`: `0.6° → 1.0°` (2027 non-FOC arm measured up to `0.65°` on 1/6 hidden calibration runs).
+  * `5.4.1-arm`: `1.0° → 1.5°` (2027 non-FOC arm measured `0.98°`, wrong `lost-motion-magic` is `117°`).
+  * `3.1` snap hidden seeds: all 5 seeds start on the negative side of ±180° (`-165, -170, -160, -155, -172°`) so snapping to `180°` (`+π` in 2027's wrapped `Rotation2d`) always crosses the wrap boundary and catches `wrong/long-way` on every seed.
+  * Every other Phase 1–5 limit held unchanged on 2027.
 * **GitHub runners** prove and calibrate the port (§5): `actions/setup-java` with Java 25 (from
   `.java-version`), Ubuntu 24.04 (`ubuntu-latest`); no WPILib install (GradleRIO comes from the
   Gradle plugin portal, WPILib from frcmaven, vendor libraries from their own Maven repos;

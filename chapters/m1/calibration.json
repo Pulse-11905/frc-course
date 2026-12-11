@@ -1,125 +1,373 @@
 {
-  "chapter": "M1",
-  "checks": {
-    "M1.1-complete": {
-      "kind": "realtime",
-      "comparator": "<=",
-      "currentLimit": 30.0,
-      "proposedLimit": 23.9,
-      "reference": {
-        "n": 6,
-        "min": 21.2426,
-        "max": 21.7345,
-        "mean": 21.523983333333334,
-        "std": 0.16842421061777976
-      },
+  "attempts": {
+    "M1.1-arm": {
+      "reference": [
+        0.22335,
+        0.363565,
+        0.238072,
+        0.225227,
+        0.296545,
+        0.241173
+      ],
       "wrong": {
-        "not-bound": {
-          "n": 0,
-          "failedAll": true
-        }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+        "logged-at-build": [],
+        "not-bound": []
+      }
+    },
+    "M1.1-complete": {
+      "reference": [
+        20.9765,
+        22.6363,
+        21.3752,
+        20.7655,
+        22.3776,
+        21.3087
+      ],
+      "wrong": {
+        "logged-at-build": [],
+        "not-bound": []
+      }
     },
     "M1.1-elevator": {
-      "kind": "realtime",
-      "comparator": "<=",
-      "currentLimit": 0.02,
-      "proposedLimit": 0.0117,
-      "reference": {
-        "n": 6,
-        "min": 0.00224,
-        "max": 0.008571,
-        "mean": 0.006097166666666667,
-        "std": 0.002034541833490337
-      },
+      "reference": [
+        0.004727,
+        0.004182,
+        0.004477,
+        0.005696,
+        0.006095,
+        0.005729
+      ],
       "wrong": {
-        "no-homing": {
-          "n": 0,
-          "failedAll": true
-        },
-        "not-bound": {
-          "n": 0,
-          "failedAll": true
-        }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+        "logged-at-build": [],
+        "no-homing": [],
+        "not-bound": []
+      }
     },
-    "M1.1-arm": {
-      "kind": "realtime",
-      "comparator": "<=",
-      "currentLimit": 0.6,
-      "proposedLimit": 0.226,
-      "reference": {
-        "n": 6,
-        "min": 0.167523,
-        "max": 0.205419,
-        "mean": 0.17753233333333332,
-        "std": 0.012768542982223493
-      },
+    "M1.1-safe": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
       "wrong": {
-        "not-bound": {
-          "n": 0,
-          "failedAll": true
-        }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+        "no-homing": [
+          11.51,
+          11.595,
+          16.175,
+          16.355,
+          12.155,
+          12.205
+        ],
+        "unsafe-order": [
+          11.535,
+          11.555,
+          12.83,
+          12.795,
+          13.31,
+          13.3
+        ]
+      }
     },
     "M1.1-sysid": {
+      "reference": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "wrong": {
+        "logged-at-build": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "no-sysid": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "not-bound": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "chapter": "M1",
+  "checks": {
+    "M1.1-arm": {
+      "comparator": "<=",
+      "currentLimit": 1.0,
       "kind": "realtime",
-      "comparator": ">=",
-      "currentLimit": 4,
-      "proposedLimit": 3.6,
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 0.434,
       "reference": {
+        "max": 0.363565,
+        "mean": 0.26465533333333335,
+        "min": 0.22335,
         "n": 6,
-        "min": 4,
-        "max": 4,
-        "mean": 4.0,
+        "std": 0.05052868924570367
+      },
+      "wrong": {
+        "logged-at-build": {
+          "failedAll": true,
+          "n": 0
+        },
+        "not-bound": {
+          "failedAll": true,
+          "n": 0
+        }
+      }
+    },
+    "M1.1-complete": {
+      "comparator": "<=",
+      "currentLimit": 30.0,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 24.9,
+      "reference": {
+        "max": 22.6363,
+        "mean": 21.5733,
+        "min": 20.7655,
+        "n": 6,
+        "std": 0.6946024450480045
+      },
+      "wrong": {
+        "logged-at-build": {
+          "failedAll": true,
+          "n": 0
+        },
+        "not-bound": {
+          "failedAll": true,
+          "n": 0
+        }
+      }
+    },
+    "M1.1-elevator": {
+      "comparator": "<=",
+      "currentLimit": 0.02,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 0.00705,
+      "reference": {
+        "max": 0.006095,
+        "mean": 0.005151,
+        "min": 0.004182,
+        "n": 6,
+        "std": 0.0007182453155665779
+      },
+      "wrong": {
+        "logged-at-build": {
+          "failedAll": true,
+          "n": 0
+        },
+        "no-homing": {
+          "failedAll": true,
+          "n": 0
+        },
+        "not-bound": {
+          "failedAll": true,
+          "n": 0
+        }
+      }
+    },
+    "M1.1-safe": {
+      "comparator": "<=",
+      "currentLimit": 0,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 1e-06,
+      "reference": {
+        "max": 0,
+        "mean": 0.0,
+        "min": 0,
+        "n": 6,
         "std": 0.0
       },
       "wrong": {
-        "no-sysid": {
+        "no-homing": {
+          "failedAll": true,
+          "max": 16.175,
+          "mean": 13.280000000000001,
+          "min": 11.51,
           "n": 3,
-          "min": 0,
+          "std": 2.0639404061164175
+        },
+        "unsafe-order": {
+          "failedAll": true,
+          "max": 13.31,
+          "mean": 12.558333333333332,
+          "min": 11.535,
+          "n": 3,
+          "std": 0.749670297901388
+        }
+      }
+    },
+    "M1.1-sysid": {
+      "comparator": ">=",
+      "currentLimit": 4,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 3.6,
+      "reference": {
+        "max": 4,
+        "mean": 4.0,
+        "min": 4,
+        "n": 6,
+        "std": 0.0
+      },
+      "wrong": {
+        "logged-at-build": {
+          "failedAll": true,
           "max": 0,
           "mean": 0.0,
-          "std": 0.0,
-          "failedAll": true
+          "min": 0,
+          "n": 3,
+          "std": 0.0
+        },
+        "no-sysid": {
+          "failedAll": true,
+          "max": 0,
+          "mean": 0.0,
+          "min": 0,
+          "n": 3,
+          "std": 0.0
         },
         "not-bound": {
-          "n": 3,
-          "min": 0,
+          "failedAll": true,
           "max": 0,
           "mean": 0.0,
-          "std": 0.0,
-          "failedAll": true
+          "min": 0,
+          "n": 3,
+          "std": 0.0
         }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+      }
     }
   },
-  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48620823646",
-  "date": "2026-12-10T21:08:28Z",
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48695906747",
+  "date": "2026-12-11",
   "graderVersion": "1.0.0",
+  "hostStalls": {
+    "discardedRuns": 2,
+    "reference": {
+      "cpuMax": 0.678,
+      "cpuMean": 0.111,
+      "cpus": 4,
+      "discardedRuns": 0,
+      "loadMax": 2.196,
+      "realtimeRuns": 6,
+      "results": 6,
+      "unsureHostStalled": 0,
+      "worstGapMs": 0.0
+    },
+    "wrong": {
+      "logged-at-build": {
+        "cpuMax": 0.52,
+        "cpuMean": 0.087,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 1.248,
+        "realtimeRuns": 6,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "no-homing": {
+        "cpuMax": 0.633,
+        "cpuMean": 0.143,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 1.989,
+        "realtimeRuns": 6,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "no-sysid": {
+        "cpuMax": 0.646,
+        "cpuMean": 0.14,
+        "cpus": 4,
+        "discardedRuns": 2,
+        "loadMax": 2.31,
+        "realtimeRuns": 8,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 151.2
+      },
+      "not-bound": {
+        "cpuMax": 0.376,
+        "cpuMean": 0.059,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 1.258,
+        "realtimeRuns": 6,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "unsafe-order": {
+        "cpuMax": 0.777,
+        "cpuMean": 0.128,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 1.806,
+        "realtimeRuns": 6,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      }
+    }
+  },
   "ok": true,
+  "runSecsMean": 67.1,
   "runs": 6,
   "seeds": [
     1001,
     1002,
     1003
   ],
+  "shardSecsMax": 292.7,
+  "shardSecsSum": 1411.4,
   "wrong": {
+    "logged-at-build": {
+      "fails": [
+        "M1.1-complete",
+        "M1.1-elevator",
+        "M1.1-arm",
+        "M1.1-sysid"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
     "no-homing": {
       "fails": [
-        "M1.1-elevator"
+        "M1.1-elevator",
+        "M1.1-safe"
       ],
       "ok": true,
       "unknownChecks": []
@@ -140,7 +388,38 @@
       ],
       "ok": true,
       "unknownChecks": []
+    },
+    "unsafe-order": {
+      "fails": [
+        "M1.1-safe"
+      ],
+      "ok": true,
+      "unknownChecks": []
     }
+  },
+  "wrongFails": {
+    "logged-at-build": [
+      "M1.1-complete",
+      "M1.1-elevator",
+      "M1.1-arm",
+      "M1.1-sysid"
+    ],
+    "no-homing": [
+      "M1.1-elevator",
+      "M1.1-safe"
+    ],
+    "no-sysid": [
+      "M1.1-sysid"
+    ],
+    "not-bound": [
+      "M1.1-complete",
+      "M1.1-elevator",
+      "M1.1-arm",
+      "M1.1-sysid"
+    ],
+    "unsafe-order": [
+      "M1.1-safe"
+    ]
   },
   "wrongRuns": 3
 }
