@@ -1,11 +1,12 @@
 package frccourse.scenarios.ch4_4;
 
-import edu.wpi.first.hal.AllianceStationID;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.networktables.NetworkTable;
-import edu.wpi.first.networktables.NetworkTableInstance;
-import edu.wpi.first.wpilibj.simulation.DriverStationSim;
+import org.wpilib.hardware.hal.AllianceStationID;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.networktables.StringPublisher;
+import org.wpilib.simulation.DriverStationSim;
+import frccourse.grader.api.AutoChooser;
 import frccourse.grader.api.Chapter;
 import frccourse.grader.api.ChapterScenarios;
 import frccourse.grader.api.DriveMetrics;
@@ -13,6 +14,7 @@ import frccourse.grader.api.DsScript;
 import frccourse.grader.api.Graph;
 import frccourse.grader.api.Measurement;
 import frccourse.grader.api.RunContext;
+import frccourse.grader.api.RunContext.AlertSeen;
 import frccourse.grader.api.RunContext.TimeSeries;
 import frccourse.grader.api.ScenarioSpec;
 import frccourse.grader.api.Variation;
@@ -51,13 +53,10 @@ import java.util.Set;
  * Hidden variations: each seed places the robot elsewhere around the start pose.
  */
 public final class Scenarios implements ChapterScenarios {
-  static final Pose2d BLUE_START = new Pose2d(2.0, 3.0, Rotation2d.k180deg);
+  static final Pose2d BLUE_START = new Pose2d(2.0, 3.0, Rotation2d.PI);
   static final double FIELD_X = 8.0, FIELD_Y = 6.0;
   static final String SETPOINT = "Odometry/TrajectorySetpoint";
-  static final String ALERT_CLEARED = "alert cleared";
-
-  /** The dashboard alerts shown with nothing chosen (filled by the script, same JVM). */
-  static volatile Set<String> alertsWithNothing = Set.of();
+  private static StringPublisher chooser;
 
   @Override
   public void define(Chapter c) {
@@ -75,7 +74,7 @@ public final class Scenarios implements ChapterScenarios {
   /** The rotational flip on the course field (chapter 3.1's alliance helper, PathPlanner's rule). */
   static Pose2d flip(Pose2d p) {
     return new Pose2d(
-        FIELD_X - p.getX(), FIELD_Y - p.getY(), p.getRotation().plus(Rotation2d.k180deg));
+        FIELD_X - p.getX(), FIELD_Y - p.getY(), p.getRotation().plus(Rotation2d.PI));
   }
 
   /** The {@code auto}/{@code red}/{@code nothing} set-up with 14 s of autonomous (M4 reuses it). */
@@ -109,43 +108,28 @@ public final class Scenarios implements ChapterScenarios {
     frccourse.scenarios.ch3_2.Scenarios.startSafe(ds);
     ds.disable().waitS(0.5);
     // disabled with nothing chosen, as the robot sits on the field before the match
-    ds.waitS(1.0).world("read the alerts", w -> alertsWithNothing = alerts());
+    ds.waitS(1.0).mark("nothing");
     if (choice != null) {
       ds.world("choose " + choice, w -> choose(choice))
-          // an alert that was on with nothing chosen should go off now
-          .waitUntil(ALERT_CLEARED, w -> !cleared().isEmpty(), 1.0);
+          .mark("chosen")
+          // give the chooser and no-auto alert time to settle before enabling autonomous
+          .waitS(1.0);
     }
     ds.enableAutonomous().mark("auto").waitS(autoS).mark("end").disable().waitS(0.3);
   }
 
   static void alliance(boolean red) {
-    DriverStationSim.setAllianceStationId(red ? AllianceStationID.Red1 : AllianceStationID.Blue1);
+    DriverStationSim.setAllianceStationId(red ? AllianceStationID.RED_1 : AllianceStationID.BLUE_1);
     DriverStationSim.notifyNewData();
   }
 
-  /** Pick an auto on the dashboard (AdvantageKit's LoggedDashboardChooser "Auto Choices"). */
+  /** Pick an auto on the dashboard (AdvantageKit's LoggedNetworkChooser "Auto Choices"). */
   static void choose(String name) {
-    NetworkTableInstance.getDefault()
-        .getTable("SmartDashboard")
-        .getSubTable("Auto Choices")
-        .getEntry("selected")
-        .setString(name);
-  }
-
-  /** The warnings and errors WPILib's {@code Alert}s show on the dashboard now (group "Alerts"). */
-  static Set<String> alerts() {
-    NetworkTable t = NetworkTableInstance.getDefault().getTable("SmartDashboard/Alerts");
-    Set<String> out = new HashSet<>();
-    out.addAll(Arrays.asList(t.getEntry("warnings").getStringArray(new String[0])));
-    out.addAll(Arrays.asList(t.getEntry("errors").getStringArray(new String[0])));
-    return out;
-  }
-
-  /** The alerts that were on with nothing chosen and are off now. */
-  static Set<String> cleared() {
-    Set<String> gone = new HashSet<>(alertsWithNothing);
-    gone.removeAll(alerts());
-    return gone;
+    if (chooser == null) {
+      chooser = NetworkTableInstance.getDefault().getStringTopic(AutoChooser.SELECT).publish();
+    }
+    chooser.set(name);
+    NetworkTableInstance.getDefault().flush();
   }
 
   /** True robot vs PathPlanner's setpoint at every loop of autonomous where it logged one. */
@@ -298,10 +282,20 @@ public final class Scenarios implements ChapterScenarios {
    * Piece": at least one means the dashboard warns about a forgotten choice, and only then.
    */
   static Measurement alert(RunContext run) {
-    int n = run.hasMark(ALERT_CLEARED + ":timeout") ? 0 : cleared().size();
-    Measurement m =
-        Measurement.of(n).note("alerts with nothing chosen: " + alertsWithNothing);
-    if (alertsWithNothing.isEmpty()) return m.pattern("no-alert");
+    double nothing = run.markS("nothing");
+    double chosen = run.markS("chosen");
+    Set<String> upAtNothing = new HashSet<>();
+    Set<String> cleared = new HashSet<>();
+    for (AlertSeen a : run.alerts()) {
+      if ("infos".equals(a.type())) continue;
+      if (a.fromS() <= nothing && a.toS() >= nothing - 0.05) {
+        upAtNothing.add(a.text());
+        if (a.toS() <= chosen + 1.0) cleared.add(a.text());
+      }
+    }
+    int n = cleared.size();
+    Measurement m = Measurement.of(n).note("alerts with nothing chosen: " + upAtNothing);
+    if (upAtNothing.isEmpty()) return m.pattern("no-alert");
     return n == 0 ? m.pattern("alert-stays") : m;
   }
 

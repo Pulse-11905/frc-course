@@ -1,13 +1,5 @@
 package frc.robot.commands;
 
-import edu.wpi.first.math.controller.ProfiledPIDController;
-import edu.wpi.first.math.filter.Debouncer;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.math.trajectory.TrapezoidProfile;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.shooter.Shooter;
 import frc.robot.subsystems.shooter.ShotConstants;
@@ -15,6 +7,14 @@ import frc.robot.subsystems.shooter.ShotTable;
 import frc.robot.subsystems.vision.Vision;
 import frc.robot.util.Automation;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.math.controller.ProfiledPIDController;
+import org.wpilib.math.filter.Debouncer;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.trajectory.TrapezoidProfile;
 
 /**
  * Drive to the scoring pose and shoot when every gate is open (chapter 4.5). You write it; bind it
@@ -38,6 +38,7 @@ public final class AutoAlign {
   private static final double MAX_TURN_RAD_PER_S = 6.0;
   private static final double MAX_TURN_ACCEL_RAD_PER_S2 = 12.0;
   private static final double TURN_KP = 5.0;
+
   /** The pose gate must hold this long (s) before it counts: no shooting while passing through. */
   private static final double POSE_SETTLE_S = 0.1;
 
@@ -57,7 +58,7 @@ public final class AutoAlign {
             0,
             new TrapezoidProfile.Constraints(MAX_TURN_RAD_PER_S, MAX_TURN_ACCEL_RAD_PER_S2));
     heading.enableContinuousInput(-Math.PI, Math.PI);
-    Debouncer poseSettled = new Debouncer(POSE_SETTLE_S, Debouncer.DebounceType.kRising);
+    Debouncer poseSettled = new Debouncer(POSE_SETTLE_S, Debouncer.DebounceType.RISING);
 
     // Drive to the pose: the profile brings the distance to zero along the straight line, and the
     // heading to the target's, at the same time. Runs until the command ends (holds the pose).
@@ -79,15 +80,15 @@ public final class AutoAlign {
                       // negative = toward the target, along the line from it to the robot
                       double speed = distance.calculate(d, 0.0) + distance.getSetpoint().velocity;
                       Translation2d velocity =
-                          d > 1e-6 ? fromTarget.div(d).times(speed) : Translation2d.kZero;
+                          d > 1e-6 ? fromTarget.div(d).times(speed) : Translation2d.ZERO;
                       double omega =
                           heading.calculate(
                                   pose.getRotation().getRadians(),
                                   target.getRotation().getRadians())
                               + heading.getSetpoint().velocity;
                       drive.runVelocity(
-                          ChassisSpeeds.fromFieldRelativeSpeeds(
-                              velocity.getX(), velocity.getY(), omega, pose.getRotation()));
+                          new ChassisVelocities(velocity.getX(), velocity.getY(), omega)
+                              .toRobotRelative(pose.getRotation()));
                     }));
 
     // The gates, checked and logged every loop while the command runs (not only once the

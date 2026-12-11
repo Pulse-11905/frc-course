@@ -1,7 +1,7 @@
 package frc.robot.commands;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
 
 /**
  * Where auto-align takes the robot, and when it may shoot from there (chapter 4.5). Given by the
@@ -9,7 +9,7 @@ import edu.wpi.first.math.geometry.Rotation2d;
  */
 public final class AutoAlignConstants {
   /** The scoring pose: 2 m in front of the goal, facing it (the shooter fires out of the front). */
-  public static final Pose2d SCORING_POSE = new Pose2d(2.0, 3.0, Rotation2d.k180deg);
+  public static final Pose2d SCORING_POSE = new Pose2d(2.0, 3.0, Rotation2d.PI);
 
   /** The pose gate: the estimate within this distance of the scoring pose (m) ... */
   public static final double POSE_TOLERANCE_M = 0.05;

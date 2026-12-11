@@ -3,8 +3,8 @@
 
 package frc.robot.subsystems.vision;
 
-import edu.wpi.first.math.geometry.Pose3d;
 import org.littletonrobotics.junction.AutoLog;
+import org.wpilib.math.geometry.Pose3d;
 
 /**
  * One camera's frames, as inputs (chapter 4.1). Given by the course: don't edit it.
@@ -30,7 +30,7 @@ public interface VisionIO {
    * One frame's estimate of where the camera was.
    *
    * @param timestampSeconds when the image was taken (the capture time, FPGA seconds: the same
-   *     clock as {@code Timer.getFPGATimestamp()}), not when it arrived
+   *     clock as {@code Timer.getTimestamp()}), not when it arrived
    * @param fieldToCamera the camera's pose on the field (origin at the field's corner); with two or
    *     more tags it is solved from all of them at once, with one tag from that tag alone
    * @param tagCount how many tags the frame used

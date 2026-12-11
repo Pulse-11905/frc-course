@@ -1,6 +1,6 @@
 package frc.robot.subsystems.shooter;
 
-import edu.wpi.first.math.geometry.Translation2d;
+import org.wpilib.math.geometry.Translation2d;
 
 /**
  * The goal and the shot sweep (chapter 4.3). Given by the course: don't edit it.

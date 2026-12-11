@@ -1,7 +1,7 @@
 package frccourse.scenarios.ch4_2;
 
-import edu.wpi.first.util.datalog.DataLogReader;
-import edu.wpi.first.util.datalog.DataLogRecord;
+import org.wpilib.datalog.DataLogReader;
+import org.wpilib.datalog.DataLogRecord;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -55,7 +55,7 @@ public final class Decisions {
             case "TagCounts" -> longs(r.getRaw());
             default -> strings(r.getRaw());
           };
-      byKey.computeIfAbsent(key, k -> new java.util.TreeMap<>()).put(r.getTimestamp(), v);
+      byKey.computeIfAbsent(key, k -> new java.util.TreeMap<>()).put(r.getTimestamp() / 1000, v);
     }
     List<Decision> out = new ArrayList<>();
     java.util.TreeMap<Long, Object> ts = byKey.getOrDefault("TimestampsSeconds", new java.util.TreeMap<>());

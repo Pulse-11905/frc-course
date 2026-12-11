@@ -1,7 +1,7 @@
 package frccourse.scenarios.ch4_5;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
 import frccourse.grader.api.Chapter;
 import frccourse.grader.api.ChapterScenarios;
 import frccourse.grader.api.Graph;
@@ -43,7 +43,7 @@ import java.util.List;
  */
 public final class Scenarios implements ChapterScenarios {
   /** = the given {@code AutoAlignConstants.SCORING_POSE}. */
-  static final Pose2d SCORING = new Pose2d(2.0, 3.0, Rotation2d.k180deg);
+  static final Pose2d SCORING = new Pose2d(2.0, 3.0, Rotation2d.PI);
 
   /** = the given {@code AutoAlignConstants.FRESH_VISION_S}. */
   static final double FRESH_VISION_S = 0.5;

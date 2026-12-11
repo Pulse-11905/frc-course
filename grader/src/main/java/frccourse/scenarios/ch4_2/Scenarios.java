@@ -1,8 +1,8 @@
 package frccourse.scenarios.ch4_2;
 
-import edu.wpi.first.math.Matrix;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
+import org.wpilib.math.linalg.Matrix;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
 import frccourse.grader.api.Chapter;
 import frccourse.grader.api.ChapterScenarios;
 import frccourse.grader.api.DsScript;
@@ -65,7 +65,7 @@ public final class Scenarios implements ChapterScenarios {
           String cam = camera.equals("both cameras") ? null : camera;
           s.realtime()
               .timeoutS(80)
-              .world(w -> w.gamePieces(false).vision(true).startPose(new Pose2d(2.5, y0, Rotation2d.kZero)))
+              .world(w -> w.gamePieces(false).vision(true).startPose(new Pose2d(2.5, y0, Rotation2d.ZERO)))
               .script(
                   ds -> {
                     PoseChecks.blue(ds)
@@ -73,7 +73,7 @@ public final class Scenarios implements ChapterScenarios {
                         .waitS(0.5)
                         .world(
                             "the robot is moved; odometry doesn't know",
-                            w -> w.drive().resetPose(new Pose2d(2.5 + dx, y0 + 0.2, Rotation2d.kZero)))
+                            w -> w.drive().resetPose(new Pose2d(2.5 + dx, y0 + 0.2, Rotation2d.ZERO)))
                         .waitS(2.5)
                         .mark("faults");
                     double dir = -0.4; // toward +y first

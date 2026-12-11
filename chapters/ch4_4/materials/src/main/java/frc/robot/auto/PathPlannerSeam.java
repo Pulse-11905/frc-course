@@ -1,6 +1,6 @@
 package frc.robot.auto;
 
-import static edu.wpi.first.units.Units.MetersPerSecond;
+import static org.wpilib.units.Units.MetersPerSecond;
 
 import com.pathplanner.lib.auto.AutoBuilder;
 import com.pathplanner.lib.auto.NamedCommands;
@@ -12,15 +12,15 @@ import com.pathplanner.lib.config.RobotConfig;
 import com.pathplanner.lib.controllers.PPHolonomicDriveController;
 import com.pathplanner.lib.util.FlippingUtil;
 import com.pathplanner.lib.util.PathPlannerLogging;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.system.plant.DCMotor;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import frc.robot.generated.TunerConstants;
 import frc.robot.subsystems.drive.Drive;
 import java.util.function.BooleanSupplier;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.CommandScheduler;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.system.DCMotor;
 
 /**
  * The robot's only door to PathPlannerLib (chapter 4.4). Given by the course: don't edit it.
@@ -95,7 +95,7 @@ public final class PathPlannerSeam {
     AutoBuilder.configure(
         drive::getPose,
         drive::setPose,
-        drive::getChassisSpeeds,
+        drive::getChassisVelocities,
         drive::runVelocity,
         new PPHolonomicDriveController(
             new PIDConstants(TRANSLATION_KP, 0.0, 0.0), new PIDConstants(ROTATION_KP, 0.0, 0.0)),
@@ -105,13 +105,13 @@ public final class PathPlannerSeam {
     // Logged only while enabled: the warm-up below follows a made-up path while disabled
     PathPlannerLogging.setLogActivePathCallback(
         path -> {
-          if (DriverStation.isEnabled()) {
+          if (RobotState.isEnabled()) {
             Logger.recordOutput("Odometry/Trajectory", path.toArray(new Pose2d[0]));
           }
         });
     PathPlannerLogging.setLogTargetPoseCallback(
         target -> {
-          if (DriverStation.isEnabled()) {
+          if (RobotState.isEnabled()) {
             Logger.recordOutput("Odometry/TrajectorySetpoint", target);
           }
         });

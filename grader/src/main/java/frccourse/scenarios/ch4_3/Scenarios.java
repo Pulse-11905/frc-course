@@ -1,8 +1,8 @@
 package frccourse.scenarios.ch4_3;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Translation2d;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
 import frccourse.grader.api.Chapter;
 import frccourse.grader.api.ChapterScenarios;
 import frccourse.grader.api.DsScript;
@@ -167,7 +167,7 @@ public final class Scenarios implements ChapterScenarios {
                           .piecesAvailable(SWEEP_SHOTS + 2)
                           .vision(true)
                           .recordSeconds(140, 5)
-                          .startPose(new Pose2d(x, 3.0, Rotation2d.k180deg)))
+                          .startPose(new Pose2d(x, 3.0, Rotation2d.PI)))
               .script(
                   ds -> {
                     PoseChecks.blue(ds);
@@ -192,7 +192,7 @@ public final class Scenarios implements ChapterScenarios {
                           .piecesAvailable(SWEEP_DISTANCES * SWEEP_SHOTS + 5)
                           .vision(true)
                           .recordSeconds(500, 10)
-                          .startPose(new Pose2d(SWEEP_FIRST_M, 3.0, Rotation2d.k180deg)))
+                          .startPose(new Pose2d(SWEEP_FIRST_M, 3.0, Rotation2d.PI)))
               .script(
                   ds -> {
                     PoseChecks.blue(ds);

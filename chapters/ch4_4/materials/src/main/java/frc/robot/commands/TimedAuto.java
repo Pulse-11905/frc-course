@@ -1,10 +1,10 @@
 package frc.robot.commands;
 
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.shooter.ShotConstants;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.math.kinematics.ChassisVelocities;
 
 /**
  * The pain of chapter 4.4: an auto by the clock. Given by the course: don't edit it. Back away from
@@ -20,7 +20,9 @@ public final class TimedAuto {
    */
   public static Command create(Drive drive, HighShot highShot) {
     return Commands.sequence(
-            drive.run(() -> drive.runVelocity(new ChassisSpeeds(-1.0, 0.0, 0.0))).withTimeout(1.0),
+            drive
+                .run(() -> drive.runVelocity(new ChassisVelocities(-1.0, 0.0, 0.0)))
+                .withTimeout(1.0),
             drive.runOnce(drive::stop),
             highShot.at(ShotConstants.FIXED_HIGH_RPM))
         .withName("TimedAuto");

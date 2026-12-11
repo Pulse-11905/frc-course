@@ -1,17 +1,17 @@
 package frc.robot.commands;
 
-import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.filter.Debouncer;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.shooter.ShotConstants;
 import frc.robot.subsystems.shooter.ShotTable;
 import frc.robot.util.Automation;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.math.controller.PIDController;
+import org.wpilib.math.filter.Debouncer;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
 
 /**
  * Aim at the goal and shoot the high shot from wherever the robot is (chapter 4.3). You write it;
@@ -40,7 +40,7 @@ public final class ShootFromAnywhere {
     PIDController heading = new PIDController(AIM_KP, 0.0, 0.0);
     heading.enableContinuousInput(-Math.PI, Math.PI);
     heading.setTolerance(Math.toRadians(AIM_TOLERANCE_DEG / 2));
-    Debouncer aimed = new Debouncer(AIM_SETTLE_S, Debouncer.DebounceType.kRising);
+    Debouncer aimed = new Debouncer(AIM_SETTLE_S, Debouncer.DebounceType.RISING);
 
     // Turn in place toward the goal (and keep holding the aim while shooting)
     Command aim =
@@ -53,7 +53,7 @@ public final class ShootFromAnywhere {
               if (!heading.atSetpoint()) {
                 omega = Math.copySign(Math.max(Math.abs(omega), AIM_MIN_TURN_RAD_PER_S), omega);
               }
-              drive.runVelocity(new ChassisSpeeds(0.0, 0.0, omega));
+              drive.runVelocity(new ChassisVelocities(0.0, 0.0, omega));
               Logger.recordOutput(
                   "ShootFromAnywhere/HeadingErrorDeg", pose.getRotation().minus(goal).getDegrees());
             });
@@ -91,7 +91,7 @@ public final class ShootFromAnywhere {
 
   /** The heading that points the robot's front at the goal. */
   static Rotation2d directionToGoal(Pose2d pose) {
-    return ShotConstants.GOAL.minus(pose.getTranslation()).getAngle();
+    return ShotConstants.GOAL.minus(pose.getTranslation()).getAngle().orElse(Rotation2d.ZERO);
   }
 
   static double distanceToGoal(Pose2d pose) {

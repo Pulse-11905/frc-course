@@ -1,14 +1,14 @@
 package frc.robot.subsystems.vision;
 
-import edu.wpi.first.math.Matrix;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Pose3d;
-import edu.wpi.first.math.geometry.Transform3d;
-import edu.wpi.first.math.numbers.N1;
-import edu.wpi.first.math.numbers.N3;
-import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.SubsystemBase;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Transform3d;
+import org.wpilib.math.linalg.Matrix;
+import org.wpilib.math.numbers.N1;
+import org.wpilib.math.numbers.N3;
+import org.wpilib.system.Timer;
 
 /**
  * The robot's vision: camera frames in, pose measurements out to the drive's pose estimator
@@ -27,6 +27,7 @@ public class Vision extends SubsystemBase {
   private final MeasurementConsumer consumer;
   private final VisionIO[] io;
   private final VisionIOInputsAutoLogged[] inputs;
+
   /** When the newest accepted measurement's image was taken (FPGA s). */
   private double lastAcceptedSeconds = Double.NEGATIVE_INFINITY;
 
@@ -51,7 +52,7 @@ public class Vision extends SubsystemBase {
       Logger.processInputs("Vision/" + names[i], inputs[i]);
     }
 
-    double now = Timer.getFPGATimestamp();
+    double now = Timer.getTimestamp();
     for (int i = 0; i < io.length; i++) {
       for (VisionIO.CameraObservation observation : inputs[i].observations) {
         // The camera's pose, minus where the camera sits on the robot = the robot's pose
@@ -73,6 +74,6 @@ public class Vision extends SubsystemBase {
 
   /** How long ago the newest accepted measurement's image was taken (s); infinite if never. */
   public double secondsSinceAccepted() {
-    return Timer.getFPGATimestamp() - lastAcceptedSeconds;
+    return Timer.getTimestamp() - lastAcceptedSeconds;
   }
 }

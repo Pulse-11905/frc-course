@@ -1,8 +1,8 @@
 package frc.robot.commands;
 
-import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.shooter.ShotConstants;
+import org.wpilib.command2.Command;
 
 /**
  * Aim at the goal and shoot the high shot from wherever the robot is (chapter 4.3). You write it;

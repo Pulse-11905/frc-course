@@ -1,7 +1,5 @@
 package frc.robot.commands;
 
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
 import frc.robot.gamepiece.GamePiece;
 import frc.robot.gamepiece.GamePieceTracker;
 import frc.robot.gamepiece.ShotSetpoint;
@@ -11,6 +9,8 @@ import frc.robot.subsystems.shooter.Shooter;
 import frc.robot.superstructure.Superstructure;
 import frc.robot.superstructure.Superstructure.Goal;
 import java.util.function.BooleanSupplier;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
 
 /**
  * Scoring as commands made of the mechanisms' own commands (chapter 2.1), asking the {@link

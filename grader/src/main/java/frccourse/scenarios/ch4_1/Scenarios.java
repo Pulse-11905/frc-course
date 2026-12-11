@@ -1,8 +1,8 @@
 package frccourse.scenarios.ch4_1;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Transform3d;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Transform3d;
 import frccourse.grader.api.Chapter;
 import frccourse.grader.api.ChapterScenarios;
 import frccourse.grader.api.DsScript;
@@ -46,7 +46,7 @@ public final class Scenarios implements ChapterScenarios {
           double dx = v.uniform(0.30, -0.35, 0.35, "moved %.2f m in x");
           double dy = v.uniform(0.2, -0.1, 0.3, "and %.2f m in y");
           double stick = v.uniform(0.85, 0.75, 0.9, "cruise stick %.2f");
-          Pose2d start = new Pose2d(3.0, 1.8, Rotation2d.kZero);
+          Pose2d start = new Pose2d(3.0, 1.8, Rotation2d.ZERO);
           s.realtime()
               .timeoutS(60)
               .world(w -> w.gamePieces(false).vision(true).startPose(start))
@@ -60,7 +60,7 @@ public final class Scenarios implements ChapterScenarios {
                         .waitS(0.5)
                         .world(
                             "the robot is moved; odometry doesn't know",
-                            w -> w.drive().resetPose(new Pose2d(3.0 + dx, 1.8 + dy, Rotation2d.kZero)))
+                            w -> w.drive().resetPose(new Pose2d(3.0 + dx, 1.8 + dy, Rotation2d.ZERO)))
                         .waitS(2.5)
                         .mark("cruise");
                     for (int lap = 0; lap < 2; lap++) {
@@ -85,7 +85,7 @@ public final class Scenarios implements ChapterScenarios {
                   w ->
                       w.gamePieces(false)
                           .vision(true)
-                          .startPose(new Pose2d(x0, 1.5, Rotation2d.kZero))
+                          .startPose(new Pose2d(x0, 1.5, Rotation2d.ZERO))
                           .driveOptions(o -> o.bumps(bumpEvery, 1.5)))
               .script(
                   ds -> {

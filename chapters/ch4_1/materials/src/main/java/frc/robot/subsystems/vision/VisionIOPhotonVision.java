@@ -3,15 +3,15 @@
 
 package frc.robot.subsystems.vision;
 
-import edu.wpi.first.apriltag.AprilTagFieldLayout;
-import edu.wpi.first.math.geometry.Pose3d;
-import edu.wpi.first.math.geometry.Transform3d;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeSet;
 import org.photonvision.PhotonCamera;
 import org.photonvision.targeting.PhotonPipelineResult;
 import org.photonvision.targeting.PhotonTrackedTarget;
+import org.wpilib.fields.Field;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Transform3d;
 
 /**
  * A PhotonVision camera (chapter 4.1). Given by the course: don't edit it. The only class that
@@ -22,14 +22,14 @@ import org.photonvision.targeting.PhotonTrackedTarget;
  */
 public class VisionIOPhotonVision implements VisionIO {
   private final PhotonCamera camera;
-  private final AprilTagFieldLayout layout;
+  private final Field layout;
 
   /**
    * @param name the camera's name in PhotonVision (robot-spec {@code vision.cameras}: "front",
    *     "back")
    * @param layout the field's tags
    */
-  public VisionIOPhotonVision(String name, AprilTagFieldLayout layout) {
+  public VisionIOPhotonVision(String name, Field layout) {
     this.camera = new PhotonCamera(name);
     this.layout = layout;
   }

@@ -1,10 +1,12 @@
 package frccourse.scenarios.m4;
 
-import edu.wpi.first.hal.AllianceStationID;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.networktables.NetworkTableInstance;
-import edu.wpi.first.wpilibj.simulation.DriverStationSim;
+import org.wpilib.hardware.hal.AllianceStationID;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.networktables.StringPublisher;
+import org.wpilib.simulation.DriverStationSim;
+import frccourse.grader.api.AutoChooser;
 import frccourse.grader.api.Chapter;
 import frccourse.grader.api.ChapterScenarios;
 import frccourse.grader.api.Graph;
@@ -41,7 +43,7 @@ import java.util.List;
  */
 public final class Scenarios implements ChapterScenarios {
   /** The start pose the auto assumes = 4.5's scoring pose: 2 m in front of the goal, facing it. */
-  static final Pose2d START = new Pose2d(2.0, 3.0, Rotation2d.k180deg);
+  static final Pose2d START = new Pose2d(2.0, 3.0, Rotation2d.PI);
 
   static final Pose2d SCORING = START;
   static final String AUTO = "Two Piece Vision";
@@ -102,17 +104,19 @@ public final class Scenarios implements ChapterScenarios {
   }
 
   static void blue() {
-    DriverStationSim.setAllianceStationId(AllianceStationID.Blue1);
+    DriverStationSim.setAllianceStationId(AllianceStationID.BLUE_1);
     DriverStationSim.notifyNewData();
   }
 
-  /** Pick an auto on the dashboard (AdvantageKit's LoggedDashboardChooser "Auto Choices"). */
+  private static StringPublisher chooser;
+
+  /** Pick an auto on the dashboard (AdvantageKit's LoggedNetworkChooser "Auto Choices"). */
   static void choose(String name) {
-    NetworkTableInstance.getDefault()
-        .getTable("SmartDashboard")
-        .getSubTable("Auto Choices")
-        .getEntry("selected")
-        .setString(name);
+    if (chooser == null) {
+      chooser = NetworkTableInstance.getDefault().getStringTopic(AutoChooser.SELECT).publish();
+    }
+    chooser.set(name);
+    NetworkTableInstance.getDefault().flush();
   }
 
   static List<WorldEvent> autoShots(RunContext run) {

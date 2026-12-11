@@ -1,11 +1,11 @@
 package frc.robot.subsystems.vision;
 
-import edu.wpi.first.math.Matrix;
-import edu.wpi.first.math.VecBuilder;
-import edu.wpi.first.math.geometry.Pose3d;
-import edu.wpi.first.math.numbers.N1;
-import edu.wpi.first.math.numbers.N3;
 import java.util.Optional;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.linalg.Matrix;
+import org.wpilib.math.linalg.VecBuilder;
+import org.wpilib.math.numbers.N1;
+import org.wpilib.math.numbers.N3;
 
 /**
  * How much to trust a vision measurement (chapter 4.2). You write both methods; {@code Vision}
@@ -33,7 +33,7 @@ public final class VisionTrust {
    *
    * @param observation the camera's frame
    * @param robotPose the robot pose it implies (the camera's pose with the mount taken away)
-   * @param nowSeconds the current FPGA time ({@code Timer.getFPGATimestamp()})
+   * @param nowSeconds the current FPGA time ({@code Timer.getTimestamp()})
    */
   public static Optional<RejectReason> rejectReason(
       VisionIO.CameraObservation observation, Pose3d robotPose, double nowSeconds) {

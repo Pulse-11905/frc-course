@@ -1,10 +1,10 @@
 package frc.robot.commands;
 
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.shooter.Shooter;
 import frc.robot.subsystems.vision.Vision;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
 
 /**
  * Drive to the scoring pose and shoot when every gate is open (chapter 4.5). You write it; bind it

@@ -1,9 +1,9 @@
 package frccourse.scenarios.ch4_1;
 
-import edu.wpi.first.math.geometry.Transform3d;
-import edu.wpi.first.hal.AllianceStationID;
-import edu.wpi.first.math.geometry.Translation3d;
-import edu.wpi.first.wpilibj.simulation.DriverStationSim;
+import org.wpilib.math.geometry.Transform3d;
+import org.wpilib.hardware.hal.AllianceStationID;
+import org.wpilib.math.geometry.Translation3d;
+import org.wpilib.simulation.DriverStationSim;
 import frccourse.grader.api.DriveMetrics;
 import frccourse.grader.api.DsScript;
 import frccourse.grader.api.RunContext;
@@ -44,7 +44,7 @@ public final class PoseChecks {
     return ds.world(
         "the driver station says blue",
         w -> {
-          DriverStationSim.setAllianceStationId(AllianceStationID.Blue1);
+          DriverStationSim.setAllianceStationId(AllianceStationID.BLUE_1);
           DriverStationSim.notifyNewData();
         });
   }
