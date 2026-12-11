@@ -30,6 +30,7 @@ checkout):
 ./gradlew -I <course>/gradle/course-init.gradle courseGrade -Pchapter=1.1 -Pset=public -Pout=<dir>
          [-Pseed=N] [-Pevent=<failureId>] [-Pparallel=N] [-Pbaseline=<checked-out materials commit>]
          [-Pregression=false] [-Prerun=false] [-PnoRerun=<check ids>] [-PfailFast=true]
+         [-Pchecks=<check ids>]
 ./gradlew -I <course>/gradle/course-init.gradle courseGrade -Pchapter=M1 -Pset=robot -Plog=<file> -Pout=<dir>
 ./gradlew -I <course>/gradle/course-init.gradle courseScenario -Pchapter=1.1 -Pscenario=jam [-Pseed=1001 -Pset=hidden]
 ```
@@ -54,7 +55,8 @@ desktop natives' `java.library.path`), then `GradeMain`:
    `Scenarios` class;
 2. **public set**: every non-`pr` check, seed 1, nominal variation. **hidden set**: the checks with
    `hidden: true`, every seed in `calibration.seeds` (default 1001–1005), or only `-Pseed`. Each
-   check reports its worst seed;
+   check reports its worst seed. `-Pchecks=a,b` grades only those checks, so only their scenarios
+   run (calibration and variance run a planted wrong solution on the checks its WRONG.yml names);
 3. one JVM per (scenario, seed), each in a fresh working directory
    `build/course/runs/<folder>-<set>/<scenario>-s<seed>/` (Phoenix keeps device config in
    `<cwd>/ctre_sim`), `-Pparallel` at a time (default: cores / 4, 1 to 4). Side by side (`-Pparallel` above 1) they run

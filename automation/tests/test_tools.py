@@ -424,16 +424,20 @@ class CalibrateTest(unittest.TestCase):
         c = course()
         ref_vals = {"1.2.2-hold": [0.30, 0.36], "1.2.3-smooth": [1.0, 1.4], "1.2.3-cmd": [1, 1]}
 
-        def runner(repo, chapter, set_, seed, out):
+        asked = []
+
+        def runner(repo, chapter, set_, seed, out, checks=None):
             src = (repo / "src/main/java/frc/robot/subsystems/arm/ArmControl.java").read_text()
             i = 0 if seed == 11 else 1
             if "no kG" in src:
-                return fake_results({"1.2.2-hold": ("fail", 2.0 + i), "1.2.3-smooth": ("pass", 1.2),
-                                     "1.2.3-cmd": ("pass", 1)}, seed)
-            if "position only" in src:
-                return fake_results({"1.2.2-hold": ("pass", 0.3), "1.2.3-smooth": ("fail", 5.0 + i),
-                                     "1.2.3-cmd": ("pass", 1)}, seed)
-            return fake_results({k: ("pass", v[i]) for k, v in ref_vals.items()}, seed)
+                vals = {"1.2.2-hold": ("fail", 2.0 + i), "1.2.3-smooth": ("pass", 1.2), "1.2.3-cmd": ("pass", 1)}
+            elif "position only" in src:
+                vals = {"1.2.2-hold": ("pass", 0.3), "1.2.3-smooth": ("fail", 5.0 + i), "1.2.3-cmd": ("pass", 1)}
+            else:
+                vals = {k: ("pass", v[i]) for k, v in ref_vals.items()}
+            asked.append(("no kG" in src, "position only" in src, checks))
+            # the grader grades only -Pchecks
+            return fake_results({k: v for k, v in vals.items() if checks is None or k in checks}, seed)
 
         with tempfile.TemporaryDirectory() as d:
             rep = calibrate.calibrate(c, "1.2", runner, Path(d), TEMPLATE, runs=4, wrong_runs=2, log=lambda *_: None)
@@ -446,6 +450,16 @@ class CalibrateTest(unittest.TestCase):
         self.assertTrue(rep["wrong"]["no-motion-magic"]["ok"])
         self.assertEqual(rep["checks"]["1.2.3-cmd"]["proposedLimit"], 1.1)    # stepped: same value every run
         self.assertEqual(rep["checks"]["1.2.3-cmd"]["wrong"], {})
+        # the reference grades every check; each wrong solution only what its WRONG.yml says it fails
+        self.assertEqual({a[2] for a in asked if not a[0] and not a[1]}, {None})
+        self.assertEqual({tuple(a[2]) for a in asked if a[0]}, {("1.2.2-hold",)})
+        self.assertEqual({tuple(a[2]) for a in asked if a[1]}, {("1.2.3-smooth",)})
+
+    def test_wrong_targets(self):
+        ch = course().chapter("1.2")
+        self.assertEqual(calibrate.wrong_targets(ch, ["1.2.3-smooth", "9.9-nope"]), ["1.2.3-smooth"])
+        self.assertIsNone(calibrate.wrong_targets(ch, ["9.9-nope"]))     # nothing known: grade everything
+        self.assertIsNone(calibrate.wrong_targets(ch, []))
 
     def test_analyze_failures(self):
         ch = course().chapter("1.2")

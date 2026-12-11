@@ -3,7 +3,16 @@
 # across jobs, and report per check the reference min/max vs the wrong solutions' min/max and
 # whether a limit fits between them with no overlap (every real-time check a wrong solution
 # targets must separate). Same tooling and layout as prove.yml; dispatched by
-# `tools/ci_prove.py --variance N --chapters <id>` or by hand.
+# `tools/ci_prove.py --variance N --chapters <id>` or by hand. Variance x50 is a nightly / release
+# gate (calibrate.yml runs the same gate for every chapter each night), not a per-change check.
+#
+#   runs    the reference's `runs` runs, and each wrong solution's first `stop_after` (graded on the
+#           checks its WRONG.yml names only)
+#   decide  the sequential stopping rule (courseauto.calibrate.early_stop): a wrong solution whose
+#           targeted checks are all far from the reference and the limit stops there; the others
+#           (marginal pairs) get their remaining runs, on the checks that weren't clear
+#   more    those remaining runs
+#   report  the gate over every run made in this workflow run (no earlier run's data is reused)
 name: variance
 run-name: >-
   variance ${{ inputs.chapter }} x${{ inputs.runs }} @ ${{ inputs.ref }}${{ inputs.template_ref != 'main' && format(' (template {0})', inputs.template_ref) || '' }} ${{ inputs.request_id }}
@@ -32,6 +41,10 @@ on:
         description: runs per job
         type: number
         default: 5
+      stop_after:
+        description: a wrong solution's runs before the stopping rule (0 = every wrong solution runs `runs` times)
+        type: number
+        default: 10
       java:
         description: JDK major version for the builds; auto = what the ref's and the template's build.gradle declare (17 on the 2026 stack, 25 on the 2027 port)
         type: string
@@ -100,10 +113,11 @@ jobs:
           CHAPTER: ${{ inputs.chapter }}
           RUNS: ${{ inputs.runs }}
           SHARD_SIZE: ${{ inputs.shard_size }}
+          STOP_AFTER: ${{ inputs.stop_after }}
           JAVA: ${{ inputs.java }}
         run: >-
           python -m courseauto.ciprove plan --mode variance --course-root course --template template
-          --chapters "$CHAPTER" --runs "$RUNS" --shard-size "$SHARD_SIZE" --java "$JAVA"
+          --chapters "$CHAPTER" --runs "$RUNS" --shard-size "$SHARD_SIZE" --stop-after "$STOP_AFTER" --java "$JAVA"
 
   runs:
     name: runs ${{ matrix.key }}
@@ -166,11 +180,142 @@ jobs:
           STATE: ${{ matrix.state }}
           TOTAL: ${{ matrix.total }}
           INDICES: ${{ matrix.indices }}
+          CHECKS: ${{ matrix.checks }}
           KEY: ${{ matrix.key }}
           ORG_GRADLE_PROJECT_parallel: ${{ inputs.parallel }}
         run: >-
           python -m courseauto.ciprove shard --course-root course --template template
-          --chapter "$CHAPTER" --state "$STATE" --total "$TOTAL" --indices "$INDICES"
+          --chapter "$CHAPTER" --state "$STATE" --total "$TOTAL" --indices "$INDICES" --checks "$CHECKS"
+          --work "$RUNNER_TEMP/shard" --out "out/shard-$KEY.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: res-shard-${{ matrix.key }}
+          path: out
+          retention-days: 3
+      - name: Upload each run's results, graphs and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: work-shard-${{ matrix.key }}
+          path: ${{ runner.temp }}/shard/run*
+          if-no-files-found: ignore
+          retention-days: 3
+
+  decide:
+    name: decide
+    needs: [plan, runs]
+    # not after a cancel: a decision on missing first runs would start every remaining run
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      shards: ${{ steps.decide.outputs.shards }}
+    env:
+      PYTHONPATH: .ci/automation
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: .ci
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          path: course
+          persist-credentials: false
+      - name: Toolchain versions (Python of the tooling)
+        run: cp .ci/.python-version .python-version
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
+      - name: Download the first runs' results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: res-shard-*
+          merge-multiple: true
+          path: in
+      - name: Sequential stopping rule
+        id: decide
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: >-
+          mkdir -p in out && printf '%s' "$PLAN" > plan.json &&
+          python -m courseauto.ciprove decide --course-root course --plan plan.json --inputs in
+          --out out/decide.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: res-decide
+          path: out
+          retention-days: 3
+
+  more:
+    name: more ${{ matrix.key }}
+    needs: [plan, decide]
+    if: ${{ !cancelled() && needs.decide.result == 'success' && needs.decide.outputs.shards != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(vars.AUTHOR_MAX_PARALLEL || '8') }}    # org variable; MENTOR-SETUP "Author jobs and class hours"
+      matrix:
+        include: ${{ fromJSON(needs.decide.outputs.shards) }}
+    env:
+      PYTHONPATH: .ci/automation
+      # One Gradle-home cache for every job that builds robot code (prove, calibration and variance
+      # shards): read-only shards restore what the last prove jobs resolved (Spotless, jgit, WPILib,
+      # vendor deps), not an old entry of their own job; a new entry per run keeps it current.
+      GRADLE_BUILD_ACTION_CACHE_KEY_JOB: robot-builds
+      GRADLE_BUILD_ACTION_CACHE_KEY_JOB_INSTANCE: shared
+      GRADLE_BUILD_ACTION_CACHE_KEY_JOB_EXECUTION: ${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: .ci
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          path: course
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/robot-template
+          ref: ${{ needs.plan.outputs.template_sha }}
+          path: template
+          persist-credentials: false
+      - name: Toolchain versions (Python of the tooling; the JDK the ref under test builds with)
+        env:
+          JAVA: ${{ needs.plan.outputs.java }}
+        run: cp .ci/.python-version .python-version && echo "$JAVA" > .java-version
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+      - name: Set up Gradle (caches ~/.gradle, wrapper, WPILib and vendor deps)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true    # the prove jobs save the cache; dozens of shards needn't
+      - name: Retry dependency downloads (HTTP 429 / 5xx from Maven Central) instead of failing the build
+        run: |
+          mkdir -p ~/.gradle
+          printf '%s\n' 'systemProp.org.gradle.internal.repository.max.retries=6' \
+            'systemProp.org.gradle.internal.repository.initial.backoff=2000' >> ~/.gradle/gradle.properties
+      - name: Hidden-seed runs
+        env:
+          CHAPTER: ${{ matrix.chapter }}
+          STATE: ${{ matrix.state }}
+          TOTAL: ${{ matrix.total }}
+          INDICES: ${{ matrix.indices }}
+          CHECKS: ${{ matrix.checks }}
+          KEY: ${{ matrix.key }}
+          ORG_GRADLE_PROJECT_parallel: ${{ inputs.parallel }}
+        run: >-
+          python -m courseauto.ciprove shard --course-root course --template template
+          --chapter "$CHAPTER" --state "$STATE" --total "$TOTAL" --indices "$INDICES" --checks "$CHECKS"
           --work "$RUNNER_TEMP/shard" --out "out/shard-$KEY.json"
       - uses: actions/upload-artifact@v4
         with:
@@ -188,7 +333,7 @@ jobs:
 
   report:
     name: report
-    needs: [plan, runs]
+    needs: [plan, runs, decide, more]
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10

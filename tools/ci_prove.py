@@ -6,7 +6,8 @@ Run it from any checkout or worktree of the course repo (any branch, any base). 
    (force-pushed: ci/* branches are scratch; nothing else is ever force-pushed);
 2. optionally pushes a template checkout's HEAD the same way to the template repo
    (``--template-dir``), or uses an existing template ref (``--template-ref``, default main);
-3. dispatches ``prove.yml`` (or ``variance.yml`` with ``--variance N``) on the default branch with
+3. dispatches ``prove.yml`` (or ``variance.yml`` with ``--variance N``, ``calibrate.yml`` with
+   ``--nightly``) on the default branch with
    that ref and a unique request id in the run name (how it finds its own run among many agents').
    For prove.yml with a list of chapters it plans here (the chapters at that commit, this tool's own
    courseauto; needs PyYAML) and passes the jobs as the ``plan`` input, so the run is one queue wait
@@ -27,7 +28,8 @@ scopes repo + workflow); planning and aggregating here also need PyYAML (else Gi
     python tools/ci_prove.py --chapters 2.1 --calibrate          # + calibration (6 ref / 3 per wrong)
     python tools/ci_prove.py --chapters all-changed              # what this branch changed vs main
     python tools/ci_prove.py --chapters 2.1 --template-dir ../template   # with a template commit
-    python tools/ci_prove.py --variance 50 --chapters 1.2        # plan 14's real-time gate
+    python tools/ci_prove.py --variance 50 --chapters 1.2        # plan 14's real-time gate (nightly/release)
+    python tools/ci_prove.py --nightly --chapters 1.4            # the nightly calibration (100 / up to 50)
     python tools/ci_prove.py --fetch 48534229022                 # wait for / read an existing run
     python tools/ci_prove.py --chapters 1.2 --workflow-ref pushed # the workflow + tooling of this branch too
 """
@@ -300,7 +302,9 @@ def collect(repo: str, run_id: str, out: Path, client: bool = False, ref: str = 
         r = wait_run(repo, run_id)
         if r.get("conclusion") == "cancelled":
             log("the run was cancelled (a newer run of the same branch label and chapters supersedes it, or by hand)")
-        artifact = "variance-result" if "variance" in (r.get("path") or r.get("name") or "") else "prove-result"
+        wf = r.get("path") or r.get("name") or ""
+        artifact = ("variance-result" if "variance" in wf else "calibration-result" if "calibrate" in wf
+                    else "prove-result")
         dest = out / "result"
         res_file = dest / "result.json"
         # never report a result an earlier run left in --out (it once passed for this run's)
@@ -345,8 +349,15 @@ def main() -> int:
     ap.add_argument("--chapters", help='comma list (1.1,1.2), "all" or "all-changed"')
     ap.add_argument("--calibrate", action="store_true", help="also calibrate on the hidden seeds")
     ap.add_argument("--runs", type=int, default=None, help="calibration: reference runs (default 6)")
-    ap.add_argument("--wrong-runs", type=int, default=3, help="calibration runs per wrong solution")
+    ap.add_argument("--wrong-runs", type=int, default=None,
+                    help="calibration runs per wrong solution (default 3; --nightly 50)")
     ap.add_argument("--shard-size", type=int, default=None, help="runs per CI job (prove 3, variance 5)")
+    ap.add_argument("--stop-after", type=int, default=None, metavar="N",
+                    help="variance / --nightly: each wrong solution's runs before the stopping rule (workflow "
+                         "default 10; 0 = every wrong solution runs all of them)")
+    ap.add_argument("--nightly", action="store_true",
+                    help="run calibrate.yml instead (the nightly calibration and real-time gate) for --chapters "
+                         "(\"all\" = every chapter): --runs (default 100) reference runs, up to --wrong-runs (50)")
     ap.add_argument("--variance", type=int, metavar="N", default=None,
                     help="run variance.yml instead: the reference and each wrong N times (one chapter)")
     ap.add_argument("--fetch", metavar="RUN_ID", default=None, help="just wait for / read an existing run's verdict")
@@ -386,7 +397,15 @@ def main() -> int:
         group = f"{args.label or label_of(top)}|{args.chapters}|" + (
             f"variance{args.variance}p{args.parallel or ''}" if args.variance else "calibrate" if args.calibrate else "prove")
         extra: dict[str, str] = {}
-        if args.variance:
+        if args.nightly:
+            workflow = "calibrate.yml"
+            fields = {"ref": ref, "chapters": "" if args.chapters == "all" else args.chapters,
+                      "template_ref": template_ref, "runs": str(args.runs or 100),
+                      "wrong_runs": str(args.wrong_runs or 50), "shard_size": str(args.shard_size or 5),
+                      "java": args.java, "request_id": rid}
+            if args.stop_after is not None:
+                fields["stop_after"] = str(args.stop_after)
+        elif args.variance:
             workflow = "variance.yml"
             fields = {"ref": ref, "chapter": args.chapters, "template_ref": template_ref,
                       "runs": str(args.variance), "shard_size": str(args.shard_size or 5), "java": args.java,
@@ -394,17 +413,19 @@ def main() -> int:
             extra["group"] = group
             if args.parallel:
                 extra["parallel"] = str(args.parallel)
+            if args.stop_after is not None:
+                extra["stop_after"] = str(args.stop_after)
         else:
             workflow = "prove.yml"
             fields = {"ref": ref, "chapters": args.chapters, "template_ref": template_ref,
                       "calibrate": "true" if args.calibrate else "false", "runs": str(args.runs or 6),
-                      "wrong_runs": str(args.wrong_runs), "shard_size": str(args.shard_size or 3),
+                      "wrong_runs": str(args.wrong_runs or 3), "shard_size": str(args.shard_size or 3),
                       "java": args.java, "request_id": rid}
             extra["group"] = group
             sha = remote_sha(args.repo, ref) if args.ref else run(["git", "rev-parse", "HEAD"], cwd=top)
             plan = None if args.server_plan or not sha else client_plan(
                 top, args.repo, sha, remote_sha(args.template_repo, template_ref), args.chapters, args.calibrate,
-                args.runs or 6, args.wrong_runs, args.shard_size or 3)
+                args.runs or 6, args.wrong_runs or 3, args.shard_size or 3)
             if plan:
                 extra["plan"] = json.dumps(plan, separators=(",", ":"))
                 log(f"planned here: prove jobs {' | '.join(plan['prove']) or '-'}; "
