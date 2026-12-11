@@ -54,10 +54,10 @@
       "wrong": {
         "burst-as-given": {
           "n": 3,
-          "min": 5.931,
-          "max": 5.9967,
-          "mean": 5.969833333333334,
-          "std": 0.02812499876543192,
+          "min": 5.9785,
+          "max": 5.9933,
+          "mean": 5.984933333333333,
+          "std": 0.006194800687314511,
           "failedAll": true
         },
         "no-kv": {
@@ -66,10 +66,10 @@
         },
         "no-spinup-wait": {
           "n": 3,
-          "min": 74.0706,
-          "max": 75.8597,
-          "mean": 75.08713333333334,
-          "std": 0.7504929505924041,
+          "min": 74.4582,
+          "max": 75.9311,
+          "mean": 75.24566666666668,
+          "std": 0.6056218310317257,
           "failedAll": true
         }
       },
@@ -156,6 +156,66 @@
     }
   },
   "ok": true,
+  "hostStalls": {
+    "reference": {
+      "results": 6,
+      "realtimeRuns": 20,
+      "discardedRuns": 2,
+      "worstGapMs": 235.5,
+      "unsureHostStalled": 0,
+      "cpus": 4,
+      "cpuMax": 0.64,
+      "cpuMean": 0.138,
+      "loadMax": 2.154
+    },
+    "wrong": {
+      "burst-as-given": {
+        "results": 3,
+        "realtimeRuns": 17,
+        "discardedRuns": 2,
+        "worstGapMs": 201.8,
+        "unsureHostStalled": 0,
+        "cpus": 4,
+        "cpuMax": 0.654,
+        "cpuMean": 0.139,
+        "loadMax": 1.597
+      },
+      "no-kv": {
+        "results": 3,
+        "realtimeRuns": 16,
+        "discardedRuns": 1,
+        "worstGapMs": 152.5,
+        "unsureHostStalled": 0,
+        "cpus": 4,
+        "cpuMax": 0.647,
+        "cpuMean": 0.132,
+        "loadMax": 1.746
+      },
+      "no-spinup-wait": {
+        "results": 3,
+        "realtimeRuns": 12,
+        "discardedRuns": 0,
+        "worstGapMs": 0.0,
+        "unsureHostStalled": 0,
+        "cpus": 4,
+        "cpuMax": 0.415,
+        "cpuMean": 0.087,
+        "loadMax": 1.463
+      },
+      "open-loop": {
+        "results": 3,
+        "realtimeRuns": 15,
+        "discardedRuns": 3,
+        "worstGapMs": 252.2,
+        "unsureHostStalled": 0,
+        "cpus": 4,
+        "cpuMax": 0.549,
+        "cpuMean": 0.114,
+        "loadMax": 2.638
+      }
+    },
+    "discardedRuns": 8
+  },
   "seeds": [
     1001,
     1002,
@@ -164,9 +224,9 @@
   "runs": 6,
   "wrongRuns": 3,
   "graderVersion": "1.0.0",
-  "shardSecsMax": 407.0,
-  "shardSecsSum": 1871.5,
-  "runSecsMean": 103.8,
+  "shardSecsMax": 455.8,
+  "shardSecsSum": 2036.6,
+  "runSecsMean": 113.0,
   "wrongFails": {
     "burst-as-given": [
       "2.5.2-recovery",
@@ -227,21 +287,21 @@
       ],
       "wrong": {
         "burst-as-given": [
-          5.9818,
-          5.927,
-          5.931,
-          6.0547,
-          5.9967,
-          5.9922
+          5.9785,
+          6.0199,
+          5.9933,
+          6.0159,
+          5.983,
+          6.0099
         ],
         "no-kv": [],
         "no-spinup-wait": [
-          75.3311,
-          74.1445,
-          74.0706,
-          75.6935,
-          75.8597,
-          74.1155
+          75.3477,
+          75.3842,
+          74.4582,
+          73.4102,
+          75.9311,
+          73.8731
         ]
       }
     },

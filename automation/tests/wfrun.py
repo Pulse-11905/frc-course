@@ -363,6 +363,7 @@ class JobResult:
     uploads: list = field(default_factory=list)
     outputs: dict = field(default_factory=dict)
     summary: str = ""
+    max_parallel: Any = None         # strategy.max-parallel, evaluated
 
     def step(self, key: str) -> StepResult:
         return self.steps[key]
@@ -566,6 +567,7 @@ class Runner:
             "run_attempt": self.ctx.run_attempt, "token": self.ctx.token, "workspace": str(self.ctx.workspace),
             "ref": event.get("ref") or "refs/heads/main", "sha": (event.get("after") or ""),
             "action": "__run", "actor": (event.get("sender") or {}).get("login", ""),
+            "server_url": "https://github.com",
         }
         if event_name == "schedule":
             gh["schedule"] = event.get("schedule")
@@ -611,9 +613,14 @@ class Runner:
             for k in keys:
                 combos = [dict(c, **{k: v}) for c in combos for v in mat[k]]
             matrix_list = combos
+        # GitHub evaluates strategy.max-parallel with github/needs/vars/inputs (wfrun runs the
+        # matrix one after another; the value is recorded for tests)
+        max_parallel = deep_interpolate(strat.get("max-parallel"), base_ev)
         results = []
         for matrix in matrix_list:
             results.append(self._run_one(jid, job, event_name, event, inputs, needs, permissions, wf_env, matrix))
+        for r in results + [res]:
+            r.max_parallel = max_parallel
         if len(results) == 1:
             return results[0]
         res.result = "failure" if any(r.result == "failure" for r in results) else "success"
@@ -705,6 +712,7 @@ class Runner:
             "GITHUB_EVENT_PATH": str(event_path), "GITHUB_REPOSITORY": self.ctx.repository,
             "GITHUB_REPOSITORY_OWNER": self.ctx.repository.split("/")[0],
             "GITHUB_RUN_ID": self.ctx.run_id, "GITHUB_RUN_ATTEMPT": self.ctx.run_attempt,
+            "GITHUB_SERVER_URL": "https://github.com",
             "GITHUB_WORKSPACE": str(self.ctx.workspace), "GITHUB_OUTPUT": str(out_file),
             "GITHUB_ENV": str(env_file), "GITHUB_STEP_SUMMARY": str(summary),
             "RUNNER_TEMP": str(self.tmp / "runner-temp"), "RUNNER_OS": "Linux",

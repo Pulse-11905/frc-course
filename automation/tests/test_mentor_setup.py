@@ -16,7 +16,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from helpers import REAL_COURSE
+from helpers import REAL_COURSE, placeholder_roster_text
 
 from courseauto import mentor_setup as ms
 from courseauto.common import load_yaml_text
@@ -170,7 +170,7 @@ def git(root, *args):
 def course_checkout(d):
     root = Path(d) / "course"
     root.mkdir()
-    shutil.copy(REAL_COURSE / "roster.yml", root / "roster.yml")
+    (root / "roster.yml").write_text(placeholder_roster_text(), encoding="utf-8")
     git(root, "init", "-q", "-b", "main")
     git(root, "config", "user.email", "mentor@example.invalid")
     git(root, "config", "user.name", "Mentor")

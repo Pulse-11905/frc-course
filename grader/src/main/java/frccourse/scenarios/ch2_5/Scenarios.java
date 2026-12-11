@@ -47,7 +47,13 @@ public final class Scenarios implements ChapterScenarios {
               .world(w -> w.collisions(true).noisySensor(NOISE_STD_M, FLICKER).piecesAvailable(0))
               .script(
                   ds -> {
-                    startSafe(ds).hold(Xbox.OPERATOR, Xbox.B).waitS(2.5);
+                    // Spin up: until the flywheel is within 1 % of the high shot's speed, then
+                    // 0.5 s more (the later dips come 0.8-1.3 s after the one before, so the
+                    // first now sees a flywheel as settled as theirs do); at most the 2.5 s this
+                    // used to wait, so a flywheel that never gets there is graded as before
+                    startSafe(ds).hold(Xbox.OPERATOR, Xbox.B)
+                        .waitUntil("flywheel at speed", w -> Math.abs(Math.abs(w.shooter().velocityRps()) - HIGH_RPS) < 0.01 * HIGH_RPS, 2.0)
+                        .waitS(0.5);
                     for (int i = 1; i <= 3; i++) {
                       ds.mark("dip:" + i)
                           .world("a ball takes 12 % of the flywheel's energy", w -> w.shooter().physics().loseEnergyFromAnyThread(SHOT_LOSS))
@@ -79,7 +85,8 @@ public final class Scenarios implements ChapterScenarios {
                           .waitS(0.01)
                           .world("magazine: ball " + (n + 1), w -> w.pieces().preload());
                     }
-                    ds.waitUntil("shot 3", w -> w.pieces().shots() >= 3, 4.0).waitS(1.0).mark("end");
+                    // (the checks read the shots themselves; the rest is the graph's tail)
+                    ds.waitUntil("shot 3", w -> w.pieces().shots() >= 3, 4.0).waitS(0.5).mark("end");
                   });
         });
 

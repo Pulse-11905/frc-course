@@ -412,8 +412,11 @@ class Actions:
                 arts[u["name"]] = zip_bytes(u.get("data") or {})
         return fake.add_run(repo, obj, arts)
 
-    def ops(self, extra_secrets: dict | None = None) -> wfrun.WorkflowRun:
-        """One pass of the course repo's course-ops.yml (workflow_dispatch, minutes 0)."""
+    def ops(self, extra_secrets: dict | None = None, *, event_name: str = "workflow_dispatch",
+            vars: dict | None = None, clock: float | None = None) -> wfrun.WorkflowRun:
+        """The course repo's course-ops.yml: by default one pass (workflow_dispatch, minutes 0).
+        ``event_name="schedule"`` runs the scheduled poll with ``vars`` (repo variables) on a
+        virtual clock starting at ``clock`` (epoch seconds; the shim's WFRUN_FAKE_CLOCK)."""
         ws = self.tmp / "course-ops"
         if ws.exists():
             shutil.rmtree(ws)
@@ -428,18 +431,25 @@ class Actions:
                 shutil.rmtree(dest / "chapters")
                 shutil.copytree(src / "chapters", dest / "chapters")
         env_secrets = dict(secrets_for(COURSE_REPO, OPS_ENVIRONMENT, self.anthropic_key), **(extra_secrets or {}))
+        env = dict(self.ctx.env)
+        if clock is not None:
+            env["WFRUN_FAKE_CLOCK"] = str(clock)
         ctx = wfrun.Context(
             workspace=ws, repository=COURSE_REPO, course_dir=REAL_COURSE,
             checkouts={"": None, COURSE_REPO: course_checkout}, secrets=secrets_for(COURSE_REPO),
             env_secrets={OPS_ENVIRONMENT: env_secrets},
-            vars={"COURSE_APP_ID": str(APP_ID)}, env=dict(self.ctx.env), token=COURSE_WORKFLOW_TOKEN,
+            vars=dict({"COURSE_APP_ID": str(APP_ID)}, **(vars or {})), env=env, token=COURSE_WORKFLOW_TOKEN,
             temp=self.tmp / "ops-runner", app_token=APP_TOKEN, run_id="9900")
-        event = {"inputs": {"minutes": "0", "repo": ""}, "repository": repository(COURSE_REPO),
-                 "sender": {"login": "mentor-login", "type": "User"}}
+        if event_name == "schedule":
+            event, inputs = {"schedule": "*/5 * * * *", "repository": repository(COURSE_REPO)}, {}
+        else:
+            inputs = {"minutes": "0", "repo": ""}
+            event = {"inputs": inputs, "repository": repository(COURSE_REPO),
+                     "sender": {"login": "mentor-login", "type": "User"}}
         with NetServer(self.net) as srv:
             ctx.env["COURSEAUTO_FAKE_NET"] = str(srv.port)
             return wfrun.Runner(ctx).run_workflow(REAL_COURSE / ".github" / "workflows" / "course-ops.yml",
-                                                  "workflow_dispatch", event, {"minutes": "0", "repo": ""})
+                                                  event_name, event, inputs)
 
     def event(self, name: str, event_name: str, event: dict, text: str | None = None):
         """The student-side run, then the course side's pass over what it left."""

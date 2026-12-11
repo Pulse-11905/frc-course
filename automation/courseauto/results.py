@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -192,6 +193,19 @@ def load_or_build_failure(path: str | os.PathLike, chapter: str, set_: str,
         "contract": {"allowedFilesViolations": [], "proFeatures": []},
         "checks": [], "regression": None, "durationSec": None, "_dir": str(p),
     }
+
+
+# A build that failed only because a repository answered "too many requests" or a server error
+# while Gradle resolved dependencies (Maven Central rate-limits CI runners): worth building again.
+TRANSIENT_RESOLUTION = re.compile(
+    r"(Could not (?:resolve|GET|HEAD|download)[^\n]*|Received status code|status code) [^\n]*?\b(429|50[0-4])\b"
+    r"|Too Many Requests|429 Too Many|Connection reset|Read timed out|Remote host terminated the handshake")
+
+
+def transient_resolution_failure(res: dict, log_text: str) -> bool:
+    """The grade's build failed while downloading dependencies (HTTP 429/5xx, a dropped connection):
+    the robot code wasn't even compiled, so build again after a pause rather than report it."""
+    return not (res.get("build") or {}).get("ok", True) and bool(TRANSIENT_RESOLUTION.search(log_text or ""))
 
 
 def extract_build_error(lines: list[str], tail: int = 40) -> list[str]:

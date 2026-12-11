@@ -72,7 +72,10 @@ class RealGraderWorkflowTest(unittest.TestCase):
         res = json.loads((s.dir / "build/course/public/results.json").read_text(encoding="utf-8"))
         self.assertEqual(runs, sorted({c["scenario"] for c in res["checks"]}))
         self.assertEqual(job.result, "success", job.log())
-        self.assertEqual(E.course_check(fake, s.repo, head)["conclusion"], "success", E.checklist_body(fake, s.repo, 7))
+        # a draft: public set only, so never green (R31); every public check passed
+        self.assertEqual(E.course_check(fake, s.repo, head)["conclusion"], "action_required",
+                         E.checklist_body(fake, s.repo, 7))
+        self.assertIn("**All checks pass.**", E.checklist_body(fake, s.repo, 7))
         assets = fake.branch_files(s.repo, grade.ASSETS_BRANCH)
         self.assertTrue(any(k.endswith(".png") for k in assets))
         self.assertEqual(net.unexpected, [])

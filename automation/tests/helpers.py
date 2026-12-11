@@ -28,6 +28,21 @@ def _find_template() -> Path:
 
 REAL_TEMPLATE = _find_template()
 
+
+ROSTER_PLACEHOLDERS = {"org": "COURSE_ORG", "courseRepo": "COURSE_REPO", "mentor": "mentor-login",
+                       "appSlug": "course-app-slug", "appId": "0"}
+
+
+def placeholder_roster_text() -> str:
+    """The real roster.yml with its setup keys back to the placeholders a fresh course ships with:
+    the real file carries this organization's values once mentor_setup ran, and the tests set
+    their own (pulse-test, a fake App)."""
+    import re
+    text = (REAL_COURSE / "roster.yml").read_text(encoding="utf-8")
+    for key, value in ROSTER_PLACEHOLDERS.items():
+        text = re.sub(rf"^{key}: .*$", f"{key}: {value}", text, count=1, flags=re.M)
+    return text
+
 from courseauto.chapters import Course  # noqa: E402
 
 
