@@ -34,6 +34,7 @@ Ruled out: several simulated robots in one JVM. HAL, DriverStation, the schedule
 
 Background: Phoenix 6's simulated TalonFX follows wall time. `SimHooks.pauseTiming` / `stepTiming` don't advance it, so
 any check that needs real Phoenix runs in real time. Stepped mode uses the course's own Talon model instead.
+Experimental measurements (`phoenixstep`, `libfaketime` time dilation, baseline CI profiling) are recorded in `EXPERIMENTS.md`.
 
 ## Needs a person
 
