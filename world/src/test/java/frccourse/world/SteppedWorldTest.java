@@ -91,6 +91,8 @@ class SteppedWorldTest {
     t.setVoltage(6); // up, into the stowed stop it already rests on
     for (int k = 0; k < 50; k++) w.step(0.02);
     double amps = w.truth().at("Arm/StatorCurrentAmps", w.timeUs());
+    // Both the stepped Talon firmware model and the 2027 stepped world's physics use the non-FOC
+    // (trapezoidal) Kraken X60 constants, matching Phoenix 6 26.70 for core (non-Pro) requests.
     assertEquals(40.0, Math.abs(amps), 0.5);
   }
 

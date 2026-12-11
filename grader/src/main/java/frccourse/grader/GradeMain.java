@@ -276,6 +276,7 @@ public final class GradeMain {
     }
     res.put("checks", checks);
     res.put("regression", regression);
+    if (a.containsKey("forceMode")) res.put("forceMode", a.get("forceMode"));
     if (!set.equals("robot")) {
       Map<String, Object> hs = new LinkedHashMap<>();
       hs.put("thresholdMs", frccourse.grader.run.HostStalls.THRESHOLD_MS);
@@ -460,7 +461,9 @@ public final class GradeMain {
           .thenComparingDouble(o -> badness(c, o.value))).orElseThrow();
       Stall all = null;
       for (Outcome o : os) all = Stall.plus(all, o.stall);
-      results.add(entry(cf, worst, withArtifacts, baseline.get(c.scenario()), all));
+      Map<String, Object> e = entry(cf, worst, withArtifacts, baseline.get(c.scenario()), all);
+      if (perSeed()) e.put("perSeed", perSeed(c, os));
+      results.add(e);
     }
     // keep chapter.yml order
     List<String> order = cf.checks.stream().map(Check::id).toList();
@@ -475,8 +478,41 @@ public final class GradeMain {
    */
   boolean rerunAllowed(Check c) {
     if ("false".equalsIgnoreCase(a.get("rerun"))) return false;
+    if (a.containsKey("forceMode")) return false; // forced stepped: deterministic, a rerun says nothing new
     String no = a.get("noRerun");
     return no == null || !List.of(no.split(",")).contains(c.id());
+  }
+
+  /**
+   * {@code --perSeed true} (the fidelity harness, tools/fidelity.py): every check also lists each
+   * seed's outcome, not only its worst one, so a real-time grade and a forced-stepped grade of the
+   * same code can be compared seed by seed.
+   */
+  boolean perSeed() {
+    return "true".equalsIgnoreCase(a.get("perSeed"));
+  }
+
+  /** One entry per seed: status, value, the run's mode and (forced stepped) its device report. */
+  static List<Map<String, Object>> perSeed(Check c, List<Outcome> os) {
+    List<Map<String, Object>> l = new ArrayList<>();
+    for (Outcome o : os) {
+      Map<String, Object> m = new LinkedHashMap<>();
+      m.put("seed", o.seed);
+      m.put("status", o.status);
+      m.put("value", o.value == null ? null : num(o.value));
+      m.put("runs", o.runs.stream().map(GradeMain::num).toList());
+      m.put("reason", o.reason);
+      m.put("error", o.error);
+      JsonNode cj = o.run == null ? null : o.run.check(c.id());
+      m.put("pattern", cj != null && cj.hasNonNull("pattern") ? cj.get("pattern").asText() : null);
+      m.put("variation", o.run == null ? null : o.run.variation());
+      JsonNode j = o.run == null ? null : o.run.json;
+      m.put("mode", j == null ? null : j.path("mode").asText(null));
+      m.put("fidelity", j == null || !j.hasNonNull("fidelity") ? null : JSON.convertValue(j.get("fidelity"), Map.class));
+      l.add(m);
+    }
+    l.sort(Comparator.comparingLong(m -> (Long) m.get("seed")));
+    return l;
   }
 
   /** {@code --failFast true}: stop the grade at the first ✗ (a prove's start state). */
@@ -905,6 +941,8 @@ public final class GradeMain {
       cmd.add("@" + argfile);
       if (a.containsKey("agentJar")) cmd.add("-javaagent:" + a.get("agentJar"));
       cmd.add("-Djava.awt.headless=true");
+      // forced stepped: the agent serves the given swerve IO from the stepped world (sim/SteppedDrive)
+      if ("stepped".equals(a.get("forceMode"))) cmd.add("-Dcourse.steppedDrive=true");
       spec.properties().forEach((k, val) -> cmd.add("-D" + k + "=" + val));
       cmd.add("frccourse.grader.run.ScenarioMain");
       cmd.addAll(List.of("--folder", t.cf.entry.folder(), "--scenario", t.scenario, "--seed", String.valueOf(t.seed),
@@ -912,6 +950,8 @@ public final class GradeMain {
           String.valueOf(spec.timeoutS()),
           "--checks", String.join(",", t.checks.stream().map(Check::id).toList())));
       if (t.event != null) cmd.addAll(List.of("--event", t.event));
+      // the fidelity harness: real-time scenarios run stepped, on the course's Talon model
+      if (a.containsKey("forceMode")) cmd.addAll(List.of("--forceMode", a.get("forceMode")));
       if (barrier != null) {
         cmd.addAll(List.of("--barrier", barrier.dir().toString(), "--barrierId", barrierId, "--barrierParties",
             String.valueOf(barrier.parties())));

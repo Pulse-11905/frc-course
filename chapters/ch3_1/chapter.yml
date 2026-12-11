@@ -49,6 +49,7 @@ checks:
     comparator: "<="
     limit: 3.0
     hidden: true
+    fidelity: {uses: [drive], tol: 1.0}
     graph: {keys: [World/Drive/HeadingDegrees, Odometry/Robot]}
     whereToLook:
       en: "`World/Drive/HeadingDegrees` from when the robot settled after the turn (the dashed line) to the end: strafing left, right, diagonally, and the bump on the way."
@@ -73,6 +74,7 @@ checks:
     comparator: "<="
     limit: 3.0
     hidden: true
+    fidelity: {uses: [drive], tol: 1.0}
     graph: {keys: [World/Drive/HeadingDegrees, DriveCommands/HeadingTargetDegrees]}
     whereToLook:
       en: "`World/Drive/HeadingDegrees` at the end of each snap (POV up held): it should sit on the set angle nearest where it started."
@@ -96,6 +98,7 @@ checks:
     comparator: "<="
     limit: 15.0
     hidden: true
+    fidelity: {uses: [drive], tol: 3.0}
     graph: {keys: [World/Drive/HeadingDegrees]}
     whereToLook:
       en: "`World/Drive/HeadingDegrees` during the first snap: the robot faces just past ±180° and the nearest angle is 180°. How far does it turn to get there?"
@@ -119,6 +122,7 @@ checks:
     comparator: "<="
     limit: 10.0
     hidden: true
+    fidelity: {uses: [drive], tol: 3.0}
     graph: {keys: [World/Drive/XMeters, World/Drive/YMeters]}
     whereToLook:
       en: "`World/Drive/XMeters` and `World/Drive/YMeters` during each push (forward, left, then Menu and forward again). On blue, forward is +x and left is +y."
@@ -143,6 +147,7 @@ checks:
     comparator: "<="
     limit: 10.0
     hidden: true
+    fidelity: {uses: [drive], tol: 3.0}
     graph: {keys: [World/Drive/XMeters, World/Drive/YMeters]}
     whereToLook:
       en: "`World/Drive/XMeters` and `World/Drive/YMeters` during each push. On red, forward is −x (away from the red wall at x = 8 m) and left is −y."

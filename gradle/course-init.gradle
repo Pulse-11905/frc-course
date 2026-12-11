@@ -4,6 +4,7 @@
 //   ./gradlew -I <course>/gradle/course-init.gradle courseGrade -Pchapter=1.1 -Pset=public|hidden|robot
 //             -Pout=<dir> [-Pseed=N] [-Pevent=<failureId>] [-Plog=<robot .wpilog>] [-Pbaseline=<dir>]
 //             [-Pparallel=N] [-Pregression=false] [-Prerun=false] [-PnoRerun=<check ids>] [-PfailFast=true]
+//             [-PforceMode=stepped] [-PperSeed=true]     (the fidelity harness, tools/fidelity.py)
 //   ./gradlew -I <course>/gradle/course-init.gradle courseScenario -Pchapter=1.1 -Pscenario=deploy
 //             [-Pseed=1] [-Pset=public|hidden] [-Pout=build/course/scenario]       (one run, debugging)
 //   ./gradlew -I <course>/gradle/course-init.gradle courseArgfile
@@ -170,7 +171,9 @@ rootProject { p ->
                 // regression=false: skip the milestone regression line (results.json regression: null);
                 // rerun=false, noRerun=<ids>, failFast=true: prove-only (tools/prove_chapter.py), see
                 // the grader README
-                ['seed', 'event', 'parallel', 'regression', 'rerun', 'noRerun', 'failFast', 'startBarrier'].each { k ->
+                // forceMode=stepped, perSeed=true: the two-tier fidelity harness (tools/fidelity.py)
+                ['seed', 'event', 'parallel', 'regression', 'rerun', 'noRerun', 'failFast', 'startBarrier',
+                 'forceMode', 'perSeed'].each { k ->
                     if (prop(k)) {
                         args += ["--${k}", prop(k)]
                     }

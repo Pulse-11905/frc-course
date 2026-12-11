@@ -10,11 +10,19 @@ import java.util.function.IntFunction;
  * {@code MotorIOBridge}), the world runs it at 1 kHz between robot loops, and the same code always
  * gets bit-identical results.
  *
- * <p>Modelled: voltage / duty-cycle out; position, velocity and Motion Magic (trapezoid) closed
- * loops with three slots of kP, kI, kD, kS, kV, kA, kG (arm-cosine or elevator-static gravity);
- * sensor-to-mechanism ratio; inversion; brake/coast neutral; stator current limit; soft limits;
- * followers (aligned or opposed). Not modelled: jerk-limited Motion Magic, FOC, supply limits,
- * Phoenix status-frame timing.
+ * <p>Modelled: voltage / duty-cycle out; position (with its feedforward velocity), velocity (with
+ * its feedforward acceleration) and Motion Magic (trapezoid) closed loops with three slots of kP,
+ * kI, kD, kS, kV, kA, kG (arm-cosine or elevator-static gravity, kS by the velocity reference's or
+ * the error's sign as StaticFeedforwardSign says); sensor-to-mechanism ratio; inversion;
+ * brake/coast neutral, CoastOut, StaticBrake; stator and supply current limits (with the supply
+ * lower limit) computed on the firmware's own motor model; soft limits; followers (aligned or
+ * opposed); the request and follower latencies and the real-time world's neutral detection (the
+ * timing constants below). Not modelled: jerk-limited and Expo Motion Magic, FOC, the current
+ * limiter's own dynamics (it acts at once; Phoenix's ramps over ~0.1 s under a hard acceleration),
+ * remote / fused CANcoder feedback, continuous wrap, Phoenix status-frame timing on reads.
+ *
+ * <p>Calibrated against a real Phoenix 6 sim TalonFX with the grader's Talon bench
+ * ({@code frccourse.grader.run.TalonBench}), black-box: the same requests in, the mechanism out.
  *
  * <p>Thread use: the robot thread calls the request/config/read methods, the world thread calls the
  * {@link MotorPort} methods; every method is synchronized.
@@ -30,7 +38,11 @@ public final class SteppedTalon implements MotorPort {
     POSITION,
     VELOCITY,
     MOTION_MAGIC,
-    FOLLOWER
+    FOLLOWER,
+    /** CoastOut: open windings whatever the neutral mode. */
+    COAST,
+    /** StaticBrake: shorted windings whatever the neutral mode. */
+    STATIC_BRAKE
   }
 
   public enum Gravity {
@@ -43,6 +55,12 @@ public final class SteppedTalon implements MotorPort {
   public static final class Slot {
     public double kP, kI, kD, kS, kV, kA, kG;
     public Gravity gravity = Gravity.NONE;
+    /**
+     * Phoenix's {@code StaticFeedforwardSign}: false (its default, UseVelocitySign) = kS in the
+     * direction of the velocity reference (so none for a position request without one); true
+     * (UseClosedLoopSign) = in the direction of the closed-loop error.
+     */
+    public boolean kSUseClosedLoopSign;
   }
 
   /** The configuration the robot applies (mirrors the parts of TalonFXConfiguration modelled). */
@@ -52,15 +70,51 @@ public final class SteppedTalon implements MotorPort {
     public boolean brake = false;
     /** 0 or negative = no stator current limit. */
     public double statorCurrentLimitAmps = 0;
+    /**
+     * 0 or negative = no supply current limit. A TalonFXConfiguration (TalonConfigs) carries
+     * Phoenix's defaults: 70 A, lowered to 40 A once it has limited for 1 s.
+     */
+    public double supplyCurrentLimitAmps = 0;
+    public double supplyCurrentLowerLimitAmps = 0;
+    public double supplyCurrentLowerTimeS = 0;
     public boolean softForwardEnabled, softReverseEnabled;
     public double softForwardRot, softReverseRot;
     public double motionMagicCruiseRps, motionMagicAccelRpss;
+    /** Phoenix's ClosedLoopGeneral.ContinuousWrap: a position error takes the short way round one rotation. */
+    public boolean continuousWrap;
     /** Arm-cosine zero: mechanism rotation where the arm is horizontal. */
     public double armCosineOffsetRot = 0;
     public final Slot[] slots = {new Slot(), new Slot(), new Slot()};
   }
 
   public static final double PERIOD_S = 0.001;
+  /** The bus voltage the model assumes (duty cycle, supply current). */
+  public static final double BUS_VOLTS = 12.0;
+  /** The motor as the Talon's firmware models it (its current limits), FOC off. */
+  static final Motor FIRMWARE_MOTOR = Motor.krakenX60Trapezoidal();
+
+  /*
+   * Timing, from the Talon bench (grader run/TalonBench: the same requests to a Phoenix sim device
+   * and to this model, on the same mechanism). A request reaches the Phoenix device's control loop
+   * 7-10 ms after setControl (its control frame); a follower moves about 10 ms after its leader. In
+   * the real-time world a coast-neutral request also shorts the windings until the world's
+   * 50 ms device poll sees the neutral control mode, and a follower whose leader went neutral
+   * stays shorted (its own control mode is still Follower). These defaults copy that, so stepped
+   * results follow real-time grading; 0 turns each off.
+   */
+  /** Ticks (ms) between a request and the control loop using it. */
+  public static volatile int requestLatencyTicks = 8;
+  /** Ticks (ms) a follower's output trails its leader's. */
+  public static volatile int followerDelayTicks = 10;
+  /** Ticks (ms) a coast-neutral request still shorts the windings (the real-time world's poll). */
+  public static volatile int neutralDetectTicks = 35;
+  /** The real-time world: a follower of a neutral leader is shorted, not neutral. */
+  public static volatile boolean shortFollowerOfNeutralLeader = true;
+
+  private static final int HISTORY = 64;
+
+  /** A control request as the robot made it. */
+  private record Req(Mode mode, double target, int slot, double ff, double refDeriv, int leaderId, boolean oppose) {}
 
   private final int canId;
   private final int mountSign;
@@ -73,6 +127,8 @@ public final class SteppedTalon implements MotorPort {
   private Mode mode = Mode.NEUTRAL;
   private double target;
   private double ffVolts;
+  /** PositionVoltage's Velocity (feedforward velocity) / VelocityVoltage's Acceleration. */
+  private double refDeriv;
   private int slot;
   private int leaderId;
   private boolean opposeLeader;
@@ -91,6 +147,17 @@ public final class SteppedTalon implements MotorPort {
   private double statorAmps, supplyAmps;
   private boolean disconnected;
   private boolean neutralOut = true;
+  /** Supply limiting: how long it has limited at the regular limit; lowered to the lower limit. */
+  private double supplyLimitingS;
+  private boolean supplyLowered;
+  /** A request on its way to the control loop, and the ticks left until it gets there. */
+  private Req pending;
+  private int pendingTicks;
+  /** Ticks left in which a fresh coast-neutral still shorts the windings (see neutralDetectTicks). */
+  private int neutralDetectLeft;
+  /** This Talon's output per tick (user volts; NaN = neutral), newest at {@code histIdx}. */
+  private final double[] history = new double[HISTORY];
+  private int histIdx;
 
   /**
    * Every request through {@code MotorIO} is a core one (FOC off, as {@code MotorIOTalonFX} sends
@@ -139,17 +206,34 @@ public final class SteppedTalon implements MotorPort {
   }
 
   public synchronized void setPosition(double mechRot, int slot, double ffVolts) {
-    request(Mode.POSITION, mechRot, slot, ffVolts);
+    setPosition(mechRot, slot, ffVolts, 0);
+  }
+
+  /** PositionVoltage with its Velocity (feedforward velocity, mechanism rot/s). */
+  public synchronized void setPosition(double mechRot, int slot, double ffVolts, double velocityRps) {
+    submit(new Req(Mode.POSITION, mechRot, clampSlot(slot), ffVolts, velocityRps, 0, false));
   }
 
   public synchronized void setVelocity(double mechRps, int slot, double ffVolts) {
-    request(Mode.VELOCITY, mechRps, slot, ffVolts);
+    setVelocity(mechRps, slot, ffVolts, 0);
+  }
+
+  /** VelocityVoltage with its Acceleration (feedforward acceleration, mechanism rot/s²). */
+  public synchronized void setVelocity(double mechRps, int slot, double ffVolts, double accelRpss) {
+    submit(new Req(Mode.VELOCITY, mechRps, clampSlot(slot), ffVolts, accelRpss, 0, false));
+  }
+
+  /** CoastOut: open output whatever the configured neutral mode. */
+  public synchronized void setCoast() {
+    request(Mode.COAST, 0, 0, 0);
+  }
+
+  /** StaticBrake: shorted output whatever the configured neutral mode. */
+  public synchronized void setStaticBrake() {
+    request(Mode.STATIC_BRAKE, 0, 0, 0);
   }
 
   public synchronized void setMotionMagic(double mechRot, int slot, double ffVolts) {
-    if (mode != Mode.MOTION_MAGIC) {
-      profPos = Double.NaN; // start a fresh profile from where the mechanism is
-    }
     request(Mode.MOTION_MAGIC, mechRot, slot, ffVolts);
   }
 
@@ -158,20 +242,55 @@ public final class SteppedTalon implements MotorPort {
   }
 
   public synchronized void follow(int leaderCanId, boolean opposeLeaderDirection) {
-    request(Mode.FOLLOWER, 0, 0, 0);
-    leaderId = leaderCanId;
-    opposeLeader = opposeLeaderDirection;
+    submit(new Req(Mode.FOLLOWER, 0, 0, 0, 0, leaderCanId, opposeLeaderDirection));
   }
 
   private void request(Mode m, double target, int slot, double ff) {
-    if (m != mode || slot != this.slot) {
+    submit(new Req(m, target, clampSlot(slot), ff, 0, 0, false));
+  }
+
+  private static int clampSlot(int slot) {
+    return Math.max(0, Math.min(2, slot));
+  }
+
+  /** The newest request wins; it reaches the control loop {@link #requestLatencyTicks} after the first unsent one. */
+  private void submit(Req r) {
+    if (requestLatencyTicks <= 0) {
+      commit(r);
+      return;
+    }
+    if (pending == null) pendingTicks = requestLatencyTicks;
+    pending = r;
+  }
+
+  private void commit(Req r) {
+    if (r.mode() != mode || r.slot() != slot) {
       integral = 0;
       lastError = Double.NaN;
     }
-    mode = m;
-    this.target = target;
-    this.slot = Math.max(0, Math.min(2, slot));
-    this.ffVolts = ff;
+    if (r.mode() == Mode.MOTION_MAGIC && mode != Mode.MOTION_MAGIC) {
+      profPos = Double.NaN; // start a fresh profile from where the mechanism is
+    }
+    boolean wasDriving = mode != Mode.NEUTRAL && mode != Mode.COAST && mode != Mode.STATIC_BRAKE;
+    if (wasDriving && (r.mode() == Mode.NEUTRAL || r.mode() == Mode.COAST)) neutralDetectLeft = neutralDetectTicks;
+    if (r.mode() != Mode.NEUTRAL && r.mode() != Mode.COAST) neutralDetectLeft = 0;
+    mode = r.mode();
+    target = r.target();
+    slot = r.slot();
+    ffVolts = r.ff();
+    refDeriv = r.refDeriv();
+    if (r.mode() == Mode.FOLLOWER) {
+      leaderId = r.leaderId();
+      opposeLeader = r.oppose();
+    }
+  }
+
+  /** Once per tick, before the control loop: a pending request arrives. */
+  private void deliver() {
+    if (pending != null && --pendingTicks <= 0) {
+      commit(pending);
+      pending = null;
+    }
   }
 
   // ---------------------------------------------------------------- robot side: reads
@@ -236,23 +355,48 @@ public final class SteppedTalon implements MotorPort {
   /** Runs the onboard control for one {@link #PERIOD_S} and returns the chassis-frame voltage. */
   @Override
   public synchronized double terminalVolts() {
+    deliver();
     if (disconnected) {
       outUserVolts = 0;
+      record(Double.NaN);
       return Double.NaN;
     }
     double u = control();
     outUserVolts = Double.isNaN(u) ? 0 : u;
     neutralOut = Double.isNaN(u);
+    record(u);
     if (Double.isNaN(u)) {
       return Double.NaN;
     }
     return userSign() * u;
   }
 
+  private void record(double u) {
+    histIdx = (histIdx + 1) % HISTORY;
+    history[histIdx] = u;
+  }
+
+  /** This Talon's output {@code ticks} ticks ago (user volts, NaN = neutral). */
+  private synchronized double outputAgo(int ticks) {
+    int k = Math.max(0, Math.min(HISTORY - 1, ticks));
+    return history[(histIdx - k + HISTORY) % HISTORY];
+  }
+
   /** User-frame output volts, or NaN for coast-neutral (0 = brake-neutral). */
   private double control() {
-    if (!enabled.getAsBoolean() || mode == Mode.NEUTRAL) {
+    if (!enabled.getAsBoolean()) {
       resetProfile();
+      neutralDetectLeft = 0;
+      return cfg.brake ? 0.0 : Double.NaN; // disabled: the configured neutral mode, whatever the request
+    }
+    if (mode == Mode.NEUTRAL || mode == Mode.COAST || mode == Mode.STATIC_BRAKE) {
+      resetProfile();
+      if (mode == Mode.STATIC_BRAKE) return 0.0;
+      if (neutralDetectLeft > 0) {
+        neutralDetectLeft--;
+        return 0.0; // the real-time world hasn't seen the neutral request yet: shorted
+      }
+      if (mode == Mode.COAST) return Double.NaN;
       return cfg.brake ? 0.0 : Double.NaN;
     }
     double pos = positionRot();
@@ -261,14 +405,15 @@ public final class SteppedTalon implements MotorPort {
     Slot s = cfg.slots[slot];
     switch (mode) {
       case VOLTAGE -> out = target;
-      case DUTY_CYCLE -> out = target * 12.0;
+      case DUTY_CYCLE -> out = target * BUS_VOLTS;
       case POSITION -> {
         double err = target - pos;
-        out = pid(s, err, -vel) + staticFf(s, err) + gravity(s, pos) + ffVolts;
+        if (cfg.continuousWrap) err -= Math.floor(err + 0.5);
+        out = pid(s, err, refDeriv - vel) + s.kV * refDeriv + staticFf(s, err, refDeriv) + gravity(s, pos) + ffVolts;
       }
       case VELOCITY -> {
         double err = target - vel;
-        out = pid(s, err, 0) + s.kV * target + s.kS * Math.signum(target) + gravity(s, pos) + ffVolts;
+        out = pid(s, err, 0) + s.kV * target + s.kA * refDeriv + staticFf(s, err, target) + gravity(s, pos) + ffVolts;
       }
       case MOTION_MAGIC -> {
         advanceProfile(pos, vel);
@@ -279,7 +424,7 @@ public final class SteppedTalon implements MotorPort {
                 + s.kD * (profVel - vel)
                 + s.kV * profVel
                 + s.kA * profAcc
-                + s.kS * Math.signum(Math.abs(profVel) > 1e-9 ? profVel : err)
+                + staticFf(s, err, profVel)
                 + gravity(s, pos)
                 + ffVolts;
       }
@@ -288,7 +433,11 @@ public final class SteppedTalon implements MotorPort {
         if (leader == null) {
           return cfg.brake ? 0.0 : Double.NaN;
         }
-        double lv = leader.lastUserVolts();
+        double lv = leader.outputAgo(Math.max(1, followerDelayTicks));
+        if (Double.isNaN(lv)) {
+          // a neutral leader: the real-time world shorts the follower (see shortFollowerOfNeutralLeader)
+          return shortFollowerOfNeutralLeader || cfg.brake ? 0.0 : Double.NaN;
+        }
         out = opposeLeader ? -lv : lv;
       }
       default -> out = 0;
@@ -297,27 +446,52 @@ public final class SteppedTalon implements MotorPort {
     // soft limits (mechanism frame of this controller)
     if (cfg.softForwardEnabled && pos >= cfg.softForwardRot && out > 0) out = 0;
     if (cfg.softReverseEnabled && pos <= cfg.softReverseRot && out < 0) out = 0;
-    // stator current limit: cap the voltage so |I| <= limit at the current rotor speed
+    return currentLimits(out);
+  }
+
+  /**
+   * Stator then supply current limits: cap the voltage so the current the Talon's firmware
+   * computes, with its own motor model ({@link #FIRMWARE_MOTOR}) at the current rotor speed, stays
+   * within them. Supply current = stator current x |V| / bus; after limiting at the regular
+   * supply limit for {@code supplyCurrentLowerTimeS}, the lower limit applies until the demand
+   * drops under it.
+   */
+  private double currentLimits(double out) {
+    double w = userSign() * rotorRps * 2 * Math.PI; // user-frame rotor rad/s
+    double backEmf = w / FIRMWARE_MOTOR.kvRadPerSecPerVolt;
+    double r = FIRMWARE_MOTOR.resistanceOhms;
     if (cfg.statorCurrentLimitAmps > 0) {
-      double w = userSign() * rotorRps * 2 * Math.PI; // user-frame rotor rad/s
-      double backEmf = w / motor.kv();
-      double i = (out - backEmf) / motor.resistance();
+      double i = (out - backEmf) / r;
       double lim = cfg.statorCurrentLimitAmps;
       if (Math.abs(i) > lim) {
-        out = backEmf + Math.signum(i) * lim * motor.resistance();
+        out = backEmf + Math.signum(i) * lim * r;
+      }
+    }
+    if (cfg.supplyCurrentLimitAmps > 0) {
+      double lower = cfg.supplyCurrentLowerLimitAmps > 0 && cfg.supplyCurrentLowerTimeS > 0
+          ? Math.min(cfg.supplyCurrentLowerLimitAmps, cfg.supplyCurrentLimitAmps) : cfg.supplyCurrentLimitAmps;
+      double demand = (out - backEmf) / r * out / BUS_VOLTS; // > 0 while motoring
+      if (supplyLowered && demand < lower) supplyLowered = false;
+      double lim = supplyLowered ? lower : cfg.supplyCurrentLimitAmps;
+      if (demand > lim) {
+        double s = Math.signum(out);
+        double b = s * backEmf;
+        out = s * (b + Math.sqrt(b * b + 4 * lim * BUS_VOLTS * r)) / 2;
+        supplyLimitingS += PERIOD_S;
+        if (!supplyLowered && supplyLimitingS >= cfg.supplyCurrentLowerTimeS && lower < cfg.supplyCurrentLimitAmps) {
+          supplyLowered = true;
+        }
+      } else if (!supplyLowered) {
+        supplyLimitingS = 0;
       }
     }
     return out;
   }
 
-  private synchronized double lastUserVolts() {
-    return neutralOut ? 0 : outUserVolts;
-  }
-
   private double pid(Slot s, double err, double dTerm) {
     double d;
     if (mode == Mode.POSITION) {
-      d = s.kD * dTerm; // derivative of the error = -velocity for a fixed target
+      d = s.kD * dTerm; // derivative of the error = velocity reference - velocity
     } else {
       d = Double.isNaN(lastError) ? 0 : s.kD * (err - lastError) / PERIOD_S;
     }
@@ -331,8 +505,10 @@ public final class SteppedTalon implements MotorPort {
     return s.kI * integral;
   }
 
-  private static double staticFf(Slot s, double err) {
-    return Math.abs(err) > 1e-6 ? s.kS * Math.signum(err) : 0;
+  /** kS in the direction Phoenix's StaticFeedforwardSign says: the velocity reference's, or the error's. */
+  private static double staticFf(Slot s, double err, double velRef) {
+    if (s.kSUseClosedLoopSign) return Math.abs(err) > 1e-6 ? s.kS * Math.signum(err) : 0;
+    return s.kS * Math.signum(velRef);
   }
 
   private double gravity(Slot s, double pos) {

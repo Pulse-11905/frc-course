@@ -42,6 +42,7 @@ checks:
     comparator: ">="
     limit: 4
     hidden: true
+    fidelity: {uses: [arm], tol: 0}
     graph: {keys: [World/Arm/MotorVolts, World/Arm/AngleDegrees, Arm/SysIdState]}
     whereToLook:
       en: "`World/Arm/MotorVolts` and `World/Arm/AngleDegrees` while `Arm/SysIdState` is not `none`: each of the four tests should ramp or step the voltage and move the arm through its range."
@@ -65,6 +66,7 @@ checks:
     comparator: "<="
     limit: 0.05
     hidden: true
+    fidelity: {uses: [arm], tol: 0.005}
     graph: {keys: [Arm/SetpointDegrees, World/Arm/AngleDegrees]}
     whereToLook:
       en: "The Talon's Slot 0 kS, kV, kG (read from the device): the worst difference, in volts, between the push your gains ask for and the push the arm really needs, over the arm's range at up to half a turn per second. The graph shows where the difference hurts: true angle against the profile setpoint. If the gains in your code are right, look for a later config write that replaces Slot 0 without them: applying a new `Slot0Configs` sets every gain it doesn't name to zero."
@@ -89,6 +91,7 @@ checks:
     comparator: "<="
     limit: 0.6
     hidden: true
+    fidelity: {uses: [arm], tol: 0.15}
     graph: {keys: [World/Arm/AngleDegrees, Arm/SetpointDegrees]}
     whereToLook:
       en: "`World/Arm/AngleDegrees` against the goal at the end of each move (the shaded part: the last half second before the next button). Where is the arm furthest from its goal, and is it above or below?"

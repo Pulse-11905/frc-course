@@ -33,6 +33,7 @@ checks:
     comparator: ">="
     limit: 10.0
     hidden: true
+    fidelity: {uses: [indexer], tol: 0.5}
     graph: {keys: [World/Indexer/VelocityRps]}
     whereToLook:
       en: "`World/Indexer/VelocityRps` while the right bumper is held (the shaded part of the graph)."
@@ -56,6 +57,7 @@ checks:
     comparator: "<="
     limit: 0.5
     hidden: true
+    fidelity: {uses: [indexer], tol: 0.1}
     graph: {keys: [World/Indexer/VelocityRps]}
     whereToLook:
       en: "`World/Indexer/VelocityRps` from just after the right bumper is released."

@@ -28,6 +28,7 @@ scopes repo + workflow); planning and aggregating here also need PyYAML (else Gi
     python tools/ci_prove.py --chapters all-changed              # what this branch changed vs main
     python tools/ci_prove.py --chapters 2.1 --template-dir ../template   # with a template commit
     python tools/ci_prove.py --variance 50 --chapters 1.2        # plan 14's real-time gate
+    python tools/ci_prove.py --fidelity --chapters 1.4,2.5        # two-tier: real Phoenix vs the model
     python tools/ci_prove.py --fetch 48534229022                 # wait for / read an existing run
     python tools/ci_prove.py --chapters 1.2 --workflow-ref pushed # the workflow + tooling of this branch too
 """
@@ -300,7 +301,8 @@ def collect(repo: str, run_id: str, out: Path, client: bool = False, ref: str = 
         r = wait_run(repo, run_id)
         if r.get("conclusion") == "cancelled":
             log("the run was cancelled (a newer run of the same branch label and chapters supersedes it, or by hand)")
-        artifact = "variance-result" if "variance" in (r.get("path") or r.get("name") or "") else "prove-result"
+        wf = r.get("path") or r.get("name") or ""
+        artifact = "variance-result" if "variance" in wf else "fidelity-result" if "fidelity" in wf else "prove-result"
         dest = out / "result"
         res_file = dest / "result.json"
         # never report a result an earlier run left in --out (it once passed for this run's)
@@ -349,6 +351,11 @@ def main() -> int:
     ap.add_argument("--shard-size", type=int, default=None, help="runs per CI job (prove 3, variance 5)")
     ap.add_argument("--variance", type=int, metavar="N", default=None,
                     help="run variance.yml instead: the reference and each wrong N times (one chapter)")
+    ap.add_argument("--fidelity", action="store_true",
+                    help="run fidelity.yml instead: grade --chapters real time and forced stepped (tools/fidelity.py)")
+    ap.add_argument("--fidelity-states", default="all", choices=["all", "reference"])
+    ap.add_argument("--fidelity-set", default="hidden", choices=["hidden", "public"])
+    ap.add_argument("--max-jobs", type=int, default=24, help="fidelity: at most this many jobs")
     ap.add_argument("--fetch", metavar="RUN_ID", default=None, help="just wait for / read an existing run's verdict")
     ap.add_argument("--label", default=None, help="ci branch label (default: the current branch name)")
     ap.add_argument("--template-dir", default=None, help="push this template checkout's HEAD and use it")
@@ -386,7 +393,11 @@ def main() -> int:
         group = f"{args.label or label_of(top)}|{args.chapters}|" + (
             f"variance{args.variance}p{args.parallel or ''}" if args.variance else "calibrate" if args.calibrate else "prove")
         extra: dict[str, str] = {}
-        if args.variance:
+        if args.fidelity:
+            workflow = "fidelity.yml"
+            fields = {"ref": ref, "chapters": args.chapters, "states": args.fidelity_states, "set": args.fidelity_set,
+                      "template_ref": template_ref, "max_jobs": str(args.max_jobs), "request_id": rid}
+        elif args.variance:
             workflow = "variance.yml"
             fields = {"ref": ref, "chapter": args.chapters, "template_ref": template_ref,
                       "runs": str(args.variance), "shard_size": str(args.shard_size or 5), "java": args.java,

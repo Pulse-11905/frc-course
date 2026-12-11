@@ -274,14 +274,49 @@ present), `setVoltage`, `setDutyCycle`, `setPosition(rot[, slot[, ffVolts]])`, `
 for given code). Mechanisms get their MotorIO from `MotorIO.create(canId)`, which uses
 `CourseHooks.motorIOFactory` when it is set. Configuration reaches the fake the way it reaches a
 real Talon, through `configure(TalonFXConfiguration)`: `sim/TalonConfigs` translates the parts
-the `SteppedTalon` models (ratio, inversion, neutral mode, stator limit, soft limits, Motion Magic,
-slots 0–2 with arm-cosine / elevator-static gravity); a `SteppedTalon.Config` is accepted too.
+the `SteppedTalon` models (ratio, inversion, neutral mode, stator and supply limits, soft limits,
+Motion Magic, continuous wrap, slots 0–2 with arm-cosine / elevator-static gravity and their
+StaticFeedforwardSign); a `SteppedTalon.Config` is accepted too. What the model does and doesn't
+do, and how it was checked against Phoenix: `SteppedTalon`'s javadoc and "Two tiers" below.
 
 A CAN ID that nothing in the world is wired to gets a Talon of its own that moves nothing (its
 rotor stays still), the way Phoenix's simulator answers for any ID in real time: 5.3's event fix
 "the elevator leader is now 33" graded on a robot without that failure.
 
 Stepped results are bit-identical per seed (calibration checks this).
+
+## Two tiers: the fidelity harness and the Talon bench
+
+The fast tier (CI-SPEEDUP #10, not switched on: no student grade changes) would grade a student's
+push stepped, on the course's Talon model, and keep real-time Phoenix grading as the gate. Two tools
+say whether the model can be trusted:
+
+* **The fidelity harness** (`tools/fidelity.py`, nightly `.github/workflows/fidelity.yml`,
+  `tools/ci_prove.py --fidelity --chapters 1.4,2.5`). For a chapter's reference and each wrong
+  solution it runs `courseGrade` twice on the same code and seeds: real time (`-PperSeed=true
+  -Prerun=false -Pregression=false`) and **forced stepped** (`-PforceMode=stepped`: ScenarioMain
+  runs the real-time scenario stepped; real-time-only script steps, `stallOnce`/`stallEvery`, do
+  nothing). It reports per check whether the verdicts agree for every state and seed, the largest
+  |stepped − real time| against chapter.yml `fidelity.tol`, and whether the check is runnable
+  stepped at all. A forced-stepped run lists in run.json `fidelity` the mechanisms the robot reached
+  through `MotorIO` (modelled), through the given swerve IO (`bridged`: with
+  `-Dcourse.steppedDrive=true` the agent serves `ModuleIOTalonFX` / `GyroIOPigeon2` from the
+  stepped world, `sim/SteppedDrive`, configured from the robot's own TunerConstants), course-
+  substituted (2.1's `ArmIOMotorIO` for the student's `ArmIOTalonFX`) or **Phoenix-direct**
+  (nothing simulates them stepped: the student's own `ArmIOTalonFX` up to 1.7, before 2.1's
+  `ArmIOMotorIO` exists; the template's `Indexer` before 2.1). chapter.yml, per check:
+
+  ```yaml
+  fidelity: {uses: [elevator], tol: 0.005}   # mechanisms the check depends on; |Δ| allowed
+  # fastTier: true   once trusted: the nightly run fails (alerts) when this check drifts
+  ```
+
+* **The Talon bench** (`frccourse.grader.run.TalonBench`, any template project's
+  `build/course/java.args`): the same configurations and control-request objects, every 20 ms, to
+  a Phoenix sim TalonFX in the real-time world and to the `SteppedTalon` in a stepped world, on the
+  course's own mechanisms; it prints and graphs the differences in truth and in what the Talon
+  reports. Black-box only: it is how the model's current limits (Phoenix limits with the non-FOC
+  Kraken), supply limit, request/follower latency and neutral handling were matched.
 
 ## Host stalls (real-time runs)
 

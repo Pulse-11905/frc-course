@@ -44,6 +44,7 @@ checks:
     comparator: "<="
     limit: 1.0
     hidden: true
+    fidelity: {uses: [arm], tol: 0.3}
     graph: {keys: [World/Arm/AngleDegrees, Arm/PositionDegrees, Arm/SetpointDegrees]}
     whereToLook:
       en: "`World/Arm/AngleDegrees` in the last second of each hold (the shaded part), against the goal: 45°, 20° and 75°."
@@ -67,6 +68,7 @@ checks:
     comparator: "<="
     limit: 0
     hidden: true
+    fidelity: {uses: [arm], tol: 0}
     graph: {keys: [World/Arm/AngleDegrees, Arm/PositionDegrees]}
     whereToLook:
       en: "The control request your arm sends: half a second into each hold (the shaded part) the grader reads the Talon's control mode, and a mode whose name ends in `FOC` means the request left `EnableFOC` at its default."
@@ -90,6 +92,7 @@ checks:
     comparator: "<="
     limit: 1.0
     hidden: true
+    fidelity: {uses: [arm], tol: 0.3}
     graph: {keys: [World/Arm/AngleDegrees, Arm/PositionDegrees, Arm/SetpointDegrees]}
     whereToLook:
       en: "`World/Arm/AngleDegrees` against the goal on the shaded move: how far past the goal does it go?"
@@ -114,6 +117,7 @@ checks:
     comparator: "<="
     limit: 1.2
     hidden: true
+    fidelity: {uses: [arm], tol: 0.2}
     graph: {keys: [World/Arm/AngleDegrees, Arm/SetpointDegrees]}
     whereToLook:
       en: "The shaded move: the time from the button press until `World/Arm/AngleDegrees` stays within 1° of the goal."
@@ -138,6 +142,7 @@ checks:
     comparator: "<="
     limit: 3.0
     hidden: true
+    fidelity: {uses: [arm], tol: 0.5}
     graph: {keys: [World/Arm/AngleDegrees, Arm/SetpointDegrees]}
     whereToLook:
       en: "`World/Arm/AngleDegrees` against `Arm/SetpointDegrees` (the Talon's closed-loop reference) while the arm moves, around the shaded time."
@@ -162,6 +167,7 @@ checks:
     comparator: "<="
     limit: 1.5
     hidden: true
+    fidelity: {uses: [arm], tol: 0.5}
     graph: {keys: [World/Arm/AngleDegrees, Arm/PositionDegrees, Arm/SetpointDegrees]}
     whereToLook:
       en: "`World/Arm/AngleDegrees` on the shaded move: a few degrees after it starts, the main loop stalls for 100 ms. The faded lines are the given main-controller PID on the same scenario."

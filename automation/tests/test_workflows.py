@@ -21,7 +21,7 @@ TEMPLATE_WF = REAL_TEMPLATE / ".github" / "workflows"
 REUSABLE = {"grade", "robot-run", "notify"}          # run in the student repos: no secrets
 RUNNERS = {"grade", "robot-run"}                     # ... and check out the course at .course
 SCHEDULED = {"mentor-page", "calibrate", "docs", "course-ops"}
-DISPATCH = {"prove", "variance"}       # tools/ci_prove.py
+DISPATCH = {"prove", "variance", "fidelity"}       # tools/ci_prove.py (fidelity: also nightly)
 LEVEL = {"none": 0, "read": 1, "write": 2}
 
 
@@ -207,7 +207,7 @@ class WorkflowTest(unittest.TestCase):
         and course-ops (the org's 20 concurrent jobs are shared; GitHub Free has no priorities)."""
         import wfrun
         want = {"prove": ("AUTHOR_MAX_PARALLEL", 6), "variance": ("AUTHOR_MAX_PARALLEL", 8),
-                "calibrate": ("CALIBRATE_MAX_PARALLEL", 6)}
+                "calibrate": ("CALIBRATE_MAX_PARALLEL", 6), "fidelity": ("CALIBRATE_MAX_PARALLEL", 6)}
         seen = set()
         for name, wf in self.course.items():
             for jid, job in wf["jobs"].items():

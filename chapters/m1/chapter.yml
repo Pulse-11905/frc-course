@@ -42,6 +42,7 @@ checks:
     limit: 30.0
     robotLimit: 60.0
     hidden: true
+    fidelity: {uses: [arm, elevator], tol: 1.0}
     graph: {keys: [World/Elevator/HeightMeters, World/Arm/AngleDegrees, SelfTest/Step]}
     whereToLook:
       en: "`SelfTest/Step` from the moment View (Back) is pressed: it should go through `home`, `elevator`, `arm`, `moves`, `sysid` and end at `done`. Only names logged after the press count."
@@ -68,6 +69,7 @@ checks:
     limit: 0.02
     robotLimit: 0.03
     hidden: true
+    fidelity: {uses: [elevator], tol: 0.005}
     graph: {keys: [World/Elevator/HeightMeters, Elevator/GoalMeters, Elevator/Homed]}
     whereToLook:
       en: "`World/Elevator/HeightMeters` against `Elevator/GoalMeters` at the end of the `elevator` step (the shaded part)."
@@ -92,6 +94,7 @@ checks:
     limit: 1.0
     robotLimit: 1.5
     hidden: true
+    fidelity: {uses: [arm], tol: 0.2}
     graph: {keys: [World/Arm/AngleDegrees, Arm/SetpointDegrees]}
     whereToLook:
       en: "`World/Arm/AngleDegrees` against `Arm/SetpointDegrees` during the `moves` step."
@@ -116,6 +119,7 @@ checks:
     limit: 4
     robotLimit: 4
     hidden: true
+    fidelity: {uses: [arm], tol: 0}
     graph: {keys: [World/Arm/MotorVolts, World/Arm/AngleDegrees, Arm/SysIdState]}
     whereToLook:
       en: "`Arm/SysIdState` during the `sysid` step: each of the four tests should appear and move the arm."
@@ -143,6 +147,7 @@ checks:
     limit: 0
     robotLimit: 0
     hidden: true
+    fidelity: {uses: [arm, elevator], tol: 0.1}
     graph: {keys: [World/Elevator/HeightMeters, World/Arm/AngleDegrees, SelfTest/Step]}
     whereToLook:
       en: "`World/Elevator/HeightMeters` against 0.25 m and `World/Arm/AngleDegrees` against 30° from the moment View (Back) is pressed: the shaded part is the first moment the carriage was below the line with the arm above it, and the console says in which step."

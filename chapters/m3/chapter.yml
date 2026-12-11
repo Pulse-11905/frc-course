@@ -41,6 +41,7 @@ checks:
     limit: 20.0
     robotLimit: 30.0
     hidden: true
+    fidelity: {uses: [drive], tol: 1.0}
     graph: {keys: [SquareTest/Side, SquareTest/Done, World/Drive/SpeedMps]}
     whereToLook:
       en: "`SquareTest/Side` from the moment autonomous is enabled: it should count 1, 2, 3, 4, and then `SquareTest/Done` should turn true."
@@ -66,6 +67,7 @@ checks:
     limit: 0.08
     robotLimit: 0.15
     hidden: true
+    fidelity: {uses: [drive], tol: 0.02}
     graph: {keys: [World/RobotPose3d, Odometry/Robot, SquareTest/Side]}
     whereToLook:
       en: "The true pose (`World/RobotPose3d`) against the 3 m square laid out from where the robot started, in the shaded part: is the robot outside the square there, past a corner, or is the whole square bigger or smaller?"
@@ -93,6 +95,7 @@ checks:
     comparator: "<="
     limit: 0.05
     hidden: true
+    fidelity: {uses: [drive], tol: 0.02}
     graph: {keys: [Odometry/Robot, World/RobotPose3d]}
     whereToLook:
       en: "The distance between `Odometry/Robot` and the true pose (`World/RobotPose3d`) around the square: does it grow steadily along the sides, or jump when a side starts?"
@@ -119,6 +122,7 @@ checks:
     comparator: "<="
     limit: 0.10
     hidden: true
+    fidelity: {uses: [drive], tol: 0.03}
     graph: {keys: [World/RobotPose3d, Odometry/Robot]}
     whereToLook:
       en: "The true distance from the start point at the end (half a second after `SquareTest/Done`): the number a tape measure gives on the carpet."
