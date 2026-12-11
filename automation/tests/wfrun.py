@@ -7,7 +7,9 @@ step runs in bash with the env GitHub would give it (job env, step env, ``GITHUB
 is followed into the course's reusable workflow with its ``with:`` inputs and ``secrets:
 inherit``. ``uses:`` steps are emulated: checkouts copy/point at local directories the test
 prepares, setup-* steps are no-ops, upload-artifact records what it would upload (with the
-bytes, so a test can hand them to the fake GitHub), ``actions/create-github-app-token`` returns
+bytes, so a test can hand them to the fake GitHub) and download-artifact hands a later job the
+run's uploads (``name`` or ``pattern``, ``merge-multiple``); an ``include``-only matrix runs one
+job per entry (in order, in the one workspace); ``actions/create-github-app-token`` returns
 the test's App token only when it got an app id and a private key. Secrets: ``Context.secrets``
 are the repo's own (for a student repo: none); a job with ``environment: X`` also gets
 ``Context.env_secrets[X]``, as GitHub does.
@@ -284,7 +286,8 @@ def interpolate(text: str, ev: Evaluator) -> str:
 
 def deep_interpolate(obj: Any, ev: Evaluator) -> Any:
     if isinstance(obj, str):
-        m = re.fullmatch(r"\s*\$\{\{(.*?)\}\}\s*", obj, flags=re.S)
+        # one whole-string expression (keeps its type); not "${{ a }}/${{ b }}"
+        m = re.fullmatch(r"\s*\$\{\{((?:(?!\}\}).)*)\}\}\s*", obj, flags=re.S)
         if m:
             v = ev.eval(m.group(1))
             return v
@@ -489,6 +492,7 @@ class Runner:
                      caller_permissions: Any = None, only_jobs: list[str] | None = None) -> WorkflowRun:
         wf = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
         run = WorkflowRun(Path(path))
+        self.artifacts: list[dict] = []          # this run's uploads, for download-artifact
         needs_ctx: dict = {}
         jobs = wf.get("jobs") or {}
         # declared inputs with defaults (workflow_call / workflow_dispatch)
@@ -612,6 +616,8 @@ class Runner:
             combos = [{}]
             for k in keys:
                 combos = [dict(c, **{k: v}) for c in combos for v in mat[k]]
+            if not keys and mat.get("include"):
+                combos = [dict(c) for c in mat["include"]]   # an include-only matrix: one job per entry
             matrix_list = combos
         # GitHub evaluates strategy.max-parallel with github/needs/vars/inputs (wfrun runs the
         # matrix one after another; the value is recorded for tests)
@@ -779,8 +785,26 @@ class Runner:
                 return False
             res.uploads.append({"name": to_str(with_.get("name")), "files": files,
                                 "data": {f: (path / f).read_bytes() for f in files}})
+            if files:
+                getattr(self, "artifacts", []).append(res.uploads[-1])
             sr.stdout = f"upload {with_.get('name')}: {len(files)} files"
             return True
+        if name == "actions/download-artifact":
+            # this run's artifacts by `name` or `pattern`; merge-multiple puts every file in `path`,
+            # else each artifact in path/<name>/ (as download-artifact@v4 does)
+            import fnmatch
+            want_name, pattern = to_str(with_.get("name")), to_str(with_.get("pattern"))
+            dest = self.ctx.workspace / (to_str(with_.get("path")) or ".")
+            got = [a for a in getattr(self, "artifacts", [])
+                   if (a["name"] == want_name if want_name else fnmatch.fnmatch(a["name"], pattern or "*"))]
+            merge = truthy(with_.get("merge-multiple")) or bool(want_name)
+            for a in got:
+                for f, data in a["data"].items():
+                    target = (dest if merge else dest / a["name"]) / f
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(data)
+            sr.stdout = f"download {want_name or pattern}: {len(got)} artifacts"
+            return bool(got) or not want_name
         if name == "actions/create-github-app-token":
             res.app_token_requests = getattr(res, "app_token_requests", []) + [dict(with_)]  # type: ignore[attr-defined]
             if not to_str(with_.get("app-id")) or not to_str(with_.get("private-key")) or not self.ctx.app_token:
