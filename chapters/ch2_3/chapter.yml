@@ -5,14 +5,16 @@
 # `test`): a failing test fails the build, so "the tests pass on their code" is the build check.
 # Limits from calibration (GitHub run 48537391733): safe 0.2 s (ref 0.10-0.12 s, the sensor's debounce;
 # wrongs 0.94-1.2 s), logged 0.2 s (ref 0, no-drop-detect >= 1.24 s).
-# Task 5 (the teammate's breaking change) is graded by its PR checkboxes: the grader can't yet run
-# the student's tests against planted copies (open item, see the docs page).
+# Task 5 (the teammate's breaking change) is graded by both its PR checkboxes and running the
+# student's JUnit tests (studentTests:) against the reference GamePieceTracker and the teammate's
+# broken copy (plan 08 §5).
 id: "2.3"
 folder: ch2_3
 title: {en: "Game-piece state + tests", he: "מצב פריט המשחק + בדיקות"}
 hours: 2
 phase: 2
 milestone: false
+studentTests: {package: frc.robot.gamepiece}
 allowedFiles:
   - src/main/java/frc/robot/gamepiece/**
   - src/main/java/frc/robot/commands/Scoring.java
@@ -131,7 +133,9 @@ checks:
         he: "קראו בעמוד הפרק את החלק על בדיקות עם זמן מסומלץ."
         link: "chapters/ch2_3.md#sim-time-tests"
     patterns:
-      too-few-tests: {en: "Fewer than four tests use GamePieceTracker.", he: "פחות מארבע בדיקות משתמשות ב־`GamePieceTracker`."}
+      too-few-tests: {en: "Fewer than four passing tests exercise GamePieceTracker.", he: "פחות מארבע בדיקות עוברות בודקות את `GamePieceTracker`."}
+      tests-fail: {en: "Your GamePieceTracker tests don't all pass on the reference state machine.", he: "בדיקות ה־`GamePieceTracker` שלכם לא כולן עוברות על מכונת המצבים של הייחוס."}
+      misses-teammate-bug: {en: "Your tests still pass on the teammate's broken GamePieceTracker (which ignores a dropped ball while HELD): add a test that drops the ball while HELD.", he: "הבדיקות שלכם עדיין עוברות על ה־`GamePieceTracker` השבור של חבר הצוות (שמתעלם מכדור שנפל בזמן `HELD`): הוסיפו בדיקה שמפילה כדור בזמן `HELD`."}
 proof:
   task: 3
   needsGraph: true

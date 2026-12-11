@@ -52,7 +52,7 @@ Regression (M1 public scenario): ✓
 - **Fix the first ✗ first.** Checks only use what the chapter has taught so far, so the first ✗ is
   where you are.
 - **The regression line** runs the last milestone you passed. If a later chapter breaks earlier
-  work, you see it here. It doesn't block you until the next milestone.
+  work, you see it here and fix it before merging.
 - **Files and the PR itself** are checked too: files outside the chapter, the code format
   (Spotless: run `./gradlew spotlessApply`), the AI-use checkbox, the proof section and your
   commit messages (that last line never blocks).

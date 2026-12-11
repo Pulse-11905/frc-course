@@ -151,7 +151,7 @@ public final class Agent {
 
               @Override
               public void visitInsn(int op) {
-                if (op >= Opcodes.IRETURN && op <= Opcodes.RETURN) {
+                if ((op >= Opcodes.IRETURN && op <= Opcodes.RETURN) || op == Opcodes.ATHROW) {
                   super.visitMethodInsn(Opcodes.INVOKESTATIC, cc, "exit", "()V", false);
                 }
                 super.visitInsn(op);

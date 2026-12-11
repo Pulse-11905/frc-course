@@ -307,6 +307,8 @@ def view_from_state(state: dict, chapter_id: str, commit: str | None) -> dict:
     view = {k: v for k, v in last.items() if k not in ("prChecks", "push")}
     view["checks"] = [dict(c) for c in last.get("checks", [])]
     view["contract"] = {k: list(v) for k, v in (last.get("graderContract") or last.get("contract") or {}).items()}
+    if last.get("chapter") and normalize_id(last["chapter"]) != normalize_id(chapter_id):
+        raise CourseError("the last grader run is for another chapter")
     view["chapter"] = view.get("chapter") or chapter_id
     if last.get("commit") and commit and last["commit"] != commit:
         raise CourseError("the last grader run is for another commit")
@@ -314,7 +316,7 @@ def view_from_state(state: dict, chapter_id: str, commit: str | None) -> dict:
 
 
 def add_pr_checks(view: dict, state: dict, chapter, pr: dict, files: list, commits: list, at: str,
-                  bot_logins: tuple = ()) -> None:
+                  bot_logins: tuple = (), pr_only: bool = False) -> None:
     """The PR side of the checklist (files, PR template, commits; 5.3's event line) into the view,
     in place, and the state's chapter. Shared by the course's report and the run's preview, so the
     two show the same lines."""
@@ -334,7 +336,7 @@ def add_pr_checks(view: dict, state: dict, chapter, pr: dict, files: list, commi
         if p not in con.setdefault("allowedFilesViolations", []):
             con["allowedFilesViolations"].append(p)
     state["chapter"] = chapter.id
-    ev_entry = event_mod.evaluate(state, view, chapter, push_time=at)
+    ev_entry = event_mod.evaluate(state, view, chapter, push_time=at, pr_only=pr_only)
     if ev_entry:
         view["prChecks"].append(ev_entry)
 
@@ -359,12 +361,14 @@ def report(gh: GitHub, *, repo: str, pr_number: int, course: Course, chapter_id:
            view: dict, dirs: dict, pr: dict, files: list, commits: list, run_id: Any,
            at: str, docs_base: str | None = None, bot: GitHub | None = None,
            course_repo: str | None = None, mentor: str | None = None,
-           bot_logins: tuple = (), commit_assets: bool = True) -> tuple[str, bool, dict]:
+           bot_logins: tuple = (), commit_assets: bool = True, pr_only: bool = False) -> tuple[str, bool, dict]:
     """Everything after the grader ran. Returns (comment body, job_failed, state)."""
     chapter = course.chapter(chapter_id)
     existing = gh.find_comment(repo, pr_number, st.CHECKLIST_MARKER)
     state = st.load(existing.get("body") if existing else None, chapter_id)
-    add_pr_checks(view, state, chapter, pr, files, commits, at, bot_logins)
+    add_pr_checks(view, state, chapter, pr, files, commits, at, bot_logins, pr_only=pr_only)
+    if not pr_only and run_id:
+        state["lastGradeRunId"] = run_id
 
     sha = view.get("commit") or (pr.get("head") or {}).get("sha") or ""
     if commit_assets:
@@ -437,7 +441,8 @@ def cmd_report(args) -> int:
         run_id=os.environ.get("GITHUB_RUN_ID", "local"), at=pushed_at,
         docs_base=docs_base_from_env(), bot=bot,
         course_repo=os.environ.get("COURSE_REPO"), mentor=roster.get("mentor"),
-        bot_logins=tuple(x for x in [app_login(roster)] if x), commit_assets=not args.from_state)
+        bot_logins=tuple(x for x in [app_login(roster)] if x), commit_assets=not args.from_state,
+        pr_only=bool(args.from_state))
     append_step_summary(body)
     if failed:
         print("Grade: at least one ✗ (see the checklist comment on the PR).")

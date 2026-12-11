@@ -105,9 +105,14 @@ def extract_wpilog(zip_bytes: bytes) -> tuple[str, bytes]:
     if not logs:
         raise CourseError("no .wpilog in zip")
     best = max(logs, key=lambda i: i.file_size)
-    if best.file_size > 500_000_000:
+    max_log = 500_000_000
+    if best.file_size > max_log:
         raise CourseError("log too large")
-    return Path(best.filename).name, zf.read(best)
+    with zf.open(best) as f:
+        data = f.read(max_log + 1)
+    if len(data) > max_log:
+        raise CourseError("log too large")
+    return Path(best.filename).name, data
 
 
 def metadata(log: wpilog.WpiLog) -> dict:

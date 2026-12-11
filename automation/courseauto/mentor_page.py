@@ -34,7 +34,7 @@ from typing import Any
 from . import grade, prchecks, similarity, state as st
 from .chapters import Course
 from .common import app_login, iso, load_yaml, load_yaml_text, parse_time, run_cli, utcnow, write_text
-from .gh import GitHub
+from .gh import GitHub, GitHubError
 
 HOURS_PER_WEEK = 4.0     # plan 13: about 4 h of work per student per week
 DAYS_FACTOR = 2.0        # ⚠ when days on a chapter > 2× its estimate
@@ -137,8 +137,14 @@ def collect(reader: RepoReader, roster: dict, course: Course, now: dt.datetime) 
     for s in roster.get("students") or []:
         repo = f"{org}/{s['github']}-robot"
         row = Row(github=s["github"], name=s.get("name") or s["github"], repo=repo)
-        prs = reader.prs(repo)
-        progress = reader.progress(repo)
+        try:
+            prs = reader.prs(repo)
+            progress = reader.progress(repo)
+        except GitHubError as e:
+            print(f"warning: skipping {repo} ({e})")
+            row.flags.append("repo unreachable")
+            rows.append(row)
+            continue
         merged = [str(x) for x in progress.get("merged") or []]
         unlocked = [str(x) for x in progress.get("unlocked") or [course.first()]]
         chap_of: dict[int, str | None] = {}

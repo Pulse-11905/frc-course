@@ -148,7 +148,7 @@ checklist with graphs, the hints used, the AI's advice and the chapter summary.
 | `need help` | the student, on their PR | Read the checklist and the hints they've had, then help: point at evidence (a log key, a graph, a part of the chapter page), not at the fix. Remove the label when they're moving again. |
 | `revise-suggested` | the AI proof review, after merge | Read the proof. If the AI is right, change it to `revise`; if not, remove it. |
 | `revise` | you | The student edits the proof section of the merged PR's description. Each edit gets a fresh AI review. Remove the label when the proof is good. The student is never held back by it. |
-| `grader-unsure` | the grader, on a real-time check whose two runs disagreed | See [below](#grader-unsure). |
+| `grader-unsure` | the grader, when a real-time check's two runs disagreed or the grading machine paused in every attempt | See [below](#grader-unsure). |
 | `on-robot:M1` … `on-robot:M4` | the robot-run workflow, on a passing Robot run issue | Nothing. Your page shows it. Remove it only if you know the run wasn't real. |
 
 ## Proofs {#proofs}

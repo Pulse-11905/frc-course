@@ -71,12 +71,13 @@ public final class Scenarios implements ChapterScenarios {
               .script(
                   ds -> {
                     ds.waitS(0.5);
-                    ds.world(
-                        "auto chooser: " + AUTO,
-                        w ->
-                            NetworkTableInstance.getDefault()
-                                .getEntry(AutoChooser.SELECT)
-                                .setString(AUTO));
+                    NetworkTableInstance nt = NetworkTableInstance.getDefault();
+                    ds.waitUntil(
+                        "chooser offers " + AUTO,
+                        w -> java.util.Arrays.asList(nt.getEntry(AutoChooser.OPTIONS).getStringArray(new String[0])).contains(AUTO),
+                        20.0);
+                    ds.world("auto chooser: " + AUTO, w -> nt.getEntry(AutoChooser.SELECT).setString(AUTO));
+                    ds.waitUntil("chooser picked " + AUTO, w -> AUTO.equals(nt.getEntry(AutoChooser.ACTIVE).getString("")), 5.0);
                     ds.waitS(0.5).enableAutonomous().mark("go");
                     ds.waitUntil("drove the square", w -> w.mapleDrive().distanceM() >= 4 * SIDE_M - 0.3, 30);
                     ds.waitS(3.0).mark("end").disable().waitS(0.3);

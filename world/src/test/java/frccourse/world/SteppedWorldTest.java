@@ -189,4 +189,24 @@ class SteppedWorldTest {
     assertTrue(w.truth().events().stream().anyMatch(e -> e.type().equals("collision")));
     assertTrue(w.elevator().heightM() >= 0.25 - 1e-9);
   }
+
+  @Test
+  void statorCurrentSignAndBrakeCurrentAreReported() {
+    World w = stepped(1, false);
+    SteppedTalon t = w.steppedDevices().talon(21);
+    var c = new SteppedTalon.Config();
+    c.sensorToMechanismRatio = 60;
+    c.invertedClockwisePositive = true;
+    c.brake = true;
+    t.applyConfig(c);
+    // Drive the inverted arm down (-4 V in user frame): right after start, user-frame stator current is negative
+    t.setVoltage(-4);
+    for (int k = 0; k < 2; k++) w.step(0.02);
+    assertTrue(t.statorCurrentAmps() < -1.0, "expected negative user-frame current while accelerating down, got " + t.statorCurrentAmps());
+    // Let it build downward speed, then switch to brake neutral (0 V): back-EMF must drive non-zero positive braking current
+    for (int k = 0; k < 12; k++) w.step(0.02);
+    t.setNeutral();
+    w.step(0.002);
+    assertTrue(t.statorCurrentAmps() > 1.0, "expected positive braking current against downward motion, got " + t.statorCurrentAmps());
+  }
 }

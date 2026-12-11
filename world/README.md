@@ -62,7 +62,7 @@ World w = World.builder()            // RobotSpec.course() by default
     .noisySensor(0.01, 0.02)         // 2.2 task 3+: CANrange noise (m) + false "empty" flickers
     .collisions(true)                // 2.4+: arm/elevator interlock enforced + logged
     .gamePieces(true).preloadPiece(false).piecesAvailable(3).inPickupZone(true)
-    .startPose(new Pose2d(1.22, 3, Rotation2d.k180deg))
+    .startPose(new Pose2d(1.22, 3, Rotation2d.PI))
     .startPoseNoise(0.15, 3)         // 4.4+: placed off the start pose (seeded), boot note
     .driveOptions(o -> o.bumps(4, 0.5).gyroDriftDegPerMin(0.3))   // v3 extras, all off by default
     .vision(true)                    // 4.1+: the cameras (needs the photonlib vendordep)
@@ -97,8 +97,9 @@ w.start();                           // real time; stepped: w.step(0.02)
 
 ## Mechanisms (v1)
 
-All numbers from robot-spec.yml. Motor model: WPILib's Kraken X60 **FOC** constants (Phoenix's
-TalonFX sim computes current with them, spike pitfall 3). A terminal voltage of `NaN` = open
+All numbers from robot-spec.yml. Motor model: WPILib's Kraken X60 (non-FOC for core requests, FOC
+when a request enables FOC; Phoenix 6 26.70 matches the request's FOC flag, and the stepped model
+uses non-FOC). A terminal voltage of `NaN` = open
 windings (coast neutral, no current); `0` = shorted (brake neutral, back-EMF braking).
 
 | Mechanism | Devices | Physics | Notes |
@@ -120,9 +121,9 @@ went on after CAD: 5.6 kg with its centre of mass at 0.27 m, 1.2 N·m Coulomb, 0
 viscous), turned on by `asBuiltArm(true)` from 1.5 on; `SimulateJava` turns it on when the robot
 project has 1.5's `LoggedTunableNumber`. The robot docs' page doesn't show it: SysId measures it.
 The moment of inertia is `m · L² / 3` in every case; the efficiency scales the motor's torque at the
-arm. In the Talon's units (per arm rotation, `Arm_Cosine`) the nominal arm needs kS 0.0128 V, kV
-7.438 V·s/rot, kA 0.036 V·s²/rot, kG 0.184 V; the as-built arm kS 0.0256, kV 7.451, kA 0.051, kG
-0.317 (`frccourse.scenarios.ch1_5.ArmFeedforward` has the formulas).
+arm. In the Talon's units (per arm rotation, `Arm_Cosine`, non-FOC) the nominal arm needs kS 0.0169 V, kV
+7.187 V·s/rot, kA 0.048 V·s²/rot, kG 0.244 V; the as-built arm kS 0.0339, kV 7.205, kA 0.067, kG
+0.418 (`frccourse.scenarios.ch1_5.ArmFeedforward` has the formulas).
 
 ### Truth channels (`TruthLog`, 1 kHz) and the robot-log keys
 
@@ -223,7 +224,7 @@ used (`SimulatedArena.overrideSimulationTimings(1 ms, 1)` is the only global it 
 ```
 
 * **Real time**: on the world's 1 ms physics thread, like the mechanisms (spike recipe: own Phoenix
-  handles by CAN ID, `KrakenX60` FOC motor model, right-side drive motors clockwise-positive). The
+  handles by CAN ID, `KrakenX60` non-FOC motor model matching the given swerve's core requests, right-side drive motors clockwise-positive). The
   Talon's own onboard control (VelocityVoltage, PositionVoltage, current limits) runs in Phoenix's
   sim; the world only turns its voltage into motion. **Stepped**: the same class on `SteppedTalon`s
   (deterministic; the unit tests use it).
@@ -242,10 +243,10 @@ used (`SimulatedArena.overrideSimulationTimings(1 ms, 1)` is the only global it 
   | value | true | what the template ships |
   |---|---|---|
   | wheel radius | 0.0521 m | 0.0508 m |
-  | drive kS / kV / kA | 0.181 V / 0.893 V·s/rot / 0.042 V·s²/rot | kS 0, kV 0.81, kP 0.2 |
-  | steer kS / kV / kA | 0.250 V / 2.65 V·s/rot / 0.0045 V·s²/rot | kS 0.1, kV 1.91, kP 100, kD 0.5 |
-  | slip current (stator, per drive motor) | 60.8 A | 120 A (`kSlipCurrent`): slips on a launch |
-  | top speed at 12 V (with drag) / free | 4.33 / 4.69 m/s | `kSpeedAt12Volts` 4.6 m/s |
+  | drive kS / kV / kA | 0.181 V / 0.883 V·s/rot / 0.056 V·s²/rot | kS 0, kV 0.81, kP 0.2 |
+  | steer kS / kV / kA | 0.250 V / 2.56 V·s/rot / 0.0060 V·s²/rot | kS 0.1, kV 1.91, kP 100, kD 0.5 |
+  | slip current (stator, per drive motor) | 60.9 A | 120 A (`kSlipCurrent`): slips on a launch |
+  | top speed at 12 V (with drag) / free | 4.38 / 4.85 m/s | `kSpeedAt12Volts` 4.6 m/s |
 
 * **Faults / options**: `Fault.Bump(speedMps, directionDeg, spinDegPerSec)` (one shove, now);
   `driveOptions(o -> o.bumps(meanIntervalS, speedMps))` (seeded random shoves while moving, event
@@ -268,7 +269,7 @@ error, slip) rather than absolute end positions, and size limits from calibratio
 ## Vision (v4): `frccourse.world.vision`
 
 `PhotonVisionWorld` (made by `VisionWorlds.photon(spec, seed)`, i.e. `World.Builder.vision(true)`)
-is PhotonLib **v2026.3.4**'s `VisionSystemSim` with the course field's 8 tags and robot-spec's two
+is PhotonLib **dev-v2027.0.0-alpha-2-90-g36248706**'s `VisionSystemSim` with the course field's 8 tags and robot-spec's two
 cameras, fed with the robot's **true** pose (a 2 s pose history, so each frame shows where the robot
 was at its capture time). Each camera publishes its frames over NetworkTables under its name, as a
 PhotonVision coprocessor would.
@@ -308,7 +309,7 @@ PhotonVision coprocessor would.
 The robot's vision code is the **real** one in SIM too, like the drive: no `VisionIOPhotonVisionSim`
 on the robot side, no `VisionSystemSim` in robot code.
 
-1. 4.1's materials add `vendordeps/photonlib.json` (PhotonLib **v2026.3.4**: the same as the world
+1. 4.1's materials add `vendordeps/photonlib.json` (PhotonLib **dev-v2027.0.0-alpha-2-90-g36248706**: the same as the world
    compiles against; `course/tools/devtest/overlay/vendordeps/photonlib.json` is that file) and the
    AdvantageKit vision template's `VisionIO` / `VisionIOPhotonVision` (REAL and SIM both construct
    `new VisionIOPhotonVision("front", robotToFront)` and `("back", robotToBack)`; REPLAY a no-op IO).
@@ -316,8 +317,8 @@ on the robot side, no `VisionSystemSim` in robot code.
    NetworkTables instance. `robotToCamera` comes from robot-spec `vision.cameras` (4.1 task 2: the
    student writes them; a spec test can compare with `CourseField.camera(spec, name).robotToCamera()`).
 3. The tag layout for the robot: ship `src/main/deploy/course-field-tags.json` (a copy of the world
-   resource) and load it with `new AprilTagFieldLayout(Filesystem.getDeployDirectory().toPath()
-   .resolve("course-field-tags.json"))`; a spec test compares it with `CourseField.tags()`.
+   resource) and load it with `FieldTags.layout()` (which calls `FieldTags.load(...)` to construct a
+   WPILib 2027 `org.wpilib.fields.Field`); a spec test compares it with `CourseField.tags()`.
 4. The world attaches when a scenario says `world(w -> w.vision(true))`; in `./gradlew run` (2026's `simulateJava`) it
    attaches automatically once PhotonLib is on the classpath (`SimulateJava` checks
    `VisionWorlds.photonLibPresent()`). Without the vendordep the world never touches PhotonLib.

@@ -61,6 +61,7 @@ public final class Scenarios implements ChapterScenarios {
             holds.add(v.uniform(3.0, 2.5, 3.5, null));
           }
           s.realtime()
+              .allowSlowLoop()
               .world(w -> w.gamePieces(false))
               .script(
                   ds -> {

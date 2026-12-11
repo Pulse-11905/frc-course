@@ -150,6 +150,10 @@ to see every call it would make, without changing anything.
     window.sessionStorage.setItem("courseAppState", state);
     window.sessionStorage.setItem("courseAppOrg", org);
     var m = JSON.parse(JSON.stringify(manifest));
+    m.name = org + " course";
+    var site = "https://" + org.toLowerCase() + ".github.io/frc-course/";
+    m.url = site;
+    if (m.hook_attributes) m.hook_attributes.url = site;
     m.redirect_url = window.location.origin + window.location.pathname;
     field.value = JSON.stringify(m);
     form.action = "https://github.com/organizations/" + encodeURIComponent(org) + "/settings/apps/new?state=" + state;

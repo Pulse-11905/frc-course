@@ -169,6 +169,7 @@ def safe_extract(data: bytes, dest: Path) -> list[str]:
             raise Rejected("the artifact is too large unpacked")
     dest = Path(dest).resolve()
     out = []
+    actual_total = 0
     for i in files:
         target = (dest / i.filename).resolve()
         if dest not in target.parents:
@@ -177,6 +178,9 @@ def safe_extract(data: bytes, dest: Path) -> list[str]:
             body = src.read(MAX_ENTRY + 1)
         if len(body) > MAX_ENTRY:
             raise Rejected(f"{i.filename} is too large")
+        actual_total += len(body)
+        if actual_total > MAX_UNZIPPED:
+            raise Rejected("the artifact is too large unpacked")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(body)
         out.append(i.filename)
@@ -503,7 +507,7 @@ class Ops:
             view=view, dirs=dirs, pr=pr, files=files, commits=commits, run_id=run.get("id"),
             at=run.get("created_at") or iso(utcnow()), docs_base=self.docs_base, bot=self.gh,
             course_repo=self.course_repo, mentor=self.roster.get("mentor"),
-            bot_logins=tuple(x for x in [self.app_login] if x), commit_assets=not pr_only)
+            bot_logins=tuple(x for x in [self.app_login] if x), commit_assets=not pr_only, pr_only=pr_only)
         n_bad = len(results.failing_ids(view))
         titles = CHECK_TITLES.get(data["cfg"]["language"], CHECK_TITLES["en"])
         what = "re-checked the description: " if pr_only else "graded: "
@@ -600,9 +604,30 @@ class Ops:
                                      self.docs_base, repo, self.roster)
         return f"comment {comment_id}: " + ("answered" if reply else "not a course command")
 
+    def on_need_help(self, repo: str, pr: dict) -> str:
+        number = pr["number"]
+        marker = "<!-- courseauto:need-help -->"
+        if self.gh.find_comment(repo, number, marker):
+            return f"PR #{number} need help already notified"
+        mentor = str(self.roster.get("mentor") or "").strip().lstrip("@")
+        if not mentor:
+            return f"PR #{number} need help (no mentor in roster.yml)"
+        lang = self.student(repo)["cfg"]["language"]
+        if lang == "he":
+            msg = f'<div dir="rtl">\n\n@{mentor} התלמיד הוסיף את התווית `need help` ב־PR הזה.\n\n</div>\n{marker}'
+        else:
+            msg = f"@{mentor} — the `need help` label was added on this PR.\n{marker}"
+        self.gh.comment(repo, number, msg)
+        return f"PR #{number} need help: mentioned @{mentor}"
+
     def on_pr(self, repo: str, number: int) -> str:
         pr = self.gh.request("GET", f"/repos/{repo}/pulls/{number}", ok=(404,))
-        if not isinstance(pr, dict) or not pr.get("merged"):
+        if not isinstance(pr, dict) or "number" not in pr:
+            return f"no PR #{number}"
+        if not pr.get("merged"):
+            labels = {(l.get("name") if isinstance(l, dict) else l) for l in pr.get("labels") or []}
+            if pr.get("state") == "open" and "need help" in labels:
+                return self.on_need_help(repo, pr)
             return f"PR #{number} isn't merged; nothing to do"
         if (pr.get("base") or {}).get("ref") != DEFAULT_BRANCH:
             return f"PR #{number} wasn't merged into {DEFAULT_BRANCH}"

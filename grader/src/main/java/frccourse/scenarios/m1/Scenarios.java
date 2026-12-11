@@ -122,7 +122,7 @@ public final class Scenarios implements ChapterScenarios {
   static java.util.function.Predicate<frccourse.world.World> settled(double forS) {
     java.util.ArrayDeque<double[]> samples = new java.util.ArrayDeque<>();
     return w -> {
-      double t = System.nanoTime() / 1e9;
+      double t = w.timeUs() / 1e6;
       if (!samples.isEmpty() && t - samples.peekLast()[0] < 0.01) return false;
       samples.addLast(new double[] {t, w.arm().angleDeg(), w.elevator().heightM()});
       while (t - samples.peekFirst()[0] > forS) samples.removeFirst();

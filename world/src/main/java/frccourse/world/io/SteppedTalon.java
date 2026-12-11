@@ -312,7 +312,7 @@ public final class SteppedTalon implements MotorPort {
   }
 
   public synchronized double statorCurrentAmps() {
-    return userSign() * Math.signum(outUserVolts) * Math.abs(statorAmps);
+    return userSign() * statorAmps;
   }
 
   public synchronized double supplyCurrentAmps() {

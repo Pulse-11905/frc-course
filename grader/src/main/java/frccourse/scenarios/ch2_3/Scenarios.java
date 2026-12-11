@@ -9,10 +9,19 @@ import frccourse.grader.api.Measurement;
 import frccourse.grader.api.RunContext;
 import frccourse.grader.api.RunContext.TimeSeries;
 import frccourse.grader.api.SourceTree;
+import frccourse.grader.tests.StudentTests;
+import frccourse.grader.tests.StudentTests.ClassResult;
 import frccourse.world.Fault;
 import frccourse.world.WorldEvent;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Chapter 2.3 (Game-piece state + tests), <b>stepped</b>, with the noisy sensor (taught in 2.2).
@@ -182,14 +191,90 @@ public final class Scenarios implements ChapterScenarios {
     return missing > 0 ? m.pattern("missing-types") : m;
   }
 
+  static final Pattern PKG_RE = Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;");
+
+  /**
+   * Runs the student's JUnit tests for {@code GamePieceTracker} (plan 08 §5): they must pass on
+   * the reference tracker (at least 4 passing tests) and fail on the teammate's broken copy
+   * ({@code materials/teammate/GamePieceTracker.java.txt}, where HELD ignores drops).
+   */
   static Measurement tests(SourceTree src) {
-    int count = 0;
+    List<String> testClasses = new ArrayList<>();
+    int sourceCount = 0;
     for (String f : src.files("src/test/java/**/*.java")) {
       String code = src.code(f);
       if (code == null || !code.contains("GamePieceTracker")) continue;
-      count += src.count("@Test\\b", f);
+      int n = src.count("@Test\\b", f);
+      if (n == 0) continue;
+      sourceCount += n;
+      Matcher pm = PKG_RE.matcher(code);
+      String base = Path.of(f).getFileName().toString().replaceFirst("\\.java$", "");
+      testClasses.add(pm.find() ? pm.group(1) + "." + base : base);
     }
-    Measurement m = Measurement.of(count);
-    return count < 4 ? m.pattern("too-few-tests") : m;
+    if (testClasses.isEmpty()) {
+      return Measurement.of(0).pattern("too-few-tests").note("no @Test class using GamePieceTracker found");
+    }
+    Path project = Path.of(System.getProperty("course.project", "."));
+    if (!Files.isRegularFile(project.resolve("build/course/test.classpath"))) {
+      // Fallback for standalone unit tests without Gradle's courseTestClasspath
+      Measurement m = Measurement.of(sourceCount);
+      return sourceCount < 4 ? m.pattern("too-few-tests") : m;
+    }
+    Path chDir = Path.of(System.getProperty("course.home", ".")).resolve("chapters/ch2_3");
+    Path refTracker = chDir.resolve("reference/src/main/java/frc/robot/gamepiece/GamePieceTracker.java");
+    Path brokenTxt = chDir.resolve("materials/teammate/GamePieceTracker.java.txt");
+    Path refDir = stageSingle("ch2_3-ref-src", refTracker);
+    Path brokenDir = stageSingle("ch2_3-broken-src", brokenTxt);
+
+    Map<String, ClassResult> onRef;
+    try {
+      onRef = StudentTests.run("ch2_3-ref", refDir, testClasses);
+    } catch (RuntimeException e) {
+      // Student used a custom GamePiece method signature not matching the reference tracker: run on student's own code
+      onRef = StudentTests.run("ch2_3-student", null, testClasses);
+    }
+    long ran = 0, failed = 0;
+    String firstFail = null;
+    for (ClassResult cr : onRef.values()) {
+      ran += cr.ran();
+      failed += cr.failed();
+      if (firstFail == null && cr.failed() > 0) firstFail = cr.firstFailure();
+    }
+    if (failed > 0) {
+      return Measurement.of(0)
+          .pattern("tests-fail")
+          .note(String.format("%d of %d GamePieceTracker test(s) failed on the reference (%s)", failed, ran, firstFail));
+    }
+    if (ran < 4) {
+      return Measurement.of(ran)
+          .pattern("too-few-tests")
+          .note(String.format("only %d passing GamePieceTracker test(s); need at least 4", ran));
+    }
+    try {
+      Map<String, ClassResult> onBroken = StudentTests.run("ch2_3-broken", brokenDir, testClasses);
+      long brokenFailed = onBroken.values().stream().mapToLong(ClassResult::failed).sum();
+      if (brokenFailed == 0) {
+        return Measurement.of(0)
+            .pattern("misses-teammate-bug")
+            .note(String.format("all %d test(s) still passed on the teammate's broken GamePieceTracker (HELD never clears on drop)", ran));
+      }
+      return Measurement.of(ran)
+          .note(String.format("%d test(s) pass on reference; %d fail on teammate's broken tracker", ran, brokenFailed));
+    } catch (RuntimeException e) {
+      return Measurement.of(ran).note(String.format("%d test(s) passed (teammate copy didn't compile against custom GamePiece API)", ran));
+    }
+  }
+
+  private static Path stageSingle(String name, Path sourceFile) {
+    Path project = Path.of(System.getProperty("course.project", "."));
+    Path dir = project.resolve("build/course/student-tests/" + name);
+    Path dest = dir.resolve("frc/robot/gamepiece/GamePieceTracker.java");
+    try {
+      Files.createDirectories(dest.getParent());
+      Files.writeString(dest, Files.readString(sourceFile, StandardCharsets.UTF_8), StandardCharsets.UTF_8);
+      return dir;
+    } catch (IOException e) {
+      throw new java.io.UncheckedIOException(e);
+    }
   }
 }

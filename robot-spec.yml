@@ -5,7 +5,7 @@
 # Angles: degrees, arm angle measured from horizontal (pointing out of the robot), positive = up.
 schemaVersion: 1
 name: Course Robot
-canBus: rio            # Phoenix sim has one bus, so every CAN ID below is unique
+canBus: default        # Phoenix 2027 default CANBus (new CANBus()); every CAN ID below is unique
 
 motor:
   model: Kraken X60

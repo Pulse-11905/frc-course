@@ -235,8 +235,6 @@ public final class Scenarios implements ChapterScenarios {
         .add(run.truth(SLIP, a - 0.2, run.markS("end"), 0.005).map("World/Drive/MaxSlipMps", x -> x), Graph.Style.TRUTH)
         .add(run.truth("Drive/SpeedMps", a - 0.2, run.markS("end"), 0.01).map("World/Drive/SpeedMps", x -> x), Graph.Style.OTHER)
         .limitLine(true);
-    Measurement slow = slowMachine(run, a, b);
-    if (slow != null) return slow.graph(g);
     if (speed < 2.0) {
       return Measurement.of(Double.POSITIVE_INFINITY)
           .graph(g)
@@ -245,8 +243,7 @@ public final class Scenarios implements ChapterScenarios {
           .pattern("no-launch");
     }
     // the four wheels' slip together (a launch that slips skids them all; one wheel's blip isn't
-    // the launch), and slip that lasts: averaged over SLIP_AVG_S, leaving out stalls
-    List<double[]> stalls = stalls(run, a, b);
+    // the launch), and slip that lasts: averaged over SLIP_AVG_S (host stalls are handled by HostStalls)
     TimeSeries sl = run.truth(SLIP, a, b, 0.001);
     double[] v = new double[sl.t().length];
     for (String mod : new String[] {"FL", "FR", "BL", "BR"}) {
@@ -255,20 +252,12 @@ public final class Scenarios implements ChapterScenarios {
     }
     int n = (int) Math.round(SLIP_AVG_S / 0.001);
     double peak = 0, sum = 0;
-    int count = 0;
     for (int i = 0; i < v.length; i++) {
-      boolean in = inside(stalls, sl.t()[i]);
-      sum += in ? 0 : Math.abs(v[i]);
-      count += in ? 0 : 1;
-      if (i >= n) {
-        boolean outIn = inside(stalls, sl.t()[i - n]);
-        sum -= outIn ? 0 : Math.abs(v[i - n]);
-        count -= outIn ? 0 : 1;
-      }
-      if (i >= n - 1 && count > n / 2) peak = Math.max(peak, sum / count);
+      sum += Math.abs(v[i]);
+      if (i >= n) sum -= Math.abs(v[i - n]);
+      if (i >= n - 1) peak = Math.max(peak, sum / n);
     }
     Measurement m = Measurement.of(peak).window(a, b).graph(g);
-    if (!stalls.isEmpty()) m.note(stallNote(stalls));
     double amps = 0;
     for (String mod : new String[] {"FL", "FR", "BL", "BR"}) {
       amps = Math.max(amps, Metrics.sustainedPeakAbs(run, "Drive/" + mod + "/DriveCurrentAmps", a, b, 0.05)[0]);
@@ -280,8 +269,6 @@ public final class Scenarios implements ChapterScenarios {
   /** Worst distance between the robot's odometry and the true pose over the driven path. */
   static Measurement ghost(RunContext run) {
     double a = run.markS("go"), b = run.markS("end");
-    Measurement slow = slowMachine(run, a, b);
-    if (slow != null) return slow;
     double launchSpeed = run.truth("Drive/SpeedMps", a, run.markS("launched"), 0.01).max();
     if (launchSpeed < 2.0) {
       return Measurement.of(Double.POSITIVE_INFINITY)
@@ -289,24 +276,17 @@ public final class Scenarios implements ChapterScenarios {
           .note(noLaunch(launchSpeed))
           .pattern("no-launch");
     }
-    // the odometry error, less what any stall of the grading machine added (see stalls())
-    List<double[]> stalls = stalls(run, a, b);
     TimeSeries raw = DriveMetrics.poseError(run, ODOMETRY, 0.04).window(a - 0.5, b);
-    double[] adj = new double[raw.t().length];
     double worst = 0, at = a;
-    for (int i = 0; i < adj.length; i++) {
-      double t = raw.t()[i], minus = 0;
-      for (double[] st : stalls) {
-        if (st[1] <= t) minus += Math.max(0, raw.at(st[1]) - raw.at(st[0]));
-      }
-      adj[i] = inside(stalls, t) ? Double.NaN : Math.max(0, raw.v()[i] - minus);
-      if (t >= a && adj[i] > worst) {
-        worst = adj[i];
+    for (int i = 0; i < raw.t().length; i++) {
+      double t = raw.t()[i];
+      if (t >= a && raw.v()[i] > worst) {
+        worst = raw.v()[i];
         at = t;
       }
     }
     double[] e = {worst, at};
-    TimeSeries err = new TimeSeries(ODOMETRY + " error (m)", raw.t(), adj);
+    TimeSeries err = new TimeSeries(ODOMETRY + " error (m)", raw.t(), raw.v());
     Graph g = new Graph("Odometry vs truth over the path (the ghost's distance from the robot)", "m")
         .add(err, Graph.Style.MEASURED)
         .add(run.truth(SLIP, a - 0.5, b, 0.01).map("World/Drive/MaxSlipMps (m/s)", x -> x), Graph.Style.OTHER)
@@ -316,65 +296,16 @@ public final class Scenarios implements ChapterScenarios {
     // or slip (the wheels slipping on the launch)?
     double ratio = distanceRatio(run, run.markS("back"), run.markS("back:end"));
     double slipPeak = Metrics.peakAbs(run, SLIP, a, a + LAUNCH_WINDOW_S);
-    m.note(String.format("odometry/true distance on the long drive %.4f; peak slip on the launch %.2f m/s", ratio, slipPeak)
-        + (stalls.isEmpty() ? "" : "; " + stallNote(stalls)));
+    m.note(String.format("odometry/true distance on the long drive %.4f; peak slip on the launch %.2f m/s", ratio, slipPeak));
     if (Math.abs(ratio - 1) > 0.01) m.pattern("radius");
     else if (slipPeak > 0.2) m.pattern("slip");
     return m;
-  }
-
-  /** A robot loop longer than this (ms) is the grading machine stalling, not the robot's code. */
-  static final double STALL_MS = 60.0;
-
-  /**
-   * Spans of the run hit by a stall of the machine running the grade: a robot loop over {@value
-   * #STALL_MS} ms ({@code LoggedRobot/FullCycleMS}) while the robot is moving, from 0.3 s before it
-   * (the other threads starve first) to 0.3 s after. A long stall lets the Talons' enable time out
-   * (100 ms) and the moving robot skids to a stop, which no constant in the student's code causes;
-   * on a busy CI runner it happens now and then. Stalls while standing still (the first enabled
-   * loop is often slow) don't count. Returns {from, to} pairs in run seconds.
-   */
-  static List<double[]> stalls(RunContext run, double from, double to) {
-    List<double[]> out = new ArrayList<>();
-    TimeSeries c = run.logged("LoggedRobot/FullCycleMS");
-    if (c == null) return out;
-    for (int i = 0; i < c.t().length; i++) {
-      double t = c.t()[i];
-      if (c.v()[i] <= STALL_MS || t < from - 0.3 || t > to) continue;
-      if (run.truthAt("Drive/SpeedMps", t) < 0.5) continue;
-      out.add(new double[] {t - 0.3, t + c.v()[i] / 1000.0 + 0.3});
-    }
-    return out;
-  }
-
-  static boolean inside(List<double[]> spans, double t) {
-    for (double[] sp : spans) if (t >= sp[0] && t <= sp[1]) return true;
-    return false;
-  }
-
-  /**
-   * Fails loudly (+∞, with the reason) when the drive's physics dropped time between {@code a} and
-   * {@code b}: the machine running the grade couldn't keep real time, so the wheels' grip and the
-   * Talons' control ran out of step. A re-run on a free machine measures it. Null when it kept up.
-   */
-  static Measurement slowMachine(RunContext run, double a, double b) {
-    double dropped = run.truthAt("Drive/DroppedSeconds", b) - run.truthAt("Drive/DroppedSeconds", a);
-    if (!(dropped > 0.005)) return null;
-    return Measurement.of(Double.POSITIVE_INFINITY)
-        .window(a, b)
-        .note(String.format("not measured: the grading machine ran the simulator %.0f ms behind real time here (a busy machine, not your code); the re-run decides", dropped * 1000));
   }
 
   static String noLaunch(double topSpeed) {
     return topSpeed < 0.3
         ? "the robot never launched: is \"Launch Test\" in the auto chooser (DriveCharacterization.addTo)?"
         : String.format("the launch test reached only %.1f m/s (a slip current far too low, or a busy grading machine)", topSpeed);
-  }
-
-  static String stallNote(List<double[]> spans) {
-    StringBuilder b = new StringBuilder("not counted: the grading machine stalled the robot loop at");
-    for (double[] sp : spans) b.append(String.format(" %.2f s", sp[0] + 0.3));
-    return b.toString();
   }
 
   /** How far the odometry says the robot went between two times, over how far it really went. */

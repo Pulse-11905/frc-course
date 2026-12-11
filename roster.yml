@@ -18,6 +18,14 @@
 # students[]     github, name (shown on the mentor page), language (en|he), pro, started (date),
 #                checkins: milestones whose "explain your PR" check-in is done (the mentor edits it)
 #
+# Add students with courseauto.setup_student (see automation/MENTOR-SETUP.md).
+# Example student entry:
+#   - github: example-noa
+#     name: Noa
+#     language: he
+#     pro: false
+#     started: "2027-01-10"
+#     checkins: []
 # Keep `students:` as the LAST key: setup_student appends entries at the end of the file.
 org: Pulse-11905
 courseRepo: frc-course
@@ -27,16 +35,4 @@ mentor: laviRZ
 appSlug: pulse-11905-course
 appId: 6159291
 studentTeam: course-students
-students:
-  - github: example-noa
-    name: Noa (example)
-    language: he
-    pro: false
-    started: "2027-01-10"
-    checkins: []
-  - github: example-dan
-    name: Dan (example)
-    language: en
-    pro: true
-    started: "2027-01-10"
-    checkins: []
+students: []

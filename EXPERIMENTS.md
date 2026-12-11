@@ -1,6 +1,6 @@
 # Simulation & CI Speed Experiments
 
-Summary of experiments run during course development (2026-12-10 – 2026-12-11) to investigate why CTRE Phoenix 6 simulation runs in wall-clock time and how to speed up CI proving/calibration without caching grading results. Parked implementations live on `origin/parked/*` (see `BACKLOG.md`).
+Summary of experiments run during course development (2026-12-10 – 2026-12-11) to investigate why CTRE Phoenix 6 simulation runs in wall-clock time and how to speed up CI proving/calibration without caching grading results. All four tracks (`-Pparallel` A/B, `calibeff`, `timewarp`, and `twotier` fidelity) were evaluated on WPILib 2027 and merged onto `main` with their measured defaults (see `BACKLOG.md`).
 
 ---
 
@@ -76,4 +76,42 @@ Before the `cispeed` and `steppedlogic` changes landed on `main`, profiling GitH
 **Impact of landed optimizations (`cispeed` + `steppedlogic`):**
 - Eliminated redundant regression runs and re-runs of expected failures; packed small chapters into shared jobs; moved logic-only checks in 2.5, 3.2, and 5.3 to stepped mode; added Gradle dependency caching (`setup-gradle`) and 429/5xx download retries.
 - Measured prove-time reductions: **5.3** 34 → 10.6 min, **3.2** 9.1 → 3.9 min, **2.5** 13.4 → 5.5 min.
-- Remaining ideas (`-Pparallel` side-by-side JVMs, `parked/calibeff`, `parked/timewarp`, `parked/twotier`) are tracked in `BACKLOG.md`.
+
+---
+
+## 4. WPILib 2027 CI speed-up A/Bs & rollout (merged on `main`)
+
+### 4a. Side-by-side JVMs (`-Pparallel` A/B on 4-vCPU `ubuntu-latest`)
+
+| Chapter | Runs | Setting | Longest shard | Stalls | Unsure | Verdict |
+|---|---:|---|---:|---:|---:|---|
+| 1.2 | ×20 | `parallel=1` (default) | 7m41s | 2 / 522 | 0 | PASSED |
+| 1.2 | ×20 | `parallel=2` (`48728161456`) | 7m36s | 31 / 551 (14×) | 0 | CPU max 1.00, load avg 5.0 |
+| 2.5 | ×20 | `parallel=1` (default) | 7m47s | 1 / 41 (ref) | 0 | PASSED |
+| 2.5 | ×20 | `parallel=2` (`48728183989`) | 6m12s | 10 / 49 (8.5×) | 2 | FAILED (2 unsure) |
+
+**Decision:** Keep default `parallel = cores / 4` (`1` on 4-vCPU CI runners, `>= 2` on 8+ core workstations); `-Pparallel` remains opt-in.
+
+### 4b. Calibration & variance efficiency (`calibeff`, merged `59117530`)
+
+- Wrong solutions run only the scenarios listed in `WRONG.yml`; sequential stopping trims wrong runs once a failure is established; nightly calibration is sharded; variance ×50 runs as a nightly gate.
+- Measured on `2.5` ×20 (`48729938241`): **PASSED** in **12.9 min**, cutting wrong scenario runs **51%** (`296 → 145`, `0` unsure).
+
+### 4c. Linux `libfaketime` time dilation on 2027 (`timewarp`, merged `fb7545bb`)
+
+Ported `tools/timewarp/cwshim.c` + `Timewarp.java` (`org.wpilib.system.{Notifier,RobotController}`) into `prove.yml` and `variance.yml`:
+
+| Run | Speed | Result | Timing / stalls |
+|---|---|---|---|
+| `1.2` ×20 (`48731979334`) | `×2` | **PASSED** | mean run `74s → 34s` (**2.2×**), longest shard `7m41s → 4m09s`, 1.4% stalls, 0 unsure |
+| `3.3` + `5.3` prove (`48733877974`) | `×2` | **ALL PROVED** | `3.3` `3m41s`, `5.3` `8m33s` (`0/24` stalls) |
+| `1.2` ×20 (`48731996938`) | `×4` | **FAILED** | 75% stalls, 211 unsure |
+| `2.5` ×20 (`48733850869`) | `×2` | **FAILED** | 24% host stalls around `t ≈ 8.5–10s`, 16 unsure, 1/20 ref dropped burst shot |
+
+**Decision:** Merged with `default: "1"` (opt-in `--timewarp 2` for fast author proves on compatible chapters; never default while multi-mechanism `2.5` stalls at `×2`).
+
+### 4d. Two-tier stepped fidelity sweep (`twotier`, merged `4469965d`)
+
+- Ported `TalonBench`, `SteppedDrive`, `Motor.krakenX60Trapezoidal()`, `SteppedWorldTest`, and `fidelity.yml` (`CALIBRATE_MAX_PARALLEL`).
+- Full 16-chapter 2027 nightly fidelity sweep + `TalonBench` (`48738505024`, `38m38s`): **100% verdict agreement** on `1.4` (5/5, 30/30, 3× faster), `2.5` (3/3, 15/15, 4×), `3.1` (5/5 via `SteppedDrive`, 12/12, 4×), `3.2` (3/3, 12/12, 2.5×), `3.3` (5/5, 15/15, 4×), `5.1` (3/3 runnable, 15/15, 4×), `5.3` (2/2, 9/9, 2.7×). `M1` initially yielded 0/0 verdicts due to wall-clock `System.nanoTime()` in `m1/Scenarios.java` (fixed to `w.timeUs()`).
+- Full 31-chapter prove on `main` (`4469965d`, run `48738536584`): **ALL PROVED (31/31)** in **45.2 min** (0 failures).

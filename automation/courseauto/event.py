@@ -94,7 +94,7 @@ def _fmt_elapsed(sec: float) -> str:
     return f"{m}m {s:02d}s"
 
 
-def evaluate(state: dict, view: dict, chapter: Chapter, push_time: str | None) -> dict | None:
+def evaluate(state: dict, view: dict, chapter: Chapter, push_time: str | None, pr_only: bool = False) -> dict | None:
     """The event line for the checklist (None outside event chapters). Updates ``state['event']``."""
     cfg = config(chapter)
     if cfg is None:
@@ -118,10 +118,10 @@ def evaluate(state: dict, view: dict, chapter: Chapter, push_time: str | None) -
     tp = parse_time(push_time)
     grader = [c for c in view.get("checks", [])]
     clean = (view.get("build") or {}).get("ok", True) and grader and not any(is_blocking_failure(c) for c in grader)
-    if tp and t0 and tp >= t0 and clean:
+    if not pr_only and tp and t0 and tp >= t0 and clean:
         ev["passedAt"] = iso(tp)
         state["event"] = ev
-        return evaluate(state, view, chapter, push_time)
+        return evaluate(state, view, chapter, push_time, pr_only=pr_only)
     deadline = iso(t0.fromtimestamp(t0.timestamp() + minutes * 60, t0.tzinfo))
     if tp and t0 and (tp - t0).total_seconds() > minutes * 60:
         entry.update(status="fail", message={k: S[k]["expired"].format(m=m, t=code(ev["startedAt"]), cmd=CMD)

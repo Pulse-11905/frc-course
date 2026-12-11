@@ -57,7 +57,7 @@ S = {
         "waiting": "waiting",
         "regression_ok": "Regression ({m} public scenario): ✓",
         "regression_bad": "Regression ({m} public scenario): ✗ {ids}. Something in this PR broke "
-                          "earlier work. It doesn't block until the next milestone.",
+                          "earlier work — fix it before merging.",
         "regression_unsure": "Regression ({m} public scenario): ? grader unsure",
         "files_title": "**Files outside this chapter.** These changed, but this chapter doesn't "
                        "touch them:",
@@ -116,7 +116,7 @@ S = {
         "waiting": "מחכה",
         "regression_ok": "רגרסיה (התרחיש הפומבי של {m}): ✓",
         "regression_bad": "רגרסיה (התרחיש הפומבי של {m}): ✗ {ids}. משהו ב־PR הזה שבר עבודה "
-                          "קודמת. זה לא חוסם עד אבן הדרך הבאה.",
+                          "קודמת — תקנו לפני המיזוג.",
         "regression_unsure": "רגרסיה (התרחיש הפומבי של {m}): ? הבודק לא בטוח",
         "files_title": "**קבצים מחוץ לפרק.** הקבצים האלה השתנו, אבל הפרק הזה לא נוגע בהם:",
         "files_item": "{path}: החזירו את הקובץ למצב שלו ב־`main`.",

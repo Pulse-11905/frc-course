@@ -57,7 +57,7 @@ Every motor on the robot is a Kraken X60 on a TalonFX. Its numbers at 12 V:
 
 ## CAN IDs {#can-ids}
 
-Everything is on the `rio` bus. Every ID is unique across the whole robot, not just per device type, because Phoenix's simulator has one bus.
+Everything is on the `default` bus. Every ID is unique across the whole robot, not just per device type, because Phoenix's simulator has one bus.
 
 | ID | Device | Part | Notes |
 |---|---|---|---|

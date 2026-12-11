@@ -107,8 +107,8 @@ compare the new graph with the last one. Or add the `need help` label at any tim
 
 ### The regression line has a ✗ {#regression}
 
-Something in this PR broke a milestone you'd already passed. It doesn't block this chapter, but it
-blocks the next milestone, so fix it while you remember what you changed.
+Something in this PR broke a milestone you'd already passed. The check blocks merge until you fix
+it, so track it down while you still remember what you changed.
 
 ### "Grader unsure" {#unsure}
 

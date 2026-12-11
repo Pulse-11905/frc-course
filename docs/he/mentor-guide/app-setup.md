@@ -46,7 +46,7 @@ python -m courseauto.mentor_setup --course-root .. --org Pulse-11905 --code <ה�
 ## 3. דוחפים את roster.yml {#push}
 
 הפקודה עושה commit ל־`roster.yml` (השם וה־id של ה־App) ב־clone שלכם, בלי push. מסתכלים עליו
-(`git show`) ודוחפים (`git push`). אחר כך, ב־repo של הקורס: **Actions ← course-ops ← Run workflow**
+(`git show`) ודוחפים (`git push`). אחר כך, ב־repo של הקורס: **Actions → course-ops → Run workflow**
 (minutes `0`), ובודקים שהוא מסתיים בירוק.
 
 ## מה הפקודה עושה {#what}

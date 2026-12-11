@@ -86,7 +86,7 @@ def plan_unlock(course: Course, merged_id: str | None, pro: bool, lang: str, pro
     nxt = only if only is not None else course.next_chapters(merged_id, pro)
     files: dict[str, bytes] = {}
     notes: list[str] = []
-    if merged_id and not nxt and only is None:
+    if merged_id and not nxt and only is None and course.is_blocking(merged_id):
         notes.append(t["done"])
     for cid in nxt:
         ch = course.chapter(cid)

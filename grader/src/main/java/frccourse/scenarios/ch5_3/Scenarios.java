@@ -186,8 +186,11 @@ public final class Scenarios implements ChapterScenarios {
               .world(
                   w -> {
                     w.gamePieces(false);
-                    if ("dead-arm-sensor".equals(event)) w.sensorDeadAtBoot(ARM_CANCODER_ID);
-                    if ("wrong-can-id".equals(event)) w.canIdRemap(ELEVATOR_LEADER_ID, REPLACED_ID);
+                    if (event != null && !event.isBlank()) {
+                      if ("dead-arm-sensor".equals(event)) w.sensorDeadAtBoot(ARM_CANCODER_ID);
+                      else if ("wrong-can-id".equals(event)) w.canIdRemap(ELEVATOR_LEADER_ID, REPLACED_ID);
+                      else throw new IllegalArgumentException("unknown 5.3 event failure: " + event);
+                    }
                   })
               .script(
                   ds -> {

@@ -64,6 +64,7 @@ static void to_real(clockid_t clk, const struct timespec *abs, struct timespec *
   real_clock(clk, &real_now);
   double rem = (double)(abs->tv_sec - fake_now.tv_sec) + (abs->tv_nsec - fake_now.tv_nsec) * 1e-9;
   if (rem < 0) rem = 0;
+  if (rem > 3.1536e8) rem = 3.1536e8; // clamp far-future sentinel deadlines to 10 years to avoid overflow
   rem /= rate();
   long long ns = (long long)real_now.tv_nsec + (long long)((rem - (long long)rem) * 1e9);
   out->tv_sec = real_now.tv_sec + (time_t)rem + ns / 1000000000LL;

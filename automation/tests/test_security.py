@@ -319,5 +319,64 @@ class OutputInjectionTest(unittest.TestCase):
                          ["https://github.com/user-attachments/assets/1"])
 
 
+class AuditRegressionTest(unittest.TestCase):
+    def test_pr_only_rejects_chapter_swap(self):
+        from courseauto import grade
+        state = {"view": {"chapter": "0.1", "commit": "abc123", "checks": []}}
+        with self.assertRaises(common.CourseError):
+            grade.view_from_state(state, "1.2", "abc123")
+        v = grade.view_from_state(state, "0.1", "abc123")
+        self.assertEqual(v["chapter"], "0.1")
+
+    def test_pr_only_cannot_pass_event_mode(self):
+        from courseauto import event
+        from courseauto.chapters import Course
+        ch = Course(REAL_COURSE).chapter("5.3")
+        state = {"event": {"startedAt": "2027-01-10T10:00:00Z", "minutes": 10, "failure": "dead-arm-sensor"}}
+        view = {"build": {"ok": True}, "checks": [{"id": "5.3.2-arm", "status": "pass"}]}
+        res_pr_only = event.evaluate(state, view, ch, "2027-01-10T10:02:00Z", pr_only=True)
+        self.assertEqual(res_pr_only["status"], "fail")
+        self.assertNotIn("passedAt", state["event"])
+        res_real = event.evaluate(state, view, ch, "2027-01-10T10:02:00Z", pr_only=False)
+        self.assertEqual(res_real["status"], "pass")
+
+    def test_safe_extract_enforces_actual_cumulative_size(self):
+        import io, zipfile
+        from courseauto import ops
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("a.txt", b"x" * 600)
+            zf.writestr("b.txt", b"y" * 600)
+        old = ops.MAX_UNZIPPED
+        ops.MAX_UNZIPPED = 1000
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                with self.assertRaises(ops.Rejected):
+                    ops.safe_extract(buf.getvalue(), Path(d))
+        finally:
+            ops.MAX_UNZIPPED = old
+
+    def test_pro_merge_does_not_say_done(self):
+        from courseauto import materials
+        from courseauto.chapters import Course
+        c = Course(REAL_COURSE)
+        _, _, notes = materials.plan_unlock(c, "pro", True, "en", {"unlocked": ["0.1", "pro"], "merged": []})
+        self.assertEqual(notes, [])
+
+    def test_mentor_page_skips_unreachable_repo(self):
+        import datetime as dt
+        from courseauto import mentor_page
+        from courseauto.chapters import Course
+        class BrokenReader:
+            def prs(self, repo):
+                raise gh.GitHubError(404, "GET", f"/repos/{repo}/pulls", "Not Found")
+            def progress(self, repo):
+                return {}
+        roster = {"org": "test-org", "students": [{"github": "missing", "name": "Missing"}]}
+        rows, _ = mentor_page.collect(BrokenReader(), roster, Course(REAL_COURSE), dt.datetime(2027, 1, 15, tzinfo=dt.timezone.utc))
+        self.assertEqual(len(rows), 1)
+        self.assertIn("repo unreachable", rows[0].flags)
+
+
 if __name__ == "__main__":
     unittest.main()

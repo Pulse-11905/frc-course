@@ -168,8 +168,14 @@ def parse_command(body: str) -> tuple[str, str] | None:
     return m.group(1).lower(), m.group(2)
 
 
-def rerun_latest_grade(gh: GitHub, repo: str, head_sha: str, workflow_name: str = "grade") -> bool:
-    """Re-run the latest grade run for the PR head so event mode takes effect right away."""
+def rerun_latest_grade(gh: GitHub, repo: str, head_sha: str, workflow_name: str = "grade",
+                       preferred_run_id: Any = None) -> bool:
+    """Re-run the latest real grade run for the PR head so event mode takes effect right away."""
+    if preferred_run_id:
+        r = gh.request("GET", f"/repos/{repo}/actions/runs/{int(preferred_run_id)}", ok=(404,))
+        if isinstance(r, dict) and r.get("head_sha") == head_sha and (r.get("name") or "").lower() == workflow_name:
+            gh.request("POST", f"/repos/{repo}/actions/runs/{r['id']}/rerun", {}, ok=(403, 409))
+            return True
     runs = gh.get(f"/repos/{repo}/actions/runs", params={"head_sha": head_sha, "per_page": 20})
     for r in (runs or {}).get("workflow_runs", []):
         if (r.get("name") or "").lower() == workflow_name and r.get("event") == "pull_request":
@@ -229,7 +235,8 @@ def handle_comment(gh: GitHub, event: dict, course: Course, lang: str, docs_base
             _rewrite_checklist(gh, repo, number, existing, state, chapter, lang, docs_base)
             if started:
                 pr = gh.get(f"/repos/{repo}/pulls/{number}")
-                rerun_latest_grade(gh, repo, (pr.get("head") or {}).get("sha", ""))
+                rerun_latest_grade(gh, repo, (pr.get("head") or {}).get("sha", ""),
+                                   preferred_run_id=state.get("lastGradeRunId"))
         gh.comment(repo, number, tag + reply)
         return reply
     reply, level = decide(state, chapter, arg, lang, at, docs_base)
