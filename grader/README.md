@@ -373,6 +373,64 @@ runs the scenario again (`run/HostStalls`, `GradeMain.runClean`):
   `hostStalls` for the whole grade (DESIGN §4). The PR checklist says "re-run: the machine paused"; calibration and the CI
   prove/variance summaries count the discarded runs.
 
+## Time dilation (Linux CI, `-Ptimewarp=N`)
+
+A real-time scenario spends most of its wall time waiting for simulated time to pass. On a Linux
+CI runner, `-Ptimewarp=N` (or `ORG_GRADLE_PROJECT_timewarp`, `COURSE_TIMEWARP`; the workflows'
+`timewarp` input, `tools/ci_prove.py --timewarp N`) runs each **real-time scenario JVM** under
+libfaketime at N× real speed, so a 20 s scenario takes 20/N s of the runner's time:
+
+* `GradeMain` sets, for that JVM only, `LD_PRELOAD=<course>/tools/timewarp/build/cwshim.so:libfaketime.so.1`,
+  `FAKETIME="+0 xN"`, `FAKETIME_NO_CACHE=1`, and removes `FAKETIME_DONT_FAKE_MONOTONIC` (with it,
+  waits stay real while clocks run fast: the experiment's hangs). The Gradle daemon, `GradeMain`,
+  stepped and replay runs are never dilated.
+* libfaketime (pinned: Ubuntu 24.04's `0.9.10-2.1` build, fetched by sha256 and unpacked into
+  `tools/timewarp/build/` on any runner image; `ubuntu-latest` is 26.04 now, whose own package is an
+  unvalidated 2024 snapshot that wraps `sem_clockwait` itself, which the shim would then convert twice)
+  fakes every clock and relative wait, but not the
+  glibc 2.30+ waits with an absolute deadline on a chosen clock (`pthread_cond_clockwait`,
+  `pthread_mutex_clocklock`, ...) that libstdc++'s `condition_variable` uses, and with them WPILib's HAL
+  notifier (every robot loop) and Phoenix 6's sim threads: stock libfaketime hangs them.
+  `tools/timewarp/cwshim.c` (preloaded first) converts those deadlines to the real clock.
+  `tools/timewarp/setup.sh N` fetches that libfaketime, builds the shim and checks a 1 s sleep at xN;
+  the workflows run it when `timewarp` isn't 1.
+* What the program sees is unchanged: the same simulated time, the same 20 ms loops, the same
+  Phoenix control (the experiment: Phoenix clock / FPGA = JVM / FPGA = 1.0000 at x2 and x4, Motion
+  Magic done at 0.845–0.849 s vs 0.840–0.850 s in real time, 125 of 125 Notifier calls). What
+  changes is the **cost of CPU work**: every CPU millisecond now takes N simulated milliseconds, as if
+  the machine were N times slower, and each JVM needs about N times the cores per real second.
+* **Students' own runs stay in real time**: Windows and macOS never dilate (`results.json`
+  `timewarp.reason` says so), and nothing in the template or `grade.yml` asks for it.
+
+**Self-check (infrastructure gate).** Every dilated run checks itself, and a failure stops the
+whole grade as an infrastructure error (exit 70, no `results.json`, `infrastructure-error.txt` in
+the out folder; the workflows' "Time-dilation gate" step fails the job), never a student ✗:
+before the robot is constructed, a 20 ms WPILib Notifier for 0.4 s (count within 25 % of the
+expected, median period within 10 %: it never fires without the shim, and runs at a multiple of its
+period if the shim and libfaketime disagree on the rate) and the `Thread.sleep` that times it (an
+undilated wait takes N× as long), up to 3 tries against a host stall; at the script's end
+(also after a robot crash or a timeout) `currentTimeMillis`, the FPGA clock and Phoenix's clock
+each within 1 % of the JVM's `nanoTime` over the run; and in `GradeMain` the JVM's uptime over the
+real seconds the process lived within 0.75–1.1× N (about 1 = the preload silently didn't load). A
+dilated run that never got through its check (no result, hung in the probe, the sim never came up)
+counts as broken too. `run.json` `timewarp`, `results.json` `timewarp` (`rate`, `runs`,
+`realRateMin/Max`).
+
+**Which clock the host-stall thresholds are in.** Every detector above (physics tick gaps, the
+robot-loop gaps and the starvation guard, PhoenixWatch's status ages, 3.3's `FullCycleMS` spans and
+`Drive/DroppedSeconds`) reads the JVM's, the FPGA's or Phoenix's clock, so under dilation they are
+judged in **simulated time**, with the same numbers, and that is right: what corrupts a
+measurement is simulated time passing while a thread didn't run, and a real pause of P ms is
+exactly an N·P ms simulated one. The guarantee is the same at any rate (no unflagged gap over 60
+ms of simulated time); the price is that real pauses of 60/N ms already count, so more runs are
+discarded. Scaling the thresholds by N would let N·60 ms simulated stalls through. What the
+sim-time guards can't see is a slowdown under their thresholds: robot code that takes 3 ms of CPU
+per loop takes 12 ms of simulated time at x4 (control latency, a later reaction). That is
+**real-time CPU headroom**: `run.json` `loopPeriod.userCodeMsP50/P95` and `fullCycleMsP50/P95` (the
+robot's own work per loop, in simulated ms) and `jvm.cores` (the JVM's real CPU from `/proc`, in
+cores), summed in `results.json` `machine` (`jvmCoresMean/Max`, `parallel`), measure it; the A/B below decides
+how much is safe.
+
 ## Replay mode (chapter 1.3)
 
 A scenario built with `s.replay("materials/replay/arm-autostow.wpilog")` runs the student's robot

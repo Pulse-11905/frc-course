@@ -90,6 +90,13 @@ public final class GradeMain {
   /** The machine, over this grade's real-time runs (PhoenixWatch): max system CPU load, load average. */
   private double cpuMax = -1, loadMax = -1, cpuMeanSum;
   private int cpuMeanRuns;
+  /** Scenario JVMs' own CPU (run.json jvm.cores: real cores busy), over this grade's real-time runs. */
+  private double jvmCoresMax = -1, jvmCoresSum;
+  private int jvmCoresRuns;
+  /** Time dilation for real-time scenario JVMs ({@code --timewarp}, TimeWarp; rate 1 = real time). */
+  private final frccourse.grader.run.TimeWarp.Setup warp;
+  /** Dilated runs that passed the self-check, and their real rates (JVM uptime / real seconds). */
+  private final List<Double> warpRealRates = new ArrayList<>();
 
   /** One scenario JVM run: its directory, parsed run.json, and the classpath it ran on. */
   record Run(String scenario, long seed, Path dir, JsonNode json, String launchError) {
@@ -215,6 +222,9 @@ public final class GradeMain {
     if (args.containsKey("agentJar")) System.setProperty("course.graderJar", args.get("agentJar"));
     int cores = Runtime.getRuntime().availableProcessors();
     this.parallel = Integer.parseInt(args.getOrDefault("parallel", String.valueOf(Math.max(1, Math.min(4, cores / 4)))));
+    double rate = frccourse.grader.run.TimeWarp.parseRate(
+        args.getOrDefault("timewarp", System.getenv(frccourse.grader.run.TimeWarp.RATE_ENV)));
+    this.warp = frccourse.grader.run.TimeWarp.setup(rate, course, System.getenv(), System.getProperty("os.name"));
   }
 
   private String req(String k) {
@@ -233,14 +243,48 @@ public final class GradeMain {
       if (!argv[i + 1].isEmpty()) m.put(argv[i].replaceFirst("^--", ""), argv[i + 1]);
     }
     GradeMain g = new GradeMain(m);
-    int code = g.grade();
+    int code;
+    try {
+      code = g.grade();
+    } catch (Exception e) {
+      Throwable c = e;
+      while (c != null && !(c instanceof frccourse.grader.run.TimeWarp.Broken)) c = c.getCause();
+      if (c == null) throw e;
+      code = g.warpBroken(c.getMessage());
+    }
     System.exit(code);
   }
 
   // ======================================================================= top level
 
+  /**
+   * Time dilation broke (TimeWarp self-check): an infrastructure error, never the student's. No
+   * results.json; {@code infrastructure-error.txt} in the out folder says why (the workflows fail the
+   * job on it), and the exit code is 70.
+   */
+  int warpBroken(String why) {
+    String msg = "INFRASTRUCTURE ERROR: time dilation (x" + frccourse.grader.run.TimeWarp.fmt(warp.rate())
+        + ") is broken on this machine, so no result of this grade can be trusted: " + why
+        + ". This is not the robot code's fault. Grade in real time (timewarp 1) or fix the runner"
+        + " (tools/timewarp/setup.sh).";
+    System.out.println("[course] " + msg);
+    try {
+      Files.createDirectories(out);
+      Files.deleteIfExists(out.resolve("results.json"));
+      Files.writeString(out.resolve("infrastructure-error.txt"), msg + "\n", StandardCharsets.UTF_8);
+    } catch (IOException e) {
+      System.out.println("[course] couldn't write infrastructure-error.txt: " + e);
+    }
+    return 70;
+  }
+
   int grade() throws Exception {
     long start = System.nanoTime();
+    if (warp.requested() > 1) {
+      System.out.println("[course] time dilation: " + (warp.applied()
+          ? "real-time scenarios run at x" + frccourse.grader.run.TimeWarp.fmt(warp.rate()) + " (LD_PRELOAD " + warp.preload() + ")"
+          : warp.reason()));
+    }
     String chapterId = ChapterYaml.normalizeId(req("chapter"));
     String set = a.getOrDefault("set", "public");
     clearOutputs();
@@ -289,6 +333,19 @@ public final class GradeMain {
       hs.put("cpuMean", cpuMeanRuns == 0 ? null : Math.round(cpuMeanSum / cpuMeanRuns * 1000) / 1000.0);
       hs.put("loadMax", loadMax < 0 ? null : Math.round(loadMax * 1000) / 1000.0);
       res.put("hostStalls", hs);
+      // hostStalls' keys are fixed (DESIGN §4): the scenario JVMs' own CPU goes next to it
+      Map<String, Object> machine = new LinkedHashMap<>();
+      machine.put("parallel", parallel);
+      machine.put("jvmCoresMax", jvmCoresMax < 0 ? null : Math.round(jvmCoresMax * 1000) / 1000.0);
+      machine.put("jvmCoresMean", jvmCoresRuns == 0 ? null : Math.round(jvmCoresSum / jvmCoresRuns * 1000) / 1000.0);
+      res.put("machine", machine);
+      Map<String, Object> tw = warp.json();
+      synchronized (warpRealRates) {
+        tw.put("runs", warpRealRates.size());
+        tw.put("realRateMin", warpRealRates.stream().min(Double::compare).map(x -> Math.round(x * 1000) / 1000.0).orElse(null));
+        tw.put("realRateMax", warpRealRates.stream().max(Double::compare).map(x -> Math.round(x * 1000) / 1000.0).orElse(null));
+      }
+      res.put("timewarp", tw);
     }
     res.put("durationSec", Math.round((System.nanoTime() - start) / 1e8) / 10.0);
     Files.writeString(out.resolve("results.json"), JSON.writeValueAsString(res) + "\n", StandardCharsets.UTF_8);
@@ -656,6 +713,12 @@ public final class GradeMain {
         cpuMeanRuns++;
       }
     }
+    if (r.json.path("jvm").path("cores").isNumber()) {
+      double c = r.json.get("jvm").get("cores").asDouble();
+      jvmCoresMax = Math.max(jvmCoresMax, c);
+      jvmCoresSum += c;
+      jvmCoresRuns++;
+    }
     boolean any = false;
     double worst = 0;
     for (Check c : t.checks) {
@@ -957,6 +1020,9 @@ public final class GradeMain {
       if ("stepped".equals(a.get("forceMode"))) cmd.add("-Dcourse.steppedDrive=true");
       spec.properties().forEach((k, val) -> cmd.add("-D" + k + "=" + val));
       cmd.add("frccourse.grader.run.ScenarioMain");
+      // time dilation: real-time simulations only (stepped and replay runs don't wait on clocks)
+      boolean dilate = warp.applied() && spec.mode() == frccourse.world.World.Mode.REALTIME && spec.replayLog() == null;
+      if (dilate) cmd.addAll(List.of("--timewarp", frccourse.grader.run.TimeWarp.fmt(warp.rate())));
       cmd.addAll(List.of("--folder", t.cf.entry.folder(), "--scenario", t.scenario, "--seed", String.valueOf(t.seed),
           "--hidden", String.valueOf(t.hidden), "--runDir", dir.toString(), "--timeoutS",
           String.valueOf(spec.timeoutS()),
@@ -985,6 +1051,7 @@ public final class GradeMain {
       env.remove("HALSIM_EXTENSIONS");
       if (replaySource != null) env.put("AKIT_LOG_PATH", replaySource.toString());
       else env.remove("AKIT_LOG_PATH");
+      if (dilate) frccourse.grader.run.TimeWarp.apply(env, warp);
       String lib = a.get("nativeDir");
       if (lib != null) {
         if (isWindows()) {
@@ -1000,6 +1067,7 @@ public final class GradeMain {
       Process p;
       boolean done;
       JsonNode json;
+      double secs;
       for (int launch = 1; ; launch++) {
         long t0 = System.nanoTime();
         p = pb.start();
@@ -1008,7 +1076,7 @@ public final class GradeMain {
           p.destroyForcibly();
           p.waitFor(10, TimeUnit.SECONDS);
         }
-        double secs = (System.nanoTime() - t0) / 1e9;
+        secs = (System.nanoTime() - t0) / 1e9;
         System.out.printf(Locale.ROOT, "[course] %s seed %d%s: %.1f s%n", t.scenario, t.seed,
             t.attempt > 1 ? " (attempt " + t.attempt + ")" : "", secs);
         json = Files.exists(rj) ? JSON.readTree(rj.toFile()) : null;
@@ -1024,6 +1092,7 @@ public final class GradeMain {
         Files.copy(dir.resolve("console.log"), dir.resolve("console-crash" + launch + ".log"),
             StandardCopyOption.REPLACE_EXISTING);
       }
+      if (dilate) checkWarp(t, dir, json, secs);
       if (json == null) {
         String tail = tail(dir.resolve("console.log"), 40);
         return new Run(t.scenario, t.seed, dir, null,
@@ -1031,8 +1100,39 @@ public final class GradeMain {
                 + " without a result. Last output:\n" + tail);
       }
       return new Run(t.scenario, t.seed, dir, json, null);
+    } catch (frccourse.grader.run.TimeWarp.Broken e) {
+      throw e;
     } catch (Exception e) {
       return new Run(t.scenario, t.seed, dir, null, "couldn't run the scenario: " + e);
+    }
+  }
+
+  /**
+   * A dilated run's self-check (TimeWarp): the probe and the clocks (ScenarioMain, run.json {@code
+   * timewarp.ok}) and its real rate (here). Throws {@link frccourse.grader.run.TimeWarp.Broken} when
+   * dilation can't be trusted, including a run that never got through its check (it died, hung or
+   * couldn't bring the sim up under dilation): the grade stops as an infrastructure error.
+   */
+  void checkWarp(Task t, Path dir, JsonNode json, double realS) {
+    String where = t.scenario + " seed " + t.seed + " (" + dir + ")";
+    if (json == null) {
+      throw new frccourse.grader.run.TimeWarp.Broken(where + ": the dilated scenario JVM gave no result. Last output:\n"
+          + tail(dir.resolve("console.log"), 20));
+    }
+    JsonNode tw = json.get("timewarp");
+    if (tw == null || !tw.path("ok").isBoolean() || !tw.get("ok").asBoolean()) {
+      String why = tw == null ? "its self-check never ran" : tw.path("problems").size() > 0 ? tw.get("problems").toString()
+          : "its self-check never finished";
+      if (json.path("error").isTextual()) why += " (the run: " + json.get("error").asText() + ")";
+      throw new frccourse.grader.run.TimeWarp.Broken(where + ": " + why);
+    }
+    double up = tw.path("jvmUptimeS").asDouble(Double.NaN);
+    List<String> p = frccourse.grader.run.TimeWarp.judgeRealRate(warp.rate(), up, realS);
+    if (!p.isEmpty()) throw new frccourse.grader.run.TimeWarp.Broken(where + ": " + p);
+    if (realS >= frccourse.grader.run.TimeWarp.REAL_RATE_MIN_S && up > 0) {
+      synchronized (warpRealRates) {
+        warpRealRates.add(up / realS);
+      }
     }
   }
 

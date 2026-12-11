@@ -33,6 +33,7 @@ scopes repo + workflow); planning and aggregating here also need PyYAML (else Gi
     python tools/ci_prove.py --fidelity --chapters 1.4,2.5       # two-tier: real Phoenix vs the model
     python tools/ci_prove.py --fetch 48534229022                 # wait for / read an existing run
     python tools/ci_prove.py --chapters 1.2 --workflow-ref pushed # the workflow + tooling of this branch too
+    python tools/ci_prove.py --variance 20 --chapters 1.2 --timewarp 4   # real-time scenarios at x4 (Linux runners)
 """
 
 from __future__ import annotations
@@ -381,6 +382,9 @@ def main() -> int:
                          "aggregate the jobs' res-* artifacts here, two queue waits fewer)")
     ap.add_argument("--parallel", type=int, default=None,
                     help="variance: scenario JVMs at once per grade (ORG_GRADLE_PROJECT_parallel; default the grader's)")
+    ap.add_argument("--timewarp", default=None, metavar="N",
+                    help="real-time scenario JVMs at N x real speed on the runners (libfaketime; grader README "
+                         "'Time dilation'); default: the workflow's (1 = real time)")
     ap.add_argument("--workflow-ref", default="main",
                     help="run the workflow file and its tooling (courseauto.ciprove: plan, shards, summary) from "
                          "this ref: main (default), or 'pushed' = the ci/* branch of this HEAD, to try tooling "
@@ -402,7 +406,9 @@ def main() -> int:
         # a newer run of the same branch label, chapters and mode cancels an older one still going
         group = f"{args.label or label_of(top)}|{args.chapters}|" + (
             f"variance{args.variance}p{args.parallel or ''}" if args.variance else "calibrate" if args.calibrate else "prove")
-        extra: dict[str, str] = {}
+        if args.timewarp:
+            group += f"|warp{args.timewarp}"   # an A/B's arms at different rates run side by side
+        extra: dict[str, str] = {"timewarp": str(args.timewarp)} if args.timewarp and not args.fidelity else {}
         if args.fidelity:
             workflow = "fidelity.yml"
             fields = {"ref": ref, "chapters": args.chapters, "states": args.fidelity_states, "set": args.fidelity_set,
@@ -449,6 +455,9 @@ def main() -> int:
             except ApiError as e:
                 if not extra or "unexpected inputs" not in str(e).lower():
                     raise
+                if args.timewarp:
+                    # never fall back to real time silently when a rate was asked for
+                    raise ApiError(f"the workflow at {wf_ref} takes no timewarp input (try --workflow-ref pushed)")
                 # the workflow at wf_ref predates these inputs: plan, report and never cancel there
                 log("(the workflow at " + wf_ref + " takes no plan/group/parallel input: running it the old way)")
                 extra = {}
