@@ -1,7 +1,4 @@
-# ============================================================================================
-#  EXAMPLE ROSTER: the two students below are FAKE (example-*). Replace them with real students
-#  by running courseauto.setup_student (see automation/MENTOR-SETUP.md); delete the examples.
-# ============================================================================================
+# Course roster for Pulse-11905.
 #
 # Read by: setup_student (appends here), course-ops (which repos to serve, the mentor login for
 # "grader unsure" alerts, the App), reviewers (rotation), and the mentor page (table + check-ins).
@@ -35,4 +32,22 @@ mentor: laviRZ
 appSlug: pulse-11905-course
 appId: 6159291
 studentTeam: course-students
-students: []
+students:
+  - github: tomer04-web
+    name: Tomer
+    language: en
+    pro: false
+    started: '2026-12-11'
+    checkins: []
+  - github: Meiralt-12
+    name: Meir
+    language: en
+    pro: false
+    started: '2026-12-11'
+    checkins: []
+  - github: laviRZ
+    name: Lavi
+    language: en
+    pro: false
+    started: '2026-12-11'
+    checkins: []
