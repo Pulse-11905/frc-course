@@ -248,9 +248,15 @@ proposed limit). Exit code 0 only if every chapter is PROVED (and calibrated); 1
 3 = the result couldn't be read (GitHub API trouble; says nothing about the chapters): collect it
 later with `python tools/ci_prove.py --fetch <run id>`. Every agent shares one token's 5000 API
 calls an hour, so it polls the run once every 60-90 s and sleeps when the budget runs low; don't
-add your own `gh run watch` loops. The run's summary
-page has the tables; its `prove-result` artifact has `result.json`, and `work-prove-<chapter>` has
-each state's results, graphs and logs. `--no-wait` just dispatches. The JDK follows what the ref's and the template's `build.gradle`
+add your own `gh run watch` loops. For a list of chapters it plans on your machine (needs PyYAML)
+and the run is a single round of jobs, small chapters packed into one job; it then gathers the
+jobs' `res-*` artifacts and writes the verdict itself (`--server-plan`, or `all-changed`, uses the
+workflow's plan and report jobs, whose summary page has the tables and `prove-result` artifact has
+`result.json`). A newer run of the same branch, chapters and mode cancels an older one still going.
+`work-prove-<chapter>` has each state's results, graphs and logs. `--no-wait` just dispatches.
+The reference is graded first and a reference that fails stops the chapter; the start state stops
+at its first ✗, and only the reference's public grade runs the milestone regression line (which
+must pass). The JDK follows what the ref's and the template's `build.gradle`
 declare (17 on the 2026 stack, 25 on the 2027 port; `--java N` overrides), so the port proves the
 same way: `python tools/ci_prove.py --chapters 0.1 --template-dir <the port's template worktree>`
 (pushes it as a `ci/*` branch of robot-template). If your branch doesn't have
