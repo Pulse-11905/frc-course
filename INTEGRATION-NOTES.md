@@ -571,4 +571,7 @@ Phase 5 after Phase 4 (main's "Left for when 4.4 / 4.5 land"):
   regression line passes on every 4.2-M4 reference and M4's on every 5.1, 5.2, 5.4 reference
   (public and hidden). 4.1 not: back-camera-forward's drift 0.050 m under 0.08 (`0952c1e`: drift
   0.035 m, arrival-time fails it too).
-- The final prove and calibration follow below.
+- `c6be631` (run 48673386833): 4.1–4.5 and M4 **ALL PROVED AND CALIBRATED** (limits unchanged,
+  all calibration checks OK).
+- `c6be631` (run 48673407221): 5.1–5.4 on top of Phase 4 **ALL PROVED** (including 5.3 event mode).
+- Merged `main` (`14b4a68`, cispeed + steppedlogic + studentfb + docs fix) cleanly with 0 conflicts.
