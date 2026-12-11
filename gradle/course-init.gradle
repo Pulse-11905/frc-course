@@ -4,7 +4,7 @@
 //   ./gradlew -I <course>/gradle/course-init.gradle courseGrade -Pchapter=1.1 -Pset=public|hidden|robot
 //             -Pout=<dir> [-Pseed=N] [-Pevent=<failureId>] [-Plog=<robot .wpilog>] [-Pbaseline=<dir>]
 //             [-Pparallel=N] [-Pregression=false] [-Prerun=false] [-PnoRerun=<check ids>] [-PfailFast=true]
-//             [-Ptimewarp=N]   (Linux CI: real-time scenarios at N x speed, tools/timewarp/setup.sh)
+//             [-Pchecks=<check ids>] [-Ptimewarp=N]   (Linux CI: real-time scenarios at N x speed, tools/timewarp/setup.sh)
 //   ./gradlew -I <course>/gradle/course-init.gradle courseScenario -Pchapter=1.1 -Pscenario=deploy
 //             [-Pseed=1] [-Pset=public|hidden] [-Pout=build/course/scenario]       (one run, debugging)
 //   ./gradlew -I <course>/gradle/course-init.gradle courseArgfile
@@ -170,10 +170,10 @@ rootProject { p ->
                             '--agentJar', shortPath(agentJar())]
                 // regression=false: skip the milestone regression line (results.json regression: null);
                 // rerun=false, noRerun=<ids>, failFast=true: prove-only (tools/prove_chapter.py), see
-                // the grader README
-                // timewarp=N: real-time scenario JVMs at N x real speed on Linux (libfaketime; grader
-                // README "Time dilation"; ORG_GRADLE_PROJECT_timewarp or COURSE_TIMEWARP work too)
-                ['seed', 'event', 'parallel', 'regression', 'rerun', 'noRerun', 'failFast', 'startBarrier', 'timewarp'].each { k ->
+                // the grader README; checks=<ids>: grade only these checks (calibration of a wrong solution:
+                // its targets); timewarp=N: real-time scenario JVMs at N x real speed on Linux (libfaketime;
+                // grader README "Time dilation"; ORG_GRADLE_PROJECT_timewarp or COURSE_TIMEWARP work too)
+                ['seed', 'event', 'parallel', 'regression', 'rerun', 'noRerun', 'failFast', 'startBarrier', 'checks', 'timewarp'].each { k ->
                     if (prop(k)) {
                         args += ["--${k}", prop(k)]
                     }

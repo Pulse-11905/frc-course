@@ -6,11 +6,17 @@ checked out in `.ci/`) never imports the ref's Python: it reads the ref's chapte
 own loaders and runs the ref's own tools as subprocesses (`tools/prove_chapter.py`,
 `python -m courseauto.assemble`, `gradlew -I <ref>/gradle/course-init.gradle courseGrade`).
 
-    plan       which chapters to prove, and the calibration shards (job matrix outputs); skipped when
-               tools/ci_prove.py planned client-side (prove.yml's ``plan`` input, ``plan_for``)
+    plan       which chapters to prove, and the calibration shards (job matrix outputs); with
+               ``--stop-after N`` (variance, nightly calibration) a wrong solution's first N runs only;
+               skipped when tools/ci_prove.py planned client-side (prove.yml's ``plan`` input,
+               ``plan_for``)
+    decide     after those: the sequential stopping rule (calibrate.early_stop) per wrong solution;
+               the remaining runs of the marginal ones, on their checks that weren't clear
+               (variance.yml / calibrate.yml's ``more`` jobs)
     java       the JDK major version a ref + template build with (a job that had no plan job)
     prove      run the ref's prove_chapter.py --hidden for one chapter; JSON of its verdict
     shard      grade one state (reference or wrong:<name>) for some of a chapter's calibration runs
+               (a wrong solution: only the checks its WRONG.yml names, ``-Pchecks``)
     aggregate  merge every job's JSON: calibration analysis (courseauto.calibrate.analyze),
                markdown summary, verdict text (what tools/ci_prove.py prints), result.json
 
@@ -120,20 +126,103 @@ def wrong_fails(course: Course, chapter_id: str, name: str) -> list[str]:
     return [str(x) for x in meta.get("fails") or []]
 
 
-def plan_shards(course: Course, chapters: list[str], runs: int, wrong_runs: int, shard_size: int) -> list[dict]:
-    """Pure: one matrix entry per (chapter, state, batch of run indices)."""
-    shard_size = max(1, shard_size)
+MAX_JOBS = 256   # GitHub's limit on one job matrix
+
+
+def first_runs(stop_after: int, seeds: int) -> int:
+    """A wrong solution's runs before the stopping rule: at least one per hidden seed (0 = no rule)."""
+    return max(stop_after, seeds) if stop_after > 0 else 0
+
+
+def _batches(cid: str, state: str, total: int, start: int, end: int, size: int, tag: str = "",
+             checks: list[str] | None = None) -> list[dict]:
     out = []
-    for cid in chapters:
-        states = [("reference", runs)] + [(f"wrong:{w}", wrong_runs) for w in wrong_names(course, cid)]
-        for state, total in states:
-            total = max(total, len(calibrate.seeds_for(course.chapter(cid))))
-            for start in range(0, total, shard_size):
-                idx = list(range(start, min(total, start + shard_size)))
-                key = f"{cid}-{state.replace(':', '-')}-{start // shard_size}"
-                out.append({"chapter": cid, "state": state, "total": total,
-                            "indices": ",".join(map(str, idx)), "key": key})
+    for k, b in enumerate(range(start, end, size)):
+        idx = list(range(b, min(end, b + size)))
+        out.append({"chapter": cid, "state": state, "total": total, "indices": ",".join(map(str, idx)),
+                    "key": f"{cid}-{state.replace(':', '-')}-{tag}{k if tag else b // size}",
+                    "checks": ",".join(checks or [])})
     return out
+
+
+def _fit(build, shard_size: int, most: int, max_jobs: int) -> list[dict]:
+    """build(size) with the smallest size >= shard_size whose matrix fits GitHub's limit."""
+    size = max(1, shard_size)
+    while True:
+        out = build(size)
+        if len(out) <= max_jobs or size >= most:
+            return out
+        size += 1
+
+
+def plan_shards(course: Course, chapters: list[str], runs: int, wrong_runs: int, shard_size: int,
+                stop_after: int = 0, max_jobs: int = MAX_JOBS) -> list[dict]:
+    """Pure: one matrix entry per (chapter, state, batch of run indices). ``stop_after`` > 0: a wrong
+    solution gets only its first runs (``first_runs``) here; ``decide`` plans the rest. The batch
+    grows past ``shard_size`` if the matrix would exceed GitHub's ``max_jobs``."""
+    def build(size: int) -> list[dict]:
+        out = []
+        for cid in chapters:
+            seeds = len(calibrate.seeds_for(course.chapter(cid)))
+            states = [("reference", runs)] + [(f"wrong:{w}", wrong_runs) for w in wrong_names(course, cid)]
+            for state, total in states:
+                total = max(total, seeds)
+                n0 = first_runs(stop_after, seeds) if state != "reference" else 0
+                out += _batches(cid, state, total, 0, min(total, n0) if n0 else total, size)
+        return out
+    return _fit(build, shard_size, max(runs, wrong_runs, 1), max_jobs)
+
+
+def decide(course: Course, plan: dict, shards: list[dict], max_jobs: int = MAX_JOBS) -> dict:
+    """Pure: the sequential stopping rule after the first runs (``plan["shards"]``, results in
+    ``shards``). Per wrong solution that ran fewer than its total: calibrate.early_stop against the
+    reference's full count from this same run; not stopped -> its remaining runs, grading only the
+    targeted checks that weren't clear. Returns {"shards": [...], "decisions": {chapter: {wrong: ...}}}."""
+    stop_after = int(plan.get("stopAfter") or 0)
+    if stop_after <= 0:
+        return {"shards": [], "decisions": {}}
+    runs: dict[tuple, list] = {}
+    errors: set[tuple] = set()
+    for s in shards:
+        runs.setdefault((s["chapter"], s["state"]), []).extend(s.get("runs") or [])
+        if s.get("error"):
+            errors.add((s["chapter"], s["state"]))
+    planned: dict[tuple, int] = {}
+    totals: dict[tuple, int] = {}
+    for e in plan.get("shards") or []:
+        k = (e["chapter"], e["state"])
+        planned[k] = planned.get(k, 0) + len(e["indices"].split(","))
+        totals[k] = int(e["total"])
+    decisions: dict[str, dict] = {}
+    pending = []
+    for cid in plan.get("chapters") or []:
+        if (cid, "reference") not in planned:
+            continue
+        ch = course.chapter(cid)
+        ref = sorted(runs.get((cid, "reference"), []), key=lambda r: r.get("index", 0))
+        ref_complete = len(ref) >= planned[(cid, "reference")] and (cid, "reference") not in errors
+        for w in wrong_names(course, cid):
+            k = (cid, f"wrong:{w}")
+            done, total = planned.get(k, 0), totals.get(k, 0)
+            if done >= total:
+                continue
+            got = sorted(runs.get(k, []), key=lambda r: r.get("index", 0))
+            if len(got) < done or k in errors:
+                dec = {"stop": False, "n": len(got), "checks": {},
+                       "why": f"only {len(got)} of its first {done} runs reported"}
+            else:
+                dec = calibrate.early_stop(ch, ref, got, wrong_fails(course, cid, w), ref_complete)
+            decisions.setdefault(cid, {})[w] = dec
+            if not dec["stop"]:
+                pending.append((cid, k[1], total, done, calibrate.still_open(dec)))
+
+    def build(size: int) -> list[dict]:
+        out = []
+        for cid, state, total, done, checks in pending:
+            out += _batches(cid, state, total, done, total, size, "more", checks)
+        return out
+    most = max([p[2] for p in pending] + [1])
+    return {"shards": _fit(build, int(plan.get("shardSize") or 5), most, max_jobs), "decisions": decisions}
 
 
 JAVA_DECL = re.compile(r"JavaVersion\.VERSION_(\d+)|JavaLanguageVersion\.of\((\d+)\)|options\.release\s*=\s*(\d+)")
@@ -216,14 +305,17 @@ def pack(course: Course, chapters: list[str], min_secs: int = PACK_MIN_SECS) -> 
 
 
 def plan_for(course: Course, chapters: list[str], mode: str, calibrate: bool, runs: int, wrong_runs: int,
-             shard_size: int, packed: bool = False) -> dict:
+             shard_size: int, packed: bool = False, stop_after: int = 0) -> dict:
     """Pure: the jobs for resolved chapters: ``prove`` (one job per chapter, or with ``packed`` per
     comma list of chapters, see ``pack``) and calibration ``shards``. Also what tools/ci_prove.py
     sends as prove.yml's ``plan`` input (no plan job; it packs)."""
     if mode == "variance":
         if len(chapters) != 1:
             raise CourseError("variance: give exactly one chapter")
-        return {"prove": [], "shards": plan_shards(course, chapters, runs, runs, shard_size)}
+        return {"prove": [], "shards": plan_shards(course, chapters, runs, runs, shard_size, stop_after)}
+    if mode == "calibrate":
+        # the nightly calibration: every chapter's reference and wrong solutions, no prove
+        return {"prove": [], "shards": plan_shards(course, chapters, runs, wrong_runs, shard_size, stop_after)}
     return {"prove": pack(course, chapters) if packed else list(chapters),
             "shards": plan_shards(course, chapters, runs, wrong_runs, shard_size) if calibrate else []}
 
@@ -255,8 +347,11 @@ def cmd_plan(args) -> int:
             template_changed = _git(t, "rev-parse", "HEAD") != _git(t, "rev-parse", args.template_base)
     chapters = resolve_chapters(course, args.chapters, files, template_changed)
     calib = str(args.calibrate).lower() in ("true", "1", "yes")
-    planned = plan_for(course, chapters, args.mode, calib, args.runs, args.wrong_runs, args.shard_size)
+    stop_after = max(0, args.stop_after) if args.mode in ("variance", "calibrate") else 0
+    planned = plan_for(course, chapters, args.mode, calib, args.runs, args.wrong_runs, args.shard_size,
+                       stop_after=stop_after)
     shards, prove = planned["shards"], planned["prove"]
+    calib = calib or args.mode == "calibrate"
     sha = _git(course_root, "rev-parse", "HEAD")
     tsha = _git(Path(args.template), "rev-parse", "HEAD") if args.template else ""
     if str(args.java or "auto").strip() in ("", "auto"):
@@ -271,13 +366,16 @@ def cmd_plan(args) -> int:
     set_output("template_sha", tsha)
     set_output("plan", json.dumps({"mode": args.mode, "chapters": chapters, "shards": shards, "sha": sha,
                                    "templateSha": tsha, "calibrate": calib, "runs": args.runs,
-                                   "wrongRuns": args.runs if args.mode == "variance" else args.wrong_runs}))
+                                   "wrongRuns": args.runs if args.mode == "variance" else args.wrong_runs,
+                                   "stopAfter": stop_after, "shardSize": args.shard_size}))
     lines = [f"course {sha[:10]}, template {tsha[:10]}, Java {java}"]
     if base:
         lines.append(f"all-changed: diff against merge-base {base[:10]} ({len(files)} files"
                      + (", template differs from its main" if template_changed else "") + ")")
     lines.append("chapters: " + (", ".join(chapters) or "(none)"))
-    lines.append(f"calibration shards: {len(shards)}")
+    lines.append(f"calibration shards: {len(shards)}" + (
+        f" (each wrong solution's first {stop_after} runs, at least one per seed; then the stopping rule)"
+        if stop_after else ""))
     print("\n".join(lines))
     append_step_summary("### Plan\n\n" + "\n".join("- " + ln for ln in lines))
     return 0
@@ -361,8 +459,14 @@ def cmd_shard(args) -> int:
     repo = work / "repo"
     env = dict(os.environ, PYTHONPATH=str(course_root / "automation"), PYTHONUTF8="1")
     t0 = time.time()
+    # a wrong solution grades only the checks it should fail (their scenarios): calibration and
+    # variance read nothing else of it; prove_chapter.py checks it fails exactly those
+    targets = calibrate.wrong_targets(ch, wrong_fails(course, ch.id, name)) if kind == "wrong" else None
+    if kind == "wrong" and (args.checks or "").strip():
+        # decide's remaining runs: only the targeted checks that weren't clear after the first runs
+        targets = [c for c in args.checks.split(",") if c.strip()]
     report = {"chapter": args.chapter, "state": args.state, "total": args.total, "seeds": seeds, "runs": [],
-              "error": None}
+              "checks": targets, "error": None}
     cmd = [sys.executable, "-m", "courseauto.assemble", "--course-root", str(course_root), "--template",
            str(template), "--upto", args.chapter, "--stage", "reference" if kind == "reference" else "start",
            "--out", str(repo), "--force"] + (["--wrong", name] if kind == "wrong" else [])
@@ -375,7 +479,7 @@ def cmd_shard(args) -> int:
         for i in (int(x) for x in args.indices.split(",") if x.strip()):
             seed = plan[i]
             r0 = time.time()
-            res = runner(repo, ch.id, "hidden", seed, work / f"run{i}")
+            res = runner(repo, ch.id, "hidden", seed, work / f"run{i}", checks=targets)
             run = {"index": i, "seed": seed, "secs": round(time.time() - r0, 1), "build": _build(res),
                    "durationSec": res.get("durationSec"), "graderVersion": res.get("graderVersion"),
                    "hostStalls": res.get("hostStalls"), "timewarp": res.get("timewarp"), "machine": res.get("machine"),
@@ -388,6 +492,42 @@ def cmd_shard(args) -> int:
                 flush=True)
     report["secs"] = round(time.time() - t0, 1)
     write_json(args.out, report)
+    return 0
+
+
+# ---------------------------------------------------------------- decide
+
+def _read_inputs(folder: Path) -> tuple[dict, list[dict], dict | None]:
+    """prove-*.json, shard-*.json and decide*.json under ``folder``."""
+    proves: dict[str, dict] = {}
+    shards: list[dict] = []
+    dec = None
+    for f in sorted(Path(folder).rglob("*.json")):
+        data = json.loads(f.read_text(encoding="utf-8"))
+        if f.name.startswith("prove-"):
+            proves[data["chapter"]] = data
+        elif f.name.startswith("shard-"):
+            shards.append(data)
+        elif f.name.startswith("decide"):
+            dec = data
+    return proves, shards, dec
+
+
+def cmd_decide(args) -> int:
+    course = Course(Path(args.course_root))
+    plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
+    _, shards, _ = _read_inputs(Path(args.inputs))
+    res = decide(course, plan, shards)
+    write_json(args.out, res)
+    set_output("shards", json.dumps(res["shards"]))
+    lines = []
+    for cid, ws in res["decisions"].items():
+        for w, dec in ws.items():
+            total = next((int(e["total"]) for e in plan["shards"] if e["chapter"] == cid and e["state"] == f"wrong:{w}"), 0)
+            lines.append(f"{cid} " + calibrate.stop_text(w, dec, total))
+    lines.append(f"remaining-run shards: {len(res['shards'])}")
+    print("\n".join(lines))
+    append_step_summary("### Sequential stopping\n\n" + "\n".join("- " + ln for ln in lines))
     return 0
 
 
@@ -405,8 +545,11 @@ def _mm(vals: list) -> str:
     return fmt_num(lo) if lo == hi else f"{fmt_num(lo)} … {fmt_num(hi)}"
 
 
-def calibration_reports(course: Course, shards: list[dict], expected: list[dict]) -> dict[str, dict]:
-    """Group shard JSONs per chapter and run calibrate.analyze on them."""
+def calibration_reports(course: Course, shards: list[dict], expected: list[dict],
+                        decisions: dict | None = None, stop_after: int = 0) -> dict[str, dict]:
+    """Group shard JSONs per chapter and run calibrate.analyze on them. ``expected``: every planned
+    shard (the first runs and decide's remaining ones); ``decisions``: decide's per wrong solution
+    (None with ``stop_after``: the decide job reported nothing)."""
     by_ch: dict[str, dict[str, list]] = {}
     problems: dict[str, list[str]] = {}
     secs: dict[str, list[float]] = {}
@@ -417,8 +560,10 @@ def calibration_reports(course: Course, shards: list[dict], expected: list[dict]
         if s.get("error"):
             problems.setdefault(s["chapter"], []).append(f"{s['state']}: {s['error'][:300]}")
     want: dict[tuple, int] = {}
+    totals: dict[tuple, int] = {}
     for e in expected:
         want[(e["chapter"], e["state"])] = want.get((e["chapter"], e["state"]), 0) + len(e["indices"].split(","))
+        totals[(e["chapter"], e["state"])] = int(e.get("total") or 0)
     out = {}
     for cid in sorted({e["chapter"] for e in expected}, key=course.index):
         ch = course.chapter(cid)
@@ -429,6 +574,12 @@ def calibration_reports(course: Course, shards: list[dict], expected: list[dict]
                 probs.append(f"{st}: {len(states.get(st, []))}/{n} runs reported (a job failed or was cancelled)")
         names = wrong_names(course, cid)
         fails = {w: wrong_fails(course, cid, w) for w in names}
+        stops = (decisions or {}).get(cid) or {}
+        for w in names:
+            k = (cid, f"wrong:{w}")
+            if want.get(k, 0) < totals.get(k, 0) and w not in stops:
+                probs.append(f"wrong:{w}: ran {want.get(k, 0)} of {totals[k]} runs and no stopping decision was "
+                             f"reported (the decide job failed?)")
         rep = calibrate.analyze(ch, states.get("reference", []), {w: states.get(f"wrong:{w}", []) for w in names},
                                 fails)
         if probs:
@@ -437,13 +588,17 @@ def calibration_reports(course: Course, shards: list[dict], expected: list[dict]
         seeds_runs = [r.get("secs") or 0 for st in states.values() for r in st]
         rep.update({"seeds": calibrate.seeds_for(ch),
                     "runs": max(len(states.get("reference", [])), want.get((cid, "reference"), 0)),
-                    "wrongRuns": max([want.get((cid, f"wrong:{w}"), 0) for w in names] or [0]),
+                    "wrongRuns": max([totals.get((cid, f"wrong:{w}"), 0) for w in names] or [0]),
+                    "stopAfter": stop_after,
                     "graderVersion": next((r.get("graderVersion") for st in states.values() for r in st
                                            if r.get("graderVersion")), None),
                     "shardSecsMax": max(secs.get(cid) or [0]), "shardSecsSum": round(sum(secs.get(cid) or []), 1),
                     "runSecsMean": round(sum(seeds_runs) / len(seeds_runs), 1) if seeds_runs else None,
                     "wrongFails": fails,
                     "attempts": attempts(ch, states, fails)})
+        for w, dec in stops.items():
+            if w in rep["wrong"]:
+                rep["wrong"][w]["earlyStop"] = dec
         out[cid] = rep
     return out
 
@@ -514,6 +669,14 @@ def render(meta: dict, plan: dict, proves: dict[str, dict], calib: dict[str, dic
     if not chapters:
         md.append("No chapter to run (all-changed found nothing).")
         txt.append("no chapter to run")
+    if mode == "calibrate" and chapters:
+        md += ["| Chapter | Calibration | real-time gate | runner time (longest shard / total) |", "|---|---|---|---|"]
+        for cid in chapters:
+            c = calib.get(cid)
+            gate = c and all(r["separable"] is not False for r in separation(course, cid, c) if r["kind"] == "realtime")
+            md.append(f"| {cid} | {'OK' if c and c['ok'] else '**FAILED**'} | {'PASSED' if gate else '**FAILED**'} | "
+                      + (f"{_dur(c['shardSecsMax'])} / {_dur(c['shardSecsSum'])}" if c else "—") + " |")
+        md.append("")
     if mode == "prove" and chapters:
         md += ["| Chapter | Prove | prove time | Calibration | calibration time (longest shard / total) |",
                "|---|---|---|---|---|"]
@@ -565,9 +728,17 @@ def render(meta: dict, plan: dict, proves: dict[str, dict], calib: dict[str, dic
                 if bad:
                     md += ["```", *bad[:20], "```", ""]
         if c:
+            if mode == "calibrate":
+                ok = ok and c["ok"]
+            each = (f"each wrong up to {c['wrongRuns']} runs (stops after its first {c['stopAfter']} when clear)"
+                    if c.get("stopAfter") else f"each wrong {c['wrongRuns']} runs")
             txt.append(f"===== {cid} calibration: {'OK' if c['ok'] else 'CALIBRATION FAILED'} "
-                       f"(reference {c['runs']} runs, each wrong {c['wrongRuns']} runs, seeds {c['seeds']}; "
-                       f"longest shard {_dur(c['shardSecsMax'])}, mean run {_dur(c.get('runSecsMean'))})")
+                       f"(reference {c['runs']} runs, {each}, seeds {c['seeds']}; "
+                       f"longest shard {_dur(c['shardSecsMax'])}, total {_dur(c['shardSecsSum'])}, "
+                       f"mean run {_dur(c.get('runSecsMean'))})")
+            stop_lines = [calibrate.stop_text(n, w.get("earlyStop"), c["wrongRuns"]) for n, w in c["wrong"].items()
+                          if w.get("earlyStop")] if c.get("stopAfter") else []
+            txt += ["  " + ln for ln in stop_lines]
             for k, cr in c["checks"].items():
                 ref = cr.get("reference") or {}
                 txt.append(f"  {k}: limit {cr['currentLimit']} -> proposed {cr['proposedLimit']}  "
@@ -578,17 +749,23 @@ def render(meta: dict, plan: dict, proves: dict[str, dict], calib: dict[str, dic
             txt.append("  " + calibrate.stall_line(c))
             for pr in c.get("problems") or []:
                 txt.append("  PROBLEM: " + pr)
-            if mode == "variance":
+            if mode in ("variance", "calibrate"):
                 rows = separation(course, cid, c)
                 gate_rows = [r for r in rows if r["kind"] == "realtime"]
                 # the gate: every real-time check that some wrong solution targets is separable
                 gate = all(r["separable"] is not False for r in gate_rows)
                 ok = ok and gate
-                md += [f"### {cid}: real-time variation gate (plan 14) " + ("PASSED" if gate else "**FAILED**"), "",
-                       f"{c['runs']} reference runs, {c['wrongRuns']} runs per wrong solution, hidden seeds "
+                md += [f"### {cid}: real-time variation gate (plan 14) " + ("PASSED" if gate else "**FAILED**")
+                       + ("" if mode == "variance" else ", calibration " + ("OK" if c["ok"] else "**FAILED**")), "",
+                       f"{c['runs']} reference runs, " + (
+                           f"up to {c['wrongRuns']} runs per wrong solution (sequential stopping after the first "
+                           f"{c['stopAfter']}, below)" if c.get("stopAfter") else
+                           f"{c['wrongRuns']} runs per wrong solution") + f", hidden seeds "
                        f"{c['seeds']}. Values are every attempt (n counts the grader's reruns of a real-time ✗ too; "
                        f"runs discarded for a host stall give no value). " + calibrate.stall_line(c) + ".",
-                       "",
+                       ""] + (["Sequential stopping (a wrong solution's checks far from the reference and the "
+                               "limit stop after its first runs; marginal ones run the full count):", ""]
+                              + ["- " + ln for ln in stop_lines] + [""] if stop_lines else []) + [
                        "| Check | kind | limit | reference min … max (n) | wrong min … max (n) | separable | gap "
                        "| current limit separates | proposed |",
                        "|---|---|---|---|---|---|---|---|---|"]
@@ -604,6 +781,8 @@ def render(meta: dict, plan: dict, proves: dict[str, dict], calib: dict[str, dic
                                    f"vs wrong {w or '-'} -> separable {_yn(r['separable'])}, current limit "
                                    f"{fmt_num(r['limit'])} separates {_yn(r['currentLimitSeparates'])}")
                 md.append("")
+                if mode == "calibrate" and c.get("problems"):
+                    md += ["Calibration problems:", "", *("- " + x for x in c["problems"]), ""]
                 txt.append(f"  real-time gate: {'PASSED' if gate else 'FAILED'}")
             elif plan.get("calibrate") and c.get("problems"):
                 md += ["Calibration problems:", "", *("- " + x for x in c["problems"]), ""]
@@ -611,6 +790,8 @@ def render(meta: dict, plan: dict, proves: dict[str, dict], calib: dict[str, dic
     if mode == "prove":
         txt.append("ALL PROVED" + (" AND CALIBRATED" if plan.get("calibrate") else "") if ok
                    else "NOT ALL PROVED" + (" / CALIBRATED" if plan.get("calibrate") else ""))
+    elif mode == "calibrate":
+        txt.append("ALL CALIBRATED, REAL-TIME GATE PASSED" if ok else "CALIBRATION OR REAL-TIME GATE FAILED")
     else:
         txt.append("VARIANCE GATE PASSED" if ok else "VARIANCE GATE FAILED")
     return "\n".join(md), "\n".join(txt), ok
@@ -650,15 +831,11 @@ def _yn(v) -> str:
 def cmd_aggregate(args) -> int:
     course = Course(Path(args.course_root))
     plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
-    proves: dict[str, dict] = {}
-    shards: list[dict] = []
-    for f in sorted(Path(args.inputs).rglob("*.json")):
-        data = json.loads(f.read_text(encoding="utf-8"))
-        if f.name.startswith("prove-"):
-            proves[data["chapter"]] = data
-        elif f.name.startswith("shard-"):
-            shards.append(data)
-    calib = calibration_reports(course, shards, plan.get("shards") or []) if plan.get("shards") else {}
+    proves, shards, dec = _read_inputs(Path(args.inputs))
+    stop_after = int(plan.get("stopAfter") or 0)
+    expected = (plan.get("shards") or []) + ((dec or {}).get("shards") or [])
+    calib = calibration_reports(course, shards, expected, (dec or {}).get("decisions") if dec or not stop_after else None,
+                                stop_after) if plan.get("shards") else {}
     meta = {"ref": args.ref, "templateRef": args.template_ref, "runUrl": args.run_url}
     md, txt, ok = render(meta, plan, proves, calib, course)
     out = Path(args.out)
@@ -667,7 +844,12 @@ def cmd_aggregate(args) -> int:
                                      "templateSha": plan.get("templateSha"), "chapters": plan.get("chapters"),
                                      "prove": proves, "calibration": calib,
                                      "variance": {cid: separation(course, cid, rep) for cid, rep in calib.items()}
-                                     if plan.get("mode") == "variance" else None})
+                                     if plan.get("mode") in ("variance", "calibrate") else None})
+    if plan.get("mode") == "calibrate":
+        # one calibration.json per chapter, as courseauto.calibrate writes it locally
+        for cid, rep in calib.items():
+            write_json(out / "calibration" / cid / "calibration.json",
+                       {k: v for k, v in rep.items() if k != "attempts"})
     write_text(out / "summary.md", md + "\n")
     write_text(out / "verdict.txt", txt + "\n")
     append_step_summary(md)
@@ -688,11 +870,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--chapters", default="all-changed")
     p.add_argument("--base", default="origin/main", help="all-changed: diff from the merge-base with this")
     p.add_argument("--template-base", default="origin/main")
-    p.add_argument("--mode", choices=["prove", "variance"], default="prove")
+    p.add_argument("--mode", choices=["prove", "variance", "calibrate"], default="prove")
     p.add_argument("--calibrate", default="false")
     p.add_argument("--runs", type=int, default=6)
     p.add_argument("--wrong-runs", type=int, default=3)
     p.add_argument("--shard-size", type=int, default=3)
+    p.add_argument("--stop-after", type=int, default=0,
+                   help="variance/calibrate: a wrong solution's first runs before the stopping rule (0 = all)")
     p.add_argument("--java", default="auto", help="JDK major version, or auto (from the build scripts)")
     p = sub.add_parser("java")
     p.add_argument("--course-root", required=True)
@@ -713,8 +897,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--state", required=True, help="reference | wrong:<name>")
     p.add_argument("--total", type=int, required=True, help="runs of this state in the whole calibration")
     p.add_argument("--indices", required=True, help="comma list of run indices this shard does")
+    p.add_argument("--checks", default="", help="a wrong solution: grade only these (default: its WRONG.yml fails)")
     p.add_argument("--work", required=True)
     p.add_argument("--out", required=True)
+    p = sub.add_parser("decide")
+    p.add_argument("--course-root", required=True)
+    p.add_argument("--plan", required=True, help="the plan job's plan JSON (a file)")
+    p.add_argument("--inputs", required=True, help="folder with the first runs' shard-*.json")
+    p.add_argument("--out", required=True, help="decide.json: the remaining shards and every decision")
     p = sub.add_parser("aggregate")
     p.add_argument("--course-root", required=True)
     p.add_argument("--plan", required=True, help="the plan job's plan JSON (a file)")
@@ -724,7 +914,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--template-ref", default="")
     p.add_argument("--run-url", default="")
     args = ap.parse_args(argv)
-    return {"plan": cmd_plan, "java": cmd_java, "prove": cmd_prove, "shard": cmd_shard, "aggregate": cmd_aggregate}[args.cmd](args)
+    return {"plan": cmd_plan, "java": cmd_java, "prove": cmd_prove, "shard": cmd_shard, "decide": cmd_decide,
+            "aggregate": cmd_aggregate}[args.cmd](args)
 
 
 if __name__ == "__main__":

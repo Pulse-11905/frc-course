@@ -224,8 +224,12 @@ reference and wrong). Then:
 2. update the "What the grader checks" table on **both** docs pages;
 3. commit chapter.yml, calibration.json and the docs together.
 
-A few runs per seed is enough while building; the nightly `calibrate.yml` repeats it with 100
-reference runs and 50 per wrong, and limits get revisited from that.
+A few runs per seed is enough while building; the nightly `calibrate.yml` repeats it for every
+chapter with 100 reference runs and up to 50 per wrong solution (the sequential stopping and
+targeting described under "Prove on GitHub"), sharded into one job per chapter × state × batch of
+runs (`python tools/ci_prove.py --nightly --chapters 1.4` runs it for one chapter on your branch).
+It reports each chapter's calibration and plan 14's real-time gate, and limits get revisited from
+that.
 
 ## Prove on GitHub
 
@@ -240,6 +244,16 @@ python tools/ci_prove.py --chapters all-changed           # what your branch cha
 python tools/ci_prove.py --chapters 2.1 --template-dir ../template   # with your template commit
 python tools/ci_prove.py --variance 50 --chapters 1.2     # plan 14's real-time variation gate
 ```
+
+Variance ×50 is a nightly / release gate, not something to run on every change: the nightly
+calibration runs the same gate for every chapter. Run it by hand when you change a real-time check,
+its scenario or its limit, or before a release. It measures everything in that run (nothing is
+reused from earlier runs) but spends where it matters: the reference always runs its 50; each wrong
+solution grades only the checks its WRONG.yml names (their scenarios); and after its first 10 runs
+a wrong solution stops if every check it targets is clear: its closest value is at least 5× the
+reference's spread away from the reference and past the limit by at least 3× its own near-side
+half-spread, or it had no value on any attempt (`courseauto.calibrate.early_stop`). A marginal pair runs all 50 (`--stop-after 0`:
+every wrong solution runs all of them). The summary says which stopped early, at how many runs, and why.
 
 It pushes your **committed** HEAD to `ci/<branch>-<sha>` (scratch branches, force-pushed), runs
 `.github/workflows/prove.yml` (or `variance.yml`) from main against that ref, waits, and prints the
