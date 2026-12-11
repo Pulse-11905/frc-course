@@ -1,0 +1,132 @@
+# Chapter 4.5: Auto-align. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# Limits from calibration (calibration.json, GitHub run 48570315047; the docs' grader-checks tables
+# repeat them). 4.5.2-reach: proposed 0.043 m (reference 0.01-0.03 m), set to 0.05 m = the given
+# POSE_TOLERANCE_M; no-pose-gate is 1.5 m and up. 4.5.4-time: proposed 4.08 s (reference 1.89-3.35 s;
+# the top ones are GitHub-runner loop stalls of 100-350 ms), set to 3.5 s so the check still means
+# "faster than the ~4 s by hand"; a stalled run is re-run once (unsure, never a fail on one run);
+# slow-profile is 6.9 s and up. 4.5.3-gates is a count: its limit stays 0.
+# Built before Phases 1.5-3 existed; now on main's end of Phase 2 (+ 4.1-4.4). The shot is the
+# student's HighShot (4.3: Scoring.shoot with an alsoReady gate), the at-speed gate the shooter's
+# ready() (2.5); the limits above were calibrated on 4.3's stand-in shooter; on main's end of M3 a
+# calibration run (48636777571) was OK with them; the next calibration happens on the 2027 port.
+# Auto-align stands down while automation (3.2) is off.
+# The button is the driver's POV right (held): the draft's driver Back is M1's self-test.
+id: "4.5"
+folder: ch4_5
+title: {en: Auto-align, he: "יישור אוטומטי"}
+hours: 1
+phase: 4
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/commands/AutoAlign.java
+  - src/main/java/frc/robot/subsystems/vision/Vision.java
+  - src/main/java/frc/robot/RobotContainer.java
+proofKeys: [AutoAlign/Ready, AutoAlign/Gates/PoseInTolerance, AutoAlign/Gates/AtSpeed, AutoAlign/Gates/FreshVision, Odometry/Robot]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "Feel it: lining up by hand", he: "להרגיש: להתיישר ביד"}
+    pain: true
+    painCheckboxes:
+      - {id: slow, en: "lining up by hand takes several seconds", he: "להתיישר ביד לוקח כמה שניות", required: true}
+      - {id: overshoot, en: "near the spot I overshoot and correct, or stop short", he: "ליד הנקודה אני עובר אותה ומתקן, או עוצר לפניה", required: true}
+      - {id: when, en: "I can't tell when the robot is close enough to shoot", he: "אני לא יודע מתי הרובוט קרוב מספיק כדי לירות", required: true}
+      - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
+  - n: 2
+    title: {en: "Drive to the pose", he: "לנסוע ל־pose"}
+  - n: 3
+    title: {en: "The gated shot", he: "זריקה עם שערים"}
+  - n: 4
+    title: {en: "Proof: time to score", he: "הוכחה: הזמן עד קליעה"}
+checks:
+  - id: "4.5.2-reach"
+    task: 2
+    kind: realtime
+    scenario: align
+    title: {en: "The robot reaches the scoring pose", he: "הרובוט מגיע ל־pose של הקליעה"}
+    unit: m
+    comparator: "<="
+    limit: 0.05
+    hidden: true
+    graph: {keys: [Odometry/Robot, World/RobotPose3d, AutoAlign/Ready]}
+    whereToLook:
+      en: "The robot's true distance from `AutoAlignConstants.SCORING_POSE` when the ball leaves, or when POV right is let go if it never does (the shaded second); `Odometry/Robot` against `World/RobotPose3d` there. A heading more than 3° off fails it too."
+      he: "המרחק האמיתי של הרובוט מ־`AutoAlignConstants.SCORING_POSE` כשהכדור יוצא, או כשעוזבים את `POV right` אם הוא לא יוצא (השנייה הצבועה); שם, `Odometry/Robot` מול `World/RobotPose3d`. כיוון שסוטה ביותר מ־`3°` גם נכשל."
+    hints:
+      - en: "If you drive at the target at full speed, what happens when you get there? If you slow down in proportion to the distance, how long does the last centimeter take?"
+        he: "אם נוסעים אל המטרה במהירות מלאה, מה קורה כשמגיעים? אם מאטים ביחס למרחק, כמה זמן לוקח הסנטימטר האחרון?"
+      - en: "A trapezoid profile plans the speed: speed up, cruise, slow down to arrive at zero speed. Feedback on the distance that's left corrects the rest; the heading gets its own profile, the short way round."
+        he: "פרופיל טרפז מתכנן את המהירות: להאיץ, לשייט, להאט ולהגיע במהירות אפס. משוב על המרחק שנשאר מתקן את השאר; לכיוון יש פרופיל משלו, בדרך הקצרה."
+      - en: "Read the chapter page's section on drive-to-pose."
+        he: "קראו בעמוד הפרק את החלק על נסיעה ל־pose."
+        link: "chapters/ch4_5.md#drive-to-pose"
+    patterns:
+      never-shot: {en: "No shot was fired, so this is where the robot stopped when POV right was released.", he: "לא נורתה זריקה, אז זה המקום שבו הרובוט עצר כשעזבו את `POV right`."}
+      early-shot: {en: "The ball left while the robot was still on its way, more than 0.10 m from the scoring pose.", he: "הכדור יצא כשהרובוט עוד היה בדרך, יותר מ־`0.10 m` מה־pose של הקליעה."}
+      heading: {en: "The robot was at the spot but not facing the goal.", he: "הרובוט היה בנקודה אבל לא פנה לשער."}
+  - id: "4.5.3-gates"
+    task: 3
+    kind: realtime
+    scenario: gates
+    title: {en: "No shot with a gate closed", he: "אין זריקה כששער סגור"}
+    unit: shots
+    comparator: "<="
+    limit: 0
+    hidden: true
+    graph: {keys: [AutoAlign/Ready, AutoAlign/Gates/FreshVision, World/Vision/front/TagCount]}
+    whereToLook:
+      en: "`AutoAlign/Gates/*` and `AutoAlign/Ready` on the way in, while both cameras are dead near the pose (the world's `Vision/<camera>/Dead`), and after they come back. The ball must leave only with the robot on the pose and a camera seen within `FRESH_VISION_S`."
+      he: "`AutoAlign/Gates/*` ו־`AutoAlign/Ready` בדרך פנימה, בזמן ששתי המצלמות מתות ליד ה־pose (ה־`Vision/<camera>/Dead` של העולם), ואחרי שהן חוזרות. הכדור צריך לצאת רק כשהרובוט על ה־pose ומצלמה נראתה בתוך `FRESH_VISION_S`."
+    hints:
+      - en: "With both cameras dead, what does the robot really know about where it is? Would you trust a shot from there?"
+        he: "כששתי המצלמות מתות, מה הרובוט באמת יודע על איפה שהוא נמצא? הייתם סומכים על זריקה משם?"
+      - en: "Make each condition its own boolean, log it, and feed the ball only when all of them are true at once."
+        he: "הפכו כל תנאי לבוליאני משלו, רשמו אותו ללוג, והזינו את הכדור רק כשכולם נכונים בבת אחת."
+      - en: "Read the chapter page's section on gates."
+        he: "קראו בעמוד הפרק את החלק על שערים."
+        link: "chapters/ch4_5.md#gates"
+    patterns:
+      blind-shot: {en: "A shot was fired while both cameras were dead: the fresh-vision gate is missing.", he: "נורתה זריקה בזמן ששתי המצלמות היו מתות: שער הראייה הטרייה חסר."}
+      early-shot: {en: "A shot was fired before the robot was on the scoring pose.", he: "נורתה זריקה לפני שהרובוט היה על ה־pose של הקליעה."}
+      never-shot: {en: "No shot was fired, even after the cameras came back.", he: "לא נורתה זריקה, גם אחרי שהמצלמות חזרו."}
+      no-gate-log: {en: "`AutoAlign/Ready` was never logged.", he: "`AutoAlign/Ready` אף פעם לא נרשם ללוג."}
+  - id: "4.5.4-time"
+    task: 4
+    kind: realtime
+    scenario: align
+    title: {en: "Time to score", he: "הזמן עד קליעה"}
+    unit: s
+    comparator: "<="
+    limit: 3.5
+    hidden: true
+    graph: {keys: [AutoAlign/Ready, World/GamePiece/Scored]}
+    whereToLook:
+      en: "From the moment POV right is pressed to the `shot` event (the shaded part); the shot must leave from the scoring pose and score high."
+      he: "מהרגע שבו לוחצים על `POV right` ועד אירוע ה־`shot` (החלק הצבוע); הזריקה צריכה לצאת מה־pose של הקליעה ולקלוע גבוה."
+    hints:
+      - en: "Where does the time go: driving, turning, waiting for the flywheel, waiting for the pose to settle?"
+        he: "לאן הולך הזמן: נסיעה, סיבוב, המתנה לגלגל התנופה, המתנה שה־pose יתייצב?"
+      - en: "The drive, the turn, the flywheel and the elevator can all happen at the same time; only the feed has to wait for every gate."
+        he: "הנסיעה, הסיבוב, גלגל התנופה והמעלית יכולים כולם לקרות באותו זמן; רק ההזנה צריכה לחכות לכל השערים."
+      - en: "Read the chapter page's section on gates."
+        he: "קראו בעמוד הפרק את החלק על שערים."
+        link: "chapters/ch4_5.md#gates"
+    patterns:
+      never-shot: {en: "No shot was fired within 8 s.", he: "לא נורתה זריקה תוך `8 s`."}
+      early-shot: {en: "The ball left before the robot was on the scoring pose, so it isn't an aligned score.", he: "הכדור יצא לפני שהרובוט היה על ה־pose של הקליעה, אז זו לא קליעה מיושרת."}
+      missed: {en: "The shot was fired but didn't score high.", he: "הזריקה נורתה אבל לא קלעה גבוה."}
+proof:
+  task: 4
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show the time to score by hand and with auto-align, and the gates opening before the shot? 2. Does the text say why lining up by hand is slow and how the profile and the gates make it fast and safe (the cause, not just the symptom)? 3. Is anything left unexplained, for example which gate opens last and why?"
+    he: "1. האם הגרף מראה את הזמן עד קליעה ביד ועם יישור אוטומטי, ואת השערים נפתחים לפני הזריקה? 2. האם הטקסט אומר למה להתיישר ביד זה איטי ואיך הפרופיל והשערים הופכים את זה למהיר ובטוח (הסיבה, לא רק הסימפטום)? 3. האם נשאר משהו לא מוסבר, למשל איזה שער נפתח אחרון ולמה?"
+summary:
+  en: "You proved the robot drives itself to the scoring pose, shoots only when it is there, at speed, and sure of where it is, and scores faster than a driver lining up by hand."
+  he: "הוכחתם שהרובוט נוסע בעצמו ל־pose של הקליעה, יורה רק כשהוא שם, במהירות, ובטוח איפה הוא נמצא, וקולע מהר יותר מנהג שמתיישר ביד."
+reviewChecklist:
+  - {en: "Does the command have clear end conditions, and does it stop the drive when it ends?", he: "האם לפקודה יש תנאי סיום ברורים, והאם היא עוצרת את ההנעה כשהיא נגמרת?"}
+  - {en: "Is every gate logged on its own, every loop?", he: "האם כל שער נרשם ללוג בנפרד, בכל לולאה?"}
+  - {en: "Do the speed limits and gains have names and units?", he: "האם למגבלות המהירות ול־gains יש שמות ויחידות?"}
+  - {en: "Does the heading take the short way round?", he: "האם הכיוון לוקח את הדרך הקצרה?"}
+calibration: {seeds: [1001, 1002, 1003]}

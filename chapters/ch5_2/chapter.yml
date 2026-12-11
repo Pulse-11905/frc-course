@@ -1,8 +1,7 @@
 # Chapter 5.2: Find the bug. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
 #
-# BASE: proved on the end of M2 + 5.1, with 3.1-M4 left out by assemble's TEMPORARY
-# TEMP_SKIP_UNWRITTEN (INTEGRATION-NOTES.md, "5.1 and 5.2 on main"). Nothing here depends on
-# Phases 2-4 (the excerpts are self-contained): re-prove once Phases 3-4 land.
+# BASE: the end of M4 + 5.1 (proved there). Nothing here depends on Phases 2-4 (the excerpts are
+# self-contained).
 #
 # The excerpts (materials/src/main/java/frc/robot/bugs/, the buggy commits) and their fixes
 # (reference/..., the team's own fix commits) are real code from FRC 6328 Mechanical Advantage

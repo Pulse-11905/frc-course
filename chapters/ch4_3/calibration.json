@@ -1,0 +1,262 @@
+{
+  "chapter": "4.3",
+  "checks": {
+    "4.3.2-sweep": {
+      "kind": "realtime",
+      "comparator": ">=",
+      "currentLimit": 13,
+      "proposedLimit": 11.7,
+      "reference": {
+        "n": 6,
+        "min": 13,
+        "max": 13,
+        "mean": 13.0,
+        "std": 0.0
+      },
+      "wrong": {},
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "4.3.3-table": {
+      "kind": "contract",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "fixed-rpm": {
+          "n": 3,
+          "min": 10,
+          "max": 10,
+          "mean": 10.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "4.3.3-aim": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 2.0,
+      "proposedLimit": 0.815,
+      "reference": {
+        "n": 6,
+        "min": 0.211877,
+        "max": 0.613788,
+        "mean": 0.3740076666666667,
+        "std": 0.11958490000506845
+      },
+      "wrong": {
+        "no-aim": {
+          "n": 3,
+          "min": 94.6158,
+          "max": 108.8,
+          "mean": 100.08109999999999,
+          "std": 6.2309612490101935,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "4.3.4-hits": {
+      "kind": "realtime",
+      "comparator": ">=",
+      "currentLimit": 80,
+      "proposedLimit": 90.0,
+      "reference": {
+        "n": 6,
+        "min": 100,
+        "max": 100,
+        "mean": 100.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "distance-at-boot": {
+          "n": 3,
+          "min": 0,
+          "max": 0,
+          "mean": 0.0,
+          "std": 0.0,
+          "failedAll": true
+        },
+        "distance-from-corner": {
+          "n": 3,
+          "min": 0,
+          "max": 0,
+          "mean": 0.0,
+          "std": 0.0,
+          "failedAll": true
+        },
+        "fixed-rpm": {
+          "n": 3,
+          "min": 40,
+          "max": 60,
+          "mean": 46.666666666666664,
+          "std": 9.428090415820634,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "wrong": {
+    "distance-at-boot": {
+      "fails": [
+        "4.3.4-hits"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "distance-from-corner": {
+      "fails": [
+        "4.3.4-hits"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "fixed-rpm": {
+      "fails": [
+        "4.3.3-table",
+        "4.3.4-hits"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "no-aim": {
+      "fails": [
+        "4.3.3-aim"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ok": true,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "graderVersion": "1.0.0",
+  "shardSecsMax": 397.8,
+  "shardSecsSum": 2115.6,
+  "runSecsMean": 117.4,
+  "wrongFails": {
+    "distance-at-boot": [
+      "4.3.4-hits"
+    ],
+    "distance-from-corner": [
+      "4.3.4-hits"
+    ],
+    "fixed-rpm": [
+      "4.3.3-table",
+      "4.3.4-hits"
+    ],
+    "no-aim": [
+      "4.3.3-aim"
+    ]
+  },
+  "attempts": {
+    "4.3.2-sweep": {
+      "reference": [
+        13,
+        13,
+        13,
+        13,
+        13,
+        13
+      ],
+      "wrong": {}
+    },
+    "4.3.3-table": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "fixed-rpm": [
+          10,
+          10,
+          10
+        ]
+      }
+    },
+    "4.3.3-aim": {
+      "reference": [
+        0.343581,
+        0.344171,
+        0.370567,
+        0.360062,
+        0.613788,
+        0.211877
+      ],
+      "wrong": {
+        "no-aim": [
+          94.6158,
+          81.4332,
+          96.8275,
+          92.5151,
+          108.8,
+          105.9
+        ]
+      }
+    },
+    "4.3.4-hits": {
+      "reference": [
+        100,
+        100,
+        100,
+        100,
+        100,
+        100
+      ],
+      "wrong": {
+        "distance-at-boot": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "distance-from-corner": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "fixed-rpm": [
+          40,
+          40,
+          60,
+          60,
+          40,
+          40
+        ]
+      }
+    }
+  },
+  "date": "2026-12-10",
+  "source": "https://github.com/Pulse-11905/frc-course/actions/runs/48564962429"
+}

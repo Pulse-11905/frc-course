@@ -153,11 +153,25 @@ note, and you read proofs yourself in the weekly batch.
    - `/maven/` the world library,
    - `/mentor/` your page (updated hourly by `mentor-page`).
 5. Actions → `course-ops` → Run workflow once by hand (minutes `0`) and check it ends green:
-   that proves the App ID, the key and the installation. From then on it runs every 5 minutes
-   (each run polls for about 4 minutes, so the student repos get an answer within a minute or so
-   of their run finishing). GitHub may delay scheduled runs at busy times; `course-ops` can
-   also be run by hand, or rung through `repository_dispatch` (type `course-event`) by a
-   webhook relay if you ever want instant answers.
+   that proves the App ID, the key and the installation. From then on GitHub starts it every 5
+   minutes (its shortest schedule), and each run polls until the next 5-minute mark plus 4
+   minutes, every 10 s for up to 8 students. The next scheduled run waits in the concurrency group
+   and takes over the moment the previous one ends, so the polling never stops while GitHub's
+   schedule is less than 4 minutes late (it often is a few minutes late at busy times), and no run
+   is cancelled. The Actions tab shows one run going and usually one "waiting": that's normal.
+   A student's checklist then arrives on the PR about 10-20 s after their `grade` run ends (and
+   they see the same checklist in that run's **Summary** at once: see "What a student waits
+   for" below). Optional repo variables:
+   - `COURSE_OPS_CLASS_HOURS` (UTC hours, e.g. `13-19`, or `6-8,13-19`): inside them a run keeps
+     its runner for `COURSE_OPS_CLASS_CYCLE` minutes (default 30) instead of 5, so it never queues
+     again behind your own proof or calibration jobs during class. The 5-minute runs that arrive
+     meanwhile replace each other while waiting and show as *cancelled*; that's harmless.
+   - `COURSE_OPS_INTERVAL` (seconds between passes; default `auto` = 10 s, slower for a big roster
+     so the App stays far from GitHub's 5000 requests an hour), `COURSE_OPS_CYCLE` (default 5).
+   There is no faster trigger without a server: student repos hold no token that could start a
+   workflow here, and `workflow_run` only sees runs in its own repo. A hand-run (or a
+   `repository_dispatch` of type `course-event` from a webhook relay, if you ever run one) is one
+   pass.
 6. Optional repo variable `TEMPLATE_REPO` = `COURSE_ORG/robot-template` (calibration's default is
    exactly that).
 7. Optional but recommended: create a **private** repo (e.g. `COURSE_ORG/mentor-notes`; free
@@ -220,6 +234,43 @@ python -m courseauto.materials deliver --course-root . --repo COURSE_ORG/noa-k-r
 - **Check-ins:** after each milestone, 10 minutes per student ("explain your PR"). When done, add
   the milestone to that student's `checkins:` in `roster.yml`, and it leaves the "due" list.
 - **Similarity flags:** worth a look, never an accusation (plan 10). Students never see them.
+
+## What a student waits for after a push
+
+1. **The `grade` run in their repo** (a GitHub runner; it queues only when the org's 20
+   concurrent jobs are all busy, see "Author jobs and class hours" below): about a minute of
+   setup, the public scenarios, then the hidden ones when the PR is ready for review.
+2. **The checklist preview**, the moment that run ends: the PR's checks list shows
+   `grade / run the grader`; its **Details** link opens the run, whose **Summary** has the same
+   checklist the course is about to post (without graphs), and the log's last notice links there.
+   It's written with no token and is only a preview: the student's own build ran in that job.
+3. **The course's answer**: `course-ops` picks the run up on its next pass (every 10 s, plus 5 s
+   while a run is finishing), checks it, commits the graphs and posts the checklist comment and
+   the required check `course / grade`, usually 10-20 s after the run ended. Before this change
+   each scheduled run polled 4 minutes of every 5, so about one minute in five (more when GitHub's
+   schedule ran late) had nobody polling, and every run queued anew for a runner.
+
+The preview is deliberately not a check run: that would need `checks: write` for the job that
+runs the student's code (so the student's code could write check runs too), and it could still
+never be the required check (the ruleset accepts `course / grade` from the course App only).
+
+### Author jobs and class hours
+
+Every job in the org shares one pool of runners: on GitHub Free, **20 jobs at once** across all
+the org's repos, with no priorities. A `prove` run with `--calibrate` can take 12 of them
+(6 prove + 6 calibration shards), two authors' runs more, and then a student's `grade` job and
+the next `course-ops` run wait in the same queue (a measured `prove` run spent about half of its
+1780 s queueing). Concurrency groups don't help: they only serialize runs, and a group keeps one waiting
+run, so they can't hold a queue of author runs. What there is:
+
+| Option | Cost | What it does |
+|---|---|---|
+| **Run author proving in another account** (the course in `COURSE_ORG`, `prove`/`variance` in the authors' own org or a fork there) | free | each org has its own 20-job pool: students and `course-ops` never wait for an author. The best fix when the course goes live. |
+| **`AUTHOR_MAX_PARALLEL`** (org or course-repo variable; default 6, variance 8) | free | the cap of each author matrix (`prove`'s prove and calibrate jobs, `variance`'s runs). Before class: `gh variable set AUTHOR_MAX_PARALLEL --body 2 --org COURSE_ORG` (6 students + `course-ops` + 2 + 2 leaves room); after: `gh variable delete …`. A variable can't follow the clock by itself (no workflow token may change variables), so setting it is part of the class routine. |
+| **`CALIBRATE_MAX_PARALLEL`** (default 6) | free | the nightly `calibrate` matrix; it runs at 01:23 UTC, off class hours, and ends by mid-morning. |
+| **`COURSE_OPS_CLASS_HOURS`** (§5.5) | free | inside those UTC hours a `course-ops` run keeps its runner for 30 minutes instead of queueing again every 5. |
+| Runner groups / larger runners | paid (Team or Enterprise; larger runners are billed per minute even for public repos) | a pool reserved for student repos. |
+| A self-hosted runner for author jobs only (a runner group limited to the course repo's `prove`/`variance`/`calibrate`) | free, a machine to keep running | moves author load off the shared pool. Never let student repos (or fork PRs of the public course repo) use it: student code would run on that machine. |
 
 ## Security: what a student can reach
 
@@ -284,7 +335,10 @@ course repo's `main` protected).
 
 The local tests (TESTING.md) can't check GitHub itself. On the first student PR, confirm:
 - `course-ops` answers: the checklist comment (by `<appSlug>[bot]`) and the check
-  `course / grade` appear within a couple of minutes of the student's `grade` run finishing;
+  `course / grade` appear within about 20 s of the student's `grade` run finishing, and the run's
+  **Summary** already showed the checklist preview (the log ends with a "Checklist preview"
+  notice); the `course-ops` runs follow each other (one running, one waiting, none cancelled
+  outside `COURSE_OPS_CLASS_HOURS`), and each run's summary ends with "N passes … until HH:MM UTC";
 - the run object of a student `grade` run lists the course's `grade.yml` under
   `referenced_workflows` (`gh api repos/ORG/x-robot/actions/runs/ID --jq .referenced_workflows`)
   with the commit of the `v1` tag: `courseauto.ops` relies on it;
@@ -292,11 +346,14 @@ The local tests (TESTING.md) can't check GitHub itself. On the first student PR,
 - a robot-run zip and a proof image attached by drag and drop can be downloaded by the App's token
   (private-repo attachments may need a browser session);
 - the ruleset shows the required check `course / grade` with the App as its source, and a PR
-  can't be merged before it's green;
+  can't be merged before it's green; a draft whose public checks pass shows it as "Action
+  required" ("Public checks pass: mark Ready for review…"), and after **Ready for review** it
+  turns green only once the hidden run reports;
 - a test PR that edits `.github/workflows/grade.yml` gets a red "Not graded" check.
 
 ## Troubleshooting
-- **No checklist on a PR:** first the student repo's Actions tab → `grade` (it must end green: a
+- **No checklist on a PR:** the `grade` run's Summary shows the preview even when the course
+  side is behind. Then the student repo's Actions tab → `grade` (it must end green: a
   red "Set up" step usually means the `@v1` tag is missing on the course repo, or the placeholders
   weren't replaced). Then the course repo's Actions tab → `course-ops`: its summary lists each
   artifact it handled and what happened ("rejected: …" says why). A red "Get the course App's

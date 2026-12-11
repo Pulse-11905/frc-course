@@ -1,0 +1,116 @@
+{
+  "chapter": "M4",
+  "checks": {
+    "M4.1-scored": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "short-of-the-zone": {
+          "n": 3,
+          "min": 1,
+          "max": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "failedAll": true
+        },
+        "slow-paths": {
+          "n": 3,
+          "min": 1,
+          "max": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "M4.1-gated": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0.06,
+      "proposedLimit": 0.0399,
+      "reference": {
+        "n": 6,
+        "min": 0.015702,
+        "max": 0.031846,
+        "mean": 0.024062166666666666,
+        "std": 0.006697776308016133
+      },
+      "wrong": {
+        "shoot-from-anywhere": {
+          "n": 2,
+          "min": 0.20031,
+          "max": 0.267814,
+          "mean": 0.234062,
+          "std": 0.033752000000000004,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "M4.1-tracking": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0.15,
+      "proposedLimit": 0.0554,
+      "reference": {
+        "n": 6,
+        "min": 0.036881,
+        "max": 0.049258,
+        "mean": 0.04350483333333333,
+        "std": 0.004835853851412616
+      },
+      "wrong": {},
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "wrong": {
+    "shoot-from-anywhere": {
+      "fails": [
+        "M4.1-gated"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "short-of-the-zone": {
+      "fails": [
+        "M4.1-scored"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "slow-paths": {
+      "fails": [
+        "M4.1-scored"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ok": true,
+  "date": "2026-12-10T13:24:32Z",
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "graderVersion": "1.0.0",
+  "source": "GitHub prove.yml run https://github.com/Pulse-11905/frc-course/actions/runs/48548908381 (320534b7a1)"
+}

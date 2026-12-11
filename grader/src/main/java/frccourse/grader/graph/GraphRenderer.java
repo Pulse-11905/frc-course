@@ -25,6 +25,7 @@ public final class GraphRenderer {
     public String title = "";
     public String subtitle = "";
     public String yLabel = "";
+    public String xLabel = "time since enable (s)";
     public final List<Line> lines = new ArrayList<>();
     public Double limit;
     public String limitLabel;
@@ -110,7 +111,7 @@ public final class GraphRenderer {
     g.setColor(Color.GRAY);
     g.drawRect(L, T, pw, ph);
     g.setColor(Color.DARK_GRAY);
-    g.drawString("time since enable (s)", L + pw / 2 - 60, H - 16);
+    g.drawString(s.xLabel, L + pw / 2 - g.getFontMetrics().stringWidth(s.xLabel) / 2, H - 16);
     Graphics2D gr = (Graphics2D) g.create();
     gr.rotate(-Math.PI / 2);
     gr.drawString(s.yLabel, -(T + ph / 2) - gr.getFontMetrics().stringWidth(s.yLabel) / 2, 18);
@@ -129,7 +130,9 @@ public final class GraphRenderer {
     List<String> legend = new ArrayList<>();
     List<Color> legendColors = new ArrayList<>();
     List<Boolean> legendDashed = new ArrayList<>();
-    int colorIdx = 0;
+    List<Boolean> legendPoints = new ArrayList<>();
+    int colorIdx = 0, pointsIdx = 0;
+    Color[] points = {new Color(200, 30, 30), new Color(30, 150, 60)};
     Color[] others = {new Color(140, 80, 200), new Color(20, 150, 150), new Color(200, 120, 20)};
     for (Line l : s.lines) {
       Color c;
@@ -145,6 +148,7 @@ public final class GraphRenderer {
           dashed = true;
         }
         case "measured" -> c = new Color(31, 100, 220);
+        case "points" -> c = points[pointsIdx++ % points.length];
         default -> c = others[colorIdx++ % others.length];
       }
       if (l.before()) {
@@ -167,10 +171,19 @@ public final class GraphRenderer {
         else path.lineTo(x, y);
         started = true;
       }
-      g.draw(path);
+      if ("points".equals(l.style())) {
+        for (int i = 0; i < l.t().length; i++) {
+          if (!Double.isFinite(l.v()[i])) continue;
+          double x = px.applyAsDouble(l.t()[i]), y = py.applyAsDouble(l.v()[i]);
+          g.fillOval((int) x - 5, (int) y - 5, 10, 10);
+        }
+      } else {
+        g.draw(path);
+      }
       legend.add(l.label());
       legendColors.add(c);
       legendDashed.add(dashed);
+      legendPoints.add("points".equals(l.style()));
     }
     g.setStroke(new BasicStroke(1));
     // legend
@@ -182,7 +195,8 @@ public final class GraphRenderer {
       g.setStroke(legendDashed.get(i)
           ? new BasicStroke(2.2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10, new float[] {6, 4}, 0)
           : new BasicStroke(2.2f));
-      g.drawLine(lx, ly - 4, lx + 24, ly - 4);
+      if (legendPoints.get(i)) g.fillOval(lx + 7, ly - 9, 10, 10);
+      else g.drawLine(lx, ly - 4, lx + 24, ly - 4);
       g.setStroke(new BasicStroke(1));
       g.setColor(Color.BLACK);
       g.drawString(legend.get(i), lx + 30, ly);

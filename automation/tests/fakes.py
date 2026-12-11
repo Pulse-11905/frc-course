@@ -88,6 +88,8 @@ class FakeGitHub:
     def app_of(self, token):
         return self.token_apps.get(token) or {"id": 15368, "slug": "github-actions"}
 
+    PASSING_CONCLUSIONS = ("success", "neutral", "skipped")
+
     def required_checks_pass(self, repo, sha) -> bool:
         """What the ruleset's required status checks say about a commit (GitHub: the latest check
         run per name; with integration_id, only that App's)."""
@@ -101,7 +103,8 @@ class FakeGitHub:
                     runs = [c for c in self.check_runs.get(repo, []) if c["head_sha"] == sha
                             and c["name"] == req["context"]
                             and (req.get("integration_id") is None or c["app"]["id"] == req["integration_id"])]
-                    if not runs or runs[-1]["conclusion"] != "success":
+                    # GitHub: a required check passes on success, neutral or skipped
+                    if not runs or runs[-1]["conclusion"] not in self.PASSING_CONCLUSIONS:
                         return False
         return True
 
@@ -346,6 +349,8 @@ class FakeGitHub:
                 return 200, a["_zip"]
             return 200, {k: v for k, v in a.items() if k != "_zip"}
         if rest == "/check-runs" and method == "POST":
+            if data.get("conclusion") == "action_required" and not data.get("details_url"):
+                return 422, {"message": "details_url is required for action_required"}  # be strict
             self._id += 1
             cr = dict(data, id=self._id, app=self.app_of(self._token(headers)))
             self.check_runs.setdefault(repo, []).append(cr)

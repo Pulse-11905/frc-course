@@ -1,8 +1,9 @@
 {
+  "source": "https://github.com/Pulse-11905/frc-course/actions/runs/48662108113 @ 046f4b4d8d",
   "chapter": "5.3",
   "checks": {
     "5.3.1-alerts": {
-      "kind": "realtime",
+      "kind": "stepped",
       "comparator": "<=",
       "currentLimit": 0,
       "proposedLimit": 1e-06,
@@ -36,7 +37,7 @@
       "ok": true
     },
     "5.3.1-quiet": {
-      "kind": "realtime",
+      "kind": "stepped",
       "comparator": "<=",
       "currentLimit": 0,
       "proposedLimit": 1e-06,
@@ -50,10 +51,10 @@
       "wrong": {
         "latched-alerts": {
           "n": 3,
-          "min": 500,
-          "max": 550,
-          "mean": 516.6666666666666,
-          "std": 23.570226039551585,
+          "min": 510,
+          "max": 561,
+          "mean": 527.0,
+          "std": 24.041630560342615,
           "failedAll": true
         }
       },
@@ -65,13 +66,13 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.02,
-      "proposedLimit": 0.000164,
+      "proposedLimit": 0.000329,
       "reference": {
         "n": 6,
-        "min": 0.000141,
-        "max": 0.000149,
-        "mean": 0.00014416666666666666,
-        "std": 2.7335365778094465e-06
+        "min": 0.000245,
+        "max": 0.000299,
+        "mean": 0.00027216666666666665,
+        "std": 2.1851137778665492e-05
       },
       "wrong": {},
       "notes": [],
@@ -82,13 +83,13 @@
       "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 3.0,
-      "proposedLimit": 0.133,
+      "proposedLimit": 0.889,
       "reference": {
         "n": 6,
-        "min": 0.076988,
-        "max": 0.11431,
-        "mean": 0.09926416666666667,
-        "std": 0.012002350969937329
+        "min": 0.757079,
+        "max": 0.808216,
+        "mean": 0.7784185,
+        "std": 0.015119131575038764
       },
       "wrong": {},
       "notes": [],
@@ -120,6 +121,55 @@
     }
   },
   "ok": true,
+  "hostStalls": {
+    "reference": {
+      "results": 6,
+      "realtimeRuns": 13,
+      "discardedRuns": 1,
+      "worstGapMs": 236.8,
+      "unsureHostStalled": 0,
+      "cpus": 4,
+      "cpuMax": 0.579,
+      "cpuMean": 0.162,
+      "loadMax": 2.023
+    },
+    "wrong": {
+      "latched-alerts": {
+        "results": 3,
+        "realtimeRuns": 6,
+        "discardedRuns": 0,
+        "worstGapMs": 0.0,
+        "unsureHostStalled": 0,
+        "cpus": 4,
+        "cpuMax": 0.612,
+        "cpuMean": 0.141,
+        "loadMax": 2.5
+      },
+      "no-battery-check": {
+        "results": 3,
+        "realtimeRuns": 6,
+        "discardedRuns": 0,
+        "worstGapMs": 0.0,
+        "unsureHostStalled": 0,
+        "cpus": 4,
+        "cpuMax": 0.404,
+        "cpuMean": 0.097,
+        "loadMax": 1.98
+      },
+      "ready-ignores": {
+        "results": 3,
+        "realtimeRuns": 6,
+        "discardedRuns": 0,
+        "worstGapMs": 0.0,
+        "unsureHostStalled": 0,
+        "cpus": 4,
+        "cpuMax": 0.489,
+        "cpuMean": 0.114,
+        "loadMax": 2.913
+      }
+    },
+    "discardedRuns": 1
+  },
   "seeds": [
     1001,
     1002,
@@ -128,9 +178,9 @@
   "runs": 6,
   "wrongRuns": 3,
   "graderVersion": "1.0.0",
-  "shardSecsMax": 213.0,
-  "shardSecsSum": 870.6,
-  "runSecsMean": 57.9,
+  "shardSecsMax": 182.5,
+  "shardSecsSum": 808.4,
+  "runSecsMean": 53.7,
   "wrongFails": {
     "latched-alerts": [
       "5.3.1-quiet"
@@ -142,5 +192,67 @@
       "5.3.1-alerts"
     ]
   },
-  "source": "https://github.com/Pulse-11905/frc-course/actions/runs/48545851165 @ f045938b25"
+  "attempts": {
+    "5.3.1-alerts": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "no-battery-check": [
+          1,
+          1,
+          1
+        ],
+        "ready-ignores": [
+          2,
+          2,
+          2
+        ]
+      }
+    },
+    "5.3.1-quiet": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "latched-alerts": [
+          561,
+          510,
+          510
+        ]
+      }
+    },
+    "5.3.2-elevator": {
+      "reference": [
+        0.000299,
+        0.000245,
+        0.000289,
+        0.000291,
+        0.000246,
+        0.000263
+      ],
+      "wrong": {}
+    },
+    "5.3.2-arm": {
+      "reference": [
+        0.777647,
+        0.77816,
+        0.808216,
+        0.774788,
+        0.757079,
+        0.774621
+      ],
+      "wrong": {}
+    }
+  }
 }

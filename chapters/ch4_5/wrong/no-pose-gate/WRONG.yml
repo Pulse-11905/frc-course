@@ -1,0 +1,2 @@
+fails: ["4.5.2-reach", "4.5.3-gates", "4.5.4-time"]
+pattern: early-shot

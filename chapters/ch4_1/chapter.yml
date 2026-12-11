@@ -1,0 +1,132 @@
+# Chapter 4.1: Vision. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# Limits: calibrated on GitHub's runners (calibration.json: 6 reference runs + 3 per wrong over 3
+# seeds, 2026-12-10). transforms 0.01 m (reference 0, back-camera-forward 2.0); timestamp 0.08 m
+# (proposed 0.082: reference 0.01-0.06, arrival-time 0.10-0.13); drift 0.08 m (proposed 0.03:
+# reference 0.02-0.03, back-camera-forward 0.45-0.54, no vision at all ~0.12; kept above
+# arrival-time's 0.05 so that mistake fails only its own check). The docs' tables repeat them.
+# Built before Phases 1.5-3 existed; now stacked on main's end of Phase 2 (M2's RobotContainer).
+# Now on main's end of M3: the drive is 3.1-3.3's (driver profile, characterized TunerConstants);
+# the scripted sticks go through PoseChecks.stick so the speeds stay the template's. Proved there
+# (and a calibration run, 48636777571, OK with these limits); the next calibration happens on the
+# 2027 port. 4.1.3-timestamp 0.08 -> 0.05 m: on M3's drive arrival-time measured 0.086-0.106 m
+# (one prove run 0.088, unsure) and the reference 0.005-0.021 m (calibration proposed 0.029).
+# 4.1.4-drift 0.08 -> 0.035 m: on M3's characterized drive the estimate drifts less without vision
+# (the start state, no vision: 0.046-0.096 m) and back-camera-forward ranges 0.05-0.51 m, while the
+# reference stays at 0.015-0.022 m; arrival-time (0.046-0.055 m) now fails drift too (its late
+# estimate is a worse estimate), and its WRONG.yml says so.
+# Recalibrated on main's Phase 2 (run 48617019041, limits unchanged): timestamp reference
+# 0.005-0.03 m vs arrival-time 0.10-0.11 (proposed 0.04); drift reference 0.015-0.02 m vs
+# back-camera-forward 0.20-0.52 (proposed 0.024; arrival-time's public drift was 0.051 m).
+id: "4.1"
+folder: ch4_1
+title: {en: Vision, he: "ראייה"}
+hours: 1.5
+phase: 4
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/subsystems/vision/VisionConstants.java
+  - src/main/java/frc/robot/subsystems/vision/Vision.java
+  - src/main/java/frc/robot/RobotContainer.java
+proofKeys: [Odometry/Robot, World/RobotPose3d, Vision/front/Observations, Vision/back/Observations]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "Feel it: the drift", he: "להרגיש: הסחיפה"}
+    pain: true
+    painCheckboxes:
+      - {id: grows, en: "the ghost (`Odometry/Robot`) drifts further from the robot the longer it drives", he: "רוח הרפאים (`Odometry/Robot`) מתרחקת מהרובוט ככל שהוא נוסע יותר זמן", required: true}
+      - {id: shoves, en: "when the robot is shoved, the ghost doesn't move with it", he: "כשדוחפים את הרובוט, רוח הרפאים לא זזה איתו", required: true}
+      - {id: never, en: "nothing ever pulls the ghost back", he: "שום דבר לא מחזיר את רוח הרפאים למקום", required: true}
+      - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
+  - n: 2
+    title: {en: "Where the cameras are", he: "איפה המצלמות"}
+  - n: 3
+    title: {en: "The measurement pipeline", he: "צינור המדידות"}
+  - n: 4
+    title: {en: "Proof: drift with and without vision", he: "הוכחה: סחיפה עם ראייה ובלי"}
+checks:
+  - id: "4.1.2-transforms"
+    task: 2
+    kind: contract
+    scenario: cruise
+    title: {en: "Camera mounts match the robot", he: "מיקומי המצלמות תואמים לרובוט"}
+    unit: m
+    comparator: "<="
+    limit: 0.01
+    hidden: true
+    whereToLook:
+      en: "`VisionConstants.ROBOT_TO_FRONT` and `ROBOT_TO_BACK` against robot-spec.yml `vision.cameras`. The value is how far apart your mount and the real one put the camera and the points 1 m in front of, left of and above it."
+      he: "`VisionConstants.ROBOT_TO_FRONT` ו־`ROBOT_TO_BACK` מול `vision.cameras` ב־robot-spec.yml. הערך הוא כמה רחוק זה מזה ממקמים המיקום שלכם והמיקום האמיתי את המצלמה ואת הנקודות במרחק `1 m` לפניה, משמאלה ומעליה."
+    hints:
+      - en: "A camera sees the tags from where it is, not from the robot's center. What do you need to know to get from one to the other?"
+        he: "מצלמה רואה את התגים מהמקום שבו היא נמצאת, לא ממרכז הרובוט. מה צריך לדעת כדי לעבור מאחד לשני?"
+      - en: "A mount is a position and three angles in the robot's frame. Each angle has a sign convention, and the angles go in radians."
+        he: "מיקום של מצלמה הוא מקום ושלוש זוויות במערכת הצירים של הרובוט. לכל זווית יש מוסכמת סימן, והזוויות נכתבות ברדיאנים."
+      - en: "Read the chapter page's section on camera transforms."
+        he: "קראו בעמוד הפרק את החלק על הטרנספורמציות של המצלמות."
+        link: "chapters/ch4_1.md#camera-transforms"
+    patterns:
+      yaw-180: {en: "One camera's mount is right except that it faces the other way.", he: "המיקום של מצלמה אחת נכון, חוץ מזה שהיא פונה לכיוון ההפוך."}
+      pitch-sign: {en: "One camera is tilted down where the real one is tilted up.", he: "מצלמה אחת מוטה למטה, כשהאמיתית מוטה למעלה."}
+      degrees: {en: "An angle looks like degrees where radians are expected.", he: "זווית נראית כמו מעלות במקום שבו מצפים לרדיאנים."}
+  - id: "4.1.3-timestamp"
+    task: 3
+    kind: realtime
+    scenario: cruise
+    title: {en: "The estimate keeps up while moving", he: "ההערכה עומדת בקצב בזמן תנועה"}
+    unit: m
+    comparator: "<="
+    limit: 0.05
+    hidden: true
+    graph: {keys: [Odometry/Robot, World/RobotPose3d]}
+    whereToLook:
+      en: "`Odometry/Robot` against the true pose while the robot strafes (the shaded part): the graph shows how far the estimate trails the robot along its direction of travel. First the estimate has to come back after the robot is moved. Only the front camera is on in this run."
+      he: "`Odometry/Robot` מול המיקום האמיתי בזמן שהרובוט נוסע הצידה (החלק הצבוע): הגרף מראה כמה ההערכה מפגרת אחרי הרובוט בכיוון הנסיעה. קודם ההערכה צריכה לחזור אחרי שמזיזים את הרובוט. בריצה הזאת רק המצלמה הקדמית דולקת."
+    hints:
+      - en: "A camera frame is taken, processed, and sent over the network before your code reads it. Where was the robot when the image was taken, and where is it when you read it?"
+        he: "פריים של מצלמה מצולם, מעובד ונשלח ברשת לפני שהקוד שלכם קורא אותו. איפה היה הרובוט כשהתמונה צולמה, ואיפה הוא כשאתם קוראים אותה?"
+      - en: "The pose estimator keeps a short history. Told when a measurement was taken, it applies it at that moment and replays the wheel motion since."
+        he: "ה־pose estimator שומר היסטוריה קצרה. אם אומרים לו מתי מדידה נלקחה, הוא מחיל אותה ברגע ההוא ומריץ מחדש את תנועת הגלגלים מאז."
+      - en: "Read the chapter page's section on timestamps."
+        he: "קראו בעמוד הפרק את החלק על חותמות זמן."
+        link: "chapters/ch4_1.md#timestamps"
+    patterns:
+      no-measurements: {en: "Vision never pulled the estimate back after the robot was moved: no measurement reached the drive's estimator, or every one was wrong.", he: "הראייה אף פעם לא החזירה את ההערכה אחרי שהרובוט הוזז: אף מדידה לא הגיעה ל־estimator של ההנעה, או שכולן היו שגויות."}
+      late: {en: "The estimate trails the robot by about the camera's latency times its speed: the measurements are stamped with when they arrived, not when they were taken.", he: "ההערכה מפגרת אחרי הרובוט בערך בהשהיה של המצלמה כפול המהירות: המדידות מסומנות בזמן שבו הגיעו, לא בזמן שבו צולמו."}
+  - id: "4.1.4-drift"
+    task: 4
+    kind: realtime
+    scenario: drift
+    title: {en: "Drift stays bounded", he: "הסחיפה נשארת חסומה"}
+    unit: m
+    comparator: "<="
+    limit: 0.035
+    hidden: true
+    graph: {keys: [Odometry/Robot, World/RobotPose3d, World/Drive/MaxSlipMps]}
+    whereToLook:
+      en: "The distance between `Odometry/Robot` and the true pose over the whole drift run; the value is its average."
+      he: "המרחק בין `Odometry/Robot` למיקום האמיתי לאורך כל ריצת הסחיפה; הערך הוא הממוצע שלו."
+    hints:
+      - en: "Wheels only know how far they turned. What happens to that count when they slip, or when something pushes the robot sideways?"
+        he: "הגלגלים יודעים רק כמה הם הסתובבו. מה קורה לספירה הזאת כשהם מחליקים, או כשמשהו דוחף את הרובוט הצידה?"
+      - en: "Odometry is smooth but drifts; a camera's fix doesn't drift but jumps around a little. The estimator blends the two."
+        he: "האודומטריה חלקה אבל נסחפת; מיקום ממצלמה לא נסחף אבל קופץ קצת. ה־estimator משלב את שניהם."
+      - en: "Read the chapter page's section on the pose estimator."
+        he: "קראו בעמוד הפרק את החלק על ה־pose estimator."
+        link: "chapters/ch4_1.md#pose-estimator"
+    patterns: {}
+proof:
+  task: 4
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show the estimate's error against the true pose over the drift run, with vision and without? 2. Does the text say why odometry alone drifts (slip, shoves, the wheel radius) and why the camera's fix doesn't (the cause, not just the symptom)? 3. Is the error that's left explained, for example the short spikes after a shove?"
+    he: "1. האם הגרף מראה את השגיאה של ההערכה מול המיקום האמיתי לאורך ריצת הסחיפה, עם ראייה ובלי? 2. האם הטקסט אומר למה אודומטריה לבדה נסחפת (החלקה, דחיפות, רדיוס הגלגל) ולמה מיקום מהמצלמה לא נסחף (הסיבה, לא רק הסימפטום)? 3. האם השגיאה שנשארה מוסברת, למשל הקפיצות הקצרות אחרי דחיפה?"
+summary:
+  en: "You proved the cameras sit where the robot says they do, the pose estimate keeps up with a moving robot, and vision keeps the drift bounded over a long run with slips and shoves."
+  he: "הוכחתם שהמצלמות נמצאות איפה שהרובוט חושב שהן נמצאות, שההערכה של המיקום עומדת בקצב של רובוט שנוסע, ושהראייה שומרת על הסחיפה חסומה לאורך ריצה ארוכה עם החלקות ודחיפות."
+reviewChecklist:
+  - {en: "Do the camera mounts come with a comment saying where each number is from?", he: "האם ליד המיקומים של המצלמות יש הערה שאומרת מאיפה כל מספר?"}
+  - {en: "Are angles converted to radians in one visible place?", he: "האם הזוויות מומרות לרדיאנים במקום אחד וברור?"}
+  - {en: "Is every measurement stamped with the time its image was taken?", he: "האם כל מדידה מסומנת בזמן שבו התמונה שלה צולמה?"}
+  - {en: "Is REPLAY built with an IO that does nothing, like the arm's?", he: "האם ב־REPLAY נבנה IO שלא עושה כלום, כמו של הזרוע?"}
+calibration: {seeds: [1001, 1002, 1003]}

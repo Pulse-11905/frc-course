@@ -1,9 +1,8 @@
 # Chapter 5.1: Performance. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
 #
-# BASE: Phase 5 landed on main before Phases 3-4, so 5.1 is proved on the end of M2, with 3.1-M4
-# left out by assemble's TEMPORARY TEMP_SKIP_UNWRITTEN (INTEGRATION-NOTES.md, "5.1 and 5.2 on
-# main"). Re-prove and recalibrate on the end of M4 once Phases 3-4 land, and merge 5.1's
-# MechanismBindings and Shooter with whatever 3.x-4.x change in them.
+# BASE: the end of M4 (proved there; calibration happens on the 2027 port). 5.1's MechanismBindings
+# is 3.2's + PrepareShot on operator B; no 3.x-4.x chapter changes Shooter.java. Phase 4's
+# ShotTable (subsystems/shooter, distance -> RPM) is a different class from 5.1's util.ShotTable.
 #
 # The shooter is 2.5's: 5.1's materials replace Shooter.java with a teammate's event version (the
 # 2.5 reference with its configuration applied in periodic() while it spins, plus setGoalRpm for

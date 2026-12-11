@@ -82,6 +82,7 @@ class CalibrateWorkflowTest(unittest.TestCase):
         self.assertEqual(job.result, "success", job.log())
         self.assertEqual(job.name, "calibrate 0.1")
         self.assertEqual(job.permissions, {"contents": "read"})
+        self.assertEqual(job.max_parallel, 6)                        # no CALIBRATE_MAX_PARALLEL set
         calls = act.grader_calls()
         self.assertEqual(len(calls), 3 + 3 + 3)        # 3 reference runs, each wrong once per seed
         seeds = sorted(int(c["props"]["seed"]) for c in calls[:3])
@@ -97,12 +98,14 @@ class CalibrateWorkflowTest(unittest.TestCase):
     def test_nightly_schedule_runs_100(self):
         """The cron path: no inputs, so 100 reference runs and 50 per wrong solution."""
         act = self.actions()
-        run = act.workflow("calibrate", "schedule", {"schedule": "0 2 * * *"})
+        act.ctx.vars["CALIBRATE_MAX_PARALLEL"] = "3"
+        run = act.workflow("calibrate", "schedule", {"schedule": "23 1 * * *"})
         self.assertEqual(run.jobs["chapters"].outputs["list"], '["0.1"]')
         job = run.jobs["calibrate"]
         self.assertEqual(job.result, "success", job.log()[-3000:])
         step = job.step("Calibrate")
         self.assertEqual((step.env["RUNS"], step.env["WRONG_RUNS"]), ("100", "50"))
+        self.assertEqual(job.max_parallel, 3)                        # the org/repo variable caps it
         calls = act.grader_calls()
         self.assertEqual(len(calls), 100 + 50 + 50)
         rep = json.loads((self.ws / "build/calibration/0.1/calibration.json").read_text(encoding="utf-8"))

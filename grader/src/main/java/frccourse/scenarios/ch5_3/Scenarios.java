@@ -12,6 +12,7 @@ import frccourse.grader.api.Measurement;
 import frccourse.grader.api.RunContext;
 import frccourse.grader.api.RunContext.TimeSeries;
 import frccourse.grader.api.Xbox;
+import frccourse.world.World;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -22,14 +23,21 @@ import java.util.Set;
  * Chapter 5.3 (Event day).
  *
  * <ul>
- *   <li>{@code precheck} (real time, mostly disabled): the pre-match self-check. The robot boots
+ *   <li>{@code precheck} (<b>stepped</b>, mostly disabled): the pre-match self-check. The robot boots
  *       un-homed (the first problem), is enabled to home the elevator (chapter 2.4's safe start:
  *       arm down, home, the superstructure's stow) and disabled again, then each
  *       problem is injected for 2 s and cleared: a low battery ({@code RoboRioSim} input voltage)
  *       and "Do nothing" selected as the auto (the dashboard chooser, over NetworkTables). Checks
  *       5.3.1-alerts (problems whose {@code PreMatch/...} flag didn't come up within 2 s, or with
  *       {@code PreMatch/Ready} still true) and 5.3.1-quiet (loops in the all-good windows with a
- *       false alarm or {@code PreMatch/Ready} false).
+ *       false alarm or {@code PreMatch/Ready} false). Stepped because it grades logic only: the
+ *       self-check reads the elevator's homed flag (the elevator is on {@code MotorIO}; the arm on
+ *       2.1's {@code ArmIOMotorIO} in stepped runs), the battery ({@code RobotController}, set
+ *       through {@code RoboRioSim} in either mode) and the chooser (NetworkTables), and its
+ *       debouncers run on WPILib's clock, which is the simulated one here. No Talon's onboard
+ *       behaviour is graded, and the precheck never has an event failure (those are in {@code
+ *       match}, which stays real time: the event fixes go into the student's own {@code
+ *       ArmIOTalonFX}, which only real time runs).
  *   <li>{@code match} (real time): the pits (enable, 2.4's safe start), the queue (disabled for
  *       a moment: the pre-match check has its say in the log) and a short match: elevator to the
  *       high shot, arm deploy and stow. Checks 5.3.2-elevator (true height at the high shot) and
@@ -103,6 +111,28 @@ public final class Scenarios implements ChapterScenarios {
     selectAuto(pick);
   }
 
+  /** After a move settles: the checks' 0.3 s average, plus a little. */
+  static final double SETTLED_S = 0.35;
+
+  /**
+   * Wait until {@code settled} holds, then {@link #SETTLED_S}; never longer in all than {@code
+   * maxS} (the fixed wait this replaces).
+   */
+  static DsScript settle(DsScript ds, String what, java.util.function.Predicate<World> settled, double maxS) {
+    return ds.waitUntil(what, settled, maxS - SETTLED_S).waitS(SETTLED_S);
+  }
+
+  /** The carriage within 5 mm of the high shot and (almost) still. */
+  static boolean elevatorAtHigh(World w) {
+    return Math.abs(w.elevator().heightM() - HIGH_M) < 0.005 && Math.abs(w.elevator().physics().velocityMps()) < 0.01;
+  }
+
+  /** The arm within 1° of {@code deg} and (almost) still. */
+  static boolean armAt(World w, double deg) {
+    return Math.abs(w.arm().angleDeg() - deg) < 1.0
+        && Math.abs(Math.toDegrees(w.arm().physics().velocityRadPerSec())) < 3.0;
+  }
+
   static DsScript op(DsScript ds, int button) {
     return ds.hold(Xbox.OPERATOR, button).waitS(0.3).release(Xbox.OPERATOR, button);
   }
@@ -115,7 +145,7 @@ public final class Scenarios implements ChapterScenarios {
           double good = v.uniform(12.8, 12.6, 13.0, "battery %.1f V");
           double low = v.uniform(11.9, 11.4, 12.1, "low battery %.1f V");
           boolean autoFirst = v.chance(0.5, "the auto problem first");
-          s.realtime()
+          s.stepped()
               .world(w -> w.gamePieces(false))
               .script(
                   ds -> {
@@ -173,9 +203,16 @@ public final class Scenarios implements ChapterScenarios {
                     ds.disable().mark("queue").waitS(queue);
                     // The match
                     ds.enable().mark("match").waitS(0.5);
-                    op(ds, Xbox.Y).waitS(2.2).mark("high");
-                    ds.mark("deploy").hold(Xbox.A).waitS(0.3).release(Xbox.A).waitS(1.5).mark("deployed");
-                    ds.mark("stow").hold(Xbox.Y).waitS(0.3).release(Xbox.Y).waitS(1.8).mark("end");
+                    // Each move waits until the mechanism has settled at its goal, then SETTLED_S
+                    // more (the checks average the last 0.3 s), or at most as long as the fixed
+                    // waits these replaced (2.2 / 1.5 / 1.8 s after the button), so a mechanism
+                    // that never gets there (the event failures) is measured exactly as before
+                    op(ds.mark("raise"), Xbox.Y);
+                    settle(ds, "elevator at the high shot", Scenarios::elevatorAtHigh, 2.2).mark("high");
+                    ds.mark("deploy").hold(Xbox.A).waitS(0.3).release(Xbox.A);
+                    settle(ds, "arm deployed", w -> armAt(w, DEPLOYED_DEG), 1.5).mark("deployed");
+                    ds.mark("stow").hold(Xbox.Y).waitS(0.3).release(Xbox.Y);
+                    settle(ds, "arm stowed", w -> armAt(w, STOWED_DEG), 1.8).mark("end");
                   });
         });
 
@@ -286,14 +323,15 @@ public final class Scenarios implements ChapterScenarios {
 
   static Measurement elevator(RunContext run) {
     double t = run.markS("high");
+    double from = run.hasMark("raise") ? run.markS("raise") : t - 2.5;
     double h = run.truth("Elevator/HeightMeters", t - 0.3, t, 0.005).mean();
     Graph g =
         new Graph("Elevator height: the high shot", "height (m)")
             .add(run.truth("Elevator/HeightMeters", 0, run.markS("end"), 0.005), Graph.Style.TRUTH);
     TimeSeries logged = run.logged("Elevator/HeightMeters");
     if (logged != null) g.add(logged, Graph.Style.MEASURED);
-    g.add("goal 0.60 m", Graph.Style.SETPOINT, new double[] {t - 2.2, t}, new double[] {HIGH_M, HIGH_M});
-    Measurement m = Measurement.of(Math.abs(h - HIGH_M)).graph(g).window(t - 2.2, t);
+    g.add("goal 0.60 m", Graph.Style.SETPOINT, new double[] {from, t}, new double[] {HIGH_M, HIGH_M});
+    Measurement m = Measurement.of(Math.abs(h - HIGH_M)).graph(g).window(from, t);
     TimeSeries homed = run.logged("Elevator/Homed");
     if (Math.abs(h - HIGH_M) > 0.05 && (homed == null || homed.window(0, t).max() < 0.5)) {
       // since 2.4 the interlock refuses homing while it thinks the arm is up

@@ -11,6 +11,8 @@
 # spread (shotNoise 0), so the pain's slow balls can't score by luck, and the gate reads the
 # highest speed in the 25 ms before each shot (event time and truth can be a few ms apart in real
 # time; 2/50 reference runs read their own ball's dip).
+# Recalibrated after recovery's spin-up became "until within 1 %, then 0.5 s" (at most 2.5 s as
+# before) and burst's tail 0.5 s (run 48662108113): limits unchanged, reference 0.035 s / 0 % / 3.
 id: "2.5"
 folder: ch2_5
 title: {en: "Shooter", he: "המשגר"}

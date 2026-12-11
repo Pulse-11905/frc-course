@@ -1,0 +1,2 @@
+fails: ["4.1.2-transforms", "4.1.4-drift"]
+pattern: yaw-180

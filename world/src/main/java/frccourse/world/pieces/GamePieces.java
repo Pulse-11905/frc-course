@@ -197,7 +197,8 @@ public final class GamePieces {
     Pose2d p = pose.pose();
     Translation2d goal = new Translation2d(spec.num("field.goal.xM"), spec.num("field.goal.yM"));
     double dist = p.getTranslation().getDistance(goal);
-    ShotModel.Shot s = shots.shoot(shooter.velocityRps(), elevator.heightM(), dist, random.nextGaussian() * shotNoise);
+    double rps = shooter.velocityRps(); // as the ball leaves, before the shot slows the flywheel
+    ShotModel.Shot s = shots.shoot(rps, elevator.heightM(), dist, random.nextGaussian() * shotNoise);
     shooter.physics().loseEnergy(lossFraction);
     state = State.NONE;
     shotsTaken++;
@@ -206,7 +207,7 @@ public final class GamePieces {
         "shot",
         String.format(
             "%s: %.0f rpm, elevator %.2f m, %.2f m from the goal, height at goal %.2f m",
-            s.result().name().toLowerCase(), shooter.velocityRps() * 60, elevator.heightM(), dist,
+            s.result().name().toLowerCase(), rps * 60, elevator.heightM(), dist,
             s.heightAtGoalM()),
         s.scored() ? 1 : 0);
   }

@@ -452,3 +452,126 @@ The course moves to WPILib 2027 soon and has no students yet, so the first real 
    ported robot (2027 renumbers Xbox buttons 0-based; the grader's `Xbox` constants must follow).
 5. **Recalibrate** 5.4 on the new stack; update the 5.4 page's "no version changes" wording only via
    the generated KIT.md (the page names no version).
+
+## Phase 4 on main before Phase 3 (branch `integrate/phase4pre`)
+
+Phase 4 was built on `64f0660` (template + 0.1-1.4 + Pro) with stand-ins for everything between.
+This branch restacks it on main's end of Phase 2 and replaces the Phase 2 stand-ins; Phase 3 is
+still missing, so `chapters/.skip-unwritten` (read by `assemble.unwritten_ok`, TEMPORARY) lists
+exactly 3.1, 3.2, 3.3 and M3 as chapters that may be left out of an assembly. Every chapter's
+own files came from its final commit: 4.1 `40b552c` and 4.2 `70a0366` (`draft/phase4`), 4.3
+`6983947`, 4.4 `6c19c0b`, 4.5 `6fe6cf6`, M4 `c261fdf`. Not brought over: every skip-marker variant
+(`draftSkipMissing`, `COURSE_SKIP_UNWRITTEN`, `SKIP-UNWRITTEN`, `SKIP_UNWRITTEN`), 4.3's
+`frc.robot.standin` shooter and superstructure and its `MechanismBindings` (1.4's + the
+stand-ins: main's 2.4 one stays), 4.4's copy of 1.4's `ArmIOTalonFX` retries (main's stay). Each
+chapter's reference `RobotContainer` = the previous one + the chapter's own lines; each wrong = its
+reference + its mistake.
+
+- **Infrastructure** (additive): `DsScript.pov` / `Xbox.POV_*` / the POV centred at HAL init, the
+  same hunks as `integrate/phase3`'s `57c6058` (already applied on a rebase); from 4.3:
+  `Graph.xLabel`, `Graph.Style.POINTS` (GradeMain, ScenarioMain, GraphRenderer), and the world's
+  shot event reporting the RPM the ball left with (`GamePieces`, text only).
+- **The shot (API).** The given `HighShot` (4.3 materials, `frc.robot.commands`) is how Phase 4
+  asks for the high shot: `at(rpm, alsoReady)`, `at(rpm)`, `at(DoubleSupplier)` (built when it
+  starts, `Commands.defer` with the requirements of any high shot). The student makes it in
+  `RobotContainer` from `Scoring.shoot`, which gains (4.3 reference) an overload with a
+  `BooleanSupplier alsoReady` the feed also waits for; the old `shoot` passes `() -> true`.
+  `Scoring.java` is in 4.3's `allowedFiles`. Mapping from the stand-ins:
+  `superstructure.shootHigh(rpm)` → `highShot.at(rpm)`, `shootHigh(rpm, alsoReady)` →
+  `highShot.at(rpm, alsoReady)`, `shooterAtSpeed()` → `shooter.ready()` (2.5),
+  `superstructure.intake()` → `Scoring.intake(superstructure, intakeRoller, tracker)`,
+  `hasPiece()` → `tracker.hasBall()`. Given code never calls the student's `Scoring` itself:
+  `ShotSweep.create(drive, intakeSupplier, hasBall, highShot)` and `TimedAuto.create(drive,
+  highShot)`. Student signatures: `ShootFromAnywhere.create(drive, highShot)`,
+  `AutoAlign.alignAndShoot(drive, vision, shooter, highShot)`.
+- **Homing.** The real superstructure refuses to move an elevator that isn't homed (the stand-in
+  homed itself), and 2.4's interlock refuses operator X's homing while the arm is up (the first
+  prove, run 48619950299, shot every ball from 0.00 m). So every Phase 4 scenario starts as Phase
+  2's do, `Phase2.startSafe` (arm down, home, stow, each waited on the world): 4.3's three at
+  enable, 4.4's and M4's in teleop before the match (then disabled), 4.5's two instead of operator
+  X + 2 s. Real shots also stow after every ball (`Scoring.shoot` ends with STOW), so sweeps take
+  longer: 4.3's `sweep-once` timeout 100 → 150 s.
+- **Buttons.** Every driver button and trigger is taken by Phases 0-2: 4.3's shoot from anywhere
+  moves from driver right trigger (2.1's shoot) to **driver POV left, held**; 4.3's sweep from
+  operator B (2.1's held spin-up) to **operator POV up**; 4.5's auto-align from driver Back (M1's
+  self-test, the regression line) to **driver POV right, held**. Scenarios, chapter.yml texts,
+  javadocs and both pages follow. Phase 3 (on `integrate/phase3`) takes driver POV up (3.1 snap)
+  and POV down (3.2 slow mode) and the operator's right stick click (automation): no overlap.
+- **StandInAlliance stays** (4.4 materials, `frc.robot.standin`): it stands in for 3.1's
+  `AllianceFlip.isRed`. The 4.4 materials `Drive.java` (the template's + public
+  `getChassisSpeeds()`) also stays until it's merged with 3.3's.
+
+### Proof (prove only for 4.3-M4: their calibration waits for the Phase 3 rebase)
+
+- 4.1, 4.2 on `512fdbe` with `--calibrate` (https://github.com/Pulse-11905/frc-course/actions/runs/48617019041):
+  4.1 PROVED, calibration OK for both, limits unchanged (`2f75647` commits the calibration.json
+  files). 4.2's reference public run was *unsure* on `4.2.3-reasons` (runs [129, 0]: one loop of
+  the drive command stalled 4.85 s on the runner and 129 back-camera frames never reached the
+  robot; the re-run, all 6 calibration runs and the hidden set measured 0). 4.2 re-proved on
+  `2f75647`: PROVED (https://github.com/Pulse-11905/frc-course/actions/runs/48621787025).
+- 4.3, 4.4, 4.5, M4 on `473b315`: PROVED, public and hidden, every wrong failing exactly its
+  WRONG.yml (https://github.com/Pulse-11905/frc-course/actions/runs/48627986824). Reference values
+  under the stand-ins' limits: 4.3 aim 0.43-0.53°, hits 100 %; 4.4 path 0.033-0.047 m, red
+  0.066-0.085 m; 4.5 reach 0.015-0.020 m, time 1.88-2.02 s; M4 gated 0.011-0.021 m, tracking
+  0.048-0.050 m. M2's regression line passes on every 4.3-M4 reference (public and hidden). The
+  first prove (`d5ba6e3`, run 48619950299) failed on homing, fixed in `473b315` (above).
+
+### On Phase 3 and Phase 5 (main at `bdaf84f`)
+
+main was merged in twice (`b329243`: Phases 1-3, 5.1, 5.2; `0e06d41`: playtest fixes, 5.3, 5.4).
+What changed for Phase 4, item by item from the list this section used to hold (and Phase 3's
+"What Phase 4 must change to stack on this"):
+
+1. **One skip mechanism, then none.** `chapters/.skip-unwritten` / `unwritten_ok` went with the
+   first merge (main's assemble.py won); `TEMP_SKIP_UNWRITTEN` is gone too (`b73f4fb`): every
+   chapter through 5.4 is written, so a missing chapter is an error again. `069f8fc` (d-pad) was the same hunks as main's `57c6058`.
+2. **RobotContainers from M3's reference** (`cf69700`): every Phase 4 reference and wrong = M3's +
+   each chapter's own lines (built by one script, so each wrong is still its reference + its
+   mistake). 4.4's chooser adds "Do nothing" (the `doNothing` field), "Two Piece", "Timed" (and M4
+   "Two Piece Vision"), then 3.3's characterization entries and M3's "Square Test".
+3. **AllianceFlip**: `PathPlannerSeam.configure(drive, AllianceFlip::isRed)` (never-flipped keeps
+   `() -> false`); `StandInAlliance` and the pages' "Until Phase 3" note are deleted.
+   PathPlannerSeam's rotational flip on 8 × 6 m is 3.1's rule.
+4. **4.4's materials `Drive`** = 3.3's materials `Drive` with `getChassisSpeeds()` public.
+5. **Automation** (`d654058`): 4.3's aim and 4.5's auto-align end at once while
+   `Automation.enabled()` is false (`.onlyIf(Automation::enabled)`, like 3.1's snap), in the
+   references and wrongs; the stubs and both pages of each say so.
+6. **Sticks** (`ed8e968`): `PoseChecks.stick(templateStick)` converts the scripted sticks of 4.1,
+   4.2 and 4.3's turn-away so they ask 3.2's cubic profile for the template's (squared) speeds;
+   `PoseChecks.blue(ds)` sets blue at the start of 4.1-4.3 (3.1's drive and alliance helper flip
+   on red; 4.4 / M4 already set it). Every Phase 4 scenario's safe start is 3.2's hardened
+   `startSafe` (`8f868e1`; buttons held until the world shows the result).
+7. **Calibration**: one run on main's end of M3 (`97c78e4`, https://github.com/Pulse-11905/frc-course/actions/runs/48636777571):
+   4.1-4.5, 5.1 and 5.2 calibration OK with the current limits; M4's failed on M4.1-scored (one of
+   7 reference runs scored neither ball, unsure and re-run 0; switching to 3.2's hardened safe
+   start afterwards is the likely fix). Not committed: calibration now happens only on the 2027 port.
+8. **AUTHORING.md** (`c622265`): the controller layout through 4.5, the Phase 4 file rows, the
+   `RobotContainer` row through M4, Scoring's `alsoReady`, 4.4's Drive.
+
+Phase 5 after Phase 4 (main's "Left for when 4.4 / 4.5 land"):
+
+- **5.1**: its `MechanismBindings` is 3.2's + `PrepareShot` (main's fix and this branch's
+  `97c78e4` are the same file); no 3.x-4.x chapter changes `Shooter.java`. Note for authors: 4.3's
+  `subsystems/shooter/ShotTable` (distance → RPM, student-written) and 5.1's `util/ShotTable`
+  (the deploy table of the two shots) share a class name in different packages.
+- **5.3** (`79361bf`): reference and wrongs' `RobotContainer` = M4's + the `PreMatchCheck` line
+  (4.4's `doNothing` field is the "Do nothing" option it compares against); the page names 4.4's
+  and M4's autos, and task 2 says 4.3's shot and 4.5's auto-align stop at the same refusal.
+- **5.4** (`faf38d2`): `seam:` lists 4.1's `VisionIOPhotonVision` (the only Phase 4 file with a
+  vendor hardware import; also `*IO*`) and 4.4's `PathPlannerSeam`; the page says so. Phase 4
+  changes no `Arm`, `ArmIOTalonFX` or `ElevatorConstants`, so 5.3's and 5.4's wrongs stand.
+- BASE comments of 5.1-5.3 updated (`4b47c34`, `79361bf`).
+
+### Proof on main's end of M3 + 5.x
+
+- `6ef977e` (run 48649540870): 4.2-M4, 5.1, 5.2, 5.4 PROVED; 4.1 (arrival-time 0.088 m, unsure,
+  against 0.08) and 5.3's event mode (wrong-can-id fix: 'arm down:timeout' in a stalled safe start)
+  not. `8f59db6`: 4.1.3-timestamp 0.05 m, 3.2's safe start waits 6 / 8 / 8 s.
+- `8f59db6` (run 48658692073): 4.2-M4 and 5.1-5.4 PROVED (5.3's event mode included); M3's
+  regression line passes on every 4.2-M4 reference and M4's on every 5.1, 5.2, 5.4 reference
+  (public and hidden). 4.1 not: back-camera-forward's drift 0.050 m under 0.08 (`0952c1e`: drift
+  0.035 m, arrival-time fails it too).
+- `c6be631` (run 48673386833): 4.1–4.5 and M4 **ALL PROVED AND CALIBRATED** (limits unchanged,
+  all calibration checks OK).
+- `c6be631` (run 48673407221): 5.1–5.4 on top of Phase 4 **ALL PROVED** (including 5.3 event mode).
+- Merged `main` (`14b4a68`, cispeed + steppedlogic + studentfb + docs fix) cleanly with 0 conflicts.

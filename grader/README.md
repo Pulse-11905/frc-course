@@ -29,6 +29,7 @@ checkout):
 ```
 ./gradlew -I <course>/gradle/course-init.gradle courseGrade -Pchapter=1.1 -Pset=public -Pout=<dir>
          [-Pseed=N] [-Pevent=<failureId>] [-Pparallel=N] [-Pbaseline=<checked-out materials commit>]
+         [-Pregression=false] [-Prerun=false] [-PnoRerun=<check ids>] [-PfailFast=true]
 ./gradlew -I <course>/gradle/course-init.gradle courseGrade -Pchapter=M1 -Pset=robot -Plog=<file> -Pout=<dir>
 ./gradlew -I <course>/gradle/course-init.gradle courseScenario -Pchapter=1.1 -Pscenario=jam [-Pseed=1001 -Pset=hidden]
 ```
@@ -56,7 +57,10 @@ desktop natives' `java.library.path`), then `GradeMain`:
    check reports its worst seed;
 3. one JVM per (scenario, seed), each in a fresh working directory
    `build/course/runs/<folder>-<set>/<scenario>-s<seed>/` (Phoenix keeps device config in
-   `<cwd>/ctre_sim`), `-Pparallel` at a time (default: cores / 4, 1 to 4);
+   `<cwd>/ctre_sim`), `-Pparallel` at a time (default: cores / 4, 1 to 4). Side by side (`-Pparallel` above 1) they run
+   in waves with synchronized starts (`run/StartBarrier`: each real-time JVM waits, world and Phoenix
+   up and robot constructed, until the whole wave is ready, so no run is graded while another JVM
+   starts up; `-PstartBarrier=false`: a plain pool);
    A real-time run brings the world and the Phoenix sim up first and waits until the devices
    answer, then constructs the robot (whose constructor configures its devices: Phoenix's
    `apply` waits only 0.1 s by default, and on a cold CI runner a sim that wasn't up yet made it
@@ -80,13 +84,21 @@ desktop natives' `java.library.path`), then `GradeMain`:
    **Host stalls** come first: a real-time run in which the machine paused inside a check's graded
    window (or that was starved, step 3) is discarded for that check and the scenario runs again, up to 3 runs in all (and the same
    for the ✗ rerun); a check with no run left is `unsure` with `reason: "host stalled"`, never pass
-   or fail (see "Host stalls" below);
+   or fail (see "Host stalls" below). Proving only (`tools/prove_chapter.py`; a student's grade
+   never passes them): `-Prerun=false` turns the ✗ rerun off (the start state, whose ✗ are
+   expected), `-PnoRerun=<ids>` turns it off for those checks (a wrong solution's WRONG.yml `fails`;
+   any other ✗ is still rerun), and `-PfailFast=true` stops at the first ✗ (source-only checks
+   first, then stepped and replay scenarios, then real-time ones, a pool-full at a time; the checks
+   never run are `skip`);
 5. source-only contract checks, and `contract.proFeatures` (Pro-only classes and flags in
    `src/main/java` outside the Pro chapter's package `frc/robot/pro/`, including FOC-capable
    control requests that leave `EnableFOC` at its default `true`; the whole scan is skipped for
    the `pro` chapter);
 6. **regression**: the latest milestone before this chapter (order.yml) whose chapter.yml exists
-   is graded on its public set; `{milestone, status, failed}`;
+   is graded on its public set; `{milestone, status, failed}`. `-Pregression=false` skips it
+   (`regression: null`): it is the same runs on every set, so a student's grade runs it with the
+   public set only, and calibration, variance and a prove's start state, wrong solutions and hidden
+   sets never run it (prove_chapter checks it on the reference's public grade);
 7. graphs (`graphs/<checkId>.png`), logs (`logs/<scenario>-s<seed>.wpilog`, relative paths) and
    `results.json`. With `-Pbaseline=<dir>` and `baselineGraphs: true`, the baseline (the
    materials commit, checked out in `<dir>`) runs each scenario once and its series are drawn
@@ -151,7 +163,13 @@ Calibration rewrites limits in chapter.yml without recompiling.
 timeoutS)` (on timeout the mark `"<what>:timeout"` is set and the script goes on), `press(button)`
 (held 0.1 s), `hold(button)`, `release(button)`, `hold(port, button)`, `axis(port, axis, value)`,
 `pov(port, degrees)` (the d-pad: `Xbox.POV_UP`, ..., `Xbox.POV_CENTER` to let go; from 3.1), `mark(name)`, `stallOnce(ms)`, `stallEvery(periodS, ms)` (main-loop stalls, real time),
-`fault(Fault)`, `clearFault(Fault)`, `world(what, world -> ...)`. Buttons and axes: `Xbox.*`
+`fault(Fault)`, `clearFault(Fault)`, `world(what, world -> ...)`,
+`waitUntilLogged(what, key, value -> bool, notBeforeS, timeoutS)` (real time only: until the
+robot's AdvantageKit output `key` changes to an accepted value at least `notBeforeS` after the step
+starts; the harness adds its own `LogDataReceiver` before the robot is constructed,
+`run/LoggedOutputs`; M1 ends its self-test run on `SelfTest/Step` = `done`), `deadline(s)` (no later
+wait goes past `s` from now: a run that ends early on a condition still ends no later than the old
+fixed wait). Buttons and axes: `Xbox.*`
 (driver = port 0, operator = port 1). The controller layout is fixed by the course (template
 `RobotContainer` javadoc, `MechanismBindings`).
 
@@ -258,6 +276,10 @@ for given code). Mechanisms get their MotorIO from `MotorIO.create(canId)`, whic
 real Talon, through `configure(TalonFXConfiguration)`: `sim/TalonConfigs` translates the parts
 the `SteppedTalon` models (ratio, inversion, neutral mode, stator limit, soft limits, Motion Magic,
 slots 0–2 with arm-cosine / elevator-static gravity); a `SteppedTalon.Config` is accepted too.
+
+A CAN ID that nothing in the world is wired to gets a Talon of its own that moves nothing (its
+rotor stays still), the way Phoenix's simulator answers for any ID in real time: 5.3's event fix
+"the elevator leader is now 33" graded on a robot without that failure.
 
 Stepped results are bit-identical per seed (calibration checks this).
 

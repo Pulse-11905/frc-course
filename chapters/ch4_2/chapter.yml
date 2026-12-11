@@ -1,0 +1,122 @@
+# Chapter 4.2: Trusting vision. Schema: DESIGN.md §3. Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK.
+# Limits: calibrated on GitHub's runners (calibration.json: 6 reference runs + 3 per wrong over 3
+# seeds, 2026-12-10). 4.2.2-stddevs and 4.2.3-reasons are counts: 0 (reference always 0; wrongs
+# 6-51). 4.2.4-no-jumps keeps 0.12 m (calibration proposed 0.104: reference 0.058-0.089, but a
+# public prove run reached 0.099; the wrongs that should fail it are >= 0.26 m; no-distance-scaling,
+# which shouldn't, reaches ~0.11). The docs' grader-checks tables repeat them.
+# Built before Phases 1.5-3 existed; now on main's end of M3 + 4.1 (proved there; a calibration run,
+# 48636777571, OK with these limits; the next calibration happens on the 2027 port).
+# Recalibrated on main's Phase 2 (run 48617019041, limits unchanged): no-jumps reference 0.07-0.08 m
+# (proposed 0.0925) vs no-off-field-rule 1.35-3.55 and no-stale-rule 0.24-0.26.
+id: "4.2"
+folder: ch4_2
+title: {en: Trusting vision, he: "מתי לסמוך על הראייה"}
+hours: 1.5
+phase: 4
+milestone: false
+allowedFiles:
+  - src/main/java/frc/robot/subsystems/vision/VisionTrust.java
+  - src/main/java/frc/robot/subsystems/vision/Vision.java
+proofKeys: [Odometry/Robot, World/RobotPose3d, Vision/Decisions/Results, World/Vision/front/BadFrame]
+baselineGraphs: false
+tasks:
+  - n: 1
+    title: {en: "Feel it: a far tag flickers", he: "להרגיש: תג רחוק מהבהב"}
+    pain: true
+    painCheckboxes:
+      - {id: jumps, en: "the ghost (`Odometry/Robot`) jumps when a bad frame arrives, then crawls back", he: "רוח הרפאים (`Odometry/Robot`) קופצת כשמגיע פריים רע, ואז זוחלת בחזרה", required: true}
+      - {id: lookfine, en: "some bad frames look trustworthy (one tag, low ambiguity) and are still wrong", he: "חלק מהפריימים הרעים נראים אמינים (תג אחד, ambiguity נמוך) ועדיין שגויים", required: true}
+      - {id: why, en: "nothing in the log says which frames were used and which weren't", he: "שום דבר בלוג לא אומר באילו פריימים השתמשו ובאילו לא", required: true}
+      - {id: other, en: "something else (write it in your notes)", he: "משהו אחר (כתבו בהערות)"}
+  - n: 2
+    title: {en: "Standard deviations by rule", he: "סטיות תקן לפי כלל"}
+  - n: 3
+    title: {en: "Rejection rules, with reasons", he: "כללי דחייה, עם סיבות"}
+  - n: 4
+    title: {en: "Proof: no jumps", he: "הוכחה: בלי קפיצות"}
+checks:
+  - id: "4.2.2-stddevs"
+    task: 2
+    kind: contract
+    scenario: badframes
+    title: {en: "Standard deviations follow the rule", he: "סטיות התקן עוקבות אחרי הכלל"}
+    unit: violations
+    comparator: "<="
+    limit: 0
+    hidden: true
+    whereToLook:
+      en: "The graph: what your `VisionTrust.stdDevs` returns for x/y at distances 1–6 m, one line per tag count. The grader also checks the heading for a single tag."
+      he: "הגרף: מה ש־`VisionTrust.stdDevs` שלכם מחזיר ל־x/y במרחקים `1–6 m`, קו לכל מספר תגים. הבודק גם בודק את הכיוון של תג בודד."
+    hints:
+      - en: "Is a tag seen from 5 m as trustworthy as one seen from 1 m? Are two tags as trustworthy as one?"
+        he: "האם תג שנראה מ־`5 m` אמין כמו תג שנראה מ־`1 m`? האם שני תגים אמינים כמו אחד?"
+      - en: "A standard deviation says how far off you expect a measurement to be: make it grow with distance and shrink with the number of tags. One tag's heading can flip; the gyro knows the heading better."
+        he: "סטיית תקן אומרת בכמה אתם מצפים שמדידה תטעה: תנו לה לגדול עם המרחק ולקטון עם מספר התגים. הכיוון מתג בודד יכול להתהפך; הג'ירו יודע את הכיוון טוב יותר."
+      - en: "Read the chapter page's section on standard deviations."
+        he: "קראו בעמוד הפרק את החלק על סטיות תקן."
+        link: "chapters/ch4_2.md#std-devs"
+    patterns:
+      single-heading: {en: "A single tag's heading is trusted: its heading standard deviation is a normal number.", he: "סומכים על הכיוון של תג בודד: סטיית התקן של הכיוון שלו היא מספר רגיל."}
+      no-distance: {en: "The standard deviations don't grow with distance.", he: "סטיות התקן לא גדלות עם המרחק."}
+      no-count: {en: "Two tags aren't trusted more than one at the same distance.", he: "שני תגים לא זוכים ליותר אמון מתג אחד באותו מרחק."}
+  - id: "4.2.3-reasons"
+    task: 3
+    kind: realtime
+    scenario: badframes
+    title: {en: "Every bad frame is rejected, with a reason", he: "כל פריים רע נדחה, עם סיבה"}
+    unit: frames
+    comparator: "<="
+    limit: 0
+    hidden: true
+    graph: {keys: [Vision/Decisions/Results, World/Vision/front/BadFrame, World/Vision/back/BadFrame]}
+    whereToLook:
+      en: "`Vision/Decisions/Results` (and the running counts under `Vision/Rejected/`) while the world injects bad frames (`World/Vision/<camera>/BadFrame` says which kind). The graph marks every bad frame your code accepted or never logged."
+      he: "`Vision/Decisions/Results` (והספירות תחת `Vision/Rejected/`) בזמן שהעולם מזריק פריימים רעים (`World/Vision/<camera>/BadFrame` אומר מאיזה סוג). הגרף מסמן כל פריים רע שהקוד שלכם קיבל או לא רשם."
+    hints:
+      - en: "For each kind of bad frame, what would you have to know about it to tell it from a good one?"
+        he: "לכל סוג של פריים רע, מה הייתם צריכים לדעת עליו כדי להבדיל אותו מפריים טוב?"
+      - en: "Robots stay on the floor and inside the field; a single tag with a high ambiguity could be its mirror image; a frame's timestamp says how old it is; a far single tag is only a few pixels."
+        he: "רובוטים נשארים על הרצפה ובתוך המגרש; תג בודד עם ambiguity גבוה יכול להיות תמונת המראה של עצמו; חותמת הזמן של פריים אומרת בן כמה הוא; תג בודד רחוק הוא רק כמה פיקסלים."
+      - en: "Read the chapter page's section on rejection rules."
+        he: "קראו בעמוד הפרק את החלק על כללי דחייה."
+        link: "chapters/ch4_2.md#rejection"
+    patterns:
+      no-log: {en: "Nothing was logged under `Vision/Decisions`: every observation has to go through `VisionDecisionLog`.", he: "שום דבר לא נרשם תחת `Vision/Decisions`: כל תצפית צריכה לעבור דרך `VisionDecisionLog`."}
+  - id: "4.2.4-no-jumps"
+    task: 4
+    kind: realtime
+    scenario: badframes
+    title: {en: "Bad frames cause no jumps", he: "פריימים רעים לא גורמים לקפיצות"}
+    unit: m
+    comparator: "<="
+    limit: 0.12
+    hidden: true
+    graph: {keys: [Odometry/Robot, World/RobotPose3d]}
+    whereToLook:
+      en: "The distance between `Odometry/Robot` and the true pose from the first bad frame to the end (the shaded part is around the worst moment). First the estimate has to come back after the robot is moved."
+      he: "המרחק בין `Odometry/Robot` למיקום האמיתי מהפריים הרע הראשון ועד הסוף (החלק הצבוע הוא סביב הרגע הגרוע ביותר). קודם ההערכה צריכה לחזור אחרי שמזיזים את הרובוט."
+    hints:
+      - en: "When the estimate jumped, which kind of bad frame was coming in, and what did your code decide about it?"
+        he: "כשההערכה קפצה, איזה סוג פריים רע הגיע, ומה הקוד שלכם החליט עליו?"
+      - en: "A bad frame that gets through moves the estimate by an amount set by how much you trust it. Rejecting it is best; trusting it little is the fallback."
+        he: "פריים רע שעובר מזיז את ההערכה בכמות שנקבעת לפי כמה אתם סומכים עליו. לדחות אותו זה הכי טוב; לסמוך עליו מעט זה הגיבוי."
+      - en: "Read the chapter page's section on rejection rules."
+        he: "קראו בעמוד הפרק את החלק על כללי דחייה."
+        link: "chapters/ch4_2.md#rejection"
+    patterns:
+      no-measurements: {en: "Vision never pulled the estimate back after the robot was moved: good frames are being rejected too.", he: "הראייה אף פעם לא החזירה את ההערכה אחרי שהרובוט הוזז: גם פריימים טובים נדחים."}
+proof:
+  task: 4
+  needsGraph: true
+  rubric:
+    en: "1. Does the graph show the estimate against the true pose while each kind of bad frame comes in, and which frames were rejected? 2. Does the text say why each kind of bad frame is wrong and which rule catches it (the cause, not just the symptom)? 3. Is anything left unexplained, for example a good frame your rules throw away?"
+    he: "1. האם הגרף מראה את ההערכה מול המיקום האמיתי בזמן שכל סוג של פריים רע מגיע, ואילו פריימים נדחו? 2. האם הטקסט אומר למה כל סוג של פריים רע שגוי ואיזה כלל תופס אותו (הסיבה, לא רק הסימפטום)? 3. האם נשאר משהו לא מוסבר, למשל פריים טוב שהכללים שלכם זורקים?"
+summary:
+  en: "You proved your vision trusts each frame by a rule, throws away every bad frame with a logged reason, and keeps the estimate steady while bad frames come in and a camera dies."
+  he: "הוכחתם שהראייה שלכם סומכת על כל פריים לפי כלל, זורקת כל פריים רע עם סיבה רשומה, ושומרת על ההערכה יציבה בזמן שפריימים רעים מגיעים ומצלמה מתה."
+reviewChecklist:
+  - {en: "Does every rule use the given limits, not numbers typed again?", he: "האם כל כלל משתמש בגבולות הנתונים, ולא במספרים שהוקלדו שוב?"}
+  - {en: "Does every observation end in exactly one decision, accepted or rejected?", he: "האם כל תצפית נגמרת בדיוק בהחלטה אחת, התקבלה או נדחתה?"}
+  - {en: "Is the standard-deviation rule explained in a comment (why distance, why tag count)?", he: "האם כלל סטיות התקן מוסבר בהערה (למה מרחק, למה מספר תגים)?"}
+  - {en: "Is the reason a rule exists written next to it?", he: "האם הסיבה שבגללה כלל קיים כתובה לידו?"}
+calibration: {seeds: [1001, 1002, 1003]}

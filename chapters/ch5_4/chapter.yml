@@ -49,6 +49,9 @@ seam:
   - "src/main/java/frc/robot/subsystems/indexer/PieceSensorIO.java"  # 2.1: the CANrange
   - "src/main/java/frc/robot/subsystems/arm/ArmIOMotorIO.java"       # 2.1: the stepped arm
   - "src/main/java/frc/robot/subsystems/leds/Leds.java"              # 3.2: the given CANdle wrapper
+  # Given files of Phase 4: PhotonLib's only door (also *IO*), PathPlannerLib's only door
+  - "src/main/java/frc/robot/subsystems/vision/VisionIOPhotonVision.java"  # 4.1
+  - "src/main/java/frc/robot/auto/PathPlannerSeam.java"                     # 4.4
 allowedFiles:
   - build.gradle
   - settings.gradle

@@ -1,0 +1,249 @@
+{
+  "chapter": "4.2",
+  "checks": {
+    "4.2.2-stddevs": {
+      "kind": "contract",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "no-distance-scaling": {
+          "n": 3,
+          "min": 20,
+          "max": 20,
+          "mean": 20.0,
+          "std": 0.0,
+          "failedAll": true
+        },
+        "single-tag-heading-trusted": {
+          "n": 3,
+          "min": 6,
+          "max": 6,
+          "mean": 6.0,
+          "std": 0.0,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "4.2.3-reasons": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0,
+      "proposedLimit": 1e-06,
+      "reference": {
+        "n": 6,
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "wrong": {
+        "no-off-field-rule": {
+          "n": 3,
+          "min": 12,
+          "max": 49,
+          "mean": 27.666666666666668,
+          "std": 15.627610892974722,
+          "failedAll": true
+        },
+        "no-stale-rule": {
+          "n": 3,
+          "min": 25,
+          "max": 51,
+          "mean": 35.0,
+          "std": 11.430952132988164,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    },
+    "4.2.4-no-jumps": {
+      "kind": "realtime",
+      "comparator": "<=",
+      "currentLimit": 0.12,
+      "proposedLimit": 0.0925,
+      "reference": {
+        "n": 6,
+        "min": 0.070946,
+        "max": 0.084128,
+        "mean": 0.07793866666666667,
+        "std": 0.0051459799736191065
+      },
+      "wrong": {
+        "no-off-field-rule": {
+          "n": 3,
+          "min": 1.3531,
+          "max": 3.5464,
+          "mean": 2.285,
+          "std": 0.9252275071570236,
+          "failedAll": true
+        },
+        "no-stale-rule": {
+          "n": 3,
+          "min": 0.243278,
+          "max": 0.257327,
+          "mean": 0.25207599999999997,
+          "std": 0.006259899200466403,
+          "failedAll": true
+        }
+      },
+      "notes": [],
+      "problems": [],
+      "ok": true
+    }
+  },
+  "wrong": {
+    "no-distance-scaling": {
+      "fails": [
+        "4.2.2-stddevs"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "no-off-field-rule": {
+      "fails": [
+        "4.2.3-reasons",
+        "4.2.4-no-jumps"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "no-stale-rule": {
+      "fails": [
+        "4.2.3-reasons",
+        "4.2.4-no-jumps"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "single-tag-heading-trusted": {
+      "fails": [
+        "4.2.2-stddevs"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "ok": true,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "runs": 6,
+  "wrongRuns": 3,
+  "graderVersion": "1.0.0",
+  "shardSecsMax": 204.0,
+  "shardSecsSum": 907.3,
+  "runSecsMean": 50.3,
+  "wrongFails": {
+    "no-distance-scaling": [
+      "4.2.2-stddevs"
+    ],
+    "no-off-field-rule": [
+      "4.2.3-reasons",
+      "4.2.4-no-jumps"
+    ],
+    "no-stale-rule": [
+      "4.2.3-reasons",
+      "4.2.4-no-jumps"
+    ],
+    "single-tag-heading-trusted": [
+      "4.2.2-stddevs"
+    ]
+  },
+  "attempts": {
+    "4.2.2-stddevs": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "no-distance-scaling": [
+          20,
+          20,
+          20
+        ],
+        "single-tag-heading-trusted": [
+          6,
+          6,
+          6
+        ]
+      }
+    },
+    "4.2.3-reasons": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "no-off-field-rule": [
+          49,
+          48,
+          22,
+          27,
+          12,
+          10
+        ],
+        "no-stale-rule": [
+          51,
+          52,
+          29,
+          28,
+          25,
+          25
+        ]
+      }
+    },
+    "4.2.4-no-jumps": {
+      "reference": [
+        0.0809,
+        0.084128,
+        0.076791,
+        0.08296,
+        0.071907,
+        0.070946
+      ],
+      "wrong": {
+        "no-off-field-rule": [
+          1.9555,
+          1.7309,
+          1.3531,
+          1.8571,
+          3.5464,
+          3.5555
+        ],
+        "no-stale-rule": [
+          0.257327,
+          0.241706,
+          0.255623,
+          0.232089,
+          0.243278,
+          0.244631
+        ]
+      }
+    }
+  },
+  "date": "2026-12-10",
+  "source": "https://github.com/Pulse-11905/frc-course/actions/runs/48617019041"
+}

@@ -156,6 +156,18 @@ class SecretScopingTest(unittest.TestCase):
                                         f"{p.name}:{jid}:{s.get('name')} gets a secret")
         self.assertEqual(seen, {"course-ops", "mentor-page"})
 
+    def test_only_prepare_gets_the_grade_jobs_token(self):
+        """grade.yml: the read-only token reaches `prepare` (before the student's build runs) and
+        nothing else; the checklist preview, written after the build, gets none and can't write
+        (a student-side check run would only ever be the `github-actions` app's anyway)."""
+        job = load(REAL_COURSE / ".github/workflows/grade.yml")["jobs"]["grade"]
+        with_token = [s.get("id") or s.get("name") for s in job["steps"]
+                      if "github.token" in yaml.safe_dump(s.get("env") or {})]
+        self.assertEqual(with_token, ["prep"])
+        preview = next(s for s in job["steps"] if "courseauto.grade preview" in (s.get("run") or ""))
+        self.assertNotRegex(yaml.safe_dump(preview), r"token|secrets")
+        self.assertNotIn("checks", job["permissions"])
+
     def test_ops_runs_python_without_the_working_directory_on_sys_path(self):
         steps = load(REAL_COURSE / ".github/workflows/course-ops.yml")["jobs"]["ops"]["steps"]
         run = next(s["run"] for s in steps if "courseauto.ops" in (s.get("run") or ""))

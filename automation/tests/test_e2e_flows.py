@@ -11,6 +11,7 @@ course-ops.yml once, which does the privileged part with the course App's token.
 """
 
 import base64
+import datetime
 import io
 import json
 import re
@@ -20,7 +21,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from helpers import REAL_COURSE, REAL_TEMPLATE
+from helpers import REAL_COURSE, REAL_TEMPLATE, placeholder_roster_text
 
 from courseauto import (assemble, materials, mentor_page, prchecks, review, reviewers, robot_run, setup_student,
                         state as st, wpilog)
@@ -675,7 +676,7 @@ class SetupStudentTest(unittest.TestCase):
     def roster(self, d):
         root = Path(d) / "course"
         shutil.copytree(REAL_COURSE / "chapters", root / "chapters")
-        text = (REAL_COURSE / "roster.yml").read_text(encoding="utf-8")
+        text = placeholder_roster_text()
         text = text.replace("org: COURSE_ORG", "org: pulse-test").replace("courseRepo: COURSE_REPO", "courseRepo: frc-course")
         text = text.replace("appId: 0", f"appId: {E.APP_ID}")
         (root / "roster.yml").write_text(text, encoding="utf-8")
@@ -760,6 +761,67 @@ class AssembleCliTest(unittest.TestCase):
                                                   "--course-root", str(REAL_COURSE), "--template", str(REAL_TEMPLATE)])
             self.assertEqual(code, 2)
             self.assertIn(f"chapter {cid} ({folder}) isn't written yet", log)
+
+
+@unittest.skipUnless(E.have_tools(), "needs git and bash")
+class CourseOpsScheduleTest(unittest.TestCase):
+    """The scheduled course-ops run (on a virtual clock): it polls until the next 5-minute mark plus
+    4 minutes (so the next scheduled run, already waiting, takes over), every 10 s for a small
+    roster, handles what a student run left exactly once, and keeps a runner for half an hour
+    inside COURSE_OPS_CLASS_HOURS."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="e2e-sched-"))
+        self.fake = FakeGitHub()
+        self.net = FakeNetwork(self.fake)
+        self.s = E.Student(self.tmp, self.fake)
+        self.s.write_state("0.1", "start", progress={"unlocked": ["0.1"], "merged": []})
+        base = self.s.commit("Set up course settings")
+        E.git(self.s.dir, "checkout", "-q", "-b", "ch0_1")
+        self.s.write_state("0.1", "reference", progress={"unlocked": ["0.1"], "merged": []})
+        self.head = self.s.commit("Stop the indexer when B is released")
+        body = fill_template(prchecks.render_pr_template(E.real_course().chapter("0.1"), "en"))
+        self.pr = publish_pr(self.fake, self.s, 3, body, base, self.head, ref="ch0_1", draft=True)
+        self.act = E.Actions(self.tmp, self.net, self.s.dir, self.s.repo)
+        self.act.stub_gradle(self.s.dir, None)            # a build failure is enough here
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def lists(self):
+        return [p for m, p, _ in self.fake.auth if m == "GET" and p.endswith("/actions/artifacts")]
+
+    def test_scheduled_run_polls_into_the_next_one(self):
+        self.act.caller("grade", "pull_request", E.pr_event("synchronize", self.pr, self.s.repo))
+        start = datetime.datetime(2027, 2, 1, 10, 2, 30, tzinfo=datetime.timezone.utc).timestamp()
+        run = self.act.ops(event_name="schedule", clock=start)
+        job = run.jobs["ops"]
+        self.assertEqual(job.result, "success", job.log())
+        step = job.step("Handle what the student repos reported")
+        self.assertEqual((step.env["CYCLE"], step.env["MINUTES"], step.env["INTERVAL"], step.env["CLASS_HOURS"]),
+                         ("5", "0", "auto", ""))
+        self.assertIn("every 10 s until 10:09:00 UTC", job.summary)
+        passes = int(re.search(r"(\d+) passes over 1 repos", job.summary).group(1))
+        self.assertEqual(passes, 39)                          # 10:02:30 .. 10:08:50, 10 s apart
+        self.assertEqual(len(self.lists()), passes)           # one listing per pass, nothing else polled
+        self.assertEqual(E.course_check(self.fake, self.s.repo, self.head)["conclusion"], "failure")
+        self.assertEqual(len([c for c in self.fake.check_runs[self.s.repo] if c["app"]["id"] == E.APP_ID]), 1)
+        self.assertEqual(self.fake.artifacts[self.s.repo], [])
+        self.assertEqual(self.net.unexpected, [])
+
+    def test_class_hours_keep_the_runner_for_half_an_hour(self):
+        start = datetime.datetime(2027, 2, 1, 14, 3, 0, tzinfo=datetime.timezone.utc).timestamp()
+        run = self.act.ops(event_name="schedule", clock=start, vars={"COURSE_OPS_CLASS_HOURS": "13-19",
+                                                                      "COURSE_OPS_INTERVAL": "30"})
+        job = run.jobs["ops"]
+        self.assertEqual(job.result, "success", job.log())
+        self.assertIn("every 30 s until 14:34:00 UTC", job.summary)
+        self.assertEqual(len(self.lists()), 62)               # 14:03:00 .. 14:33:30
+        # a hand-run (and a repository_dispatch ring) is still one pass
+        self.fake.auth.clear()
+        job = self.act.ops().jobs["ops"]
+        self.assertIn("one pass over 1 repos", job.summary)
+        self.assertEqual(len(self.lists()), 1)
 
 
 def _first_unwritten():
