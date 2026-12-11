@@ -103,7 +103,9 @@ public final class Scenarios implements ChapterScenarios {
     c.scenario(
         "snap",
         (s, v) -> {
-          double h0 = v.pick("started facing %s°", -165.0, 170.0, -160.0, 155.0, -172.0);
+          // Every seed starts just on the negative side of ±180° so snapping to 180° (+π in 2027's
+          // wrapped Rotation2d) always crosses the wrap boundary.
+          double h0 = v.pick("started facing %s°", -165.0, -170.0, -160.0, -155.0, -172.0);
           double turn = v.uniform(-0.4, -0.45, -0.35, "turn stick %.2f");
           s.realtime()
               .timeoutS(60)

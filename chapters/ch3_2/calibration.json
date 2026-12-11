@@ -1,232 +1,25 @@
 {
-  "chapter": "3.2",
-  "checks": {
-    "3.2.2-curve": {
-      "kind": "realtime",
-      "comparator": "<=",
-      "currentLimit": 0.1,
-      "proposedLimit": 0.0333,
-      "reference": {
-        "n": 6,
-        "min": 0.01764,
-        "max": 0.028109,
-        "mean": 0.021546333333333334,
-        "std": 0.004668480861646061
-      },
-      "wrong": {
-        "squared-curve": {
-          "n": 3,
-          "min": 0.681481,
-          "max": 0.708229,
-          "mean": 0.6903969999999999,
-          "std": 0.012609128122118512,
-          "failedAll": true
-        }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
-    },
+  "attempts": {
     "3.2.2-accel": {
-      "kind": "realtime",
-      "comparator": "<=",
-      "currentLimit": 6.5,
-      "proposedLimit": 6.61,
-      "reference": {
-        "n": 6,
-        "min": 6.0032,
-        "max": 6.0073,
-        "mean": 6.005,
-        "std": 0.001226104943849972
-      },
+      "reference": [
+        6.0016,
+        6.0019,
+        6.0686,
+        6.0109,
+        6.0052,
+        6.0012
+      ],
       "wrong": {
-        "no-accel-limit": {
-          "n": 3,
-          "min": 23.0,
-          "max": 23.0,
-          "mean": 23.0,
-          "std": 0.0,
-          "failedAll": true
-        }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
-    },
-    "3.2.2-slow": {
-      "kind": "realtime",
-      "comparator": "<=",
-      "currentLimit": 0.1,
-      "proposedLimit": 1e-06,
-      "reference": {
-        "n": 6,
-        "min": 0.0,
-        "max": 0.0,
-        "mean": 0.0,
-        "std": 0.0
-      },
-      "wrong": {
-        "slow-command": {
-          "n": 3,
-          "min": 3.22,
-          "max": 3.22,
-          "mean": 3.22,
-          "std": 0.0,
-          "failedAll": true
-        }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
-    },
-    "3.2.3-leds": {
-      "kind": "stepped",
-      "comparator": "<=",
-      "currentLimit": 0.25,
-      "proposedLimit": 0.154,
-      "reference": {
-        "n": 6,
-        "min": 0.12,
-        "max": 0.14,
-        "mean": 0.12666666666666668,
-        "std": 0.009428090415820642
-      },
-      "wrong": {},
-      "notes": [],
-      "problems": [],
-      "ok": true
-    },
-    "3.2.4-auto-off": {
-      "kind": "stepped",
-      "comparator": "<=",
-      "currentLimit": 15.0,
-      "proposedLimit": -4.5,
-      "reference": {
-        "n": 6,
-        "min": -5.0001,
-        "max": -5.0001,
-        "mean": -5.0001,
-        "std": 0.0
-      },
-      "wrong": {},
-      "notes": [],
-      "problems": [],
-      "ok": true
-    },
-    "3.2.4-manual-arm": {
-      "kind": "stepped",
-      "comparator": ">=",
-      "currentLimit": 15.0,
-      "proposedLimit": 27.4,
-      "reference": {
-        "n": 6,
-        "min": 35.3349,
-        "max": 51.1346,
-        "mean": 43.241166666666665,
-        "std": 6.450206898145896
-      },
-      "wrong": {},
-      "notes": [],
-      "problems": [],
-      "ok": true
-    }
-  },
-  "wrong": {
-    "no-accel-limit": {
-      "fails": [
-        "3.2.2-accel"
-      ],
-      "ok": true,
-      "unknownChecks": []
-    },
-    "slow-command": {
-      "fails": [
-        "3.2.2-slow"
-      ],
-      "ok": true,
-      "unknownChecks": []
-    },
-    "squared-curve": {
-      "fails": [
-        "3.2.2-curve"
-      ],
-      "ok": true,
-      "unknownChecks": []
-    }
-  },
-  "ok": true,
-  "hostStalls": {
-    "reference": {
-      "results": 6,
-      "realtimeRuns": 9,
-      "discardedRuns": 3,
-      "worstGapMs": 170.5,
-      "unsureHostStalled": 0,
-      "cpus": 4,
-      "cpuMax": 0.489,
-      "cpuMean": 0.126,
-      "loadMax": 1.994
-    },
-    "wrong": {
-      "no-accel-limit": {
-        "results": 3,
-        "realtimeRuns": 6,
-        "discardedRuns": 0,
-        "worstGapMs": 0.0,
-        "unsureHostStalled": 0,
-        "cpus": 4,
-        "cpuMax": 0.592,
-        "cpuMean": 0.185,
-        "loadMax": 2.15
-      },
-      "slow-command": {
-        "results": 3,
-        "realtimeRuns": 7,
-        "discardedRuns": 1,
-        "worstGapMs": 165.2,
-        "unsureHostStalled": 0,
-        "cpus": 4,
-        "cpuMax": 0.5,
-        "cpuMean": 0.147,
-        "loadMax": 1.581
-      },
-      "squared-curve": {
-        "results": 3,
-        "realtimeRuns": 7,
-        "discardedRuns": 1,
-        "worstGapMs": 211.4,
-        "unsureHostStalled": 0,
-        "cpus": 4,
-        "cpuMax": 0.459,
-        "cpuMean": 0.183,
-        "loadMax": 1.693
+        "no-accel-limit": [
+          23.0,
+          23.0,
+          23.0,
+          23.0,
+          23.0,
+          23.0
+        ]
       }
     },
-    "discardedRuns": 5
-  },
-  "seeds": [
-    1001,
-    1002,
-    1003
-  ],
-  "runs": 6,
-  "wrongRuns": 3,
-  "graderVersion": "1.0.0",
-  "shardSecsMax": 180.9,
-  "shardSecsSum": 822.0,
-  "runSecsMean": 54.7,
-  "wrongFails": {
-    "no-accel-limit": [
-      "3.2.2-accel"
-    ],
-    "slow-command": [
-      "3.2.2-slow"
-    ],
-    "squared-curve": [
-      "3.2.2-curve"
-    ]
-  },
-  "attempts": {
     "3.2.2-curve": {
       "reference": [
         0.028109,
@@ -239,31 +32,11 @@
       "wrong": {
         "squared-curve": [
           0.708229,
-          0.700212,
+          0.708229,
           0.681481,
           0.681481,
           0.681481,
           0.681481
-        ]
-      }
-    },
-    "3.2.2-accel": {
-      "reference": [
-        6.0044,
-        6.005,
-        6.0048,
-        6.0032,
-        6.0053,
-        6.0073
-      ],
-      "wrong": {
-        "no-accel-limit": [
-          23.0,
-          23.0,
-          23.0,
-          23.0,
-          23.0,
-          23.0
         ]
       }
     },
@@ -290,35 +63,264 @@
     "3.2.3-leds": {
       "reference": [
         0.14,
-        0.12,
-        0.12,
         0.14,
-        0.12,
-        0.12
+        0.14,
+        0.14,
+        0.14,
+        0.14
       ],
       "wrong": {}
     },
     "3.2.4-auto-off": {
       "reference": [
-        -5.0001,
-        -5.0001,
-        -5.0001,
-        -5.0001,
-        -5.0001,
-        -5.0001
+        -5.03,
+        -5.03,
+        -5.03,
+        -5.03,
+        -5.03,
+        -5.03
       ],
       "wrong": {}
     },
     "3.2.4-manual-arm": {
       "reference": [
-        51.1346,
-        35.3349,
-        43.254,
-        51.1346,
-        35.3349,
-        43.254
+        50.4473,
+        32.9004,
+        41.7599,
+        50.4473,
+        32.9004,
+        41.7599
       ],
       "wrong": {}
     }
-  }
+  },
+  "chapter": "3.2",
+  "checks": {
+    "3.2.2-accel": {
+      "comparator": "<=",
+      "currentLimit": 6.5,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 6.68,
+      "reference": {
+        "max": 6.0686,
+        "mean": 6.0149,
+        "min": 6.0012,
+        "n": 6,
+        "std": 0.02424651177661094
+      },
+      "wrong": {
+        "no-accel-limit": {
+          "failedAll": true,
+          "max": 23.0,
+          "mean": 23.0,
+          "min": 23.0,
+          "n": 3,
+          "std": 0.0
+        }
+      }
+    },
+    "3.2.2-curve": {
+      "comparator": "<=",
+      "currentLimit": 0.1,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 0.0333,
+      "reference": {
+        "max": 0.028109,
+        "mean": 0.021546333333333334,
+        "min": 0.01764,
+        "n": 6,
+        "std": 0.004668480861646061
+      },
+      "wrong": {
+        "squared-curve": {
+          "failedAll": true,
+          "max": 0.708229,
+          "mean": 0.6903969999999999,
+          "min": 0.681481,
+          "n": 3,
+          "std": 0.012609128122118512
+        }
+      }
+    },
+    "3.2.2-slow": {
+      "comparator": "<=",
+      "currentLimit": 0.1,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 1e-06,
+      "reference": {
+        "max": 0.0,
+        "mean": 0.0,
+        "min": 0.0,
+        "n": 6,
+        "std": 0.0
+      },
+      "wrong": {
+        "slow-command": {
+          "failedAll": true,
+          "max": 3.22,
+          "mean": 3.22,
+          "min": 3.22,
+          "n": 3,
+          "std": 0.0
+        }
+      }
+    },
+    "3.2.3-leds": {
+      "comparator": "<=",
+      "currentLimit": 0.25,
+      "kind": "stepped",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 0.154,
+      "reference": {
+        "max": 0.14,
+        "mean": 0.14,
+        "min": 0.14,
+        "n": 6,
+        "std": 0.0
+      },
+      "wrong": {}
+    },
+    "3.2.4-auto-off": {
+      "comparator": "<=",
+      "currentLimit": 15.0,
+      "kind": "stepped",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": -4.53,
+      "reference": {
+        "max": -5.03,
+        "mean": -5.03,
+        "min": -5.03,
+        "n": 6,
+        "std": 0.0
+      },
+      "wrong": {}
+    },
+    "3.2.4-manual-arm": {
+      "comparator": ">=",
+      "currentLimit": 15.0,
+      "kind": "stepped",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 24.1,
+      "reference": {
+        "max": 50.4473,
+        "mean": 41.70253333333333,
+        "min": 32.9004,
+        "n": 6,
+        "std": 7.163606777935881
+      },
+      "wrong": {}
+    }
+  },
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48691093948",
+  "date": "2026-12-11",
+  "graderVersion": "1.0.0",
+  "hostStalls": {
+    "discardedRuns": 0,
+    "reference": {
+      "cpuMax": 0.75,
+      "cpuMean": 0.188,
+      "cpus": 4,
+      "discardedRuns": 0,
+      "loadMax": 3.25,
+      "realtimeRuns": 6,
+      "results": 6,
+      "unsureHostStalled": 0,
+      "worstGapMs": 0.0
+    },
+    "wrong": {
+      "no-accel-limit": {
+        "cpuMax": 0.614,
+        "cpuMean": 0.17,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 1.771,
+        "realtimeRuns": 6,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "slow-command": {
+        "cpuMax": 0.694,
+        "cpuMean": 0.256,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 2.581,
+        "realtimeRuns": 6,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "squared-curve": {
+        "cpuMax": 0.733,
+        "cpuMean": 0.223,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 2.623,
+        "realtimeRuns": 6,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      }
+    }
+  },
+  "ok": true,
+  "runSecsMean": 48.8,
+  "runs": 6,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "shardSecsMax": 174.9,
+  "shardSecsSum": 734.4,
+  "wrong": {
+    "no-accel-limit": {
+      "fails": [
+        "3.2.2-accel"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "slow-command": {
+      "fails": [
+        "3.2.2-slow"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    },
+    "squared-curve": {
+      "fails": [
+        "3.2.2-curve"
+      ],
+      "ok": true,
+      "unknownChecks": []
+    }
+  },
+  "wrongFails": {
+    "no-accel-limit": [
+      "3.2.2-accel"
+    ],
+    "slow-command": [
+      "3.2.2-slow"
+    ],
+    "squared-curve": [
+      "3.2.2-curve"
+    ]
+  },
+  "wrongRuns": 3
 }

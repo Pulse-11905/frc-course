@@ -89,7 +89,7 @@ checks:
     title: {en: "The arm rides its profile on the move set", he: "הזרוע נוסעת על הפרופיל שלה בסט התנועות"}
     unit: deg
     comparator: "<="
-    limit: 0.6
+    limit: 1.0
     robotLimit: 1.5
     hidden: true
     graph: {keys: [World/Arm/AngleDegrees, Arm/SetpointDegrees]}

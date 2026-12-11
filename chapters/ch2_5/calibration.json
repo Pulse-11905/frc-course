@@ -1,135 +1,294 @@
 {
+  "attempts": {
+    "2.5.2-recovery": {
+      "reference": [
+        0.035,
+        0.035,
+        0.045,
+        0.045,
+        0.045,
+        0.045
+      ],
+      "wrong": {
+        "burst-as-given": [
+          0.145,
+          0.145,
+          0.145,
+          0.145,
+          0.145,
+          0.145
+        ],
+        "no-kv": [],
+        "open-loop": [
+          0.145,
+          0.145,
+          0.145,
+          0.145,
+          0.145,
+          0.145
+        ]
+      }
+    },
+    "2.5.3-gate": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0.350614,
+        0
+      ],
+      "wrong": {
+        "burst-as-given": [
+          6.7141,
+          6.5865,
+          6.6622,
+          6.7064,
+          6.7604,
+          6.518
+        ],
+        "no-kv": [],
+        "no-spinup-wait": [
+          73.9212,
+          75.3645,
+          76.6254,
+          76.0076,
+          75.2541,
+          75.6048
+        ]
+      }
+    },
+    "2.5.4-burst": {
+      "reference": [
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "wrong": {
+        "burst-as-given": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "no-kv": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "no-spinup-wait": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  },
   "chapter": "2.5",
   "checks": {
     "2.5.2-recovery": {
-      "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 0.1,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
       "proposedLimit": 0.05,
       "reference": {
-        "n": 6,
-        "min": 0.035,
         "max": 0.045,
-        "mean": 0.04,
-        "std": 0.0049999999999999975
+        "mean": 0.041666666666666664,
+        "min": 0.035,
+        "n": 6,
+        "std": 0.004714045207910315
       },
       "wrong": {
         "burst-as-given": {
-          "n": 3,
-          "min": 0.145,
+          "failedAll": true,
           "max": 0.145,
           "mean": 0.145,
-          "std": 0.0,
-          "failedAll": true
+          "min": 0.145,
+          "n": 3,
+          "std": 0.0
         },
         "no-kv": {
-          "n": 0,
-          "failedAll": true
+          "failedAll": true,
+          "n": 0
         },
         "open-loop": {
-          "n": 3,
-          "min": 0.145,
+          "failedAll": true,
           "max": 0.145,
           "mean": 0.145,
-          "std": 0.0,
-          "failedAll": true
+          "min": 0.145,
+          "n": 3,
+          "std": 0.0
         }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+      }
     },
     "2.5.3-gate": {
-      "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 1.5,
-      "proposedLimit": 0.279,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 0.526,
       "reference": {
-        "n": 6,
+        "max": 0.350614,
+        "mean": 0.058435666666666664,
         "min": 0,
-        "max": 0.185942,
-        "mean": 0.03099033333333333,
-        "std": 0.06929649197871098
+        "n": 6,
+        "std": 0.13066612297718522
       },
       "wrong": {
         "burst-as-given": {
+          "failedAll": true,
+          "max": 6.7604,
+          "mean": 6.712233333333334,
+          "min": 6.6622,
           "n": 3,
-          "min": 6.5409,
-          "max": 6.7492,
-          "mean": 6.6794,
-          "std": 0.09793531879085653,
-          "failedAll": true
+          "std": 0.04011170513564425
         },
         "no-kv": {
-          "n": 0,
-          "failedAll": true
+          "failedAll": true,
+          "n": 0
         },
         "no-spinup-wait": {
+          "failedAll": true,
+          "max": 76.6254,
+          "mean": 75.2669,
+          "min": 73.9212,
           "n": 3,
-          "min": 74.4515,
-          "max": 78.7933,
-          "mean": 76.28876666666666,
-          "std": 1.834255600751678,
-          "failedAll": true
+          "std": 1.1040221284014193
         }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+      }
     },
     "2.5.4-burst": {
-      "kind": "realtime",
       "comparator": ">=",
       "currentLimit": 3,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
       "proposedLimit": 2.7,
       "reference": {
-        "n": 6,
-        "min": 3,
         "max": 3,
         "mean": 3.0,
+        "min": 3,
+        "n": 6,
         "std": 0.0
       },
       "wrong": {
         "burst-as-given": {
-          "n": 3,
-          "min": 1,
+          "failedAll": true,
           "max": 1,
           "mean": 1.0,
-          "std": 0.0,
-          "failedAll": true
+          "min": 1,
+          "n": 3,
+          "std": 0.0
         },
         "no-kv": {
-          "n": 3,
-          "min": 0,
+          "failedAll": true,
           "max": 0,
           "mean": 0.0,
-          "std": 0.0,
-          "failedAll": true
+          "min": 0,
+          "n": 3,
+          "std": 0.0
         },
         "no-spinup-wait": {
-          "n": 3,
-          "min": 0,
+          "failedAll": true,
           "max": 0,
           "mean": 0.0,
-          "std": 0.0,
-          "failedAll": true
+          "min": 0,
+          "n": 3,
+          "std": 0.0
         }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+      }
     }
   },
-  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48647880311",
-  "date": "2026-12-10T21:47:37Z",
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48691093948",
+  "date": "2026-12-11",
   "graderVersion": "1.0.0",
+  "hostStalls": {
+    "discardedRuns": 3,
+    "reference": {
+      "cpuMax": 0.684,
+      "cpuMean": 0.177,
+      "cpus": 4,
+      "discardedRuns": 0,
+      "loadMax": 2.186,
+      "realtimeRuns": 12,
+      "results": 6,
+      "unsureHostStalled": 0,
+      "worstGapMs": 0.0
+    },
+    "wrong": {
+      "burst-as-given": {
+        "cpuMax": 0.642,
+        "cpuMean": 0.161,
+        "cpus": 4,
+        "discardedRuns": 1,
+        "loadMax": 2.138,
+        "realtimeRuns": 13,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 222.8
+      },
+      "no-kv": {
+        "cpuMax": 0.464,
+        "cpuMean": 0.125,
+        "cpus": 4,
+        "discardedRuns": 1,
+        "loadMax": 2.408,
+        "realtimeRuns": 13,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 157.8
+      },
+      "no-spinup-wait": {
+        "cpuMax": 0.587,
+        "cpuMean": 0.126,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 1.494,
+        "realtimeRuns": 9,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "open-loop": {
+        "cpuMax": 0.551,
+        "cpuMean": 0.153,
+        "cpus": 4,
+        "discardedRuns": 1,
+        "loadMax": 1.934,
+        "realtimeRuns": 10,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 184.8
+      }
+    }
+  },
   "ok": true,
+  "runSecsMean": 61.6,
   "runs": 6,
   "seeds": [
     1001,
     1002,
     1003
   ],
+  "shardSecsMax": 298.0,
+  "shardSecsSum": 1111.4,
   "wrong": {
     "burst-as-given": {
       "fails": [
@@ -164,6 +323,25 @@
       "ok": true,
       "unknownChecks": []
     }
+  },
+  "wrongFails": {
+    "burst-as-given": [
+      "2.5.2-recovery",
+      "2.5.3-gate",
+      "2.5.4-burst"
+    ],
+    "no-kv": [
+      "2.5.2-recovery",
+      "2.5.3-gate",
+      "2.5.4-burst"
+    ],
+    "no-spinup-wait": [
+      "2.5.3-gate",
+      "2.5.4-burst"
+    ],
+    "open-loop": [
+      "2.5.2-recovery"
+    ]
   },
   "wrongRuns": 3
 }

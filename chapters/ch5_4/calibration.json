@@ -1,121 +1,259 @@
 {
-  "chapter": "5.4",
-  "checks": {
-    "5.4.1-versions": {
-      "kind": "contract",
-      "comparator": "<=",
-      "currentLimit": 0,
-      "proposedLimit": 1e-06,
-      "reference": {
-        "n": 6,
-        "min": 0,
-        "max": 0,
-        "mean": 0.0,
-        "std": 0.0
-      },
+  "attempts": {
+    "5.4.1-arm": {
+      "reference": [
+        0.97816,
+        0.977796,
+        0.979334,
+        0.978565,
+        0.978695,
+        0.978854
+      ],
       "wrong": {
-        "hand-edited-vendordep": {
-          "n": 3,
-          "min": 1,
-          "max": 1,
-          "mean": 1.0,
-          "std": 0.0,
-          "failedAll": true
-        }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
+        "lost-motion-magic": [
+          116.56,
+          116.73,
+          116.73,
+          116.73,
+          116.73,
+          116.73
+        ]
+      }
+    },
+    "5.4.1-elevator": {
+      "reference": [
+        0.000519,
+        0.00052,
+        0.00052,
+        0.000515,
+        0.000516,
+        0.000517
+      ],
+      "wrong": {}
     },
     "5.4.1-seam": {
-      "kind": "contract",
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "seam-leak": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "5.4.1-shot": {
+      "reference": [
+        0.450149,
+        0.492796,
+        0.48365,
+        0.465009,
+        0.484314,
+        0.494022
+      ],
+      "wrong": {}
+    },
+    "5.4.1-versions": {
+      "reference": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wrong": {
+        "hand-edited-vendordep": [
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  "chapter": "5.4",
+  "checks": {
+    "5.4.1-arm": {
+      "comparator": "<=",
+      "currentLimit": 1.5,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 1.08,
+      "reference": {
+        "max": 0.979334,
+        "mean": 0.9785673333333333,
+        "min": 0.977796,
+        "n": 6,
+        "std": 0.0004911101935637537
+      },
+      "wrong": {
+        "lost-motion-magic": {
+          "failedAll": true,
+          "max": 116.73,
+          "mean": 116.67333333333333,
+          "min": 116.56,
+          "n": 3,
+          "std": 0.08013876853447618
+        }
+      }
+    },
+    "5.4.1-elevator": {
+      "comparator": "<=",
+      "currentLimit": 0.01,
+      "kind": "realtime",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 0.000572,
+      "reference": {
+        "max": 0.00052,
+        "mean": 0.0005178333333333334,
+        "min": 0.000515,
+        "n": 6,
+        "std": 1.950783318453252e-06
+      },
+      "wrong": {}
+    },
+    "5.4.1-seam": {
       "comparator": "<=",
       "currentLimit": 0,
+      "kind": "contract",
+      "notes": [],
+      "ok": true,
+      "problems": [],
       "proposedLimit": 1e-06,
       "reference": {
-        "n": 6,
-        "min": 0,
         "max": 0,
         "mean": 0.0,
+        "min": 0,
+        "n": 6,
         "std": 0.0
       },
       "wrong": {
         "seam-leak": {
-          "n": 3,
-          "min": 1,
+          "failedAll": true,
           "max": 1,
           "mean": 1.0,
-          "std": 0.0,
-          "failedAll": true
-        }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
-    },
-    "5.4.1-arm": {
-      "kind": "realtime",
-      "comparator": "<=",
-      "currentLimit": 1.0,
-      "proposedLimit": 0.31,
-      "reference": {
-        "n": 6,
-        "min": 0.280822,
-        "max": 0.281696,
-        "mean": 0.28139966666666666,
-        "std": 0.00029938306936468713
-      },
-      "wrong": {
-        "lost-motion-magic": {
+          "min": 1,
           "n": 3,
-          "min": 92,
-          "max": 92,
-          "mean": 92.0,
-          "std": 0.0,
-          "failedAll": true
+          "std": 0.0
         }
-      },
-      "notes": [],
-      "problems": [],
-      "ok": true
-    },
-    "5.4.1-elevator": {
-      "kind": "realtime",
-      "comparator": "<=",
-      "currentLimit": 0.01,
-      "proposedLimit": 0.9,
-      "reference": {
-        "n": 6,
-        "min": 0.000139,
-        "max": 0.6,
-        "mean": 0.10012,
-        "std": 0.22355313214610376
-      },
-      "wrong": {},
-      "notes": [],
-      "problems": [
-        "reference not all-pass: 1/6 runs were ['unsure']"
-      ],
-      "ok": false
+      }
     },
     "5.4.1-shot": {
-      "kind": "realtime",
       "comparator": "<=",
       "currentLimit": 1.5,
-      "proposedLimit": 0.629,
-      "reference": {
-        "n": 6,
-        "min": 0.550672,
-        "max": 0.572258,
-        "mean": 0.5661551666666667,
-        "std": 0.007158248608346084
-      },
-      "wrong": {},
+      "kind": "realtime",
       "notes": [],
+      "ok": true,
       "problems": [],
-      "ok": true
+      "proposedLimit": 0.543,
+      "reference": {
+        "max": 0.494022,
+        "mean": 0.4783233333333334,
+        "min": 0.450149,
+        "n": 6,
+        "std": 0.015765110272018046
+      },
+      "wrong": {}
+    },
+    "5.4.1-versions": {
+      "comparator": "<=",
+      "currentLimit": 0,
+      "kind": "contract",
+      "notes": [],
+      "ok": true,
+      "problems": [],
+      "proposedLimit": 1e-06,
+      "reference": {
+        "max": 0,
+        "mean": 0.0,
+        "min": 0,
+        "n": 6,
+        "std": 0.0
+      },
+      "wrong": {
+        "hand-edited-vendordep": {
+          "failedAll": true,
+          "max": 1,
+          "mean": 1.0,
+          "min": 1,
+          "n": 3,
+          "std": 0.0
+        }
+      }
     }
   },
+  "ciRun": "https://github.com/Pulse-11905/frc-course/actions/runs/48691093948",
+  "date": "2026-12-11",
+  "graderVersion": "1.0.0",
+  "hostStalls": {
+    "discardedRuns": 1,
+    "reference": {
+      "cpuMax": 0.631,
+      "cpuMean": 0.124,
+      "cpus": 4,
+      "discardedRuns": 1,
+      "loadMax": 2.01,
+      "realtimeRuns": 19,
+      "results": 6,
+      "unsureHostStalled": 0,
+      "worstGapMs": 63.0
+    },
+    "wrong": {
+      "hand-edited-vendordep": {
+        "cpuMax": 0.655,
+        "cpuMean": 0.184,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 2.386,
+        "realtimeRuns": 9,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "lost-motion-magic": {
+        "cpuMax": 0.586,
+        "cpuMean": 0.133,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 2.196,
+        "realtimeRuns": 12,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      },
+      "seam-leak": {
+        "cpuMax": 0.617,
+        "cpuMean": 0.146,
+        "cpus": 4,
+        "discardedRuns": 0,
+        "loadMax": 1.951,
+        "realtimeRuns": 9,
+        "results": 3,
+        "unsureHostStalled": 0,
+        "worstGapMs": 0.0
+      }
+    }
+  },
+  "ok": true,
+  "runSecsMean": 69.1,
+  "runs": 6,
+  "seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "shardSecsMax": 275.4,
+  "shardSecsSum": 1039.3,
   "wrong": {
     "hand-edited-vendordep": {
       "fails": [
@@ -139,18 +277,6 @@
       "unknownChecks": []
     }
   },
-  "ok": false,
-  "seeds": [
-    1001,
-    1002,
-    1003
-  ],
-  "runs": 6,
-  "wrongRuns": 3,
-  "graderVersion": "1.0.0",
-  "shardSecsMax": 231.2,
-  "shardSecsSum": 988.0,
-  "runSecsMean": 65.8,
   "wrongFails": {
     "hand-edited-vendordep": [
       "5.4.1-versions"
@@ -162,6 +288,5 @@
       "5.4.1-seam"
     ]
   },
-  "date": "2026-12-10",
-  "source": "GitHub runners, prove.yml run 48533732913 (ci_prove.py --calibrate)"
+  "wrongRuns": 3
 }
