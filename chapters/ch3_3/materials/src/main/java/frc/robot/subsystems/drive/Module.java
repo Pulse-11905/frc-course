@@ -30,6 +30,7 @@ public class Module {
   private final Alert turnDisconnectedAlert;
   private final Alert turnEncoderDisconnectedAlert;
   private SwerveModulePosition[] odometryPositions = new SwerveModulePosition[] {};
+  private Rotation2d lastTurnSetpoint;
 
   public Module(
       ModuleIO io,
@@ -80,8 +81,17 @@ public class Module {
    * (WPILib 2027: optimize and cosineScale return a new state instead of changing this one.)
    */
   public SwerveModuleVelocity runSetpoint(SwerveModuleVelocity state) {
-    // Optimize velocity setpoint
-    SwerveModuleVelocity optimized = state.optimize(getAngle()).cosineScale(inputs.turnPosition);
+    // Optimize velocity setpoint. Near the ±90° flip boundary, prefer the side closer to the
+    // previous turn setpoint so control latency cannot trap a module in a 180° chatter cycle.
+    Rotation2d ref = getAngle();
+    if (lastTurnSetpoint != null) {
+      double deg = Math.abs(state.angle.minus(ref).getDegrees());
+      if (deg > 60.0 && deg < 120.0) {
+        ref = lastTurnSetpoint;
+      }
+    }
+    SwerveModuleVelocity optimized = state.optimize(ref).cosineScale(inputs.turnPosition);
+    lastTurnSetpoint = optimized.angle;
 
     // Apply setpoints
     io.setDriveVelocity(optimized.velocity / constants.WheelRadius);
@@ -91,6 +101,7 @@ public class Module {
 
   /** Runs the module with the specified output while controlling to zero degrees. */
   public void runCharacterization(double output) {
+    lastTurnSetpoint = null;
     io.setDriveOpenLoop(output);
     io.setTurnPosition(Rotation2d.ZERO);
   }
@@ -100,12 +111,14 @@ public class Module {
    * stays off, for the steer feedforward characterization.
    */
   public void runSteerCharacterization(double output) {
+    lastTurnSetpoint = null;
     io.setDriveOpenLoop(0.0);
     io.setTurnOpenLoop(output);
   }
 
   /** Disables all outputs to motors. */
   public void stop() {
+    lastTurnSetpoint = null;
     io.setDriveOpenLoop(0.0);
     io.setTurnOpenLoop(0.0);
   }

@@ -29,7 +29,7 @@ jobs:
           cp "$GITHUB_EVENT_PATH" "$RUNNER_TEMP/course-event/event.json"
 
       - name: Hand it to the course
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: course-event
           path: ${{ runner.temp }}/course-event

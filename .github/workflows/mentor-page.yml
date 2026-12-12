@@ -38,11 +38,11 @@ jobs:
       # this repo's issues are public, so they never name students in similarity flags)
       MENTOR_PRIVATE_REPO: ${{ vars.MENTOR_PRIVATE_REPO }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version-file: .python-version
 
@@ -51,7 +51,7 @@ jobs:
       # Reading the student repos (public) and the weekly issue in the private mentor repo.
       - name: Get the course App's installation token (read-mostly)
         id: app
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ vars.COURSE_APP_ID }}
           private-key: ${{ secrets.COURSE_APP_PRIVATE_KEY }}

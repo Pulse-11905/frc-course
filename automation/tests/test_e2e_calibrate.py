@@ -133,7 +133,7 @@ class CalibrateWorkflowTest(unittest.TestCase):
         self.assertEqual([r.name for r in runs.matrix_runs],
                          ["runs 0.1-reference-0", "runs 0.1-wrong-no-stop-0", "runs 0.1-wrong-wrong-button-0"])
         self.assertEqual(runs.permissions, {"contents": "read"})
-        self.assertEqual(runs.max_parallel, 6)                        # no CALIBRATE_MAX_PARALLEL set
+        self.assertEqual(runs.max_parallel, 4)                        # no CALIBRATE_MAX_PARALLEL set
         self.assertEqual(run.jobs["decide"].outputs["shards"], "[]")   # 3 runs per wrong (one per seed): no more
         self.assertEqual(run.jobs["more"].result, "skipped")
         report = run.jobs["report"]

@@ -26,9 +26,9 @@ run-name: >-
 
 on:
   schedule:
-    # off class hours (01:23 UTC = 03:23 in Israel in winter): a night's 6-hour jobs end by
-    # mid-morning, before the afternoon classes; not on the hour, when GitHub's cron is busiest
-    - cron: "23 1 * * *"
+    # weekly, off class hours (Saturday 01:23 UTC = 03:23 Israel): 100 runs x 31 chapters takes
+    # ~10 h and isn't needed every night; if GitHub's cron slips into class hours, `plan` skips it
+    - cron: "23 1 * * 6"
   workflow_dispatch:
     inputs:
       chapters:
@@ -89,6 +89,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
+      skip: ${{ steps.guard.outputs.skip }}
       shards: ${{ steps.plan.outputs.shards }}
       sha: ${{ steps.plan.outputs.sha }}
       template_sha: ${{ steps.plan.outputs.template_sha }}
@@ -97,29 +98,53 @@ jobs:
     env:
       PYTHONPATH: .ci/automation
     steps:
-      - uses: actions/checkout@v4
+      - name: Skip scheduled run during class hours
+        id: guard
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CLASS_HOURS: ${{ vars.COURSE_OPS_CLASS_HOURS }}
+        run: |
+          skip=false
+          if [ "$EVENT_NAME" = "schedule" ] && [ -n "$CLASS_HOURS" ]; then
+            hour=$(date -u +%H | sed 's/^0//')
+            lo=${CLASS_HOURS%-*}
+            hi=${CLASS_HOURS#*-}
+            if [ "$hour" -ge "$lo" ] && [ "$hour" -lt "$hi" ]; then
+              skip=true
+              echo "Skipped scheduled calibrate: fired at UTC hour $hour (inside class hours $CLASS_HOURS UTC)." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v6
+        if: steps.guard.outputs.skip != 'true'
         with:
           path: .ci
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        if: steps.guard.outputs.skip != 'true'
         with:
           ref: ${{ inputs.ref }}
           path: course
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        if: steps.guard.outputs.skip != 'true'
         with:
           repository: ${{ vars.TEMPLATE_REPO || format('{0}/robot-template', github.repository_owner) }}
           ref: ${{ inputs.template_ref }}
           path: template
           persist-credentials: false
       - name: Toolchain versions (Python of the tooling)
+        if: steps.guard.outputs.skip != 'true'
         run: cp .ci/.python-version .python-version
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
+        if: steps.guard.outputs.skip != 'true'
         with:
           python-version-file: .python-version
-      - run: python -m pip install --quiet "PyYAML>=6,<7"
+      - if: steps.guard.outputs.skip != 'true'
+        run: python -m pip install --quiet "PyYAML>=6,<7"
       - name: Plan
         id: plan
+        if: steps.guard.outputs.skip != 'true'
         env:
           CHAPTERS: ${{ inputs.chapters || 'all' }}
           RUNS: ${{ inputs.runs || 100 }}
@@ -135,12 +160,12 @@ jobs:
   runs:
     name: runs ${{ matrix.key }}
     needs: plan
-    if: needs.plan.outputs.shards != '[]'
+    if: needs.plan.outputs.skip != 'true' && needs.plan.outputs.shards != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
       fail-fast: false
-      max-parallel: ${{ fromJSON(vars.CALIBRATE_MAX_PARALLEL || '6') }}    # nightly, off class hours; MENTOR-SETUP "Author jobs and class hours"
+      max-parallel: ${{ fromJSON(vars.CALIBRATE_MAX_PARALLEL || '4') }}    # leave ~15 org runners free for students & course-ops
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
@@ -150,16 +175,16 @@ jobs:
       GRADLE_BUILD_ACTION_CACHE_KEY_JOB_INSTANCE: shared
       GRADLE_BUILD_ACTION_CACHE_KEY_JOB_EXECUTION: ${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           path: .ci
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ needs.plan.outputs.sha }}
           path: course
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: ${{ vars.TEMPLATE_REPO || format('{0}/robot-template', github.repository_owner) }}
           ref: ${{ needs.plan.outputs.template_sha }}
@@ -169,16 +194,16 @@ jobs:
         env:
           JAVA: ${{ needs.plan.outputs.java }}
         run: cp .ci/.python-version .python-version && echo "$JAVA" > .java-version
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version-file: .python-version
       - run: python -m pip install --quiet "PyYAML>=6,<7"
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version-file: .java-version
       - name: Set up Gradle (caches ~/.gradle, wrapper, WPILib and vendor deps)
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
         with:
           cache-read-only: true    # the prove jobs save the cache; hundreds of shards needn't
       - name: Retry dependency downloads (HTTP 429 / 5xx from Maven Central) instead of failing the build
@@ -204,14 +229,14 @@ jobs:
           python -m courseauto.ciprove shard --course-root course --template template
           --chapter "$CHAPTER" --state "$STATE" --total "$TOTAL" --indices "$INDICES" --checks "$CHECKS"
           --work "$RUNNER_TEMP/shard" --out "out/shard-$KEY.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: res-shard-${{ matrix.key }}
           path: out
           retention-days: 3
       - name: Upload each run's results, graphs and logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: work-shard-${{ matrix.key }}
           path: ${{ runner.temp }}/shard/run*
@@ -231,7 +256,7 @@ jobs:
     name: decide
     needs: [plan, runs]
     # not after a cancel: a decision on missing first runs would start every remaining run
-    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -239,23 +264,23 @@ jobs:
     env:
       PYTHONPATH: .ci/automation
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           path: .ci
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ needs.plan.outputs.sha }}
           path: course
           persist-credentials: false
       - name: Toolchain versions (Python of the tooling)
         run: cp .ci/.python-version .python-version
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version-file: .python-version
       - run: python -m pip install --quiet "PyYAML>=6,<7"
       - name: Download the first runs' results
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           pattern: res-shard-*
           merge-multiple: true
@@ -268,7 +293,7 @@ jobs:
           mkdir -p in out && printf '%s' "$PLAN" > plan.json &&
           python -m courseauto.ciprove decide --course-root course --plan plan.json --inputs in
           --out out/decide.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: res-decide
           path: out
@@ -282,7 +307,7 @@ jobs:
     timeout-minutes: 180
     strategy:
       fail-fast: false
-      max-parallel: ${{ fromJSON(vars.CALIBRATE_MAX_PARALLEL || '6') }}    # nightly, off class hours; MENTOR-SETUP "Author jobs and class hours"
+      max-parallel: ${{ fromJSON(vars.CALIBRATE_MAX_PARALLEL || '4') }}    # leave ~15 org runners free for students & course-ops
       matrix:
         include: ${{ fromJSON(needs.decide.outputs.shards) }}
     env:
@@ -292,16 +317,16 @@ jobs:
       GRADLE_BUILD_ACTION_CACHE_KEY_JOB_INSTANCE: shared
       GRADLE_BUILD_ACTION_CACHE_KEY_JOB_EXECUTION: ${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           path: .ci
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ needs.plan.outputs.sha }}
           path: course
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: ${{ vars.TEMPLATE_REPO || format('{0}/robot-template', github.repository_owner) }}
           ref: ${{ needs.plan.outputs.template_sha }}
@@ -311,16 +336,16 @@ jobs:
         env:
           JAVA: ${{ needs.plan.outputs.java }}
         run: cp .ci/.python-version .python-version && echo "$JAVA" > .java-version
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version-file: .python-version
       - run: python -m pip install --quiet "PyYAML>=6,<7"
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version-file: .java-version
       - name: Set up Gradle (caches ~/.gradle, wrapper, WPILib and vendor deps)
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
         with:
           cache-read-only: true
       - name: Retry dependency downloads (HTTP 429 / 5xx from Maven Central) instead of failing the build
@@ -346,14 +371,14 @@ jobs:
           python -m courseauto.ciprove shard --course-root course --template template
           --chapter "$CHAPTER" --state "$STATE" --total "$TOTAL" --indices "$INDICES" --checks "$CHECKS"
           --work "$RUNNER_TEMP/shard" --out "out/shard-$KEY.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: res-shard-${{ matrix.key }}
           path: out
           retention-days: 3
       - name: Upload each run's results, graphs and logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: work-shard-${{ matrix.key }}
           path: ${{ runner.temp }}/shard/run*
@@ -372,29 +397,29 @@ jobs:
   report:
     name: report
     needs: [plan, runs, decide, more]
-    if: always() && needs.plan.result == 'success'
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       PYTHONPATH: .ci/automation
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           path: .ci
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ needs.plan.outputs.sha }}
           path: course
           persist-credentials: false
       - name: Toolchain versions (Python of the tooling)
         run: cp .ci/.python-version .python-version
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version-file: .python-version
       - run: python -m pip install --quiet "PyYAML>=6,<7"
       - name: Download every job's result
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           pattern: res-*
           merge-multiple: true
@@ -411,7 +436,7 @@ jobs:
           --out result --ref "$REF" --template-ref "$TEMPLATE_REF" --run-url "$RUN_URL"
       - name: Upload the result
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: calibration-result
           path: result

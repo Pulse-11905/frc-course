@@ -61,21 +61,21 @@ jobs:
       COURSE_DOCS_URL: ${{ vars.COURSE_DOCS_URL }}
     steps:
       - name: Check out the course repo (roster.yml)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           persist-credentials: false
 
       # The same course version the student repos are pinned to (chapters, checks, courseauto):
       # moving the tag ships a fix to both sides at once.
       - name: Check out the course at the pinned ref
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: ${{ github.repository }}
           ref: ${{ vars.COURSE_REF || 'v1' }}
           path: .course
           persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version-file: .python-version
 
@@ -83,7 +83,7 @@ jobs:
 
       - name: Get the course App's installation token
         id: app
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ vars.COURSE_APP_ID }}
           private-key: ${{ secrets.COURSE_APP_PRIVATE_KEY }}

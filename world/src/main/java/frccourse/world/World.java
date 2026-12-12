@@ -536,6 +536,27 @@ public final class World implements AutoCloseable {
 
   // ---------------------------------------------------------------- publishing
 
+  private final Object publishLock = new Object();
+  private int publishCount = 0;
+
+  public int publishCount() {
+    synchronized (publishLock) {
+      return publishCount;
+    }
+  }
+
+  public boolean awaitPublish(int target, long timeoutMs) throws InterruptedException {
+    long deadline = System.nanoTime() + timeoutMs * 1_000_000L;
+    synchronized (publishLock) {
+      while (publishCount < target) {
+        long remMs = (deadline - System.nanoTime()) / 1_000_000L;
+        if (remMs <= 0) return false;
+        publishLock.wait(Math.min(remMs, 50));
+      }
+      return true;
+    }
+  }
+
   /**
    * Write the world's current state into a sink (robot loop thread): the template's CourseHooks
    * logs it under {@code World/...} so AdvantageScope shows truth next to the robot's own data.
@@ -555,6 +576,10 @@ public final class World implements AutoCloseable {
     sink.put("World/ComponentPoses", arm.componentPose(), elev, elev.plus(new org.wpilib.math.geometry.Transform3d(0, 0, 0.35, new org.wpilib.math.geometry.Rotation3d())));
     sink.put("World/Superstructure/Colliding", colliding);
     pieces.publish(sink, robot);
+    synchronized (publishLock) {
+      publishCount++;
+      publishLock.notifyAll();
+    }
   }
 
   // ---------------------------------------------------------------- accessors

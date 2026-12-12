@@ -84,7 +84,13 @@ public final class RobotProgram {
   /** Ends the main loop (AdvantageKit closes the WPILOG) and waits for the thread. */
   public void stop() throws InterruptedException {
     robot.endCompetition();
-    thread.join(5000);
+    thread.join(1000);
+    if (thread.isAlive()) {
+      // LoggedRobot only breaks its loop on InterruptedException in waitForObject(); if
+      // endCompetition() landed mid-loopFunc(), interrupt wakes it cleanly so Logger.end() runs.
+      thread.interrupt();
+      thread.join(9000);
+    }
     if (thread.isAlive()) throw new IllegalStateException("robot thread did not stop");
   }
 

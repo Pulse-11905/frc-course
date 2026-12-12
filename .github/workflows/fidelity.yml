@@ -74,25 +74,49 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
+      skip: ${{ steps.guard.outputs.skip }}
       jobs: ${{ steps.plan.outputs.jobs }}
       plan: ${{ steps.plan.outputs.plan }}
       sha: ${{ steps.sha.outputs.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Skip scheduled run during class hours
+        id: guard
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CLASS_HOURS: ${{ vars.COURSE_OPS_CLASS_HOURS }}
+        run: |
+          skip=false
+          if [ "$EVENT_NAME" = "schedule" ] && [ -n "$CLASS_HOURS" ]; then
+            hour=$(date -u +%H | sed 's/^0//')
+            lo=${CLASS_HOURS%-*}
+            hi=${CLASS_HOURS#*-}
+            if [ "$hour" -ge "$lo" ] && [ "$hour" -lt "$hi" ]; then
+              skip=true
+              echo "Skipped scheduled fidelity: fired at UTC hour $hour (inside class hours $CLASS_HOURS UTC)." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v6
+        if: steps.guard.outputs.skip != 'true'
         with:
           ref: ${{ env.REF }}
           path: course
           persist-credentials: false
       - id: sha
+        if: steps.guard.outputs.skip != 'true'
         run: echo "sha=$(git -C course rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Toolchain versions (the ref's own)
+        if: steps.guard.outputs.skip != 'true'
         run: cp course/.python-version .python-version && cp course/.java-version .java-version
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
+        if: steps.guard.outputs.skip != 'true'
         with:
           python-version-file: .python-version
-      - run: python -m pip install --quiet "PyYAML>=6,<7"
+      - if: steps.guard.outputs.skip != 'true'
+        run: python -m pip install --quiet "PyYAML>=6,<7"
       - name: Plan
         id: plan
+        if: steps.guard.outputs.skip != 'true'
         env:
           MAX_JOBS: ${{ inputs.max_jobs || 24 }}
         run: python course/tools/fidelity.py plan --chapters "$CHAPTERS" --states "$STATES" --max-jobs "$MAX_JOBS"
@@ -100,21 +124,21 @@ jobs:
   run:
     name: run ${{ matrix.key }}
     needs: plan
-    if: needs.plan.outputs.jobs != '[]'
+    if: needs.plan.outputs.skip != 'true' && needs.plan.outputs.jobs != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     strategy:
       fail-fast: false
-      max-parallel: ${{ fromJSON(vars.CALIBRATE_MAX_PARALLEL || '6') }}    # org ~20-job cap; lower during class hours
+      max-parallel: ${{ fromJSON(vars.CALIBRATE_MAX_PARALLEL || '4') }}    # leave ~15 org runners free for students & course-ops
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.jobs) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ needs.plan.outputs.sha }}
           path: course
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: ${{ github.repository_owner }}/robot-template
           ref: ${{ env.TEMPLATE_REF }}
@@ -122,15 +146,15 @@ jobs:
           persist-credentials: false
       - name: Toolchain versions (the ref's own)
         run: cp course/.python-version .python-version && cp course/.java-version .java-version
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version-file: .python-version
       - run: python -m pip install --quiet "PyYAML>=6,<7"
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version-file: .java-version
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
           cache-read-only: true    # the prove jobs save the cache
       - name: Retry dependency downloads (HTTP 429 / 5xx from Maven Central) instead of failing the build
@@ -145,14 +169,14 @@ jobs:
         run: >-
           python course/tools/fidelity.py run --pairs "$PAIRS" --set "$SET" --template "$GITHUB_WORKSPACE/template"
           --work "$RUNNER_TEMP/fid" --out "out/fid-$KEY.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: res-fid-${{ matrix.key }}
           path: out
           retention-days: 7
       - name: Upload results, graphs and logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: work-fid-${{ matrix.key }}
           path: |
@@ -166,15 +190,16 @@ jobs:
     # request, on the course's mechanisms. Informational: its table goes to the run summary.
     name: talon bench
     needs: plan
+    if: needs.plan.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ needs.plan.outputs.sha }}
           path: course
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: ${{ github.repository_owner }}/robot-template
           ref: ${{ env.TEMPLATE_REF }}
@@ -182,11 +207,11 @@ jobs:
           persist-credentials: false
       - name: Toolchain versions (the ref's own)
         run: cp course/.python-version .python-version && cp course/.java-version .java-version
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version-file: .java-version
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
           cache-read-only: true
       - name: Retry dependency downloads (HTTP 429 / 5xx from Maven Central) instead of failing the build
@@ -202,7 +227,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bench"
           java @build/course/java.args frccourse.grader.run.TalonBench --out "$RUNNER_TEMP/bench" | tee "$RUNNER_TEMP/bench/console.txt"
           { echo '## Talon bench (Phoenix sim vs the course model)'; echo '```'; grep '\[bench\]' "$RUNNER_TEMP/bench/console.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: talon-bench
@@ -213,22 +238,22 @@ jobs:
   report:
     name: report
     needs: [plan, run]
-    if: always() && needs.plan.result == 'success'
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ needs.plan.outputs.sha }}
           path: course
           persist-credentials: false
       - name: Toolchain versions (the ref's own)
         run: cp course/.python-version .python-version && cp course/.java-version .java-version
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version-file: .python-version
       - run: python -m pip install --quiet "PyYAML>=6,<7"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           pattern: res-fid-*
           merge-multiple: true
@@ -239,7 +264,7 @@ jobs:
         run: >-
           mkdir -p in && python course/tools/fidelity.py report --inputs in --out result --run-url "$RUN_URL"
           --ref "$REF" --template-ref "$TEMPLATE_REF"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: fidelity-result

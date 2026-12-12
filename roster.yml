@@ -1,4 +1,6 @@
-# Course roster for Pulse-11905.
+# ============================================================================================
+#  Course roster for Pulse-11905.
+# ============================================================================================
 #
 # Read by: setup_student (appends here), course-ops (which repos to serve, the mentor login for
 # "grader unsure" alerts, the App), reviewers (rotation), and the mentor page (table + check-ins).

@@ -3,7 +3,7 @@
 # 48548651031 on the draft; recalibrated on main, run 48632325642, limits unchanged; again with
 # the LED and override checks stepped, run 48662108113, limits unchanged). Kept at the driver profile's / the course's numbers where calibration proposed
 # tighter ones, every wrong far outside: curve 0.10 m/s (ref <= 0.03, squared >= 0.68), accel
-# 6.5 m/s² (= MAX_ACCEL_MPS2 + loop jitter, over 0.2 s; ref <= 6.19, no limit 23), slow 0.10 m/s (ref 0,
+# 7.5 m/s² (= MAX_ACCEL_MPS2 + loop jitter, over 0.2 s; ref <= 6.60 over 100 runs, no limit 23), slow 0.10 m/s (ref 0,
 # slow-command 3.22), LEDs 0.25 s (stepped: ref 0.12-0.14 s on 2.2's 0.1 s debounce, start never),
 # auto-off 15° (stepped: ref -5.0°, the deployed angle; start ~105°), manual arm >= 15° (stepped: ref
 # 35-51° over the operator's stick, start 0). Docs' tables repeat them.
@@ -80,7 +80,7 @@ checks:
     title: {en: "The requested speed changes no faster than the profile allows", he: "המהירות המבוקשת משתנה לא יותר מהר ממה שהפרופיל מרשה"}
     unit: m/s²
     comparator: "<="
-    limit: 6.5
+    limit: 7.5
     hidden: true
     fidelity: {uses: [drive], tol: 0.5}
     graph: {keys: [SwerveChassisSpeeds/Setpoints, World/Drive/SpeedMps]}

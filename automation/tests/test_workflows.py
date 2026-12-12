@@ -207,7 +207,7 @@ class WorkflowTest(unittest.TestCase):
         and course-ops (the org's 20 concurrent jobs are shared; GitHub Free has no priorities)."""
         import wfrun
         want = {"prove": ("AUTHOR_MAX_PARALLEL", 6), "variance": ("AUTHOR_MAX_PARALLEL", 8),
-                "calibrate": ("CALIBRATE_MAX_PARALLEL", 6), "fidelity": ("CALIBRATE_MAX_PARALLEL", 6)}
+                "calibrate": ("CALIBRATE_MAX_PARALLEL", 4), "fidelity": ("CALIBRATE_MAX_PARALLEL", 4)}
         seen = set()
         for name, wf in self.course.items():
             for jid, job in wf["jobs"].items():

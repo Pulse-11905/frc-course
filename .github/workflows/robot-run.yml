@@ -35,20 +35,20 @@ jobs:
       PYTHONPATH: .course/automation
     steps:
       - name: Check out the student's repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false   # the student's build runs below; keep the token out of .git/config
 
       - name: Check out the course repo at the pinned ref
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: ${{ inputs.course-repo }}
           ref: ${{ inputs.course-ref }}
           path: .course
           persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version-file: .course/.python-version
 
@@ -70,14 +70,14 @@ jobs:
 
       - name: Set up Java 25 (WPILib 2027)
         if: steps.check.outputs.ok == 'true'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version-file: .course/.java-version   # the course pins the JDK in one place
 
       - name: Set up Gradle (with cache)
         if: steps.check.outputs.ok == 'true'
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
 
       - name: Run the milestone's behavior checks on the log
         if: steps.check.outputs.ok == 'true'
@@ -92,7 +92,7 @@ jobs:
 
       - name: Hand the result to the course
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: course-robot-run
           path: ${{ runner.temp }}/robot-run/out

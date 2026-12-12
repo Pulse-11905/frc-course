@@ -281,11 +281,13 @@ public final class ScenarioMain {
       SimHooks.pauseTiming();
       SimHooks.restartTiming();
       // WPILib 2027's paused sim clock starts at the OS's steady clock (any nanosecond), not at 0
-      // like 2026's. Step to the next whole second first, so every run of a seed sees the same
-      // clock to the nanosecond (µs and loop boundaries included): a stepped run must be
-      // deterministic. Then 1 s more, as before (never run the robot at time 0, spike pitfall 2).
+      // like 2026's. Step to a fixed epoch (2^24 s ≈ 194 days, or next multiple if uptime > 194 d)
+      // so every machine sees identical bit-for-bit IEEE-754 double timestamps (Timer.getTimestamp(),
+      // Debouncer) regardless of VM uptime. Also > 0 s (never run at time 0, spike pitfall 2).
       long bootNs = RobotController.getMonotonicTime();
-      SimulatorJNI.stepTimingAsync(1_000_000_000L - Math.floorMod(bootNs, 1_000_000_000L) + 1_000_000_000L);
+      long epochNs = 16_777_216L * 1_000_000_000L;
+      long targetNs = ((bootNs / epochNs) + 1) * epochNs;
+      SimulatorJNI.stepTimingAsync(targetNs - bootNs);
       world = wb.mode(World.Mode.STEPPED).startUs((RobotController.getMonotonicTime() / 1000)).build().makeCurrent();
       var devices = world.steppedDevices();
       String iface = spec.motorIOInterface();
@@ -312,7 +314,7 @@ public final class ScenarioMain {
         System.out.println("[course] forced stepped: " + fd);
       }
       program.start();
-      SimHooks.stepTiming(0.0);
+      awaitSteppedLoop(1); // wait for LoggedRobot's immediate boot loop (nextCycleUs == 0) to finish
       CallCounter.watch(program.thread(), spec.instrumentPackage());
       runStepped(script);
     }
@@ -849,10 +851,33 @@ public final class ScenarioMain {
     return Math.max(0, Math.round((deadlineUs - (RobotController.getMonotonicTime() / 1000)) / 20_000.0));
   }
 
+  private void awaitSteppedLoop(int target) {
+    long deadline = System.nanoTime() + 20_000_000_000L;
+    while (world.publishCount() < target) {
+      program.checkAlive();
+      if (System.nanoTime() > deadline) {
+        throw new IllegalStateException(
+            "robot loop did not finish within 20 s in stepped mode (publishCount="
+                + world.publishCount()
+                + ", wanted="
+                + target
+                + ")");
+      }
+      try {
+        world.awaitPublish(target, 50);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException("interrupted waiting for stepped robot loop", e);
+      }
+    }
+  }
+
   private void stepLoops(int n) {
     for (int i = 0; i < n; i++) {
-      world.step(0.02); // the robot is parked on its notifier: safe to move the world
-      SimHooks.stepTiming(0.02); // runs exactly one robot loop
+      int target = world.publishCount() + 1;
+      world.step(0.02); // previous loopFunc() + world.publish() finished: safe to advance the world
+      SimHooks.stepTiming(0.02); // advances sim clock 20 ms and wakes LoggedRobot's notifier
+      awaitSteppedLoop(target); // lockstep: never advance again until loopFunc() + publish() finish
       program.checkAlive();
     }
   }

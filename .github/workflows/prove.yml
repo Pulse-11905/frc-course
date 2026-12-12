@@ -102,19 +102,19 @@ jobs:
       PYTHONPATH: .ci/automation
     steps:
       - name: Check out the workflow's tooling
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           path: .ci
           persist-credentials: false
       - name: Check out the ref under test
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           ref: ${{ inputs.ref }}
           path: course
           fetch-depth: 0
           persist-credentials: false
       - name: Check out the template
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: ${{ github.repository_owner }}/robot-template
           ref: ${{ inputs.template_ref }}
@@ -123,7 +123,7 @@ jobs:
           persist-credentials: false
       - name: Toolchain versions (Python of the tooling)
         run: cp .ci/.python-version .python-version
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version-file: .python-version
       - run: python -m pip install --quiet "PyYAML>=6,<7"
@@ -163,16 +163,16 @@ jobs:
       GRADLE_BUILD_ACTION_CACHE_KEY_JOB_INSTANCE: shared
       GRADLE_BUILD_ACTION_CACHE_KEY_JOB_EXECUTION: ${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           path: .ci
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ inputs.plan != '' && fromJSON(inputs.plan).sha || needs.plan.outputs.sha }}
           path: course
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: ${{ github.repository_owner }}/robot-template
           ref: ${{ inputs.plan != '' && fromJSON(inputs.plan).templateSha || needs.plan.outputs.template_sha }}
@@ -180,7 +180,7 @@ jobs:
           persist-credentials: false
       - name: Toolchain versions (Python of the tooling)
         run: cp .ci/.python-version .python-version
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version-file: .python-version
       - run: python -m pip install --quiet "PyYAML>=6,<7"
@@ -192,12 +192,12 @@ jobs:
           python -m courseauto.ciprove java --course-root course --template template --java "$JAVA" --out .java-version && cat .java-version
           mkdir -p out
           if [ -n "$PLAN" ]; then printf '%s' "$PLAN" > out/plan.json; fi
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version-file: .java-version
       - name: Set up Gradle (caches ~/.gradle, wrapper, WPILib and vendor deps)
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
       - name: Retry dependency downloads (HTTP 429 / 5xx from Maven Central) instead of failing the build
         run: |
           mkdir -p ~/.gradle
@@ -216,14 +216,14 @@ jobs:
           python -m courseauto.ciprove prove --course-root course --template template
           --chapter "$CHAPTER" --work "$RUNNER_TEMP/prove" --out "out/prove-$CHAPTER.json"
       - name: Upload the verdict
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: res-prove-${{ matrix.chapter }}
           path: out
           retention-days: 3
       - name: Upload results, graphs and logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: work-prove-${{ matrix.chapter }}
           path: |
@@ -264,16 +264,16 @@ jobs:
       GRADLE_BUILD_ACTION_CACHE_KEY_JOB_INSTANCE: shared
       GRADLE_BUILD_ACTION_CACHE_KEY_JOB_EXECUTION: ${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           path: .ci
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ inputs.plan != '' && fromJSON(inputs.plan).sha || needs.plan.outputs.sha }}
           path: course
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: ${{ github.repository_owner }}/robot-template
           ref: ${{ inputs.plan != '' && fromJSON(inputs.plan).templateSha || needs.plan.outputs.template_sha }}
@@ -281,7 +281,7 @@ jobs:
           persist-credentials: false
       - name: Toolchain versions (Python of the tooling)
         run: cp .ci/.python-version .python-version
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version-file: .python-version
       - run: python -m pip install --quiet "PyYAML>=6,<7"
@@ -293,11 +293,11 @@ jobs:
           python -m courseauto.ciprove java --course-root course --template template --java "$JAVA" --out .java-version && cat .java-version
           mkdir -p out
           if [ -n "$PLAN" ]; then printf '%s' "$PLAN" > out/plan.json; fi
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version-file: .java-version
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
           cache-read-only: true    # the prove jobs save the cache; dozens of shards needn't
       - name: Retry dependency downloads (HTTP 429 / 5xx from Maven Central) instead of failing the build
@@ -322,14 +322,14 @@ jobs:
           python -m courseauto.ciprove shard --course-root course --template template
           --chapter "$CHAPTER" --state "$STATE" --total "$TOTAL" --indices "$INDICES"
           --work "$RUNNER_TEMP/shard" --out "out/shard-$KEY.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: res-shard-${{ matrix.key }}
           path: out
           retention-days: 3
       - name: Upload each run's results, graphs and logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: work-shard-${{ matrix.key }}
           path: ${{ runner.temp }}/shard/run*
@@ -354,23 +354,23 @@ jobs:
     env:
       PYTHONPATH: .ci/automation
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           path: .ci
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ needs.plan.outputs.sha }}
           path: course
           persist-credentials: false
       - name: Toolchain versions (Python of the tooling)
         run: cp .ci/.python-version .python-version
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version-file: .python-version
       - run: python -m pip install --quiet "PyYAML>=6,<7"
       - name: Download every job's result
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           pattern: res-*
           merge-multiple: true
@@ -387,7 +387,7 @@ jobs:
           --out result --ref "$REF" --template-ref "$TEMPLATE_REF" --run-url "$RUN_URL"
       - name: Upload the result
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: prove-result
           path: result

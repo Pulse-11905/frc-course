@@ -46,8 +46,14 @@ public final class ArmFeedforward {
   public static void recordSlot0(World w) {
     Slot0Configs s = new Slot0Configs();
     if (!(w.arm().motor() instanceof PhoenixTalonPort p)) return;
-    var status = p.talon().getConfigurator().refresh(s, 0.5);
-    if (!status.isOK()) return;
+    boolean ok = false;
+    for (int attempt = 0; attempt < 5; attempt++) {
+      if (p.talon().getConfigurator().refresh(s, 0.5).isOK()) {
+        ok = true;
+        break;
+      }
+    }
+    if (!ok) return;
     long now = w.timeUs();
     w.truth().event(new WorldEvent(now, "slot0", "kS", s.kS));
     w.truth().event(new WorldEvent(now, "slot0", "kV", s.kV));
