@@ -1,0 +1,43 @@
+/* Hebrew pages are right to left. Code, log keys and numbers read left to right inside them,
+   including code inside a sentence and inside a table cell. */
+[dir="rtl"] .md-typeset pre,
+[dir="rtl"] .md-typeset code,
+[dir="rtl"] .md-typeset kbd,
+[dir="rtl"] .md-typeset .ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+[dir="rtl"] .md-typeset pre {
+  text-align: left;
+}
+/* A code span split across two lines of right-to-left text reads in the wrong order, so each
+   code span is one box that moves to the next line whole. A span longer than the whole line (a
+   file path on a phone) wraps inside its own box, still left to right, instead of pushing the
+   page wider than the screen. */
+[dir="rtl"] .md-typeset :not(pre) > code {
+  display: inline-block;
+  max-width: 100%;
+}
+/* In a table, code is never broken (a check id split as "1.1.2-direc / tion" is unreadable):
+   the column grows and the table scrolls sideways instead. */
+.md-typeset td code,
+.md-typeset th code {
+  white-space: nowrap;
+  word-break: normal;
+}
+
+/* The "machine translation, waiting for a human check" note at the top of a Hebrew page. */
+.md-typeset .admonition.mt {
+  font-size: 0.62rem;
+  margin-top: 0.4em;
+}
+
+/* "Being written" note on a chapter page that is still a placeholder. */
+.md-typeset .admonition.being-written {
+  font-size: 0.7rem;
+}
+
+/* Wide tables (the course map, the CAN IDs) scroll instead of squeezing. */
+.md-typeset table:not([class]) {
+  font-size: 0.68rem;
+}
