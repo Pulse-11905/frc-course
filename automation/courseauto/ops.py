@@ -345,6 +345,7 @@ class Ops:
         self._students: dict[str, dict] = {}
         self._callers: dict[tuple[str, str, str], str | None] = {}
         self.waiting: set[str] = set()       # repos with an artifact whose run hasn't finished yet
+        self.deferred: set[str] = set()      # repos with an artifact kept for retry (5xx/429/error)
         self.throttled = False               # GitHub said 403/429 during the last pass
 
     # -------------------------------------------------------------- roster
@@ -722,6 +723,7 @@ class Ops:
             except GitHubError as e:
                 if e.status >= 500 or e.status in (403, 429):
                     print(f"{repo} artifact {art['id']}: GitHub {e.status}; will retry")
+                    self.deferred.add(repo)
                     self.throttled = self.throttled or e.status in (403, 429)
                     return None
                 outcome = f"failed: {e}"
@@ -729,6 +731,7 @@ class Ops:
                 traceback.print_exc()
                 started = parse_time(run.get("updated_at") or run.get("created_at"))
                 if started and (utcnow() - started).total_seconds() < GIVE_UP_SECONDS:
+                    self.deferred.add(repo)
                     return None
                 outcome = f"dropped after errors: {e!r}"
         self.gh.request("DELETE", f"/repos/{repo}/actions/artifacts/{art['id']}", ok=(404,))
@@ -743,11 +746,13 @@ class Ops:
         self.throttled = False
         todo = self.repos(only) if repos is None else [r for r in self.repos(only) if r in set(repos)]
         self.waiting -= set(todo)
+        self.deferred -= set(todo)
         for repo in todo:
             try:
                 listing = self.gh.get(f"/repos/{repo}/actions/artifacts", params={"per_page": 100})
             except CourseError as e:
                 print(f"{repo}: can't list artifacts: {e}")
+                self.deferred.add(repo)
                 if isinstance(e, GitHubError) and e.status in (403, 429):
                     self.throttled = True
                 continue

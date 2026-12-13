@@ -414,7 +414,7 @@ class Actions:
         return fake.add_run(repo, obj, arts)
 
     def ops(self, extra_secrets: dict | None = None, *, event_name: str = "workflow_dispatch",
-            vars: dict | None = None, clock: float | None = None) -> wfrun.WorkflowRun:
+            inputs: dict | None = None, vars: dict | None = None, clock: float | None = None) -> wfrun.WorkflowRun:
         """The course repo's course-ops.yml: by default one pass (workflow_dispatch, minutes 0).
         ``event_name="schedule"`` runs the scheduled poll with ``vars`` (repo variables) on a
         virtual clock starting at ``clock`` (epoch seconds; the shim's WFRUN_FAKE_CLOCK)."""
@@ -442,15 +442,15 @@ class Actions:
             vars=dict({"COURSE_APP_ID": str(APP_ID)}, **(vars or {})), env=env, token=COURSE_WORKFLOW_TOKEN,
             temp=self.tmp / "ops-runner", app_token=APP_TOKEN, run_id="9900")
         if event_name == "schedule":
-            event, inputs = {"schedule": "*/5 * * * *", "repository": repository(COURSE_REPO)}, {}
+            event, wf_inputs = {"schedule": "*/5 * * * *", "repository": repository(COURSE_REPO)}, {}
         else:
-            inputs = {"minutes": "0", "repo": ""}
-            event = {"inputs": inputs, "repository": repository(COURSE_REPO),
+            wf_inputs = {"minutes": "0", "repo": "", **(inputs or {})}
+            event = {"inputs": wf_inputs, "repository": repository(COURSE_REPO),
                      "sender": {"login": "mentor-login", "type": "User"}}
         with NetServer(self.net) as srv:
             ctx.env["COURSEAUTO_FAKE_NET"] = str(srv.port)
             return wfrun.Runner(ctx).run_workflow(REAL_COURSE / ".github" / "workflows" / "course-ops.yml",
-                                                  event_name, event, inputs)
+                                                  event_name, event, wf_inputs)
 
     def event(self, name: str, event_name: str, event: dict, text: str | None = None):
         """The student-side run, then the course side's pass over what it left."""

@@ -764,11 +764,9 @@ class AssembleCliTest(unittest.TestCase):
 
 
 @unittest.skipUnless(E.have_tools(), "needs git and bash")
-class CourseOpsScheduleTest(unittest.TestCase):
-    """The scheduled course-ops run (on a virtual clock): it polls until the next 5-minute mark plus
-    4 minutes (so the next scheduled run, already waiting, takes over), every 10 s for a small
-    roster, handles what a student run left exactly once, and keeps a runner for half an hour
-    inside COURSE_OPS_CLASS_HOURS."""
+class CourseOpsDispatchTest(unittest.TestCase):
+    """The manual fallback course-ops.yml workflow (no cron schedule): defaults to one pass, and
+    supports optional bounded polling via `inputs.minutes` when invoked manually."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="e2e-sched-"))
@@ -791,37 +789,28 @@ class CourseOpsScheduleTest(unittest.TestCase):
     def lists(self):
         return [p for m, p, _ in self.fake.auth if m == "GET" and p.endswith("/actions/artifacts")]
 
-    def test_scheduled_run_polls_into_the_next_one(self):
+    def test_manual_dispatch_runs_one_pass_and_handles_artifact(self):
         self.act.caller("grade", "pull_request", E.pr_event("synchronize", self.pr, self.s.repo))
-        start = datetime.datetime(2027, 2, 1, 10, 2, 30, tzinfo=datetime.timezone.utc).timestamp()
-        run = self.act.ops(event_name="schedule", clock=start)
+        run = self.act.ops()
         job = run.jobs["ops"]
         self.assertEqual(job.result, "success", job.log())
         step = job.step("Handle what the student repos reported")
         self.assertEqual((step.env["CYCLE"], step.env["MINUTES"], step.env["INTERVAL"], step.env["CLASS_HOURS"]),
-                         ("5", "0", "auto", ""))
-        self.assertIn("every 10 s until 10:09:00 UTC", job.summary)
-        passes = int(re.search(r"(\d+) passes over 1 repos", job.summary).group(1))
-        self.assertEqual(passes, 39)                          # 10:02:30 .. 10:08:50, 10 s apart
-        self.assertEqual(len(self.lists()), passes)           # one listing per pass, nothing else polled
+                         ("0", "0", "auto", ""))
+        self.assertIn("one pass over 1 repos", job.summary)
+        self.assertEqual(len(self.lists()), 1)
         self.assertEqual(E.course_check(self.fake, self.s.repo, self.head)["conclusion"], "failure")
         self.assertEqual(len([c for c in self.fake.check_runs[self.s.repo] if c["app"]["id"] == E.APP_ID]), 1)
         self.assertEqual(self.fake.artifacts[self.s.repo], [])
         self.assertEqual(self.net.unexpected, [])
 
-    def test_class_hours_keep_the_runner_for_half_an_hour(self):
-        start = datetime.datetime(2027, 2, 1, 14, 3, 0, tzinfo=datetime.timezone.utc).timestamp()
-        run = self.act.ops(event_name="schedule", clock=start, vars={"COURSE_OPS_CLASS_HOURS": "13-19",
-                                                                      "COURSE_OPS_INTERVAL": "30"})
+    def test_manual_dispatch_with_minutes_polls_on_virtual_clock(self):
+        start = datetime.datetime(2027, 2, 1, 14, 0, 0, tzinfo=datetime.timezone.utc).timestamp()
+        run = self.act.ops(inputs={"minutes": "2"}, clock=start, vars={"COURSE_OPS_INTERVAL": "30"})
         job = run.jobs["ops"]
         self.assertEqual(job.result, "success", job.log())
-        self.assertIn("every 30 s until 14:34:00 UTC", job.summary)
-        self.assertEqual(len(self.lists()), 62)               # 14:03:00 .. 14:33:30
-        # a hand-run (and a repository_dispatch ring) is still one pass
-        self.fake.auth.clear()
-        job = self.act.ops().jobs["ops"]
-        self.assertIn("one pass over 1 repos", job.summary)
-        self.assertEqual(len(self.lists()), 1)
+        self.assertIn("every 30 s until 14:02:00 UTC", job.summary)
+        self.assertEqual(len(self.lists()), 4)               # 14:00:00, 14:00:30, 14:01:00, 14:01:30
 
 
 def _first_unwritten():

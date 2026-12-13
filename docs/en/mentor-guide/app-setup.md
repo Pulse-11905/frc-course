@@ -31,8 +31,9 @@ takes three steps and about ten minutes. The same steps done by hand are in
 </div>
 
 GitHub shows the App's settings already filled in: five repository permissions (Actions, Checks,
-Contents, Issues and Pull requests: read and write; Metadata: read), no webhook, installable only
-on this organization. Change the name if GitHub says it's taken, then click **Create GitHub
+Contents, Issues and Pull requests: read and write; Metadata: read), installable only
+on this organization (webhook starts off until you deploy the Cloud Run server in
+`automation/server/README.md`). Change the name if GitHub says it's taken, then click **Create GitHub
 App**. GitHub brings you back to this page with a code that works once, within an hour.
 
 ## 2. Run the command {#run}
@@ -53,7 +54,9 @@ your own computer and picks up the code by itself.
 
 The command commits `roster.yml` (the App's name and id) in your clone, without pushing it. Look
 at it (`git show`) and push it (`git push`). Then, in the course repo: **Actions → course-ops →
-Run workflow** (minutes `0`), and check that it ends green.
+Run workflow** (minutes `0`) to confirm the App installation works, and follow
+`automation/server/README.md` to connect the Cloud Run webhook (`push` + `workflow_run` events)
+for instant grading without cron polling.
 
 ## What the command does {#what}
 
@@ -99,7 +102,7 @@ to see every call it would make, without changing anything.
 {
   "name": "PULSE 11905 course",
   "url": "https://pulse-11905.github.io/frc-course/",
-  "description": "The FRC production-code course: grades student PRs (the check course / grade), posts hints, unlocks chapters and assigns reviewers. Runs from the course-ops workflow; no webhook. See automation/MENTOR-SETUP.md, section 3.",
+  "description": "The FRC production-code course: grades student PRs (the check course / grade), posts hints, unlocks chapters and assigns reviewers. Handled via Cloud Run webhook (courseauto.webhook) or manual course-ops workflow. See automation/MENTOR-SETUP.md, section 3.",
   "public": false,
   "hook_attributes": {
     "url": "https://pulse-11905.github.io/frc-course/",

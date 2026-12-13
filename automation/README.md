@@ -15,8 +15,9 @@ In the student-repo workflows the course repo is checked out at `.course`, so
 **Two sides** (DESIGN §6, MENTOR-SETUP.md "Security"). Student repos have **no secrets**: their
 workflows (`grade`, `robot-run`, and `notify` for hints and merges) run with a read-only token,
 run the grader on the student's code and leave an artifact. Everything that writes to GitHub runs
-in the course repo's `course-ops.yml` (`courseauto.ops`) with the course GitHub App's installation
-token: it checks where each artifact came from, validates it as untrusted data and then calls the
+through `courseauto.ops` with the course GitHub App's installation token — event-driven on Cloud
+Run via `courseauto.webhook` (with `course-ops.yml` as a manual `workflow_dispatch` fallback, no
+cron): it checks where each artifact came from, validates it as untrusted data and then calls the
 modules below as libraries (`grade.report`, `hints.handle_comment`, `materials.unlock_merged`,
 `summary.post`, `reviewers.assign`, `review.proof_flow`/`peer_flow`, `robot_run.check_issue`/
 `post_result`). The modules' CLIs stay for local runs and tests.
@@ -50,14 +51,14 @@ the real CLI).
 | `COURSE_ADMIN_TOKEN` | the mentor's own token, on the mentor's machine only (default for `mentor_setup`: `gh auth token`) | `mentor_setup`, `setup_student`, `materials deliver` | creating repos, rulesets, writing the caller workflows |
 | `COURSE_APP_LOGIN` | optional env | | limits "our" comments to that author (`ops` and `mentor_page` take it from `roster.yml` `appSlug`) |
 | `COURSE_APP_ID` | repo **variable** | course repo | the App's ID for `create-github-app-token` (also `appId` in `roster.yml`) |
-| `COURSE_OPS_CLASS_HOURS`, `COURSE_OPS_CLASS_CYCLE`, `COURSE_OPS_CYCLE`, `COURSE_OPS_INTERVAL` | repo **variables** (optional) | course repo | `course-ops.yml`'s polling: UTC hours (`13-19`) in which a run keeps its runner for `COURSE_OPS_CLASS_CYCLE` minutes (default 30); the cycle otherwise (default 5); seconds between passes (default `auto`) |
+| `COURSE_OPS_CLASS_HOURS` | repo **variable** (optional) | course repo | UTC hours (`12-19`) during which scheduled `calibrate.yml` and `fidelity.yml` skip automatically so author QA never crowds class runners |
 | `GITHUB_TOKEN` | built in | every workflow | student repos: read only (`prepare` reads the PR's comments; `robot_run check` the compare API); course repo: `mentor-page`'s gh-pages push |
 | `GITHUB_REPOSITORY`, `GITHUB_EVENT_PATH`, `GITHUB_RUN_ID`, `GITHUB_OUTPUT`, `GITHUB_STEP_SUMMARY` | built in | | event payload, outputs, job summary |
 | `COURSE_REPO` | set by grade.yml from its input | | `owner/name` of the course repo, for unsure alerts |
 | `COURSE_DOCS_URL` | set from the `docs-url` input | | base URL of the docs site; checklist and hint links go to `<base>/[he/]chapters/<folder>/#task-N`. Empty: `https://<owner>.github.io/<course-repo>` from `COURSE_REPO` |
 | `MENTOR_PAGE_URL` | set by mentor-page.yml | | link in the weekly summary issue |
 | `MENTOR_PRIVATE_REPO` | repo **variable** (optional) | course repo | `owner/name` of a **private** repo: the weekly similarity issue with names goes there. The mentor page and the course repo's issues are public, so without it they show only counts |
-| `AUTHOR_MAX_PARALLEL`, `CALIBRATE_MAX_PARALLEL` | org or repo **variables** (optional) | course repo | the cap of each author matrix (`prove`, `variance`: default 6 / 8) and of the nightly `calibrate` (default 6): lower `AUTHOR_MAX_PARALLEL` during class so students' grade jobs and `course-ops` find free runners (MENTOR-SETUP "Author jobs and class hours") |
+| `AUTHOR_MAX_PARALLEL`, `CALIBRATE_MAX_PARALLEL` | org or repo **variables** (optional) | course repo | the cap of each author matrix (`prove`, `variance`: default 6 / 8) and of `calibrate`/`fidelity` (default 4): lower `AUTHOR_MAX_PARALLEL` during class so students' grade jobs find free runners (MENTOR-SETUP "Author jobs and class hours") |
 | `TEMPLATE_REPO` | repo **variable** (optional) | course repo | calibrate.yml: `owner/name` of the template repo (default `<owner>/robot-template`) |
 | `PYTHONPATH` | | | `.course/automation` or `automation` |
 
@@ -122,23 +123,18 @@ python -m courseauto.grade report  --course-root .course --student-root . [--cha
   from the state (no Gradle). If the full run for a newer commit hasn't finished, it exits 0 and
   leaves the result to that run.
 
-### `ops` (course-ops.yml): the course's privileged side
+### `ops` (`courseauto.webhook` on Cloud Run, and manual fallback `course-ops.yml`)
 ```
 python -P -m courseauto.ops poll --course-root .course --roster roster.yml [--repo ORG/x-robot]
-        [--minutes M | --cycle 5 [--overlap 4] [--class-hours 13-19 --class-cycle 30]] [--interval auto]
+        [--minutes M] [--interval auto]
+python -m courseauto.webhook --course-root . [--host 0.0.0.0] [--port 8080]
 ```
-How long: `--minutes` (0 = one pass: a hand-run, a `repository_dispatch`); on the schedule
-`--cycle 5`: until the next 5-minute mark (UTC) plus `--overlap` 4 minutes, so the next scheduled
-run, already waiting in the concurrency group, takes over as this one ends (no gap while GitHub's
-cron is less than 4 minutes late, never two runs waiting, nothing cancelled); inside
-`--class-hours` the `--class-cycle` (a runner kept for 30 minutes: no new queue wait behind
-author jobs; the 5-minute runs waiting meanwhile replace each other). Never more than 50 minutes
-(the App token's hour). How often: `--interval auto` = 10 s for up to 8 repos, then the roster's
-size × 3600 / 3000 (artifact listings stay within 3000 an hour of the installation's 5000); a
-repo whose artifact's run is still finishing is looked at again after 5 s; after a 403/429 the
-next pass waits a minute. Why polling at all: a student repo holds no token, and nothing triggers
-a workflow in another repo without one (`workflow_run` is same-repo only; an App webhook needs a
-server).
+In production, `courseauto.webhook` runs on Cloud Run (see `automation/server/README.md`, deployed
+automatically by `deploy-webhook.yml` whenever `v1` moves) and handles `workflow_run.completed`
+and `push` events in real time with bounded backoff retries and zero cron polling. `course-ops.yml`
+has no `schedule:` trigger; it stays as a manual `workflow_dispatch` fallback (`--minutes 0` for
+one pass, or a positive number of minutes for temporary polling if the webhook server is ever
+unavailable).
 
 For every roster repo: lists the Actions artifacts `course-grade`, `course-robot-run`,
 `course-event`, handles each one whose run has finished, then deletes it (consumed). Runner

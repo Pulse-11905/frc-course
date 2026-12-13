@@ -20,8 +20,8 @@ COURSE_WF = REAL_COURSE / ".github" / "workflows"
 TEMPLATE_WF = REAL_TEMPLATE / ".github" / "workflows"
 REUSABLE = {"grade", "robot-run", "notify"}          # run in the student repos: no secrets
 RUNNERS = {"grade", "robot-run"}                     # ... and check out the course at .course
-SCHEDULED = {"mentor-page", "calibrate", "docs", "course-ops"}
-DISPATCH = {"prove", "variance", "fidelity"}       # tools/ci_prove.py (fidelity: also nightly)
+SCHEDULED = {"mentor-page", "calibrate", "docs"}
+DISPATCH = {"prove", "variance", "fidelity", "course-ops", "deploy-webhook"}  # manual / tag / ci_prove.py
 LEVEL = {"none": 0, "read": 1, "write": 2}
 
 

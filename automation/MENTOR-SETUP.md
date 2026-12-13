@@ -26,8 +26,9 @@ Create one team in the org:
 (There is no bot account and no bot team any more: the course GitHub App, §3, does that work.)
 
 ## 3. The course GitHub App (instead of a bot token)
-Everything privileged runs in **one workflow in the course repo** (`course-ops.yml`) with a
-short-lived installation token of a GitHub App that belongs to the org. Student repos hold **no
+Everything privileged runs with a short-lived installation token of a GitHub App that belongs to
+the org — event-driven on Cloud Run (`courseauto.webhook`, see `automation/server/README.md`), with
+`course-ops.yml` kept as a manual fallback (`workflow_dispatch`, no cron). Student repos hold **no
 secret at all** (see "Security" below for why).
 
 ### 3a. The quick way: one command (about 10 minutes)
@@ -83,7 +84,10 @@ The same, click by click.
 1. Org → Settings → Developer settings → GitHub Apps → **New GitHub App**:
    - name: e.g. `pulse-course` (its comments appear as `pulse-course[bot]`); homepage: the
      course's docs site;
-   - **Webhook: untick "Active"** (the course polls; no server is needed);
+   - **Webhook**: initially untick **Active** while creating the App; once the Cloud Run webhook
+     server (`automation/server/README.md`) is deployed, enable **Active**, point the URL at
+     `<cloud-run-url>/webhook`, subscribe to **Push** and **Workflow run**, and set the shared
+     HMAC secret;
    - **Repository permissions**, exactly these:
      | permission | access | used for |
      |---|---|---|
@@ -152,26 +156,19 @@ note, and you read proofs yourself in the weekly batch.
    - `/` the course website (English and Hebrew),
    - `/maven/` the world library,
    - `/mentor/` your page (updated hourly by `mentor-page`).
-5. Actions → `course-ops` → Run workflow once by hand (minutes `0`) and check it ends green:
-   that proves the App ID, the key and the installation. From then on GitHub starts it every 5
-   minutes (its shortest schedule), and each run polls until the next 5-minute mark plus 4
-   minutes, every 10 s for up to 8 students. The next scheduled run waits in the concurrency group
-   and takes over the moment the previous one ends, so the polling never stops while GitHub's
-   schedule is less than 4 minutes late (it often is a few minutes late at busy times), and no run
-   is cancelled. The Actions tab shows one run going and usually one "waiting": that's normal.
-   A student's checklist then arrives on the PR about 10-20 s after their `grade` run ends (and
-   they see the same checklist in that run's **Summary** at once: see "What a student waits
-   for" below). Optional repo variables:
-   - `COURSE_OPS_CLASS_HOURS` (UTC hours, e.g. `13-19`, or `6-8,13-19`): inside them a run keeps
-     its runner for `COURSE_OPS_CLASS_CYCLE` minutes (default 30) instead of 5, so it never queues
-     again behind your own proof or calibration jobs during class. The 5-minute runs that arrive
-     meanwhile replace each other while waiting and show as *cancelled*; that's harmless.
-   - `COURSE_OPS_INTERVAL` (seconds between passes; default `auto` = 10 s, slower for a big roster
-     so the App stays far from GitHub's 5000 requests an hour), `COURSE_OPS_CYCLE` (default 5).
-   There is no faster trigger without a server: student repos hold no token that could start a
-   workflow here, and `workflow_run` only sees runs in its own repo. A hand-run (or a
-   `repository_dispatch` of type `course-event` from a webhook relay, if you ever run one) is one
-   pass.
+5. **Webhook & manual fallback:**
+   - Run **Actions → `course-ops` → Run workflow** once by hand (`minutes: 0`) and check it ends
+     green: that proves the App ID, key, and installation.
+   - For real-time grading (no cron polling), deploy the Cloud Run webhook server
+     (`automation/server/README.md` and `.github/workflows/deploy-webhook.yml`), then enable the
+     App's webhook (`push` + `workflow_run`) pointing at `<cloud-run-url>/webhook`. A student's
+     checklist and required `course / grade` check then arrive within seconds of their `grade`
+     run finishing (and they also see the same checklist preview immediately in the run's
+     **Summary**).
+   - `course-ops.yml` has **no cron schedule**: it stays enabled purely as the manual mentor
+     escape hatch (**Actions → course-ops → Run workflow**, `minutes: 0` for one pass, or a number
+     of minutes for temporary polling if the webhook server is ever offline) and an optional
+     `repository_dispatch` (`course-event`) target.
 6. Optional repo variable `TEMPLATE_REPO` = `COURSE_ORG/robot-template` (calibration's default is
    exactly that).
 7. Optional but recommended: create a **private** repo (e.g. `COURSE_ORG/mentor-notes`; free
@@ -244,11 +241,12 @@ python -m courseauto.materials deliver --course-root . --repo COURSE_ORG/noa-k-r
    `grade / run the grader`; its **Details** link opens the run, whose **Summary** has the same
    checklist the course is about to post (without graphs), and the log's last notice links there.
    It's written with no token and is only a preview: the student's own build ran in that job.
-3. **The course's answer**: `course-ops` picks the run up on its next pass (every 10 s, plus 5 s
-   while a run is finishing), checks it, commits the graphs and posts the checklist comment and
-   the required check `course / grade`, usually 10-20 s after the run ended. Before this change
-   each scheduled run polled 4 minutes of every 5, so about one minute in five (more when GitHub's
-   schedule ran late) had nobody polling, and every run queued anew for a runner.
+3. **The course's answer**: GitHub delivers `workflow_run.completed` directly to the Cloud Run
+   webhook server (`courseauto.webhook`), which verifies the HMAC signature, checks the artifact,
+   commits the graphs, and posts the checklist comment and required check `course / grade` within
+   a few seconds (no cron polling, no extra Actions runner needed). If the webhook ever hits a
+   transient GitHub 5xx/429 or artifact-listing lag, it retries with exponential backoff; a
+   mentor can also run **Actions → `course-ops` → Run workflow** (`minutes: 0`) at any time.
 
 The preview is deliberately not a check run: that would need `checks: write` for the job that
 runs the student's code (so the student's code could write check runs too), and it could still
@@ -267,8 +265,8 @@ run, so they can't hold a queue of author runs. What there is:
 |---|---|---|
 | **Run author proving in another account** (the course in `COURSE_ORG`, `prove`/`variance` in the authors' own org or a fork there) | free | each org has its own 20-job pool: students and `course-ops` never wait for an author. The best fix when the course goes live. |
 | **`AUTHOR_MAX_PARALLEL`** (org or course-repo variable; default 6, variance 8) | free | the cap of each author matrix (`prove`'s prove and calibrate jobs, `variance`'s runs). Before class: `gh variable set AUTHOR_MAX_PARALLEL --body 2 --org COURSE_ORG` (6 students + `course-ops` + 2 + 2 leaves room); after: `gh variable delete …`. A variable can't follow the clock by itself (no workflow token may change variables), so setting it is part of the class routine. |
-| **`CALIBRATE_MAX_PARALLEL`** (default 6) | free | the nightly `calibrate` matrix; it runs at 01:23 UTC, off class hours, and ends by mid-morning. |
-| **`COURSE_OPS_CLASS_HOURS`** (§5.5) | free | inside those UTC hours a `course-ops` run keeps its runner for 30 minutes instead of queueing again every 5. |
+| **`CALIBRATE_MAX_PARALLEL`** (default 4) | free | the weekly `calibrate` and nightly `fidelity` matrices; they run at 01:23 / 02:15 UTC, off class hours, and skip automatically during `COURSE_OPS_CLASS_HOURS`. |
+| **`COURSE_OPS_CLASS_HOURS`** (UTC hours, e.g. `12-19`) | free | scheduled `calibrate` and `fidelity` runs skip automatically inside these UTC hours so author QA never competes with class. |
 | Runner groups / larger runners | paid (Team or Enterprise; larger runners are billed per minute even for public repos) | a pool reserved for student repos. |
 | A self-hosted runner for author jobs only (a runner group limited to the course repo's `prove`/`variance`/`calibrate`) | free, a machine to keep running | moves author load off the shared pool. Never let student repos (or fork PRs of the public course repo) use it: student code would run on that machine. |
 
@@ -286,10 +284,11 @@ through `secrets: inherit`; that is what this design removes.
   secrets. `grade` and `robot-run` run the course's grader on the student's code (that's untrusted
   code, but it now sits next to nothing worth stealing) and upload the results as an artifact;
   `hint` and `next-chapter` upload only the event (`notify.yml`).
-- **All privileged work is one job in the course repo** (`course-ops.yml`, `courseauto.ops`), in
-  the `course-ops` environment (secrets for `main` only), with the course App's installation token
-  (one hour, the five permissions in §3, nothing that can touch workflows or settings) and the
-  Claude key. It never checks out or runs student code. For each artifact it:
+- **All privileged work runs in `courseauto.ops`** — live on Cloud Run (`courseauto.webhook`,
+  with secrets in GCP Secret Manager) and via the manual fallback `course-ops.yml` in the course
+  repo's `course-ops` environment (secrets for `main` only), using the course App's installation
+  token (one hour, the five permissions in §3, nothing that can touch workflows or settings) and
+  the Claude key. It never checks out or runs student code. For each artifact it:
   - checks **where it came from**: a `course-grade` artifact counts only from a `pull_request` run
     of `.github/workflows/grade.yml` in that same repo (not a fork) that called the course's
     `grade.yml` at the pinned tag's commit, with the caller file exactly as setup wrote it (one
@@ -334,11 +333,10 @@ course repo's `main` protected).
 ## First live run: check these once
 
 The local tests (TESTING.md) can't check GitHub itself. On the first student PR, confirm:
-- `course-ops` answers: the checklist comment (by `<appSlug>[bot]`) and the check
-  `course / grade` appear within about 20 s of the student's `grade` run finishing, and the run's
+- the webhook answers: the checklist comment (by `<appSlug>[bot]`) and the check
+  `course / grade` appear within seconds of the student's `grade` run finishing, the run's
   **Summary** already showed the checklist preview (the log ends with a "Checklist preview"
-  notice); the `course-ops` runs follow each other (one running, one waiting, none cancelled
-  outside `COURSE_OPS_CLASS_HOURS`), and each run's summary ends with "N passes … until HH:MM UTC";
+  notice), and the GitHub App's **Advanced → Recent Deliveries** tab shows `200 OK`;
 - the run object of a student `grade` run lists the course's `grade.yml` under
   `referenced_workflows` (`gh api repos/ORG/x-robot/actions/runs/ID --jq .referenced_workflows`)
   with the commit of the `v1` tag: `courseauto.ops` relies on it;

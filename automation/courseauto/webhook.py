@@ -8,8 +8,9 @@ when a student repo's workflow finishes (``grade.yml``, ``next-chapter.yml``, ``
 2. Mints (and caches) a scoped installation token for the ``pulse-11905-course`` GitHub App.
 3. Loads ``roster.yml`` live from ``<COURSE_REPO>@main`` (cached 60 s, invalidated on push to
    ``<COURSE_REPO>``) so adding students works immediately without redeploying.
-4. Runs ``Ops.poll_once(only=repo)`` under a per-repo lock (with one short retry if GitHub's
-   artifact listing lags a second behind ``workflow_run.completed``).
+4. Runs ``Ops.poll_once(only=repo)`` under a per-repo lock (with bounded backoff retries for
+   GitHub artifact-listing lag or transient 5xx/429 errors; deploy with ``--max-instances=1`` so
+   the per-repo lock serializes all runs for a repo).
 
 Environment variables:
     COURSE_APP_ID           Numeric GitHub App ID (e.g. 6159291)
@@ -46,7 +47,8 @@ from .ops import Ops, docs_base_from_env
 MAX_BODY_BYTES = 5_000_000
 ROSTER_TTL_S = 60.0
 TOKEN_REFRESH_MARGIN_S = 300.0
-ARTIFACT_RETRY_DELAY_S = 2.0
+ARTIFACT_LAG_DELAYS = (2.0, 3.0)
+TRANSIENT_RETRY_DELAYS = (2.0, 4.0, 8.0, 16.0)
 
 # Exact same least-privilege permission set as course-ops.yml (never workflows/administration)
 APP_PERMISSIONS = {
@@ -227,12 +229,25 @@ class WebhookApp:
 
         with self._repo_lock(canonical):
             done = ops.poll_once(only=canonical)
-            # GitHub's artifacts listing can lag 1-2 s behind workflow_run.completed
-            if not done or canonical in ops.waiting:
-                self.sleep(ARTIFACT_RETRY_DELAY_S)
-                done += ops.poll_once(only=canonical)
+            # 1) Artifact listing lag behind workflow_run.completed (short bounded retries)
+            if not done and canonical not in ops.waiting and canonical not in ops.deferred and not ops.throttled:
+                for delay in ARTIFACT_LAG_DELAYS:
+                    self.sleep(delay)
+                    done += ops.poll_once(only=canonical)
+                    if done or canonical in ops.waiting or canonical in ops.deferred or ops.throttled:
+                        break
+            # 2) Transient 5xx/429 or still-finalizing run (bounded exponential backoff)
+            if canonical in ops.waiting or canonical in ops.deferred or ops.throttled:
+                for delay in TRANSIENT_RETRY_DELAYS:
+                    self.sleep(delay)
+                    done += ops.poll_once(only=canonical)
+                    if canonical not in ops.waiting and canonical not in ops.deferred and not ops.throttled:
+                        break
+            still_deferred = canonical in ops.waiting or canonical in ops.deferred or ops.throttled
 
         handled = [{"repo": r, "artifact": k, "id": aid, "outcome": out} for r, k, aid, out in done]
+        if still_deferred:
+            return 503, {"ok": False, "repo": canonical, "handled": handled, "deferred": True}
         return 200, {"ok": True, "repo": canonical, "handled": handled}
 
 
@@ -247,7 +262,7 @@ def make_handler(app: WebhookApp) -> type[BaseHTTPRequestHandler]:
             self.wfile.write(raw)
 
         def do_GET(self) -> None:
-            if self.path in ("/", "/healthz"):
+            if self.path in ("/", "/health"):
                 self._send(200, {"ok": True, "service": "pulse-course-ops", "courseRepo": app.course_repo})
             else:
                 self._send(404, {"ok": False, "error": "not found"})
@@ -291,7 +306,7 @@ def make_handler(app: WebhookApp) -> type[BaseHTTPRequestHandler]:
 
         def log_message(self, fmt: str, *args: Any) -> None:
             # Structured logs are printed by do_POST; suppress noisy default stderr access logs for health checks
-            if args and str(args[0]).startswith("GET /healthz"):
+            if args and (str(args[0]).startswith("GET /health ") or str(args[0]).startswith("GET / ")):
                 return
             print(f"[http] {self.address_string()} - {fmt % args}", flush=True)
 

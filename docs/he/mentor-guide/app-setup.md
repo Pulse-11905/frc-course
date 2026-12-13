@@ -27,7 +27,8 @@
 
 בגרסה האנגלית של העמוד: בודקים את שם הארגון ולוחצים **Create the App on GitHub**. ‏GitHub מציג את
 ההגדרות של ה־App כבר ממולאות: חמש הרשאות repository ‏(Actions, ‏Checks, ‏Contents, ‏Issues ו־Pull
-requests: קריאה וכתיבה; Metadata: קריאה), בלי webhook, ניתן להתקנה רק בארגון הזה. משנים את השם אם
+requests: קריאה וכתיבה; Metadata: קריאה), ניתן להתקנה רק בארגון הזה (ה־webhook מתחיל כבוי עד
+שפורסים את שרת ה־Cloud Run לפי `automation/server/README.md`). משנים את השם אם
 GitHub אומר שהוא תפוס, ולוחצים **Create GitHub App**. ‏GitHub מחזיר אתכם לעמוד עם קוד שעובד פעם
 אחת, בתוך שעה.
 
@@ -47,7 +48,8 @@ python -m courseauto.mentor_setup --course-root .. --org Pulse-11905 --code <ה�
 
 הפקודה עושה commit ל־`roster.yml` (השם וה־id של ה־App) ב־clone שלכם, בלי push. מסתכלים עליו
 (`git show`) ודוחפים (`git push`). אחר כך, ב־repo של הקורס: **Actions → course-ops → Run workflow**
-(minutes `0`), ובודקים שהוא מסתיים בירוק.
+(minutes `0`) כדי לוודא שההתקנה עובדת, ועוקבים אחרי `automation/server/README.md` כדי לחבר את
+ה־webhook של Cloud Run (אירועי `push` ו־`workflow_run`) לבדיקה מיידית בלי cron.
 
 ## מה הפקודה עושה {#what}
 

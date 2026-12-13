@@ -106,7 +106,7 @@ class WebhookUnitTest(unittest.TestCase):
         self.assertEqual(st, 200)
         self.assertIn("not in roster", body["ignored"])
 
-        # roster repo workflow_run.completed -> polls that repo (with 1 retry when 0 artifacts)
+        # roster repo workflow_run.completed -> polls that repo (bounded lag retries when 0 artifacts)
         st, body = app.handle_event("workflow_run", {
             "action": "completed",
             "repository": {"full_name": "Pulse-11905/laviRZ-robot"},
@@ -115,7 +115,7 @@ class WebhookUnitTest(unittest.TestCase):
         self.assertEqual(st, 200)
         self.assertEqual(body["repo"], "Pulse-11905/laviRZ-robot")
         self.assertEqual(body["handled"], [])
-        self.assertEqual(sleeps, [webhook.ARTIFACT_RETRY_DELAY_S])
+        self.assertEqual(sleeps, list(webhook.ARTIFACT_LAG_DELAYS))
 
         # push to frc-course invalidates live roster cache
         self.assertIsNotNone(app._roster_cache)
@@ -123,7 +123,88 @@ class WebhookUnitTest(unittest.TestCase):
         self.assertEqual((st, body["action"]), (200, "roster-cache-cleared"))
         self.assertIsNone(app._roster_cache)
 
-    def test_http_server_healthz_and_hmac_rejection(self):
+    def test_transient_github_5xx_retries_with_backoff_and_returns_503_if_still_deferred(self):
+        fake = fakes.FakeGitHub()
+        fake.files_at[("Pulse-11905/frc-course", "main")] = {
+            "roster.yml": (
+                "org: Pulse-11905\ncourseRepo: frc-course\ntemplateRepo: robot-template\n"
+                "courseRef: v1\nmentor: laviRZ\nappSlug: pulse-11905-course\nappId: 6159291\n"
+                "students:\n  - github: laviRZ\n    name: Lavi\n    language: en\n    pro: false\n"
+            ).encode("utf-8"),
+        }
+        attempts = [0]
+        base_transport = fake.transport
+
+        def flaky_transport(method, url, headers, body):
+            if "/actions/artifacts" in url and method == "GET":
+                attempts[0] += 1
+                return 502, {}, b'{"message":"Bad Gateway"}'
+            return base_transport(method, url, headers, body)
+
+        tokens = mock.MagicMock()
+        tokens.get.return_value = "ghs_install_tok"
+        sleeps = []
+        app = webhook.WebhookApp(
+            course_root=REAL_COURSE,
+            webhook_secret="sec",
+            tokens=tokens,
+            course_repo="Pulse-11905/frc-course",
+            transport=flaky_transport,
+            sleep=sleeps.append,
+        )
+        st, body = app.handle_event("workflow_run", {
+            "action": "completed",
+            "repository": {"full_name": "Pulse-11905/laviRZ-robot"},
+            "installation": {"id": 42},
+        })
+        self.assertEqual(st, 503)
+        self.assertFalse(body["ok"])
+        self.assertTrue(body["deferred"])
+        self.assertEqual(sleeps, list(webhook.TRANSIENT_RETRY_DELAYS))
+        # Each poll_once() call triggers gh.GitHub's internal 5xx retries (3x per pass)
+        self.assertGreaterEqual(attempts[0], 1 + len(webhook.TRANSIENT_RETRY_DELAYS))
+
+    def test_transient_github_5xx_recovers_on_retry(self):
+        fake = fakes.FakeGitHub()
+        fake.files_at[("Pulse-11905/frc-course", "main")] = {
+            "roster.yml": (
+                "org: Pulse-11905\ncourseRepo: frc-course\ntemplateRepo: robot-template\n"
+                "courseRef: v1\nmentor: laviRZ\nappSlug: pulse-11905-course\nappId: 6159291\n"
+                "students:\n  - github: laviRZ\n    name: Lavi\n    language: en\n    pro: false\n"
+            ).encode("utf-8"),
+        }
+        attempts = [0]
+        base_transport = fake.transport
+
+        def recovering_transport(method, url, headers, body):
+            if "/actions/artifacts" in url and method == "GET":
+                attempts[0] += 1
+                # gh.GitHub retries 5xx 3x per request; fail 2 full poll_once() passes (6 HTTP calls)
+                if attempts[0] <= 6:
+                    return 503, {}, b'{"message":"Service Unavailable"}'
+            return base_transport(method, url, headers, body)
+
+        tokens = mock.MagicMock()
+        tokens.get.return_value = "ghs_install_tok"
+        sleeps = []
+        app = webhook.WebhookApp(
+            course_root=REAL_COURSE,
+            webhook_secret="sec",
+            tokens=tokens,
+            course_repo="Pulse-11905/frc-course",
+            transport=recovering_transport,
+            sleep=sleeps.append,
+        )
+        st, body = app.handle_event("workflow_run", {
+            "action": "completed",
+            "repository": {"full_name": "Pulse-11905/laviRZ-robot"},
+            "installation": {"id": 42},
+        })
+        self.assertEqual(st, 200)
+        self.assertTrue(body["ok"])
+        self.assertEqual(sleeps, list(webhook.TRANSIENT_RETRY_DELAYS[:2]))
+
+    def test_http_server_health_and_hmac_rejection(self):
         tokens = mock.MagicMock()
         app = webhook.WebhookApp(
             course_root=REAL_COURSE,
@@ -136,9 +217,10 @@ class WebhookUnitTest(unittest.TestCase):
         t = threading.Thread(target=srv.serve_forever, daemon=True)
         t.start()
         try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz") as r:
-                self.assertEqual(r.status, 200)
-                self.assertTrue(json.loads(r.read())["ok"])
+            for path in ("/", "/health"):
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}") as r:
+                    self.assertEqual(r.status, 200)
+                    self.assertTrue(json.loads(r.read())["ok"])
 
             # Bad signature -> 401
             payload = b'{"zen":"ok"}'

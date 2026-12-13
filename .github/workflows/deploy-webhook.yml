@@ -1,0 +1,105 @@
+# Keyless deployment of the Cloud Run GitHub App webhook server (`courseauto.webhook`).
+#
+# Triggered automatically whenever the pinned course tag (`v1`) moves, or manually via
+# `workflow_dispatch`. Uses GCP Workload Identity Federation (OIDC) — no GCP keys are stored in
+# GitHub secrets. If `GCP_WIF_PROVIDER` is not configured (e.g. a fork that doesn't host Cloud Run),
+# the job skips cleanly.
+name: deploy-webhook
+
+on:
+  push:
+    tags:
+      - "v1"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: git ref to build and deploy (default v1)
+        type: string
+        default: "v1"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-webhook
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy
+    if: ${{ vars.GCP_WIF_PROVIDER != '' && vars.GCP_DEPLOY_SA != '' && vars.GCP_PROJECT_ID != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+      GCP_RUNTIME_SA: ${{ vars.GCP_RUNTIME_SA }}
+      SERVICE_NAME: ${{ vars.GCP_SERVICE_NAME || 'pulse-course-ops' }}
+      AR_REPO: ${{ vars.GCP_AR_REPO || 'course-ops' }}
+      COURSE_APP_ID: ${{ vars.COURSE_APP_ID }}
+      COURSE_REPO: ${{ github.repository }}
+      COURSE_DOCS_URL: ${{ vars.COURSE_DOCS_URL }}
+    steps:
+      - name: Check out pinned course ref
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref || github.ref_name }}
+          persist-credentials: false
+
+      - name: Authenticate to Google Cloud (WIF)
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Build and push container image
+        env:
+          GIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPO}/${SERVICE_NAME}:${GIT_SHA:0:12}"
+          LATEST="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPO}/${SERVICE_NAME}:latest"
+          cat > cloudbuild.yaml <<EOF
+          steps:
+            - name: gcr.io/cloud-builders/docker
+              args: ["build", "-f", "automation/server/Dockerfile", "-t", "${IMAGE}", "-t", "${LATEST}", "."]
+          images:
+            - "${IMAGE}"
+            - "${LATEST}"
+          EOF
+          gcloud builds submit --project="${GCP_PROJECT_ID}" --config=cloudbuild.yaml .
+
+      - name: Deploy to Cloud Run
+        env:
+          GIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPO}/${SERVICE_NAME}:${GIT_SHA:0:12}"
+          gcloud run deploy "${SERVICE_NAME}" \
+            --project="${GCP_PROJECT_ID}" \
+            --region="${GCP_REGION}" \
+            --image="${IMAGE}" \
+            --service-account="${GCP_RUNTIME_SA}" \
+            --allow-unauthenticated \
+            --min-instances=0 \
+            --max-instances=1 \
+            --concurrency=80 \
+            --memory=512Mi \
+            --cpu=1 \
+            --timeout=300 \
+            --set-env-vars="COURSE_APP_ID=${COURSE_APP_ID},COURSE_REPO=${COURSE_REPO},COURSE_DOCS_URL=${COURSE_DOCS_URL}" \
+            --set-secrets="COURSE_APP_PRIVATE_KEY=course-app-private-key:latest,COURSE_WEBHOOK_SECRET=course-webhook-secret:latest,ANTHROPIC_API_KEY=course-anthropic-api-key:latest"
+
+      - name: Verify health endpoint
+        run: |
+          set -euo pipefail
+          URL="$(gcloud run services describe "${SERVICE_NAME}" --project="${GCP_PROJECT_ID}" --region="${GCP_REGION}" --format='value(status.url)')"
+          curl -fsS "${URL}/health"
+          echo ""

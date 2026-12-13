@@ -12,9 +12,10 @@ You need, once:
 - **A GitHub organization for the course,** holding the course repo and the template repo.
 - **A GitHub App for the course** (`automation/MENTOR-SETUP.md` §3), installed on the org. It
   does everything that needs more than a student's own repo: the checklist and the required check,
-  hints, unlocking chapters, reviewers, "grader unsure" alerts, the mentor page. It works from a
-  workflow in the course repo; student repos get **no secrets at all** (they're public, and a
-  student can change their own workflows).
+  hints, unlocking chapters, reviewers, "grader unsure" alerts, the mentor page. Grading runs
+  event-driven on Cloud Run via the App's webhook (`automation/server/README.md`, with the manual
+  `course-ops` workflow as a fallback); student repos get **no secrets at all** (they're public,
+  and a student can change their own workflows).
 - **Two secrets, both in the course repo's `course-ops` environment** (never organization secrets):
     - the App's **private key** (`COURSE_APP_PRIVATE_KEY`);
     - the **Claude API key** (`ANTHROPIC_API_KEY`) for the AI proof review. Without it the AI
