@@ -21,7 +21,7 @@ TEMPLATE_WF = REAL_TEMPLATE / ".github" / "workflows"
 REUSABLE = {"grade", "robot-run", "notify"}          # run in the student repos: no secrets
 RUNNERS = {"grade", "robot-run"}                     # ... and check out the course at .course
 SCHEDULED = {"mentor-page", "calibrate", "docs"}
-DISPATCH = {"prove", "variance", "fidelity", "course-ops", "deploy-webhook"}  # manual / tag / ci_prove.py
+DISPATCH = {"prove", "variance", "fidelity", "course-ops", "deploy-webhook", "add-student"}  # manual / tag / ci_prove.py
 LEVEL = {"none": 0, "read": 1, "write": 2}
 
 
@@ -165,6 +165,10 @@ class WorkflowTest(unittest.TestCase):
                         argv = [a for a in shlex.split(rest) if a not in ("\\",)]
                         if module == "mentor_page":
                             argv = [a for a in argv if a not in ("X", "1")] + ["--weekly"]
+                        elif module == "setup_student":
+                            argv = ["en" if (i > 0 and argv[i - 1] == "--language") else a for i, a in enumerate(argv)]
+                            argv = [a for i, a in enumerate(argv)
+                                    if a != "1" or (i > 0 and argv[i - 1] in ("--github", "--name"))]
                         check_cli(module, argv)
                         seen += 1
         self.assertGreaterEqual(seen, 10)

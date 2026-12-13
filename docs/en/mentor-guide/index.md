@@ -1,61 +1,96 @@
 # Mentor guide
 
-How to run a cohort. The course does the repetitive work itself: grading, hints, unlocking
-chapters, assigning reviewers, the mentor page. Your time goes where a person matters: students
-who are stuck, proofs, check-ins and robot safety. Plan on **about 2.6 hours a week for 6
-students**.
+Welcome. You do not need to know every chapter before students start, and you do not need a
+terminal or Git CLI to run a cohort day to day.
 
-## Before the cohort {#before}
+The course automates the repetitive parts — grading, checklists, hints, unlocking chapters, rotating
+peer reviewers, AI proof review, and the hourly mentor dashboard — so your time goes where a person
+actually matters: coaching stuck students, reading proofs, running check-ins, and supervising robot
+safety. Plan on **about 2.6 hours a week for 6 students**.
 
-You need, once:
+## Roles and access {#roles}
 
-- **A GitHub organization for the course,** holding the course repo and the template repo.
-- **A GitHub App for the course** (`automation/MENTOR-SETUP.md` §3), installed on the org. It
-  does everything that needs more than a student's own repo: the checklist and the required check,
-  hints, unlocking chapters, reviewers, "grader unsure" alerts, the mentor page. Grading runs
-  event-driven on Cloud Run via the App's webhook (`automation/server/README.md`, with the manual
-  `course-ops` workflow as a fallback); student repos get **no secrets at all** (they're public,
-  and a student can change their own workflows).
-- **Two secrets, both in the course repo's `course-ops` environment** (never organization secrets):
-    - the App's **private key** (`COURSE_APP_PRIVATE_KEY`);
-    - the **Claude API key** (`ANTHROPIC_API_KEY`) for the AI proof review. Without it the AI
-      review is skipped with a note, and you read every proof yourself. Set a **monthly spend cap** on it in the
-      Claude Console. Expect about $2 per student per month.
-- **The docs site and the mentor page** on GitHub Pages: the course repo's `docs.yml` workflow
-  publishes both.
+Day-to-day mentoring happens entirely in the browser on GitHub:
 
-The App, the `course-ops` environment and its secrets, and the course repo's rules are one
-command: see [Create the course App](app-setup.md) (three steps, about ten minutes).
+| Role | Access needed | What you do |
+|---|---|---|
+| **Co-mentor / lead** | **Write** access on `frc-course` (and read on student repos via the org) | Add students in the browser (**Actions → Add student**), answer `need help`, review proofs, run milestone check-ins, trigger a manual `course-ops` pass if needed |
+| **Org owner** | **Owner** of the GitHub organization (one-time setup) | Initial org/App setup ([Create the course App](app-setup.md)), deploying/updating the Cloud Run webhook, moving the `v1` tag to ship course fixes |
+
+## Before the cohort (one-time, org owner) {#before}
+
+If your organization is already set up, skip straight to [Adding a student](#add-student). Setting
+up a new organization takes once:
+
+- **A GitHub organization for the course,** holding the course repo (`frc-course`) and the template
+  repo (`robot-template`).
+- **Two GitHub Apps installed on the org** (`automation/MENTOR-SETUP.md` §3):
+    - **Course grading App (`pulse-11905-course`):** posts checklists and the required `course / grade`
+      check, answers `/hint`, unlocks chapters, assigns reviewers, opens "grader unsure" alerts,
+      and builds the mentor page. Runs event-driven on Cloud Run + Cloud Tasks
+      (`automation/server/README.md`, with the manual `course-ops` workflow as a fallback). Student
+      repos hold **no secrets at all**.
+    - **Student-admin App (`pulse-11905-student-admin`):** isolated to the `main`-only
+      `student-admin` environment so co-mentors can add students from the GitHub web UI without
+      giving the grading App admin or workflow-edit permissions.
+- **Two secrets in the course repo's `course-ops` environment** (never organization secrets):
+    - the grading App's **private key** (`COURSE_APP_PRIVATE_KEY`);
+    - the **Claude API key** (`ANTHROPIC_API_KEY`) for AI proof review. Without it, AI review is
+      skipped with a note and you read every proof yourself. Set a **monthly spend cap** in the
+      Claude Console (expect about $2 per student per month).
+- **The docs site and mentor page** on GitHub Pages (`docs.yml` and `mentor-page.yml`).
+
+For first-time setup, follow [Create the course App](app-setup.md) (three steps, about ten minutes).
 
 ## Adding a student {#add-student}
 
-Run the setup script once per student, from the course repo's `automation/` folder, with your
-own admin token in `COURSE_ADMIN_TOKEN` (for example `export COURSE_ADMIN_TOKEN=$(gh auth token)`;
-it stays on your machine):
+### In the browser (no CLI, no git, no org-owner access)
 
-```
-python -m courseauto.setup_student --course-root .. --github <their GitHub login> --name "Noa K" --language he
-```
+Anyone with **Write** access to `frc-course` can onboard a student in under a minute:
 
-Add `--pro` if the team has Phoenix Pro, and `--dry-run` first to see what it would do without
-changing anything. It:
+1. Open the course repo on GitHub → **Actions** → **Add student** → **Run workflow**.
+2. Fill in the form:
+    - **`github`**: the student's exact GitHub username (e.g. `noa-k`).
+    - **`name`**: display name shown on the mentor page and comments (e.g. `Noa K`).
+    - **`language`**: `en` (English) or `he` (Hebrew) — sets their feedback and PR template language.
+    - **`pro`**: check only if the team has Phoenix Pro licenses (unlocks the optional Pro chapter after 1.4).
+    - **`dry_run`**: optionally check first to preview every API call without creating anything.
+3. Click the green **Run workflow** button and wait ~15 seconds for it to turn green.
 
-- adds the student to `roster.yml` in the course repo;
-- creates `<org>/<student>-robot` from the template;
-- gives the student write access, and every teammate read access;
-- sets the repo rules: `main` changes only through a PR with the course's `course / grade` check
-  green (only the course App can set it), and merges are merge commits only (so the student's
-  commits stay on `main`);
-- writes the student's `course.yml` (name, language, Pro) and creates the course labels.
+The workflow automatically:
 
-Then ask the student to:
+- creates `<org>/<student>-robot` from `robot-template` (merge commits only, issues on);
+- gives the student write access, gives the `course-students` team read access, and invites the student to the team;
+- protects `main` with a ruleset requiring a PR and a green `course / grade` check from the course App only;
+- commits their `course.yml`, chapter 0.1's PR template in their language, and the four grading workflows;
+- creates the course labels (`need help`, `revise`, `revise-suggested`, `robot-run`, `on-robot:M1..M4`);
+- appends the student to `roster.yml` on `main` (which immediately refreshes Cloud Run's roster cache).
 
-1. accept the organization invitation;
-2. check their `course.yml` (the script wrote it): `name`, `language`, `pro`;
-3. follow [Start here](../index.md).
+Open the finished run's **Summary** to copy the link to their new repo, then send the student these
+three steps:
 
-`roster.yml` is the list of who's in the cohort. Edit it through the setup script, or by hand to
-remove someone who left.
+1. Accept the organization invitation in their email (or at `github.com/<org>`).
+2. Check `course.yml` in their repo (`name`, `language`, `pro`).
+3. Follow [Start here](../index.md).
+
+??? note "Alternative: adding a student from the command line (org owner)"
+    From the course repo's `automation/` folder with your own admin token (`export COURSE_ADMIN_TOKEN=$(gh auth token)`):
+
+    ```bash
+    python -m courseauto.setup_student --course-root .. --github <their GitHub login> --name "Noa K" --language he
+    git commit -am "Add Noa K to roster" && git push
+    ```
+
+    Add `--pro` for Phoenix Pro and `--dry-run` to preview first.
+
+### Updating or removing a student
+
+- **Change language or Phoenix Pro:** edit `course.yml` directly in the student's repo (in GitHub's
+  web editor or via a PR). The grader reads it on every run.
+- **Record a completed milestone check-in:** open `roster.yml` in `frc-course` in GitHub's web
+  editor and add the milestone (e.g. `M1`) to that student's `checkins:` list.
+- **Remove a student who left:** delete their entry from `roster.yml` in `frc-course`. Their repo
+  stays archived/untouched, and they leave the mentor page on the next hourly refresh.
 
 ## The first session {#first-session}
 
@@ -66,8 +101,8 @@ Plan about 1.5 hours together, in person if you can, with every student's laptop
    problems are in [FAQ and troubleshooting](../faq.md#setup).
 2. **How the course works.** Walk through [How the course works](../how-it-works.md) in 10
    minutes: one PR per chapter, the checklist, `/hint`, the `need help` label, proofs, check-ins.
-3. **The two rules that matter most:** push at the end of every session (your page only sees what's
-   pushed), and the [AI-use rule](../ai-use.md) (the "you write" code is theirs).
+3. **The two habits that matter most:** push at the end of every session (the mentor page only sees
+   what's pushed), and follow the [AI-use rule](../ai-use.md) (the "you write" code is theirs).
 4. **Start chapter 0.1 together,** up to the first green build in sim. The rest of 0.1 they can do
    at home.
 
@@ -75,13 +110,29 @@ The first student through each chapter has no teammate to review them: the AI re
 and the chapter is in your weekly sample. From the second student on, reviewers rotate among those
 who have merged it.
 
+## How to coach {#coaching}
+
+The course is built so students diagnose their own robot from evidence rather than copying fixes.
+Four habits keep that working:
+
+1. **Read the PR before opening their laptop.** Check the latest checklist comment, the failing
+   graph/log link, and which hints they already used.
+2. **Point at evidence, never at code.** Name a log key, a graph feature, or a section of the
+   chapter page ("look at `Arm/PositionDeg` right after 1.5 s" — not "change line 42 to `kG`").
+3. **Treat `revise` as normal engineering review.** A `revise` label never blocks a student's next
+   chapter; frame it as "your proof needs one more sentence explaining *why*", not as a failure.
+4. **Let the hint ladder work first.** If a student asks for help right after their first red push,
+   point them to `/hint <task>` before stepping in.
+
 ## Your week {#week}
 
 ### What reaches you {#what-reaches-you}
 
 - **Right away, through GitHub notifications** (email or the app):
     - a **`need help`** label on a student's PR mentions you on that PR;
-    - a **`grader-unsure`** alert mentions you on the course repo.
+    - a **`grader-unsure`** alert mentions you on the course repo;
+    - a **`course-ops-alert`** issue mentions you if the webhook queue ever exhausts all retries
+      during a long GitHub outage.
 - **Once a week, an issue in the course repo** with the week's summary and queue: proofs to
   check, `revise-suggested` labels, similarity flags, "grader unsure" alerts, and whose
   milestone check-in is due. GitHub emails it to you.
@@ -151,6 +202,7 @@ checklist with graphs, the hints used, the AI's advice and the chapter summary.
 | `revise` | you | The student edits the proof section of the merged PR's description. Each edit gets a fresh AI review. Remove the label when the proof is good. The student is never held back by it. |
 | `grader-unsure` | the grader, when a real-time check's two runs disagreed or the grading machine paused in every attempt | See [below](#grader-unsure). |
 | `on-robot:M1` … `on-robot:M4` | the robot-run workflow, on a passing Robot run issue | Nothing. Your page shows it. Remove it only if you know the run wasn't real. |
+| `course-ops-alert` | the webhook worker, on `frc-course`, if retries exhausted during an outage | Run **Actions → `course-ops` → Run workflow** (`minutes: 0`) once GitHub recovers, then close the issue. |
 
 ## Proofs {#proofs}
 
@@ -201,6 +253,7 @@ whose is due.
 4. **If they can't explain it, it's a learning gap, not an accusation.** Mark the chapter to
    revisit (put `revise` on that PR, with a comment saying what to rework), and they redo the
    explanation, and the code if needed, in a short follow-up PR.
+5. Add the milestone (e.g. `M1`) to their `checkins:` in `roster.yml` so they leave the "due" list.
 
 Over the course that's 40 minutes per student. Students know the rule from the
 [AI-use page](../ai-use.md).
@@ -211,6 +264,22 @@ Robot runs are optional and never block anyone. Be there for safety, especially 
 student enables a robot. The [robot-side guide](../robot-side.md) is what students read; hold
 them to its checklist. The workflow checks the log (REAL mode, a commit on `main`, a clean build,
 looser behavior limits) and adds the `on-robot` label itself.
+
+## Quick operations troubleshooting {#ops-trouble}
+
+Everything below can be fixed straight from GitHub's browser UI:
+
+- **Checklist comment hasn't appeared after a student's `grade` run finished:** the student can
+  always read the instant preview in the `grade` run's **Summary**. If the bot comment or
+  `course / grade` check is still missing after ~30 seconds, open `frc-course` → **Actions →
+  `course-ops` → Run workflow** (`minutes: 0`) to enqueue a fresh pass immediately.
+- **Required check says "Not graded … was changed":** the student's PR modified one of the
+  `.github/workflows/*.yml` files. Have them restore that file from `main` and push again.
+- **Required check stays yellow ("Action required") on a passing PR:** the PR is still a **Draft**
+  — ask the student to click **Ready for review** so the hidden checks run.
+- **`course-ops-alert` issue opened on `frc-course`:** GitHub had a transient outage longer than
+  the webhook queue's retry window (~20 min). Click **Actions → `course-ops` → Run workflow**
+  (`minutes: 0`) once GitHub is back, then close the alert issue.
 
 ## Hebrew pages and the human check {#hebrew}
 

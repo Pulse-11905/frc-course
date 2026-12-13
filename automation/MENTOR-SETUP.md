@@ -190,6 +190,19 @@ course repo (Watch → All activity) so "grader unsure" alerts and the weekly is
 email.
 
 ## 8. Adding a student
+
+### Option A: One-click GitHub GUI (recommended — no CLI, no git, no org-owner access)
+Anyone with **Write** access to `COURSE_ORG/COURSE_REPO` can add a student directly in the browser:
+
+1. Open **Actions → Add student → Run workflow** (`add-student.yml`).
+2. Fill in `github` (their GitHub username), `name` (display name), `language` (`en` or `he`), and
+   `pro` (Phoenix Pro). Tick `dry_run` first if you want a preview without creating anything.
+3. Click **Run workflow**. The workflow runs inside the `main`-only `student-admin` environment
+   using the separate `student-admin` GitHub App (`automation/student-admin-manifest.json`),
+   provisions `<org>/<student>-robot`, commits the `roster.yml` update to `main` (which
+   immediately refreshes Cloud Run's roster cache), and prints the repo link in the run summary.
+
+### Option B: From the command line (org owner)
 From a clone of the course repo, with your own admin token in your shell:
 
 ```bash

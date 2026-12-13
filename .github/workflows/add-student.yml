@@ -1,0 +1,139 @@
+# One-click online GUI for adding a new student (no CLI, no git, no org-owner access required).
+#
+# Anyone with Write access to this repo can open:
+#   Actions -> Add student -> Run workflow
+# and fill in the student's GitHub login, display name, language, and Phoenix Pro flag.
+#
+# Runs inside the separate `student-admin` environment (`main` branch only) using the dedicated
+# `pulse-11905-student-admin` GitHub App, keeping the grading App (`pulse-11905-course`) strictly
+# isolated from repo administration, workflow edits, and org team membership.
+name: Add student
+
+on:
+  workflow_dispatch:
+    inputs:
+      github:
+        description: Student's GitHub username (e.g. noa-k)
+        type: string
+        required: true
+      name:
+        description: Student's display name (e.g. Noa K)
+        type: string
+        required: true
+      language:
+        description: Feedback and PR template language
+        type: choice
+        options:
+          - en
+          - he
+        default: en
+      pro:
+        description: Unlock Phoenix Pro chapter after 1.4
+        type: boolean
+        default: false
+      dry_run:
+        description: Preview API calls without creating a repo or editing roster.yml
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: add-student
+  cancel-in-progress: false
+
+jobs:
+  add-student:
+    name: Add student
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: student-admin
+    permissions:
+      contents: read
+    env:
+      PYTHONPATH: automation
+      COURSE_REPO: ${{ github.repository }}
+    steps:
+      - name: Check out course repo
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version-file: .python-version
+
+      - run: python -m pip install --quiet "PyYAML>=6,<7"
+
+      - name: Mint student-admin App token
+        id: admin_app
+        if: ${{ !inputs.dry_run }}
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.STUDENT_ADMIN_APP_ID }}
+          private-key: ${{ secrets.STUDENT_ADMIN_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-administration: write   # generate repo from template, settings, collaborators, ruleset
+          permission-contents: write         # course.yml, PR template, roster.yml commit on main
+          permission-issues: write           # create course labels
+          permission-workflows: write        # fill placeholders in the 4 student caller workflows
+          permission-members: write          # add student to course-students team & grant team read
+
+      - name: Provision student repo and update roster.yml
+        env:
+          COURSE_ADMIN_TOKEN: ${{ steps.admin_app.outputs.token }}
+          GITHUB_LOGIN: ${{ inputs.github }}
+          STUDENT_NAME: ${{ inputs.name }}
+          LANGUAGE: ${{ inputs.language }}
+          PRO_FLAG: ${{ inputs.pro && '--pro' || '' }}
+          DRY_FLAG: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          set -euo pipefail
+          EXTRA_ARGS=()
+          if [ -n "$PRO_FLAG" ]; then EXTRA_ARGS+=("$PRO_FLAG"); fi
+          if [ -n "$DRY_FLAG" ]; then EXTRA_ARGS+=("$DRY_FLAG"); fi
+          python -P -m courseauto.setup_student --course-root . --github "$GITHUB_LOGIN" --name "$STUDENT_NAME" --language "$LANGUAGE" "${EXTRA_ARGS[@]}"
+
+      - name: Commit roster.yml to main
+        if: ${{ !inputs.dry_run }}
+        env:
+          COURSE_ADMIN_TOKEN: ${{ steps.admin_app.outputs.token }}
+          GITHUB_LOGIN: ${{ inputs.github }}
+          STUDENT_NAME: ${{ inputs.name }}
+        run: |
+          set -euo pipefail
+          python -P - <<'PY'
+          import os, pathlib
+          from courseauto.gh import GitHub
+          gh = GitHub.from_env("COURSE_ADMIN_TOKEN")
+          login = os.environ["GITHUB_LOGIN"].strip()
+          name = os.environ["STUDENT_NAME"].strip()
+          gh.commit_files(
+              os.environ["COURSE_REPO"],
+              "main",
+              {"roster.yml": pathlib.Path("roster.yml").read_bytes()},
+              f"Add {name} ({login}) to roster",
+          )
+          PY
+
+      - name: Write summary
+        env:
+          ORG: ${{ github.repository_owner }}
+          GITHUB_LOGIN: ${{ inputs.github }}
+          STUDENT_NAME: ${{ inputs.name }}
+          LANGUAGE: ${{ inputs.language }}
+          PRO: ${{ inputs.pro }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "### Dry run: no repo created and \`roster.yml\` not modified" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Added student: ${STUDENT_NAME} (\`${GITHUB_LOGIN}\`)" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "- **Repo:** https://github.com/${ORG}/${GITHUB_LOGIN}-robot" >> "$GITHUB_STEP_SUMMARY"
+            echo "- **Language:** \`${LANGUAGE}\` | **Phoenix Pro:** \`${PRO}\`" >> "$GITHUB_STEP_SUMMARY"
+            echo "- **Next step:** Ask ${STUDENT_NAME} to accept the \`${ORG}\` organization invitation email and clone their repo." >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -107,6 +107,7 @@ class WorkflowStaticTest(unittest.TestCase):
 
 STUDENT_SIDE = ("grade", "robot-run", "notify")      # course workflows that run inside student repos
 PRIVILEGED_ENV = "course-ops"
+ADMIN_ENV = "student-admin"
 
 
 class SecretScopingTest(unittest.TestCase):
@@ -131,18 +132,20 @@ class SecretScopingTest(unittest.TestCase):
                 self.assertNotIn("write", perms.values(), f"{p.name}: {perms}")
 
     def test_secrets_only_in_the_course_ops_environment(self):
-        """In the course repo, a secret is referenced only by jobs that run in the protected
-        `course-ops` environment (branch main only), and those jobs never check out another repo or
-        run a Gradle build: no student code ever runs next to a secret."""
-        seen = set()
+        """In the course repo, a secret is referenced only by jobs that run in a protected
+        `main`-only environment (`course-ops` for grading/mentor-page, `student-admin` for
+        one-click student provisioning), and those jobs never check out another repo or run a
+        Gradle build: no student code ever runs next to a secret."""
+        seen = {}
         for p in COURSE_WF:
             wf = load(p)
             for jid, job in wf["jobs"].items():
                 text = yaml.safe_dump(job)
                 if "secrets." not in text:
                     continue
-                seen.add(p.stem)
-                self.assertEqual(job.get("environment"), PRIVILEGED_ENV, f"{p.name}:{jid}")
+                env = job.get("environment")
+                seen[p.stem] = env
+                self.assertIn(env, (PRIVILEGED_ENV, ADMIN_ENV), f"{p.name}:{jid}")
                 for s in job.get("steps") or []:
                     self.assertNotIn("gradlew", s.get("run") or "", f"{p.name}:{jid}")
                     w = s.get("with") or {}
@@ -154,7 +157,7 @@ class SecretScopingTest(unittest.TestCase):
                         uses = str(s.get("uses") or "")
                         self.assertTrue(uses.startswith("actions/create-github-app-token@") or "courseauto.ops" in (s.get("run") or ""),
                                         f"{p.name}:{jid}:{s.get('name')} gets a secret")
-        self.assertEqual(seen, {"course-ops", "mentor-page"})
+        self.assertEqual(seen, {"course-ops": PRIVILEGED_ENV, "mentor-page": PRIVILEGED_ENV, "add-student": ADMIN_ENV})
 
     def test_only_prepare_gets_the_grade_jobs_token(self):
         """grade.yml: the read-only token reaches `prepare` (before the student's build runs) and
@@ -185,16 +188,24 @@ class SecretScopingTest(unittest.TestCase):
             self.assertNotIn("COURSE_BOT_TOKEN", text, p.name)
 
     def test_app_token_permissions_are_explicit(self):
-        """The App token is minted with an explicit list of permissions (never the App's full set),
-        and none of them can change workflow files or repo administration."""
+        """Every App token is minted with an explicit list of permissions (never the App's full
+        set), and the grading App (`COURSE_APP_PRIVATE_KEY`) can never change workflow files,
+        repo administration, secrets, or org members. Only the isolated `add-student` workflow
+        uses the separate `STUDENT_ADMIN_APP_PRIVATE_KEY` for provisioning."""
         for p in COURSE_WF:
             for jid, job in load(p)["jobs"].items():
                 for s in job.get("steps") or []:
                     if "create-github-app-token" in str(s.get("uses")):
-                        perms = {k: v for k, v in (s.get("with") or {}).items() if k.startswith("permission-")}
+                        w = s.get("with") or {}
+                        perms = {k: v for k, v in w.items() if k.startswith("permission-")}
                         self.assertTrue(perms, f"{p.name}:{jid}")
-                        for bad in ("permission-workflows", "permission-administration", "permission-secrets",
-                                    "permission-members", "permission-organization-administration"):
+                        self.assertNotIn("permission-secrets", perms, f"{p.name}:{jid}")
+                        self.assertNotIn("permission-organization-administration", perms, f"{p.name}:{jid}")
+                        if p.stem == "add-student":
+                            self.assertIn("STUDENT_ADMIN_APP_PRIVATE_KEY", str(w.get("private-key") or ""))
+                            self.assertNotIn("COURSE_APP_PRIVATE_KEY", str(w.get("private-key") or ""))
+                            continue
+                        for bad in ("permission-workflows", "permission-administration", "permission-members"):
                             self.assertNotIn(bad, perms, f"{p.name}:{jid}")
 
 
