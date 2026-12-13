@@ -38,6 +38,8 @@ jobs:
       GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
       GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
       GCP_RUNTIME_SA: ${{ vars.GCP_RUNTIME_SA }}
+      GCP_TASK_QUEUE: ${{ vars.GCP_TASK_QUEUE }}
+      GCP_SERVICE_URL: ${{ vars.GCP_SERVICE_URL }}
       SERVICE_NAME: ${{ vars.GCP_SERVICE_NAME || 'pulse-course-ops' }}
       AR_REPO: ${{ vars.GCP_AR_REPO || 'course-ops' }}
       COURSE_APP_ID: ${{ vars.COURSE_APP_ID }}
@@ -50,6 +52,12 @@ jobs:
           ref: ${{ inputs.ref || github.ref_name }}
           persist-credentials: false
 
+      - name: Resolve checked-out commit
+        id: rev
+        run: |
+          set -euo pipefail
+          echo "sha=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+
       - name: Authenticate to Google Cloud (WIF)
         uses: google-github-actions/auth@v3
         with:
@@ -61,10 +69,10 @@ jobs:
 
       - name: Build and push container image
         env:
-          GIT_SHA: ${{ github.sha }}
+          IMAGE_SHA: ${{ steps.rev.outputs.sha }}
         run: |
           set -euo pipefail
-          IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPO}/${SERVICE_NAME}:${GIT_SHA:0:12}"
+          IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPO}/${SERVICE_NAME}:${IMAGE_SHA}"
           LATEST="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPO}/${SERVICE_NAME}:latest"
           gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
           docker build -f automation/server/Dockerfile -t "${IMAGE}" -t "${LATEST}" .
@@ -73,10 +81,14 @@ jobs:
 
       - name: Deploy to Cloud Run
         env:
-          GIT_SHA: ${{ github.sha }}
+          IMAGE_SHA: ${{ steps.rev.outputs.sha }}
         run: |
           set -euo pipefail
-          IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPO}/${SERVICE_NAME}:${GIT_SHA:0:12}"
+          IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPO}/${SERVICE_NAME}:${IMAGE_SHA}"
+          ENV_VARS="COURSE_APP_ID=${COURSE_APP_ID},COURSE_REPO=${COURSE_REPO},COURSE_DOCS_URL=${COURSE_DOCS_URL}"
+          if [ -n "${GCP_TASK_QUEUE}" ] && [ -n "${GCP_SERVICE_URL}" ]; then
+            ENV_VARS="${ENV_VARS},CLOUD_TASKS_PROJECT=${GCP_PROJECT_ID},CLOUD_TASKS_LOCATION=${GCP_REGION},CLOUD_TASKS_QUEUE=${GCP_TASK_QUEUE},CLOUD_RUN_SERVICE_URL=${GCP_SERVICE_URL},CLOUD_RUN_SERVICE_ACCOUNT=${GCP_RUNTIME_SA},CLOUD_TASKS_MAX_ATTEMPTS=10"
+          fi
           gcloud run deploy "${SERVICE_NAME}" \
             --project="${GCP_PROJECT_ID}" \
             --region="${GCP_REGION}" \
@@ -89,7 +101,7 @@ jobs:
             --memory=512Mi \
             --cpu=1 \
             --timeout=300 \
-            --set-env-vars="COURSE_APP_ID=${COURSE_APP_ID},COURSE_REPO=${COURSE_REPO},COURSE_DOCS_URL=${COURSE_DOCS_URL}" \
+            --set-env-vars="${ENV_VARS}" \
             --set-secrets="COURSE_APP_PRIVATE_KEY=course-app-private-key:latest,COURSE_WEBHOOK_SECRET=course-webhook-secret:latest,ANTHROPIC_API_KEY=course-anthropic-api-key:latest"
 
       - name: Verify health endpoint

@@ -1,32 +1,47 @@
-"""First-class GitHub App webhook server for ``courseauto.ops`` (designed for Cloud Run).
+"""First-class GitHub App webhook server for ``courseauto.ops`` (designed for Cloud Run + Cloud Tasks).
 
-Replaces GitHub Actions cron polling (``course-ops.yml``) with real-time event-driven handling:
-when a student repo's workflow finishes (``grade.yml``, ``next-chapter.yml``, ``hint.yml``,
-``robot-run.yml``), GitHub delivers ``workflow_run.completed`` directly to this server, which:
+Replaces GitHub Actions cron polling with an event-driven, durable two-stage pipeline:
 
-1. Verifies ``X-Hub-Signature-256`` against ``COURSE_WEBHOOK_SECRET`` (constant-time HMAC).
-2. Mints (and caches) a scoped installation token for the ``pulse-11905-course`` GitHub App.
-3. Loads ``roster.yml`` live from ``<COURSE_REPO>@main`` (cached 60 s, invalidated on push to
-   ``<COURSE_REPO>``) so adding students works immediately without redeploying.
-4. Runs ``Ops.poll_once(only=repo)`` under a per-repo lock (with bounded backoff retries for
-   GitHub artifact-listing lag or transient 5xx/429 errors; deploy with ``--max-instances=1`` so
-   the per-repo lock serializes all runs for a repo).
+1. **Fast ingress (``POST /webhook``):**
+   - Verifies ``X-Hub-Signature-256`` against ``COURSE_WEBHOOK_SECRET`` (constant-time HMAC).
+   - On ``push`` to ``<COURSE_REPO>``: invalidates the in-memory ``roster.yml`` cache.
+   - On ``workflow_run.completed``: enqueues a durable HTTP task onto GCP Cloud Tasks and returns
+     ``202 Accepted`` in < 0.5 s (never hits GitHub's 10 s webhook timeout, even when Claude proof
+     reviews or retries take much longer).
+2. **Serialized durable worker (``POST /worker``):**
+   - Verifies the Google-signed OIDC Bearer JWT issued for ``CLOUD_RUN_SERVICE_ACCOUNT`` and
+     ``CLOUD_RUN_SERVICE_URL`` (rejects unauthenticated or wrong-identity callers with ``401``).
+   - Mints/caches a scoped installation token for the course GitHub App.
+   - Loads ``roster.yml`` live from ``<COURSE_REPO>@main`` (60 s TTL).
+   - Runs ``Ops.poll_once(...)`` under a single-instance lock (paired with Cloud Tasks
+     ``--max-concurrent-dispatches=1`` and Cloud Run ``--max-instances=1`` so webhooks and manual
+     ``course-ops.yml`` dispatches share one serialized queue).
+   - On transient GitHub 5xx/429 or still-finalizing runs: returns ``503`` so Cloud Tasks retries
+     automatically with durable exponential backoff (~20 min across 10 attempts, zero cron). On the
+     final attempt, logs a structured error and best-effort opens/updates a ``course-ops-alert``
+     issue mentioning the mentor.
 
 Environment variables:
-    COURSE_APP_ID           Numeric GitHub App ID (e.g. 6159291)
-    COURSE_APP_PRIVATE_KEY  GitHub App PEM private key (from Secret Manager)
-    COURSE_WEBHOOK_SECRET   Shared HMAC secret configured on the GitHub App
-    COURSE_REPO             Course repository ``owner/name`` (default from roster.yml)
-    COURSE_ROOT             Path to course checkout with ``chapters/`` and fallback ``roster.yml``
-    COURSE_DOCS_URL         Public docs base URL (e.g. https://pulse-11905.github.io/frc-course)
-    ANTHROPIC_API_KEY       Optional Claude API key for PR proof / peer review advice
-    PORT                    HTTP listen port (Cloud Run sets 8080)
+    COURSE_APP_ID              Numeric GitHub App ID (e.g. 6159291)
+    COURSE_APP_PRIVATE_KEY     GitHub App PEM private key (from Secret Manager)
+    COURSE_WEBHOOK_SECRET      Shared HMAC secret configured on the GitHub App
+    COURSE_REPO                Course repository ``owner/name`` (default from roster.yml)
+    COURSE_ROOT                Path to course checkout with ``chapters/`` and fallback ``roster.yml``
+    COURSE_DOCS_URL            Public docs base URL (e.g. https://pulse-11905.github.io/frc-course)
+    ANTHROPIC_API_KEY          Optional Claude API key for PR proof / peer review advice
+    CLOUD_TASKS_PROJECT        GCP project ID for Cloud Tasks (enables async 202 -> /worker mode)
+    CLOUD_TASKS_LOCATION       GCP region of the Cloud Tasks queue (e.g. us-central1)
+    CLOUD_TASKS_QUEUE          Cloud Tasks queue name (e.g. pulse-course-ops)
+    CLOUD_RUN_SERVICE_URL      Public base URL of this Cloud Run service (OIDC audience & target)
+    CLOUD_RUN_SERVICE_ACCOUNT  Runtime service account email allowed to invoke ``POST /worker``
+    CLOUD_TASKS_MAX_ATTEMPTS   Queue max-attempts (default 10; used to trigger final-attempt alert)
+    PORT                       HTTP listen port (Cloud Run sets 8080)
 """
 
 from __future__ import annotations
 
 import argparse
-import datetime as _dt
+import base64
 import hashlib
 import hmac
 import json
@@ -34,6 +49,8 @@ import os
 import threading
 import time
 import traceback
+import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
@@ -47,8 +64,14 @@ from .ops import Ops, docs_base_from_env
 MAX_BODY_BYTES = 5_000_000
 ROSTER_TTL_S = 60.0
 TOKEN_REFRESH_MARGIN_S = 300.0
-ARTIFACT_LAG_DELAYS = (2.0, 3.0)
-TRANSIENT_RETRY_DELAYS = (2.0, 4.0, 8.0, 16.0)
+ARTIFACT_LAG_DELAY_S = 2.0
+SYNC_ARTIFACT_LAG_DELAYS = (2.0, 3.0)
+SYNC_TRANSIENT_RETRY_DELAYS = (2.0, 4.0, 8.0, 16.0)
+DEFAULT_MAX_TASK_ATTEMPTS = 10
+ALERT_LABEL = "course-ops-alert"
+METADATA_TOKEN_URL = (
+    "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
+)
 
 # Exact same least-privilege permission set as course-ops.yml (never workflows/administration)
 APP_PERMISSIONS = {
@@ -79,6 +102,101 @@ def make_app_jwt(app_id: str | int, private_key_pem: str, now: float | None = No
     return token.decode("utf-8") if isinstance(token, bytes) else token
 
 
+def make_google_oidc_verifier(expected_audience: str, expected_email: str) -> Callable[[str | None], bool]:
+    """Return a verifier for Cloud Tasks / Cloud Run Google-signed OIDC Bearer JWTs."""
+    aud = expected_audience.rstrip("/")
+    email = expected_email.strip().lower()
+
+    def verify(auth_header: str | None) -> bool:
+        if not auth_header or not auth_header.startswith("Bearer "):
+            return False
+        token = auth_header[7:].strip()
+        if not token:
+            return False
+        try:
+            from google.auth.transport import requests as google_requests
+            from google.oauth2 import id_token
+
+            claims = id_token.verify_oauth2_token(token, google_requests.Request(), audience=aud)
+        except Exception as e:
+            print(f"[worker] OIDC token rejected: {type(e).__name__}: {e}", flush=True)
+            return False
+        return (
+            claims.get("email_verified") is True
+            and str(claims.get("email") or "").strip().lower() == email
+        )
+
+    return verify
+
+
+class CloudTasksEnqueuer:
+    """Enqueues durable HTTP tasks onto GCP Cloud Tasks using Cloud Run's metadata token."""
+
+    def __init__(
+        self,
+        *,
+        project: str,
+        location: str,
+        queue: str,
+        service_url: str,
+        service_account: str,
+        clock: Callable[[], float] | None = None,
+    ):
+        self.project = project
+        self.location = location
+        self.queue = queue
+        self.service_url = service_url.rstrip("/")
+        self.service_account = service_account
+        self.clock = clock or time.time
+        self._lock = threading.Lock()
+        self._access_token: tuple[str, float] | None = None
+
+    def _get_access_token(self) -> str:
+        with self._lock:
+            now = self.clock()
+            if self._access_token and self._access_token[1] - now > 60.0:
+                return self._access_token[0]
+            req = urllib.request.Request(METADATA_TOKEN_URL, headers={"Metadata-Flavor": "Google"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            tok = data["access_token"]
+            exp = now + float(data.get("expires_in", 3600))
+            self._access_token = (tok, exp)
+            return tok
+
+    def __call__(self, payload: dict[str, Any]) -> str:
+        url = (
+            f"https://cloudtasks.googleapis.com/v2/projects/{self.project}"
+            f"/locations/{self.location}/queues/{self.queue}/tasks"
+        )
+        body_b64 = base64.b64encode(json.dumps(payload, separators=(",", ":")).encode("utf-8")).decode("ascii")
+        task_req = {
+            "task": {
+                "dispatchDeadline": "300s",
+                "httpRequest": {
+                    "httpMethod": "POST",
+                    "url": f"{self.service_url}/worker",
+                    "headers": {"Content-Type": "application/json"},
+                    "body": body_b64,
+                    "oidcToken": {
+                        "serviceAccountEmail": self.service_account,
+                        "audience": self.service_url,
+                    },
+                },
+            }
+        }
+        tok = self._get_access_token()
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(task_req).encode("utf-8"),
+            headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            created = json.loads(resp.read().decode("utf-8"))
+        return str(created.get("name") or "")
+
+
 class TokenCache:
     """Caches scoped GitHub App installation access tokens per installation ID."""
 
@@ -100,6 +218,25 @@ class TokenCache:
         self.jwt_signer = jwt_signer or make_app_jwt
         self._lock = threading.Lock()
         self._tokens: dict[int, tuple[str, float]] = {}
+        self._default_inst_id: int | None = None
+
+    def default_installation_id(self, owner: str | None = None) -> int:
+        with self._lock:
+            if self._default_inst_id is not None:
+                return self._default_inst_id
+            now = self.clock()
+            app_jwt = self.jwt_signer(self.app_id, self.private_key_pem, now)
+            gh_app = GitHub(app_jwt, self.api, transport=self.transport)
+            insts = gh_app.get("/app/installations", params={"per_page": 20}) or []
+            if owner:
+                for inst in insts:
+                    if ((inst.get("account") or {}).get("login") or "").lower() == owner.lower():
+                        self._default_inst_id = int(inst["id"])
+                        return self._default_inst_id
+            if len(insts) == 1:
+                self._default_inst_id = int(insts[0]["id"])
+                return self._default_inst_id
+            raise CourseError(f"couldn't resolve GitHub App installation ID for owner {owner!r}")
 
     def get(self, installation_id: int) -> str:
         with self._lock:
@@ -121,7 +258,7 @@ class TokenCache:
 
 
 class WebhookApp:
-    """Stateless-friendly webhook processor backed by ``courseauto.ops.Ops``."""
+    """Webhook ingress + serialized Cloud Tasks worker backed by ``courseauto.ops.Ops``."""
 
     def __init__(
         self,
@@ -136,6 +273,9 @@ class WebhookApp:
         transport: Transport | None = None,
         clock: Callable[[], float] | None = None,
         sleep: Callable[[float], None] | None = None,
+        enqueuer: Callable[[dict[str, Any]], str] | None = None,
+        worker_verifier: Callable[[str | None], bool] | None = None,
+        max_task_attempts: int = DEFAULT_MAX_TASK_ATTEMPTS,
     ):
         self.course_root = Path(course_root)
         self.webhook_secret = webhook_secret
@@ -152,6 +292,9 @@ class WebhookApp:
         self.transport = transport
         self.clock = clock or time.time
         self.sleep = sleep or time.sleep
+        self.enqueuer = enqueuer
+        self.worker_verifier = worker_verifier
+        self.max_task_attempts = max(1, int(max_task_attempts))
         self._roster_lock = threading.Lock()
         self._roster_cache: tuple[dict, float] | None = None
         self._repo_locks_guard = threading.Lock()
@@ -188,7 +331,49 @@ class WebhookApp:
             print(f"warning: couldn't fetch live roster.yml from {self.course_repo}: {e}", flush=True)
         return self.fallback_roster
 
-    def handle_event(self, event_name: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    def _alert_mentor_exhausted(self, gh: GitHub, roster: dict, target: str, delivery: str) -> None:
+        """Best-effort alert on ``<course_repo>`` when durable Cloud Tasks retries are exhausted."""
+        mentor = (roster.get("mentor") or "").strip()
+        marker = f"<!-- courseauto:ops-alert target={target} -->"
+        mention = f"@{mentor} " if mentor else ""
+        body = (
+            f"{marker}\n"
+            f"{mention}Cloud Tasks exhausted all {self.max_task_attempts} retry attempts for `{target}`"
+            + (f" (delivery `{delivery}`)" if delivery else "")
+            + ".\n\n"
+            "An artifact is still waiting after repeated transient failures (GitHub 5xx/429 or an "
+            "unexpected error). Check Cloud Run logs for `pulse-course-ops`, then run "
+            "**Actions → `course-ops` → Run workflow** once the outage clears."
+        )
+        try:
+            open_issues = gh.get(
+                f"/repos/{self.course_repo}/issues",
+                params={"state": "open", "labels": ALERT_LABEL, "per_page": 50},
+            ) or []
+            for issue in open_issues:
+                if marker in (issue.get("body") or ""):
+                    gh.post(f"/repos/{self.course_repo}/issues/{issue['number']}/comments", {"body": body})
+                    return
+            gh.request(
+                "POST",
+                f"/repos/{self.course_repo}/labels",
+                {"name": ALERT_LABEL, "color": "d93f0b", "description": "Deferred course-ops grading alert"},
+                ok=(422,),
+            )
+            gh.post(
+                f"/repos/{self.course_repo}/issues",
+                {
+                    "title": f"course-ops: retries exhausted for {target}",
+                    "body": body,
+                    "labels": [ALERT_LABEL],
+                },
+            )
+        except Exception as e:
+            print(f"[worker] ERROR failed to post mentor alert for {target}: {e}", flush=True)
+
+    def handle_event(
+        self, event_name: str, payload: dict[str, Any], *, delivery: str = ""
+    ) -> tuple[int, dict[str, Any]]:
         """Process a verified GitHub webhook event. Returns ``(http_status, json_body)``."""
         if event_name == "ping":
             return 200, {"ok": True, "event": "ping"}
@@ -211,6 +396,20 @@ class WebhookApp:
         if not repo_name or not isinstance(inst_id, int):
             return 400, {"ok": False, "error": "missing repository.full_name or installation.id"}
 
+        if self.enqueuer is not None:
+            task_payload = {
+                "kind": "workflow_run",
+                "repo": repo_name,
+                "installation_id": inst_id,
+                "delivery": delivery,
+            }
+            task_name = self.enqueuer(task_payload)
+            return 202, {"ok": True, "queued": True, "repo": repo_name, "task": task_name}
+
+        # Synchronous fallback (local dev / unit tests without Cloud Tasks)
+        return self._run_sync(repo_name, inst_id)
+
+    def _run_sync(self, repo_name: str, inst_id: int) -> tuple[int, dict[str, Any]]:
         token = self.tokens.get(inst_id)
         gh = GitHub(token, self.api, transport=self.transport)
         roster = self.load_roster(gh)
@@ -229,16 +428,14 @@ class WebhookApp:
 
         with self._repo_lock(canonical):
             done = ops.poll_once(only=canonical)
-            # 1) Artifact listing lag behind workflow_run.completed (short bounded retries)
             if not done and canonical not in ops.waiting and canonical not in ops.deferred and not ops.throttled:
-                for delay in ARTIFACT_LAG_DELAYS:
+                for delay in SYNC_ARTIFACT_LAG_DELAYS:
                     self.sleep(delay)
                     done += ops.poll_once(only=canonical)
                     if done or canonical in ops.waiting or canonical in ops.deferred or ops.throttled:
                         break
-            # 2) Transient 5xx/429 or still-finalizing run (bounded exponential backoff)
             if canonical in ops.waiting or canonical in ops.deferred or ops.throttled:
-                for delay in TRANSIENT_RETRY_DELAYS:
+                for delay in SYNC_TRANSIENT_RETRY_DELAYS:
                     self.sleep(delay)
                     done += ops.poll_once(only=canonical)
                     if canonical not in ops.waiting and canonical not in ops.deferred and not ops.throttled:
@@ -249,6 +446,70 @@ class WebhookApp:
         if still_deferred:
             return 503, {"ok": False, "repo": canonical, "handled": handled, "deferred": True}
         return 200, {"ok": True, "repo": canonical, "handled": handled}
+
+    def handle_worker(self, payload: dict[str, Any], *, retry_count: int = 0) -> tuple[int, dict[str, Any]]:
+        """Execute a Cloud Tasks worker payload (serialized by queue + single-instance lock)."""
+        kind = str(payload.get("kind") or "workflow_run").strip()
+        repo_name = str(payload.get("repo") or "").strip()
+        delivery = str(payload.get("delivery") or "").strip()
+        inst_id = payload.get("installation_id")
+        if not isinstance(inst_id, int):
+            owner = self.course_repo.split("/")[0] if "/" in self.course_repo else None
+            inst_id = self.tokens.default_installation_id(owner)
+
+        token = self.tokens.get(inst_id)
+        gh = GitHub(token, self.api, transport=self.transport)
+        roster = self.load_roster(gh)
+        ops = Ops(
+            gh,
+            self.course_root,
+            roster,
+            course_repo=self.course_repo,
+            anthropic_key=self.anthropic_key,
+            docs_base=self.docs_base,
+        )
+
+        canonical: str | None = None
+        if repo_name:
+            roster_repos = {r.lower(): r for r in ops.repos()}
+            canonical = roster_repos.get(repo_name.lower())
+            if not canonical:
+                return 200, {"ok": True, "ignored": f"{repo_name} not in roster"}
+
+        target_label = canonical or "all-roster"
+        with self._repo_lock(target_label):
+            done = ops.poll_once(only=canonical)
+            # On the initial webhook attempt, absorb a 1-2 s artifact-listing lag in place
+            if (
+                kind == "workflow_run"
+                and retry_count == 0
+                and not done
+                and not ops.waiting
+                and not ops.deferred
+                and not ops.throttled
+            ):
+                self.sleep(ARTIFACT_LAG_DELAY_S)
+                done += ops.poll_once(only=canonical)
+            still_deferred = bool(ops.waiting or ops.deferred or ops.throttled)
+
+        handled = [{"repo": r, "artifact": k, "id": aid, "outcome": out} for r, k, aid, out in done]
+        if still_deferred:
+            if retry_count >= self.max_task_attempts - 1:
+                print(
+                    f"[worker] ERROR retries exhausted ({retry_count + 1}/{self.max_task_attempts}) "
+                    f"for {target_label} waiting={sorted(ops.waiting)} deferred={sorted(ops.deferred)} "
+                    f"throttled={ops.throttled}",
+                    flush=True,
+                )
+                self._alert_mentor_exhausted(gh, roster, target_label, delivery)
+            return 503, {
+                "ok": False,
+                "repo": target_label,
+                "handled": handled,
+                "deferred": True,
+                "retryCount": retry_count,
+            }
+        return 200, {"ok": True, "repo": target_label, "handled": handled}
 
 
 def make_handler(app: WebhookApp) -> type[BaseHTTPRequestHandler]:
@@ -261,25 +522,43 @@ def make_handler(app: WebhookApp) -> type[BaseHTTPRequestHandler]:
             self.end_headers()
             self.wfile.write(raw)
 
-        def do_GET(self) -> None:
-            if self.path in ("/", "/health"):
-                self._send(200, {"ok": True, "service": "pulse-course-ops", "courseRepo": app.course_repo})
-            else:
-                self._send(404, {"ok": False, "error": "not found"})
-
-        def do_POST(self) -> None:
-            if self.path not in ("/", "/webhook", "/api/webhook"):
-                self._send(404, {"ok": False, "error": "not found"})
-                return
+        def _read_json_body(self) -> tuple[bytes, dict[str, Any]] | None:
             try:
                 length = int(self.headers.get("Content-Length") or "0")
             except ValueError:
                 self._send(400, {"ok": False, "error": "invalid Content-Length"})
-                return
+                return None
             if length <= 0 or length > MAX_BODY_BYTES:
                 self._send(413 if length > MAX_BODY_BYTES else 400, {"ok": False, "error": "invalid body size"})
-                return
+                return None
             body = self.rfile.read(length)
+            return body, {}
+
+        def do_GET(self) -> None:
+            if self.path in ("/", "/health"):
+                self._send(
+                    200,
+                    {
+                        "ok": True,
+                        "service": "pulse-course-ops",
+                        "courseRepo": app.course_repo,
+                        "queue": app.enqueuer is not None,
+                    },
+                )
+            else:
+                self._send(404, {"ok": False, "error": "not found"})
+
+        def do_POST(self) -> None:
+            if self.path == "/worker":
+                self._handle_worker_post()
+                return
+            if self.path not in ("/", "/webhook", "/api/webhook"):
+                self._send(404, {"ok": False, "error": "not found"})
+                return
+            read = self._read_json_body()
+            if read is None:
+                return
+            body, _ = read
             sig = self.headers.get("X-Hub-Signature-256")
             if not verify_signature(body, sig, app.webhook_secret):
                 self._send(401, {"ok": False, "error": "invalid signature"})
@@ -294,9 +573,40 @@ def make_handler(app: WebhookApp) -> type[BaseHTTPRequestHandler]:
             event_name = (self.headers.get("X-GitHub-Event") or "").strip()
             delivery = (self.headers.get("X-GitHub-Delivery") or "").strip()
             try:
-                status, resp = app.handle_event(event_name, payload)
+                status, resp = app.handle_event(event_name, payload, delivery=delivery)
                 print(
                     f"[webhook] delivery={delivery} event={event_name} status={status} resp={json.dumps(resp)}",
+                    flush=True,
+                )
+                self._send(status, resp)
+            except Exception as e:
+                traceback.print_exc()
+                self._send(500, {"ok": False, "error": f"{type(e).__name__}: {e}"})
+
+        def _handle_worker_post(self) -> None:
+            if app.worker_verifier is None or not app.worker_verifier(self.headers.get("Authorization")):
+                self._send(401, {"ok": False, "error": "unauthorized worker request"})
+                return
+            read = self._read_json_body()
+            if read is None:
+                return
+            body, _ = read
+            try:
+                payload = json.loads(body.decode("utf-8"))
+                if not isinstance(payload, dict):
+                    raise ValueError("JSON root must be an object")
+            except (UnicodeDecodeError, ValueError) as e:
+                self._send(400, {"ok": False, "error": f"invalid JSON: {e}"})
+                return
+            try:
+                retry_count = int(self.headers.get("X-CloudTasks-TaskRetryCount") or "0")
+            except ValueError:
+                retry_count = 0
+            task_name = (self.headers.get("X-CloudTasks-TaskName") or "").strip()
+            try:
+                status, resp = app.handle_worker(payload, retry_count=retry_count)
+                print(
+                    f"[worker] task={task_name} retry={retry_count} status={status} resp={json.dumps(resp)}",
                     flush=True,
                 )
                 self._send(status, resp)
@@ -324,6 +634,26 @@ def build_from_env(course_root: str | Path | None = None) -> WebhookApp:
     if "\\n" in private_key and "\n" not in private_key:
         private_key = private_key.replace("\\n", "\n")
     tokens = TokenCache(app_id, private_key, api=os.environ.get("GITHUB_API_URL", API))
+
+    ct_project = (os.environ.get("CLOUD_TASKS_PROJECT") or "").strip()
+    ct_location = (os.environ.get("CLOUD_TASKS_LOCATION") or "").strip()
+    ct_queue = (os.environ.get("CLOUD_TASKS_QUEUE") or "").strip()
+    service_url = (os.environ.get("CLOUD_RUN_SERVICE_URL") or "").strip()
+    service_sa = (os.environ.get("CLOUD_RUN_SERVICE_ACCOUNT") or "").strip()
+    max_attempts = int(os.environ.get("CLOUD_TASKS_MAX_ATTEMPTS") or str(DEFAULT_MAX_TASK_ATTEMPTS))
+
+    enqueuer = None
+    worker_verifier = None
+    if ct_project and ct_location and ct_queue and service_url and service_sa:
+        enqueuer = CloudTasksEnqueuer(
+            project=ct_project,
+            location=ct_location,
+            queue=ct_queue,
+            service_url=service_url,
+            service_account=service_sa,
+        )
+        worker_verifier = make_google_oidc_verifier(service_url, service_sa)
+
     return WebhookApp(
         course_root=root,
         webhook_secret=webhook_secret,
@@ -332,6 +662,9 @@ def build_from_env(course_root: str | Path | None = None) -> WebhookApp:
         anthropic_key=os.environ.get("ANTHROPIC_API_KEY") or None,
         docs_base=docs_base_from_env(),
         api=os.environ.get("GITHUB_API_URL", API),
+        enqueuer=enqueuer,
+        worker_verifier=worker_verifier,
+        max_task_attempts=max_attempts,
     )
 
 
@@ -343,7 +676,8 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     app = build_from_env(args.course_root)
     server = ThreadingHTTPServer((args.host, args.port), make_handler(app))
-    print(f"[webhook] listening on {args.host}:{args.port} for {app.course_repo}", flush=True)
+    mode = "cloud-tasks" if app.enqueuer else "sync"
+    print(f"[webhook] listening on {args.host}:{args.port} for {app.course_repo} (mode={mode})", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
