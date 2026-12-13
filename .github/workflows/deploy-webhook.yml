@@ -66,15 +66,10 @@ jobs:
           set -euo pipefail
           IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPO}/${SERVICE_NAME}:${GIT_SHA:0:12}"
           LATEST="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPO}/${SERVICE_NAME}:latest"
-          cat > cloudbuild.yaml <<EOF
-          steps:
-            - name: gcr.io/cloud-builders/docker
-              args: ["build", "-f", "automation/server/Dockerfile", "-t", "${IMAGE}", "-t", "${LATEST}", "."]
-          images:
-            - "${IMAGE}"
-            - "${LATEST}"
-          EOF
-          gcloud builds submit --project="${GCP_PROJECT_ID}" --config=cloudbuild.yaml .
+          gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+          docker build -f automation/server/Dockerfile -t "${IMAGE}" -t "${LATEST}" .
+          docker push "${IMAGE}"
+          docker push "${LATEST}"
 
       - name: Deploy to Cloud Run
         env:
