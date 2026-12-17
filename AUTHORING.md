@@ -103,6 +103,12 @@ Only files students never edit, plus stubs with fixed names that they fill in:
   (`materials` delivers the `.he.md` copy as `pull_request_template.md` to Hebrew students.) Shipping
   no template is fine too: courseauto generates one from chapter.yml.
 
+Fixing materials after students have them: change the file here, add a note to
+`chapters/updates.yml` (matched by path, both languages), move `v1`, then run the `update` task
+(automation/MENTOR-SETUP.md §10). Students who haven't touched the file get it on `main`; the
+mentor is told about the rest. So keep course-owned files course-owned: a student edit there
+turns every later fix into mentor work.
+
 Java files must already be **Spotless-formatted** (google-java-format): CI runs `spotlessCheck`
 and a formatting failure fails the build. Format by assembling a repo and running `./gradlew
 spotlessApply` there, then copy the files back.

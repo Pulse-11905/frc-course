@@ -27,6 +27,11 @@ on:
         description: only this student repo (owner/name)
         type: string
         default: ""
+      task:
+        description: "poll: handle what students reported. update: deliver changed course files to students (courseauto.updates). update-plan: only show what update would do"
+        type: choice
+        options: [poll, update, update-plan]
+        default: poll
   repository_dispatch:
     types: [course-event]     # optional: an external relay can ring this for one pass
 
@@ -49,6 +54,10 @@ jobs:
       id-token: write
     env:
       PYTHONPATH: .course/automation
+      TASK: ${{ inputs.task || 'poll' }}
+      # One-pass runs and updates go through the Cloud Run worker's serialized queue when it is
+      # configured; polling for `minutes`, update-plan (read-only) and forks run right here.
+      QUEUE: ${{ vars.GCP_WIF_PROVIDER != '' && vars.GCP_TASK_QUEUE != '' && vars.GCP_SERVICE_URL != '' && (inputs.minutes == '' || inputs.minutes == '0') && inputs.task != 'update-plan' }}
       COURSE_REPO: ${{ github.repository }}
       COURSE_DOCS_URL: ${{ vars.COURSE_DOCS_URL }}
     steps:
@@ -56,18 +65,18 @@ jobs:
       # enqueue onto the exact same serialized Cloud Tasks queue as GitHub webhooks so manual
       # mentor runs can never race with an in-flight webhook pass.
       - name: Authenticate to Google Cloud (WIF)
-        if: ${{ vars.GCP_WIF_PROVIDER != '' && vars.GCP_TASK_QUEUE != '' && vars.GCP_SERVICE_URL != '' && (inputs.minutes == '' || inputs.minutes == '0') }}
+        if: ${{ env.QUEUE == 'true' }}
         uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SA }}
 
       - name: Set up Cloud SDK
-        if: ${{ vars.GCP_WIF_PROVIDER != '' && vars.GCP_TASK_QUEUE != '' && vars.GCP_SERVICE_URL != '' && (inputs.minutes == '' || inputs.minutes == '0') }}
+        if: ${{ env.QUEUE == 'true' }}
         uses: google-github-actions/setup-gcloud@v3
 
       - name: Enqueue manual pass onto Cloud Tasks
-        if: ${{ vars.GCP_WIF_PROVIDER != '' && vars.GCP_TASK_QUEUE != '' && vars.GCP_SERVICE_URL != '' && (inputs.minutes == '' || inputs.minutes == '0') }}
+        if: ${{ env.QUEUE == 'true' }}
         env:
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
           GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
@@ -77,7 +86,7 @@ jobs:
           ONLY_REPO: ${{ inputs.repo || github.event.client_payload.repo || '' }}
         run: |
           set -euo pipefail
-          BODY="$(python3 -c 'import json, os; print(json.dumps({"kind": "manual", "repo": os.environ["ONLY_REPO"]}))')"
+          BODY="$(python3 -c 'import json, os; print(json.dumps({"kind": "update" if os.environ["TASK"] == "update" else "manual", "repo": os.environ["ONLY_REPO"]}))')"
           gcloud tasks create-http-task \
             --project="${GCP_PROJECT_ID}" \
             --location="${GCP_REGION}" \
@@ -92,7 +101,7 @@ jobs:
       # Fallback local runner: used when Cloud Tasks isn't configured (forks / local E2E tests)
       # or when a mentor explicitly passes `minutes > 0` for emergency polling during a GCP outage.
       - name: Check out the course repo (roster.yml)
-        if: ${{ vars.GCP_WIF_PROVIDER == '' || vars.GCP_TASK_QUEUE == '' || vars.GCP_SERVICE_URL == '' || (inputs.minutes != '' && inputs.minutes != '0') }}
+        if: ${{ env.QUEUE != 'true' }}
         uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -100,7 +109,7 @@ jobs:
       # The same course version the student repos are pinned to (chapters, checks, courseauto):
       # moving the tag ships a fix to both sides at once.
       - name: Check out the course at the pinned ref
-        if: ${{ vars.GCP_WIF_PROVIDER == '' || vars.GCP_TASK_QUEUE == '' || vars.GCP_SERVICE_URL == '' || (inputs.minutes != '' && inputs.minutes != '0') }}
+        if: ${{ env.QUEUE != 'true' }}
         uses: actions/checkout@v6
         with:
           repository: ${{ github.repository }}
@@ -108,17 +117,17 @@ jobs:
           path: .course
           persist-credentials: false
 
-      - if: ${{ vars.GCP_WIF_PROVIDER == '' || vars.GCP_TASK_QUEUE == '' || vars.GCP_SERVICE_URL == '' || (inputs.minutes != '' && inputs.minutes != '0') }}
+      - if: ${{ env.QUEUE != 'true' }}
         uses: actions/setup-python@v6
         with:
           python-version-file: .python-version
 
-      - if: ${{ vars.GCP_WIF_PROVIDER == '' || vars.GCP_TASK_QUEUE == '' || vars.GCP_SERVICE_URL == '' || (inputs.minutes != '' && inputs.minutes != '0') }}
+      - if: ${{ env.QUEUE != 'true' }}
         run: python -m pip install --quiet "PyYAML>=6,<7"
 
       - name: Get the course App's installation token
         id: app
-        if: ${{ vars.GCP_WIF_PROVIDER == '' || vars.GCP_TASK_QUEUE == '' || vars.GCP_SERVICE_URL == '' || (inputs.minutes != '' && inputs.minutes != '0') }}
+        if: ${{ env.QUEUE != 'true' }}
         uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ vars.COURSE_APP_ID }}
@@ -131,7 +140,7 @@ jobs:
           permission-pull-requests: write    # PR comments, labels, reviewer requests
 
       - name: Handle what the student repos reported
-        if: ${{ vars.GCP_WIF_PROVIDER == '' || vars.GCP_TASK_QUEUE == '' || vars.GCP_SERVICE_URL == '' || (inputs.minutes != '' && inputs.minutes != '0') }}
+        if: ${{ env.QUEUE != 'true' && env.TASK == 'poll' }}
         env:
           COURSE_APP_TOKEN: ${{ steps.app.outputs.token }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -145,3 +154,14 @@ jobs:
           python -P -m courseauto.ops poll --course-root .course --roster roster.yml
           --minutes "$MINUTES" --cycle "$CYCLE" --class-hours "$CLASS_HOURS" --class-cycle "$CLASS_CYCLE"
           --interval "$INTERVAL" --repo "$ONLY_REPO"
+
+      - name: Course update (courseauto.updates)
+        if: ${{ env.QUEUE != 'true' && env.TASK != 'poll' }}
+        env:
+          COURSE_APP_TOKEN: ${{ steps.app.outputs.token }}
+          ONLY_REPO: ${{ inputs.repo || '' }}
+        run: |
+          set -euo pipefail
+          CMD=$([ "$TASK" = "update" ] && echo push || echo plan)
+          python -P -m courseauto.updates "$CMD" --course-root .course --roster roster.yml --repo "$ONLY_REPO" \
+            | tee -a "$GITHUB_STEP_SUMMARY"

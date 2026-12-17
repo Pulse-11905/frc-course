@@ -1,0 +1,23 @@
+# Notes for students about course updates (courseauto.updates).
+#
+# When a course file a student already has changes (the template, or the materials of a chapter
+# they unlocked), `courseauto.updates push` commits the new version to their main and opens a
+# short "Course update" issue listing the files. Each entry below whose `files` globs match a
+# delivered path adds its note to that issue, in the student's language. Optional: without a
+# matching entry the issue lists the files only.
+#
+#   id      unique, e.g. the date + a slug
+#   files   globs (fnmatch) of repo paths this note explains
+#   en, he  the note (Markdown). Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK
+updates:
+  - id: 2026-12-12-module-hysteresis
+    files: [src/main/java/frc/robot/subsystems/drive/Module.java]
+    en: >-
+      **Swerve steering fix.** When the target angle is 60°–120° away from a wheel's angle,
+      `Module.java` now optimizes against the wheel's previous setpoint instead of its current
+      angle. Near 90° the old code could pick the opposite direction on every loop and make the
+      wheel chatter.
+    he: >-
+      **תיקון היגוי ב־swerve.** כשזווית היעד רחוקה 60°–120° מזווית הגלגל, `Module.java` מבצע עכשיו
+      optimize מול ה־setpoint הקודם של הגלגל במקום מול הזווית הנוכחית. ליד 90° הקוד הישן יכול היה
+      לבחור כיוון הפוך בכל לולאה ולגרום לגלגל לרעוד.

@@ -232,6 +232,38 @@ python -m courseauto.materials deliver --course-root . --repo COURSE_ORG/noa-k-r
 # with COURSE_ADMIN_TOKEN set (you're an admin, so main's ruleset lets you through)
 ```
 
+## 10. Fixing a file students already have (course updates)
+When you fix the template (`robot-template` `main`) or the materials of a chapter students have
+already unlocked, `courseauto.updates` brings the fix to them without touching their own work. It
+compares three versions of each course file: what the course delivered (recorded in the student's
+`.github/course-progress.yml`), what is on their `main` now, and the course's current version.
+
+- **The student hasn't touched the file:** the bot commits the new version to their `main`, merges
+  `main` into their open PRs (GitHub's "update branch"), and opens a short "Course update" issue
+  in their language: run `git pull`.
+- **The student changed it, an open PR of theirs changes it, or it's a workflow file:** nothing
+  is changed; you get a `course-update` issue on the course repo listing the files and why. Bring
+  the fix in by hand (with the student, or a PR into their `main`). Once the file matches the
+  course's version, the next run records it.
+
+The release order: fix it in the template or the chapter's `materials/`, add a note for students
+to `chapters/updates.yml` (optional; matched by file), move `v1` (the worker runs the course at
+`v1`), then **Actions → `course-ops` → Run workflow** with *task* `update-plan` (shows what would
+happen, changes nothing) and then `update`. *repo* narrows it to one student.
+
+Workflow files (`.github/workflows/*`) need a token with the `workflow` scope, which the course
+App deliberately lacks. Deliver them from your machine:
+
+```bash
+python -m courseauto.updates push --course-root . --workflows [--repo COURSE_ORG/noa-k-robot]
+# with COURSE_ADMIN_TOKEN set (gh auth token, with the workflow scope)
+```
+
+Repos created before the delivery record existed have none: `plan` says so, and
+`python -m courseauto.updates adopt --course-root . --repo COURSE_ORG/noa-k-robot` records their
+current files as delivered. Only adopt a repo whose student hasn't changed course files yet (e.g.
+no work yet); otherwise their changes would count as the course's version.
+
 ## The weekly routine (about 2.6 h/week for 6 students, plan 11)
 - **Monday:** the `weekly-summary` issue arrives: the table, proofs to read, "revise?"
   suggestions, similarity flags, unsure alerts and check-ins due. Tick items off in the issue.

@@ -175,6 +175,28 @@ else generated from chapter.yml in the student's language); optional chapters ge
 to `main` via the Git Data API; idempotent. A chapter that isn't written yet unlocks in the
 progress file and the student gets a note; `deliver` is the mentor's catch-up command.
 
+Every unlock also records `delivered:` in the progress file (path -> git blob sha of each course
+file it put on `main`), which `updates` compares against.
+
+### `updates` (course-ops *task: update* → the worker; `--workflows` by the mentor)
+```
+python -m courseauto.updates plan  --course-root . [--roster roster.yml] [--repo ORG/student-robot]
+python -m courseauto.updates push  --course-root . [--repo ...] [--workflows]
+python -m courseauto.updates adopt --course-root . --repo ORG/student-robot [--dry-run]
+```
+Brings changed course files to students who already have them. The course's version of a path is
+the template's (`templateRepo@main`, caller workflows with the course's coordinates filled in),
+replaced by the materials of the latest unlocked chapter that ships it. Per path: unchanged since
+delivery → nothing; the student already has the new version → record it; the student's `main`
+still has the delivered version and no open PR touches it → commit it to `main` (one bot commit,
+with the record), then "update branch" on each open PR, a "Course update" issue for the student
+(notes from `chapters/updates.yml`) and a comment on each updated PR; anything else (changed or
+deleted by the student, touched by an open PR, a workflow file without `--workflows`, a file the
+course never delivered there) → a `course-update` issue for the mentor on the course repo (one
+per student repo, a new comment only when its list changes). Idempotent. `setup_student` records
+the template's files at setup; `adopt` does it for older repos (only while the student hasn't
+changed course files).
+
 ### `summary` (ops, on a merge)
 ```
 python -m courseauto.summary post --course-root .course --student-root . [--event FILE]

@@ -59,6 +59,7 @@ import yaml
 
 from .common import CourseError, load_yaml, parse_time, run_cli
 from .gh import API, GitHub, GitHubError, Transport, urllib_transport
+from . import updates
 from .ops import Ops, docs_base_from_env
 
 MAX_BODY_BYTES = 5_000_000
@@ -477,6 +478,14 @@ class WebhookApp:
                 return 200, {"ok": True, "ignored": f"{repo_name} not in roster"}
 
         target_label = canonical or "all-roster"
+        if kind == "update":
+            # A course update (``courseauto.updates``): idempotent, so a retry after an error is safe.
+            # Never workflow files: the App can't write them (the mentor's machine can).
+            with self._repo_lock(target_label):
+                results = updates.run(gh, ops.course, roster, course_repo=self.course_repo, only=canonical,
+                                      dry_run=bool(payload.get("dry_run")))
+            return 200, {"ok": True, "kind": "update", "results": [r.summary() for r in results]}
+
         with self._repo_lock(target_label):
             done = ops.poll_once(only=canonical)
             # On the initial webhook attempt, absorb a 1-2 s artifact-listing lag in place

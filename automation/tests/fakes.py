@@ -56,6 +56,8 @@ class FakeGitHub:
         self.commit_refs: dict[tuple[str, str], str] = {}
         self.files_at: dict[tuple[str, str], dict[str, bytes]] = {}
         self.reviews: dict[tuple[str, int, int], dict] = {}
+        self.update_branch: list[tuple[str, int, str | None]] = []   # (repo, PR, expected head sha)
+        self.update_branch_fails: set[tuple[str, int]] = set()     # PRs whose update-branch conflicts
         self._id = 1000
 
     def client(self) -> GitHub:
@@ -313,6 +315,13 @@ class FakeGitHub:
         mm = re.match(r"^/pulls/(\d+)/reviews/(\d+)/comments$", rest)
         if mm:
             return 200, self._page(self.review_comments.get((repo, int(mm.group(1)), int(mm.group(2))), []), q)
+        mm = re.match(r"^/pulls/(\d+)/update-branch$", rest)
+        if mm and method == "PUT":
+            n = int(mm.group(1))
+            if (repo, n) in self.update_branch_fails:
+                return 422, {"message": "merge conflict between base and head"}
+            self.update_branch.append((repo, n, (data or {}).get("expected_head_sha")))
+            return 202, {"message": "Updating pull request branch.", "url": f"https://github.com/{repo}/pull/{n}"}
         mm = re.match(r"^/pulls/(\d+)/requested_reviewers$", rest)
         if mm:
             self.requested_reviewers.append((repo, int(mm.group(1)), data["reviewers"]))
@@ -392,6 +401,11 @@ class FakeGitHub:
         if mm and method == "GET":
             t = self.trees[mm.group(1)]
             return 200, {"tree": [{"path": p, "type": "blob", "sha": s} for p, s in t.items()]}
+        mm = re.match(r"^/git/blobs/([0-9a-f]+)$", rest)
+        if mm and method == "GET":
+            raw = self.blobs.get(mm.group(1))
+            return (200, {"sha": mm.group(1), "content": base64.b64encode(raw).decode(), "encoding": "base64"}) \
+                if raw is not None else (404, {"message": "Not Found"})
         if rest == "/git/blobs" and method == "POST":
             raw = base64.b64decode(data["content"])
             s = git_blob_sha(raw)

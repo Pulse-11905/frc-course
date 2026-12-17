@@ -212,8 +212,10 @@ class GitHub:
 
     def commit_files(self, repo: str, branch: str, files: dict[str, bytes | None], message: str,
                      *, orphan_if_missing: bool = False, skip_if_unchanged: bool = True,
-                     author: dict | None = None) -> str | None:
+                     author: dict | None = None, modes: dict[str, str] | None = None) -> str | None:
         """Commit ``files`` (path -> bytes, or None to delete) onto ``branch`` via the Git Data API.
+
+        A file keeps its current git mode (e.g. ``100755`` for ``gradlew``); ``modes`` sets it.
 
         - branch missing and ``orphan_if_missing``: creates it as an orphan (no parents);
         - ``skip_if_unchanged``: compares git blob shas with the current tree and returns None
@@ -226,12 +228,15 @@ class GitHub:
                 raise CourseError(f"branch {branch} not found in {repo}")
             base_tree = None
             current: dict[str, str] = {}
+            current_modes: dict[str, str] = {}
             if head:
                 commit = self.get(f"/repos/{repo}/git/commits/{head}")
                 base_tree = commit["tree"]["sha"]
-                if skip_if_unchanged:
+                if skip_if_unchanged or modes is not None:
                     tree = self.get(f"/repos/{repo}/git/trees/{base_tree}", params={"recursive": "1"})
-                    current = {t["path"]: t["sha"] for t in tree.get("tree", []) if t.get("type") == "blob"}
+                    blobs = [t for t in tree.get("tree", []) if t.get("type") == "blob"]
+                    current = {t["path"]: t["sha"] for t in blobs} if skip_if_unchanged else {}
+                    current_modes = {t["path"]: t.get("mode") or "100644" for t in blobs}
             entries = []
             for path, content in sorted(files.items()):
                 path = path.replace("\\", "/").lstrip("/")
@@ -243,7 +248,8 @@ class GitHub:
                     continue
                 blob = self.post(f"/repos/{repo}/git/blobs", {
                     "content": base64.b64encode(content).decode("ascii"), "encoding": "base64"})
-                entries.append({"path": path, "mode": "100644", "type": "blob", "sha": blob["sha"]})
+                mode = (modes or {}).get(path) or current_modes.get(path) or "100644"
+                entries.append({"path": path, "mode": mode, "type": "blob", "sha": blob["sha"]})
             if not entries:
                 return None
             tree_body: dict = {"tree": entries}

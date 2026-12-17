@@ -5,7 +5,8 @@
 - replaces ``.github/pull_request_template.md`` with the next core chapter's template (the
   materials' own copy if it ships one, else generated from chapter.yml in the student's
   language); optional chapters (Pro) get ``.github/PULL_REQUEST_TEMPLATE/<folder>.md``;
-- records progress in ``.github/course-progress.yml`` (unlocked / merged ids);
+- records progress in ``.github/course-progress.yml`` (unlocked / merged ids, and ``delivered``:
+  the blob sha of every course file it put on main, which ``courseauto.updates`` compares against);
 - commits all of it to ``main`` as the bot in one commit (Git Data API). Idempotent: running it
   twice changes nothing the second time.
 
@@ -29,12 +30,19 @@ from . import grade, prchecks
 from .chapters import Course
 from .common import (CourseError, code, dump_yaml, load_course_yml, load_event, load_yaml_text, norm_lang,
                      run_cli, tr)
-from .gh import GitHub
+from .gh import GitHub, git_blob_sha
 
 PR_TEMPLATE = ".github/pull_request_template.md"
 PR_TEMPLATE_HE = ".github/pull_request_template.he.md"   # optional Hebrew copy shipped by materials
 PROGRESS = grade.PROGRESS_FILE
 SKIP_NAMES = {".DS_Store", "Thumbs.db"}
+# Written per student, never "the course's version" of anything (``updates`` leaves them alone).
+NOT_COURSE_FILES = {PROGRESS, "course.yml", PR_TEMPLATE, PR_TEMPLATE_HE}
+NOT_COURSE_PREFIXES = (".github/PULL_REQUEST_TEMPLATE/",)
+
+
+def is_course_file(path: str) -> bool:
+    return path not in NOT_COURSE_FILES and not path.startswith(NOT_COURSE_PREFIXES)
 
 S = {  # Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK
     "en": {
@@ -109,6 +117,11 @@ def plan_unlock(course: Course, merged_id: str | None, pro: bool, lang: str, pro
         files.update(mats)
         key = "unlocked" if blocking else "optional"
         notes.append(t[key].format(id=code(cid), title=ch.title(lang), folder=ch.folder))
+    # the delivery record (``courseauto.updates``): which version of each course file is on main
+    delivered = dict(progress.get("delivered") or {})
+    delivered.update({p: git_blob_sha(data) for p, data in files.items() if is_course_file(p)})
+    if delivered:
+        progress["delivered"] = delivered
     files[PROGRESS] = ("# Written by the course bot. Don't edit.\n" + dump_yaml(progress)).encode("utf-8")
     return files, progress, notes
 

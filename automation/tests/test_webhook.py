@@ -130,6 +130,23 @@ class WebhookUnitTest(unittest.TestCase):
         self.assertEqual(sleeps, [])
         tokens.default_installation_id.assert_called_once_with("Pulse-11905")
 
+    def test_worker_runs_a_course_update(self):
+        fake = fakes.FakeGitHub()
+        fake.files_at[("Pulse-11905/frc-course", "main")] = {"roster.yml": ROSTER_BYTES}
+        tokens = mock.MagicMock()
+        tokens.get.return_value = "ghs_install_tok"
+        tokens.default_installation_id.return_value = 42
+        app = webhook.WebhookApp(course_root=REAL_COURSE, webhook_secret="sec", tokens=tokens,
+                                 course_repo="Pulse-11905/frc-course", transport=fake.transport)
+        with mock.patch.object(webhook.updates, "run", return_value=[]) as run:
+            st, body = app.handle_worker({"kind": "update", "repo": "Pulse-11905/laviRZ-robot"})
+        self.assertEqual((st, body["kind"]), (200, "update"))
+        args, kw = run.call_args
+        self.assertEqual(kw["only"], "Pulse-11905/laviRZ-robot")
+        self.assertEqual(kw["course_repo"], "Pulse-11905/frc-course")
+        self.assertFalse(kw["dry_run"])
+        self.assertNotIn("workflows", kw)          # the App can't write workflow files
+
     def test_worker_returns_503_on_transient_5xx_and_alerts_mentor_on_final_attempt(self):
         fake = fakes.FakeGitHub()
         fake.files_at[("Pulse-11905/frc-course", "main")] = {"roster.yml": ROSTER_BYTES}
