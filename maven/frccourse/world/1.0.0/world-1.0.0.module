@@ -1,0 +1,105 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "frccourse",
+    "module": "world",
+    "version": "1.0.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.4.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "com.fasterxml.jackson.core",
+          "module": "jackson-databind",
+          "version": {
+            "requires": "2.19.2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "world-1.0.0.jar",
+          "url": "world-1.0.0.jar",
+          "size": 290873,
+          "sha512": "34984af25b34f86323809f8bfe78505a6d34b4517d0922e14a24945ba378a0a3dad683951cb0eb2a9cefd5b93db6e5c521fd56bb319552a3fe478b30bc6050e8",
+          "sha256": "360a1da5140bd1a3929ac73dc7edc8865fcee139ddd97917620f05a5c32a206e",
+          "sha1": "7d844ce8664bf559296f08b1b02f17c5dabc709e",
+          "md5": "a64b2f0c29d68eddb19d2905d698ef64"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "org.dyn4j",
+          "module": "dyn4j",
+          "version": {
+            "requires": "5.0.2"
+          }
+        },
+        {
+          "group": "com.fasterxml.jackson.core",
+          "module": "jackson-databind",
+          "version": {
+            "requires": "2.19.2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "world-1.0.0.jar",
+          "url": "world-1.0.0.jar",
+          "size": 290873,
+          "sha512": "34984af25b34f86323809f8bfe78505a6d34b4517d0922e14a24945ba378a0a3dad683951cb0eb2a9cefd5b93db6e5c521fd56bb319552a3fe478b30bc6050e8",
+          "sha256": "360a1da5140bd1a3929ac73dc7edc8865fcee139ddd97917620f05a5c32a206e",
+          "sha1": "7d844ce8664bf559296f08b1b02f17c5dabc709e",
+          "md5": "a64b2f0c29d68eddb19d2905d698ef64"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "world-1.0.0-sources.jar",
+          "url": "world-1.0.0-sources.jar",
+          "size": 75446,
+          "sha512": "30cb469c352d9cad8d33030f0dd424257c279273189b155a05492481da6e933263b8866a4b8503b26c2ae5fd7b22fdf27b8c5a8efc386ef1fcbd873c178dadce",
+          "sha256": "ba1457dab08d8f519b11fa3de1adf97f7679838007ee9cb22e214f6458eda6e1",
+          "sha1": "236476d29266912087bd4724a37e2508c610051a",
+          "md5": "abb36a426709ed1779f0773aadbb30d6"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2836 @@
+
+<!doctype html>
+<html lang="he" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A course that takes FRC students from a beginner simulator to production robot code, one pull request per chapter, graded in simulation.">
+      
+      
+      
+        <link rel="canonical" href="https://Pulse-11905.github.io/frc-course/he/chapters/ch4_3/">
+      
+      
+        <link rel="prev" href="../ch4_2/">
+      
+      
+        <link rel="next" href="../ch4_4/">
+      
+      
+        
+          <link rel="alternate" href="../../../chapters/ch4_3/" hreflang="en">
+        
+          <link rel="alternate" href="./" hreflang="he">
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>4.3 לירות מכל מקום - קורס קוד ייצור ל־FRC</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Assistant:300,300i,400,400i,700,700i%7CJetBrains+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Assistant";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../stylesheets/pulse.css">
+    
+      <link rel="stylesheet" href="../../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="rtl" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#43-לירות-מכל-מקום" class="md-skip">
+          לדלג לתוכן
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="כותרת עליונה">
+    <a href="../../" title="קורס קוד ייצור ל־FRC" class="md-header__button md-logo" aria-label="קורס קוד ייצור ל־FRC" data-md-component="logo">
+      
+  <img src="../../../assets/images/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            קורס קוד ייצור ל־FRC
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              4.3 לירות מכל מקום
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="בחירת שפה">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="../../../chapters/ch4_3/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="he" class="md-select__link">
+              עברית
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="חיפוש" placeholder="חיפוש" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="חיפוש">
+        
+        <button type="reset" class="md-search__icon md-icon" title="ניקוי" aria-label="ניקוי" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            אתחול חיפוש
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="ניווט" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../" title="קורס קוד ייצור ל־FRC" class="md-nav__button md-logo" aria-label="קורס קוד ייצור ל־FRC" data-md-component="logo">
+      
+  <img src="../../../assets/images/logo.png" alt="logo">
+
+    </a>
+    קורס קוד ייצור ל־FRC
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    מתחילים כאן
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_1" id="__nav_1_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    מתחילים כאן
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    התקנה
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-it-works/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    איך הקורס עובד
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    מפת הקורס
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    מדריכים
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    מדריכים
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ai-use/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    כלל השימוש ב־AI ושיחות ההסבר
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../git-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    מדריך Git
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../peer-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    מדריך ה־review
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../robot-side/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    המדריך לעבודה על הרובוט
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    חומר עזר
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    חומר עזר
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../robot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    רובוט הקורס
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    מילון מונחים
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    שאלות נפוצות ופתרון תקלות
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    שלב 0
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    שלב 0
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch0_1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0.1 ה־PR הראשון
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    שלב 1
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    שלב 1
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch1_1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1.1 ההתקן
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch1_2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1.2 בקרה על המנוע
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch1_3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1.3 שכבת ה־IO ו־replay
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch1_4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1.4 איפה האפס?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pro/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phoenix Pro: CANcoder משולב ו־FOC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch1_5/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1.5 אפיון וכיול
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch1_6/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1.6 תקלות
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../robot_prep/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    הכנה לרובוט
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../m1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ‏M1: בדיקה עצמית של הזרוע והמעלית
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch1_7/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1.7 להתאים את הסימולציה
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    שלב 2
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    שלב 2
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch2_1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2.1 הרכבת פקודות
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch2_2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2.2 טריגרים כמצב
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch2_3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2.3 מצב פריט המשחק + בדיקות
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch2_4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2.4 סופרסטרקצ'ר
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch2_5/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2.5 המשגר
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../m2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ‏M2: איסוף, החזקה, ירי
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    שלב 3
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    שלב 3
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch3_1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3.1 לנהוג טוב
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch3_2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3.2 שליטת הנהג
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch3_3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3.3 אפיון ואודומטריה
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../m3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    M3: נסיעה במסלול מדוד
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    שלב 4
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    שלב 4
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch4_1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4.1 ראייה
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch4_2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4.2 מתי לסמוך על הראייה
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4.3 לירות מכל מקום
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4.3 לירות מכל מקום
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="תוכן העניינים">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      תוכן העניינים
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-pain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        הבעיה
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#you-write" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        מה אתם כותבים ומה מקבלים
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#task-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        משימה 1: להרגיש: RPM קבוע
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#task-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        משימה 2: הסריקה
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#task-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        משימה 3: הטבלה, המרחק והכיוון
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="משימה 3: הטבלה, המרחק והכיוון">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#lookup-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        טבלאות חיפוש
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#distance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        המרחק מה־pose
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#aiming" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        כיוון
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#task-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        משימה 4: הוכחה: פגיעות מכל המרחקים
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#proof" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        הוכחה
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#grader-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        מה הבודק בודק
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#peer-review" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        רשימת השאלות ל־review
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#links" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        קישורים
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch4_4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4.4 אוטונומי
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch4_5/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4.5 יישור אוטומטי
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../m4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    M4: אוטונומי של שני פריטים עם ראייה
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    שלב 5
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    שלב 5
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch5_1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5.1 ביצועים
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch5_2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5.2 למצוא את הבאג
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch5_3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5.3 יום תחרות
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch5_4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5.4 שדרוג עונה
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../mentor-guide/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    למנטורים
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    למנטורים
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mentor-guide/app-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    יצירת ה־App של הקורס
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="תוכן העניינים">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      תוכן העניינים
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-pain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        הבעיה
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#you-write" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        מה אתם כותבים ומה מקבלים
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#task-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        משימה 1: להרגיש: RPM קבוע
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#task-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        משימה 2: הסריקה
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#task-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        משימה 3: הטבלה, המרחק והכיוון
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="משימה 3: הטבלה, המרחק והכיוון">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#lookup-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        טבלאות חיפוש
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#distance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        המרחק מה־pose
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#aiming" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        כיוון
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#task-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        משימה 4: הוכחה: פגיעות מכל המרחקים
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#proof" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        הוכחה
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#grader-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        מה הבודק בודק
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#peer-review" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        רשימת השאלות ל־review
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#links" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        קישורים
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="43-לירות-מכל-מקום">4.3 לירות מכל מקום<a class="headerlink" href="#43-לירות-מכל-מקום" title="Permanent link">&para;</a></h1>
+<div class="admonition info mt">
+<p class="admonition-title">תרגום מכונה</p>
+<p>העמוד הזה תורגם במכונה ומחכה לבדיקה של אדם. אם משהו לא ברור או נראה לא נכון, הגרסה האנגלית (בתפריט השפות למעלה) היא הקובעת.</p>
+</div>
+<p><strong>בערך שעה</strong> · שלב 4 · אתם כותבים: את טבלת מרחק ← RPM, את המרחק מה־pose, ואת הכיוון</p>
+<h2 id="the-pain">הבעיה<a class="headerlink" href="#the-pain" title="Permanent link">&para;</a></h2>
+<p>ה־RPM של המשגר כויל למקום אחד: <code>1.22 m</code> מול השער. משם הוא קולע. ממרחק גדול יותר אותו RPM נופל
+קצר, והרובוט יורה לאן שהחזית שלו במקרה מכוונת. לנסוע כל פעם לאותו מקום עולה שניות שאין במשחק.</p>
+<h2 id="you-write">מה אתם כותבים ומה מקבלים<a class="headerlink" href="#you-write" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>אתם כותבים:</strong> את הזריקה שלכם משלב 2 בתור <code>HighShot</code>, כלומר <code>Scoring.shoot</code> שמקבל כל מהירות
+  של גלגל התנופה ועוד תנאי אחד; את <code>ShotTable.rpmFor(distanceM)</code>, טבלה עם אינטרפולציה שממולאת
+  מהסריקה שלכם; את <code>ShootFromAnywhere.create(...)</code>: המרחק מה־pose המשוערך, הכיוון, והזריקה ב־RPM
+  של הטבלה; וב־<code>RobotContainer</code>, את <code>POV left</code> של הנהג (בהחזקה) מחובר אליה, ואת <code>POV up</code> של
+  המפעיל מחובר לסריקה.</li>
+<li><strong>מקבלים:</strong> את <code>HighShot</code>, הדרך שבה הפקודות של שלב 4 מבקשות את הזריקה הגבוהה; את
+  <code>ShotConstants</code>, עם המיקום של השער וה־RPM של הסריקה; את <code>ShotSweep</code>, שיורה סדרה של RPM מהמקום
+  שבו הרובוט עומד ורושם אותם ללוג; את ה־stubs; ואת התרחישים. האיסוף והזריקה עדיין שלכם משלב 2
+  (ההדק השמאלי של הנהג: <code>Scoring.intake</code>; הזריקה עוברת דרך ה־superstructure, ולכן צריך קודם לאפס
+  את המעלית: הזרוע למטה, X של המפעיל, ואז לקפל, כמו בשלב 2. התרחישים עושים את זה).</li>
+<li><strong>קבצים שמותר לשנות:</strong> ‏<code>src/main/java/frc/robot/subsystems/shooter/ShotTable.java</code>,
+  ‏<code>src/main/java/frc/robot/commands/ShootFromAnywhere.java</code>,
+  ‏<code>src/main/java/frc/robot/commands/Scoring.java</code>
+  ו־<code>src/main/java/frc/robot/RobotContainer.java</code>. הבודק מסמן כל קובץ אחר.</li>
+</ul>
+<h2 id="task-1">משימה 1: להרגיש: RPM קבוע<a class="headerlink" href="#task-1" title="Permanent link">&para;</a></h2>
+<p><em>בערך 10 דקות.</em></p>
+<p>הפקודות של שלב 4 מחליטות מאיפה לירות, באיזו מהירות ומתי; איך זריקה קורית נשאר שלכם משלב 2. הן
+מבקשות אותה דרך <code>HighShot</code> שקיבלתם: <code>at(rpm, alsoReady)</code>, הזריקה הגבוהה עם גלגל התנופה ב־<code>rpm</code>,
+והכדור מוזן כשגלגל התנופה מוכן <strong>וגם</strong> <code>alsoReady</code> הוא true (פרק 4.5 מעביר שם את השערים שלו).
+ה־<code>Scoring.shoot</code> שלכם כבר עושה את כל זה במהירות של המפרט, ומחכה רק לגלגל התנופה:</p>
+<ol>
+<li>ב־<code>Scoring</code>, הוסיפו <code>shoot(...)</code> שמקבל עוד פרמטר אחד, <code>BooleanSupplier alsoReady</code>, ומחכה
+   ל־<code>shooter.ready()</code> ול־<code>alsoReady</code> יחד. ה־<code>shoot(...)</code> הישן קורא לו עם <code>() -&gt; true</code>, כך ששום
+   דבר שמשתמש בו לא משתנה (המחזור של M2 הוא קו הרגרסיה: הוא חייב להמשיך לעבור).</li>
+<li>ב־<code>RobotContainer</code>, בנו ממנו <code>HighShot</code> אחד, למבדה: <code>(rpm, alsoReady) -&gt; Scoring.shoot(...)</code>
+   עם <code>ShotSetpoint</code> בגובה של הזריקה הגבוהה וב־<code>rpm</code>.</li>
+</ol>
+<p>אחר כך חברו את <code>ShootFromAnywhere.create(drive, highShot)</code> שקיבלתם ל־<code>POV left</code> של הנהג
+(<code>driver.getHID().povLeft().whileTrue(...)</code>) ב־<code>RobotContainer</code>. כמו שהיא, הפקודה יורה ב־<code>4200 rpm</code> קבוע
+בלי לכוון. הריצו את תרחיש הזריקות:</p>
+<div class="highlight"><pre><span></span><code>./gradlew courseScenario -Pchapter=4.3 -Pscenario=shots
+</code></pre></div>
+<p>הרובוט יורה חמש פעמים, מ־<code>1.6 m</code> ועד <code>2.7 m</code>. לפני כל זריקה העולם מזיז אותו למקום הבא (הוא שומר
+על הכיוון שלו; המצלמות שלו אומרות לו איפה הוא עכשיו), וה"נהג" מסובב אותו הרחק מהשער עם הסטיק
+הימני. קובץ ה־<code>run.json</code> של הריצה מפרט כל אירוע <code>shot</code>: high, low או החטאה, ה־RPM, גובה המעלית
+והמרחק האמיתי. בתיאור ה־PR, סמנו מה ראיתם:</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> ה־RPM הקבוע קולע מבערך <code>1.2 m</code>, איפה שכוילו אותו</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> ממרחק גדול יותר אותו RPM נופל קצר</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> הרובוט יורה לאן שהחזית שלו במקרה מכוונת</li>
+</ul>
+<p>והוסיפו משפט על כל אחד.</p>
+<h2 id="task-2">משימה 2: הסריקה<a class="headerlink" href="#task-2" title="Permanent link">&para;</a></h2>
+<p><em>בערך 20 דקות.</em></p>
+<p>המסלול של זריקה תלוי במהירות הכדור, כלומר ב־RPM של גלגל התנופה, בגובה השחרור, כלומר במעלית,
+ובמרחק. את מודל הירי של העולם לא מקבלים, בדיוק כמו במגרש אמיתי: אתם מודדים אותו.</p>
+<ol>
+<li>חברו את <code>ShotSweep.create(drive, intake, hasBall, highShot)</code> שקיבלתם ל־<code>POV up</code> של המפעיל
+   (<code>operator.getHID().povUp().onTrue(...)</code>) ב־<code>RobotContainer</code>: ‏<code>intake</code> בונה פקודת איסוף חדשה
+   (<code>() -&gt; Scoring.intake(...)</code>), ו־<code>hasBall</code> הוא של ה־tracker שלכם. מהמקום שבו הרובוט עומד הוא יורה 13 כדורים ב־<code>3800</code>, <code>3900</code>, …
+   <code>5000 rpm</code>, ואוסף כדור חדש לפני כל אחד. לפני כל זריקה הוא רושם ללוג את <code>ShotSweep/Rpm</code>
+   ואת <code>ShotSweep/DistanceM</code>.</li>
+<li>
+<p>הריצו את תרחיש הסריקה: הוא מזיז את הרובוט ל־<code>1.5</code>, <code>2.0</code>, <code>2.5</code> ו־<code>3.0 m</code> מול השער ולוחץ על
+   <code>POV up</code> בכל אחד מהם. זה לוקח כמה דקות:</p>
+<div class="highlight"><pre><span></span><code>./gradlew courseScenario -Pchapter=4.3 -Pscenario=sweep
+</code></pre></div>
+</li>
+<li>
+<p>מתוך אירועי ה־<code>shot</code> ב־<code>run.json</code>, רשמו לכל מרחק אילו RPM קלעו גבוה, אילו נפלו קצר ואילו עפו
+   רחוק. שמרו את טבלת המספרים: היא נכנסת ל־PR שלכם.</p>
+</li>
+</ol>
+<p>הבודק מריץ את הסריקה פעם אחת, ממרחק אחד, כדי לבדוק ש־<code>POV up</code> של המפעיל מתחיל אותה ושהנתונים שלה מגיעים
+ללוג: זו הבדיקה <code>4.3.2-sweep</code>.</p>
+<p>בזריקות יש קצת רעש, כמו בכדורים אמיתיים: RPM בקצה של טווח הקליעה יכול לקלוע פעם אחת ולהחטיא
+בפעם הבאה.</p>
+<h2 id="task-3">משימה 3: הטבלה, המרחק והכיוון<a class="headerlink" href="#task-3" title="Permanent link">&para;</a></h2>
+<p><em>בערך 25 דקות.</em></p>
+<h3 id="lookup-table">טבלאות חיפוש<a class="headerlink" href="#lookup-table" title="Permanent link">&para;</a></h3>
+<p>בכל מרחק שמדדתם, ה־RPM שקולעים יוצרים טווח. האמצע של הטווח הוא הבחירה הבטוחה ביותר: הזריקה עדיין
+קולעת אם ה־RPM או המרחק טועים קצת. בין המרחקים שמדדתם, קו ישר בין השכנים קרוב מספיק.
+‏<code>InterpolatingDoubleTreeMap</code> של WPILib עושה בדיוק את זה: <code>put(distance, rpm)</code> לכל נקודה שנמדדה,
+ו־<code>get(distance)</code> עושה אינטרפולציה ביניהן, ומחוץ לטווח מחזיק את ערכי הקצה.</p>
+<p>מלאו את <code>ShotTable.rpmFor(distanceM)</code> מהנתונים שלכם, עם הערה שאומרת מאיפה המספרים. הבודק קורא לה
+בעצמו ב־<code>1.5–3.0 m</code> ובודק כל RPM מול מודל הירי של העולם.</p>
+<h3 id="distance">המרחק מה־pose<a class="headerlink" href="#distance" title="Permanent link">&para;</a></h3>
+<p>המרחק שחשוב הוא ממרכז הרובוט לשער, על המגרש: מה־pose המשוערך של מערכת ההנעה, שהראייה שלכם שומרת
+עליו נכון, אל <code>ShotConstants.GOAL</code>. ל־<code>Translation2d</code> יש פעולה לזה. קראו אותו בזמן שהזריקה
+מתכוננת, בכל מחזור של הלולאה, ולא פעם אחת כשהפקודה נבנית: פקודות נבנות כשהרובוט עולה.</p>
+<h3 id="aiming">כיוון<a class="headerlink" href="#aiming" title="Permanent link">&para;</a></h3>
+<p>המשגר יורה מהחזית של הרובוט. הכיוון מהרובוט לשער הוא הזווית של הווקטור מהמיקום של הרובוט למיקום
+של השער. הסתובבו במקום לכיוונו עם <code>PIDController</code> על הכיוון, עם קלט רציף, כך שמ־<code>170°</code>
+ל־<code>-170°</code> זה סיבוב של <code>20°</code> ולא של <code>340°</code>, ושלחו <code>drive.runVelocity(...)</code> עם קצב סיבוב בלבד. קרוב לכיוון השער הבקר מבקש סיבוב כל כך איטי
+שהחיכוך הסטטי של הגלגלים מנצח, והרובוט נעצר מעלה או שתיים לפני הכיוון: תנו לקצב הסיבוב רצפה עד
+שהשגיאה בתוך הסבולת. ירו
+רק אחרי ששגיאת הכיוון נשארה מתחת לסבולת קטנה לרגע, בעזרת <code>Debouncer</code>, והמשיכו להחזיק את הכיוון
+בזמן שהכדור יוצא.</p>
+<p>עולם הקורס מחליט אם זריקה קלעה לפי המהירות, הגובה והמרחק של הכדור; הוא לא מדמה כדור שעף ליד
+הצד של השער. במגרש אמיתי כמה מעלות סטייה מ־<code>2.5 m</code> הן החטאה, ולכן הבודק בודק את הכיוון שלכם
+בעצמו, מול הכיוון האמיתי של הרובוט בכל זריקה.</p>
+<p>חברו הכול ב־<code>ShootFromAnywhere.create(...)</code>: לכוון, ואז <code>highShot.at(() -&gt; ...)</code> עם ה־RPM
+מהטבלה למרחק הנוכחי. הצורה הזו של <code>at</code> קוראת את ה־RPM כשהזריקה מתחילה, אחרי שהכיוון מוכן, ולא
+כשהפקודה נבנית בעליית הרובוט. הכיוון מסובב את הרובוט בעצמו, ולכן הוא אחת התכונות האוטומטיות:
+כמו החזקת הכיוון והקפיצה מפרק 3.1, הוא מוותר כשהנהג כיבה את האוטומציה
+(<code>.onlyIf(Automation::enabled)</code>, פרק 3.2). רשמו ללוג את <code>ShootFromAnywhere/DistanceM</code>, את <code>ShootFromAnywhere/Rpm</code>
+ואת <code>ShootFromAnywhere/HeadingErrorDeg</code>.</p>
+<h2 id="task-4">משימה 4: הוכחה: פגיעות מכל המרחקים<a class="headerlink" href="#task-4" title="Permanent link">&para;</a></h2>
+<p><em>בערך 5 דקות.</em></p>
+<p>הריצו שוב את תרחיש הזריקות: חמש זריקות מחמישה מרחקים, כשבכל פעם הרובוט מסובב הרחק מהשער.</p>
+<h2 id="proof">הוכחה<a class="headerlink" href="#proof" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>הגרף:</strong> הטבלה שלכם מול נתוני הסריקה (קלע, קצר, רחוק בכל RPM ומרחק), והזריקות של התרחיש עם
+  התוצאות שלהן. הבדיקה <code>4.3.4-hits</code> מציירת אותן בין ה־RPM הנמוך והגבוה ביותר שקולעים.</li>
+<li><strong>הסבירו</strong>, בחלק ההוכחה של תיאור ה־PR:<ol>
+<li>מה הגרפים מראים: הטבלה שלכם בין ה־RPM שקלעו, והזריקות של התרחיש;</li>
+<li>למה RPM אחד לא יכול לקלוע מכל מרחק, ואיך הטבלה והכיוון פותרים את זה (הסיבה, לא רק
+   הסימפטום);</li>
+<li>מה נשאר לא מוסבר, למשל זריקה שקלעה בקושי, או מרחק שבו טווח הקליעה צר.</li>
+</ol>
+</li>
+<li><strong>צרפו:</strong> גררו את התמונה לחלק ההוכחה בתיאור ה־PR.</li>
+</ul>
+<h2 id="grader-checks">מה הבודק בודק<a class="headerlink" href="#grader-checks" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>בדיקה</th>
+<th>משימה</th>
+<th>מה היא מודדת</th>
+<th>גבול</th>
+<th>רצה ב־</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>‏<code>4.3.2-sweep</code></td>
+<td>2</td>
+<td>זריקות סריקה שנורו אחרי לחיצה אחת על <code>POV up</code> של המפעיל, כל אחת עם ה־RPM שלה רשום ללוג ב־<code>ShotSweep/Rpm</code></td>
+<td>≥ 13</td>
+<td>פומבי, נסתר</td>
+</tr>
+<tr>
+<td>‏<code>4.3.3-table</code></td>
+<td>3</td>
+<td>מרחקים מ־<code>1.5 m</code> עד <code>3.0 m</code>, כל <code>0.1 m</code>, שבהם <code>ShotTable.rpmFor</code> לא קולע גבוה במודל הירי של העולם, בלי הרעש שלו</td>
+<td>≤ 0</td>
+<td>פומבי, נסתר</td>
+</tr>
+<tr>
+<td>‏<code>4.3.3-aim</code></td>
+<td>3</td>
+<td>שגיאת הכיוון האמיתית הגרועה ביותר מ"חזית לכיוון השער" ברגע של זריקה</td>
+<td>≤ <code>2.0°</code></td>
+<td>פומבי, נסתר</td>
+</tr>
+<tr>
+<td>‏<code>4.3.4-hits</code></td>
+<td>4</td>
+<td>החלק מחמש הזריקות שקלע גבוה</td>
+<td>≥ <code>80 %</code></td>
+<td>פומבי, נסתר</td>
+</tr>
+</tbody>
+</table>
+<p>בדיקות הכיוון והפגיעות רצות בזמן אמת, עם ההנעה, המצלמות והמשגר המדומים ועם הרעש של הזריקות, כך
+שערך יכול להשתנות מריצה לריצה; ✗ מורץ שוב פעם אחת לפני שהוא נחשב. התרחישים הנסתרים יורים ממרחקים
+וכיוונים אחרים, ומסובבים את הרובוט הרחק מהשער בכמויות אחרות.</p>
+<h2 id="peer-review">רשימת השאלות ל־review<a class="headerlink" href="#peer-review" title="Permanent link">&para;</a></h2>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> האם הערה אומרת מאיפה המספרים של הטבלה (איזו סריקה, איזה כלל)?</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> האם המרחק מחושב מה־pose המשוערך, במקום אחד?</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> האם הכיוון לוקח את הדרך הקצרה (קלט רציף)?</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> האם לסבולת הכיוון ולזמן ההתייצבות יש שמות ויחידות?</li>
+</ul>
+<h2 id="links">קישורים<a class="headerlink" href="#links" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../../robot/#shooter">רובוט הקורס: המשגר</a>, <a href="../../robot/#field">המגרש של הקורס</a></li>
+<li>‏WPILib: <a href="https://github.wpilib.org/allwpilib/docs/release/java/edu/wpi/first/math/interpolation/InterpolatingDoubleTreeMap.html"><code>InterpolatingDoubleTreeMap</code></a>,
+  <a href="https://docs.wpilib.org/en/stable/docs/software/advanced-controls/controllers/pidcontroller.html">בקרת PID, קלט רציף</a></li>
+<li><a href="../ch4_1/#pose-estimator">פרק 4.1: ה־pose estimator</a></li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  חזרה למעלה
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="כותרת תחתונה" >
+        
+          
+          <a href="../ch4_2/" class="md-footer__link md-footer__link--prev" aria-label="הקודם: 4.2 מתי לסמוך על הראייה">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                הקודם
+              </span>
+              <div class="md-ellipsis">
+                4.2 מתי לסמוך על הראייה
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../ch4_4/" class="md-footer__link md-footer__link--next" aria-label="הבא: 4.4 אוטונומי">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                הבא
+              </span>
+              <div class="md-ellipsis">
+                4.4 אוטונומי
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.code.copy", "navigation.top", "navigation.footer", "navigation.sections", "navigation.indexes", "search.highlight"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u05d4\u05d5\u05e2\u05ea\u05e7 \u05dc\u05dc\u05d5\u05d7", "clipboard.copy": "\u05d4\u05e2\u05ea\u05e7\u05d4 \u05dc\u05dc\u05d5\u05d7", "search.result.more.one": "\u05e2\u05d5\u05d3 \u05d0\u05d7\u05d3 \u05d1\u05d3\u05e3 \u05d4\u05d6\u05d4", "search.result.more.other": "\u05e2\u05d5\u05d3 # \u05d1\u05d3\u05e3 \u05d4\u05d6\u05d4", "search.result.none": "\u05d0\u05d9\u05df \u05de\u05e1\u05de\u05db\u05d9\u05dd \u05ea\u05d5\u05d0\u05de\u05d9\u05dd", "search.result.one": "\u05de\u05e1\u05de\u05da1 \u05ea\u05d5\u05d0\u05dd", "search.result.other": "# \u05de\u05e1\u05de\u05da \u05ea\u05d5\u05d0\u05dd", "search.result.placeholder": "\u05d9\u05e9 \u05dc\u05d4\u05e7\u05dc\u05d9\u05d3 \u05db\u05d3\u05d9 \u05dc\u05d4\u05ea\u05d7\u05d9\u05dc \u05dc\u05d7\u05e4\u05e9", "search.result.term.missing": "\u05d7\u05e1\u05e8", "select.version": "\u05d1\u05d7\u05d9\u05e8\u05ea \u05d2\u05e8\u05e1\u05d4"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
