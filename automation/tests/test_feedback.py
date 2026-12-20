@@ -144,6 +144,10 @@ class PrChecksTest(unittest.TestCase):
             self.assertEqual(by["1.2-commits"]["status"], "pass")
         self.assertIn('dir="rtl"', prchecks.render_pr_template(ch, "he"))
         self.assertIn("1. Does the graph show", prchecks.render_pr_template(ch, "en"))
+        # needsGraph: false chapters don't ask the student to drag a graph image
+        tpl01 = prchecks.render_pr_template(course().chapter("0.1"), "en")
+        self.assertNotIn("drag your graph image", tpl01.lower())
+        self.assertIn("not required", tpl01)
 
     def test_filled_body_passes(self):
         ch = course().chapter("1.2")

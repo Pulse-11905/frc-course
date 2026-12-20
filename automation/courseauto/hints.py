@@ -191,11 +191,14 @@ def reply_marker(comment_id) -> str:
 
 
 def handle_comment(gh: GitHub, event: dict, course: Course, lang: str, docs_base: str | None = None,
-                   repo: str | None = None, roster: dict | None = None) -> str | None:
+                   repo: str | None = None, roster: dict | None = None,
+                   trusted_view: dict | None = None) -> str | None:
     """Handle one issue_comment event. Returns the reply posted (or None if not a command).
     With a ``roster``, only the repo's student, the PR's author or the mentor may use the
     commands: the repos are public, and anyone else's ``/hint`` would use up the student's hints
-    (or ``/event-start`` start their clock)."""
+    (or ``/event-start`` start their clock). When ``trusted_view`` (from the immutable App check
+    run) is supplied, chapter and check results are anchored to it so editing the checklist
+    comment cannot spoof failing checks or switch chapters."""
     issue = event.get("issue") or {}
     comment = event.get("comment") or {}
     if "pull_request" not in issue:
@@ -215,6 +218,10 @@ def handle_comment(gh: GitHub, event: dict, course: Course, lang: str, docs_base
     tag = reply_marker(comment.get("id")) if comment.get("id") else ""
     existing = gh.find_comment(repo, number, st.CHECKLIST_MARKER)
     state = st.load(existing.get("body") if existing else None)
+    if trusted_view and isinstance(trusted_view, dict):
+        if trusted_view.get("chapter"):
+            state["chapter"] = trusted_view["chapter"]
+        state["view"] = trusted_view
     if not existing or not state.get("chapter"):
         reply = _t(lang, "no_run")
         gh.comment(repo, number, tag + reply)

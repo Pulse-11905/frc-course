@@ -14,9 +14,8 @@ import org.wpilib.command2.SubsystemBase;
  * sees whether a ball is in it.
  *
  * <p>Given by the course from chapter 2.1 on, on the generic {@link MotorIO}: it replaces the one
- * you built in chapter 0.1 (same {@code run()} and {@code stop()}, so your right-bumper binding
- * still works). Don't edit it. Logs {@code Indexer/...}, {@code Indexer/Sensor/DistanceM} and
- * {@code Indexer/HasPiece}.
+ * you built in chapter 0.1 (same {@code run()}, so your right-bumper binding still works). Don't
+ * edit it. Logs {@code Indexer/...}, {@code Indexer/Sensor/DistanceM} and {@code Indexer/HasPiece}.
  */
 public class Indexer extends SubsystemBase {
   private final MotorIO motor = MotorIO.create(IndexerConstants.MOTOR_ID);
@@ -72,10 +71,5 @@ public class Indexer extends SubsystemBase {
   public Command reverse() {
     return runEnd(() -> motor.setVoltage(-IndexerConstants.REVERSE_VOLTS), motor::stop)
         .withName("Indexer.reverse");
-  }
-
-  /** Stop the roller. */
-  public Command stop() {
-    return runOnce(motor::stop).withName("Indexer.stop");
   }
 }

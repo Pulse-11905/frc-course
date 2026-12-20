@@ -5,16 +5,15 @@ top FRC team runs at competition. You build it up in your own repo, one chapter 
 [course robot](robot.md). Everything can be done in simulation. Running on the real robot is a
 bonus, never a requirement.
 
-It's about **40 hours** of hands-on work: 6 phases, 25 chapters, 4 milestones and a short Robot
-prep chapter. The [course map](course-map.md) lists them all.
+Six phases, 25 chapters, 4 milestones and a short Robot prep chapter. The [course map](course-map.md) lists them all.
 
-## Your first hour {#first-steps}
+## First steps {#first-steps}
 
 1. **Accept the invitation** to the course's GitHub organization that your mentor sent. Your
    repo, `<you>-robot`, is already there, with the robot project in it.
-2. **[Set up your computer](setup.md)** (about 1 hour, once): WPILib, Git, and two folder rules
+2. **[Set up your computer](setup.md)** (once): WPILib, Git, and two folder rules
    that save you a day of strange errors on Windows.
-3. **Read [how the course works](how-it-works.md)** (10 minutes): one pull request per chapter,
+3. **Read [how the course works](how-it-works.md):** one pull request per chapter,
    the grader's checklist, hints, and what a proof is.
 4. **Start [chapter 0.1](chapters/ch0_1.md).** Its first task clones your repo, builds it and runs
    the course robot in the simulator.
@@ -66,7 +65,7 @@ can't see.
 
 - **[Course map](course-map.md)**
 
-    Every chapter, its hours, its pain and its tool.
+    Every chapter, its pain and its tool.
 
 - **[The course robot](robot.md)**
 

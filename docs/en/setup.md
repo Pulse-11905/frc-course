@@ -1,6 +1,6 @@
 # Setup
 
-About **1 hour, once**. Do it before chapter 0.1. Most of the time is downloads, so start the
+Do this **once**, before chapter 0.1. Most of it is downloads, so start the
 WPILib installer first and read on while it runs.
 
 The course is built on the **{{ stack.year }}** FRC software: WPILib {{ stack.wpilib }}, Phoenix 6
@@ -24,10 +24,13 @@ next to the 2026 one. Check each step anyway.
 Download the **WPILib {{ stack.wpilib }}** installer (a pre-release: it is on the
 [WPILib releases page](https://github.com/wpilibsuite/allwpilib/releases), not on the main download
 page) and follow the [WPILib installation guide](https://docs.wpilib.org/en/stable/docs/zero-to-robot/step-2/wpilib-setup.html).
+On a standard 64-bit Windows laptop, download the **`WPILib_Windows-{{ stack.wpilib }}.iso`** asset
+(not Arm64), double-click the `.iso` file to open it, and run `WPILibInstaller.exe` inside.
 Choose **Everything** and **Install for this user**. It installs:
 
-- **WPILib VS Code**, a VS Code with the WPILib extension and Java already set up. Use this one,
-  not another VS Code you may have, for the course;
+- **WPILib VS Code**, a VS Code with the WPILib extension and Java already set up. Look for the red
+  **W** icon named **`{{ stack.year }} WPILib VS Code`** in the Start menu or on your desktop — use
+  this one for the course, not the plain blue VS Code icon if you have one;
 - **Java** (the JDK the robot code is built with);
 - **AdvantageScope**, the log viewer you use in every chapter.
 
@@ -35,7 +38,9 @@ Choose **Everything** and **Install for this user**. It installs:
 
 1. Install **Git for Windows** ([GitHub's guide](https://docs.github.com/en/get-started/getting-started-with-git/set-up-git)).
    The defaults are fine.
-2. Tell Git who you are, once, in a new terminal (the name and email your commits will show):
+2. Open **Windows PowerShell** (Start → type `PowerShell`; if a window was already open before you
+   installed Git, open a new one so it finds `git`) and tell Git who you are, once (the name and
+   email your commits will show):
 
     ```
     git config --global user.name "Your Name"
@@ -95,7 +100,8 @@ wrote it:
 - `language`: `en` or `he`, the language of the grader's comments and hints;
 - `pro`: `true` only if your team has Phoenix Pro.
 
-If something is wrong, fix it in your first PR (chapter 0.1), or ask your mentor.
+If something is wrong, ask your mentor to update it on `main` (don't edit `course.yml` in your
+chapter 0.1 PR — the grader flags any file outside the chapter).
 
 ## You're ready {#ready}
 

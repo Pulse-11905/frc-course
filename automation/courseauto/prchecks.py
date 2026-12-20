@@ -68,13 +68,17 @@ S = {  # Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK
         "why_blank": "leave a blank line between the subject and the body",
         "why_empty": "empty subject",
         # PR template
-        "tpl_intro": "Fill this in as you go. The grader reads the boxes and the proof section; "
-                     "the words are for you, your reviewer and the mentor.",
+        "tpl_intro": "Fill this in as you go (leave the `<!-- ... -->` markers in place; tick a "
+                     "box by changing `[ ]` to `[x]`). The grader reads the boxes and the proof "
+                     "section; the words are for you, your reviewer and the mentor.",
         "tpl_pain": "Task {n} — {title}: what did you see?",
         "tpl_notes": "Notes, in your own words:",
         "tpl_proof": "Proof",
-        "tpl_proof_help": "Drag your graph image here and explain it: what differs, and why "
-                          "(the cause, not just the symptom). Explain every difference you see.",
+        "tpl_proof_help": "Write below this line: drag your graph image here and explain it — "
+                          "what differs, and why (the cause, not just the symptom). Explain every "
+                          "difference you see.",
+        "tpl_proof_help_no_graph": "Write your explanation below this line (a graph is not "
+                                   "required for this chapter).",
         "tpl_ai": "AI use",
         "tpl_ai_q": "I used an AI assistant for:",
         "tpl_ai_nothing": "nothing",
@@ -83,7 +87,7 @@ S = {  # Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK
         "tpl_rubric": "Your proof will be read against these questions:",
     },
     "he": {
-        "pain_title": "הערות כאב למשימה {n}",
+        "pain_title": "הערות על הבעיה במשימה {n}",
         "pain_ok": "התצפיות סומנו",
         "pain_missing": "{n} תצפיות חובה עדיין לא סומנו. הריצו את הגרסה שקיבלתם, הסתכלו בלוג "
                         "שלה, וסמנו את מה שראיתם.",
@@ -106,13 +110,16 @@ S = {  # Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK
         "why_imperative": "שורת הנושא צריכה להיות פקודה (\"Add …\", לא \"{w} …\")",
         "why_blank": "השאירו שורה ריקה בין שורת הנושא לגוף ההודעה",
         "why_empty": "שורת נושא ריקה",
-        "tpl_intro": "מלאו את זה תוך כדי עבודה. הבודק קורא את התיבות ואת חלק ההוכחה; המילים "
-                     "הן בשבילכם, בשביל מי שעושה לכם review ובשביל המנטור.",
+        "tpl_intro": "מלאו את זה תוך כדי עבודה (השאירו את סימוני `<!-- ... -->` במקומם; סמנו "
+                     "תיבה על ידי שינוי `[ ]` ל־`[x]`). הבודק קורא את התיבות ואת חלק ההוכחה; "
+                     "המילים הן בשבילכם, בשביל מי שעושה לכם review ובשביל המנטור.",
         "tpl_pain": "משימה {n} — {title}: מה ראיתם?",
         "tpl_notes": "הערות, במילים שלכם:",
         "tpl_proof": "הוכחה",
-        "tpl_proof_help": "גררו לכאן את תמונת הגרף והסבירו אותו: מה שונה, ולמה (הסיבה, לא רק "
-                          "הסימפטום). הסבירו כל הבדל שאתם רואים.",
+        "tpl_proof_help": "כתבו מתחת לשורה הזו: גררו לכאן את תמונת הגרף והסבירו אותו — מה שונה, "
+                          "ולמה (הסיבה, לא רק הסימפטום). הסבירו כל הבדל שאתם רואים.",
+        "tpl_proof_help_no_graph": "כתבו את ההסבר שלכם מתחת לשורה הזו (אין חובה לצרף גרף בפרק "
+                                   "הזה).",
         "tpl_ai": "שימוש ב־AI",
         "tpl_ai_q": "השתמשתי בעוזר AI בשביל:",
         "tpl_ai_nothing": "כלום",
@@ -148,15 +155,27 @@ def parse_checkboxes(body: str) -> dict[str, dict]:
     return out
 
 
+_PROOF_HEADING = re.compile(r"^\s*#{2,3}\s+(?:Proof|הוכחה)\s*$", re.M | re.I)
+_NEXT_HEADING = re.compile(r"^\s*#{2,3}\s+", re.M)
+
+
 def section(body: str, name: str) -> str | None:
-    """Text after ``<!-- courseauto:<name> -->`` up to the next courseauto marker."""
+    """Text after ``<!-- courseauto:<name> -->`` up to the next courseauto marker.
+    For ``proof``, falls back to the ``### Proof`` / ``### הוכחה`` heading if a student
+    accidentally deleted the HTML marker."""
     body = body or ""
     m = re.search(r"<!--\s*courseauto:" + re.escape(name) + r"\b[^>]*-->", body)
-    if not m:
-        return None
-    rest = body[m.end():]
-    n = _MARK_ANY.search(rest)
-    return rest[: n.start()] if n else rest
+    if m:
+        rest = body[m.end():]
+        n = _MARK_ANY.search(rest)
+        return rest[: n.start()] if n else rest
+    if name == "proof":
+        hm = _PROOF_HEADING.search(body)
+        if hm:
+            rest = body[hm.end():]
+            stops = [p.start() for p in (_MARK_ANY.search(rest), _NEXT_HEADING.search(rest)) if p]
+            return rest[: min(stops)] if stops else rest
+    return None
 
 
 def proof_status(text: str | None) -> tuple[bool, bool]:
@@ -348,7 +367,8 @@ def render_pr_template(chapter: Chapter, lang: str) -> str:
     out.append(f"### {t['tpl_proof']}")
     out.append("<!-- courseauto:proof -->")
     rubric = tr(chapter.proof.get("rubric"), lang)
-    help_ = t["tpl_proof_help"]
+    needs_graph = chapter.proof.get("needsGraph", True) is not False
+    help_ = t["tpl_proof_help"] if needs_graph else t["tpl_proof_help_no_graph"]
     if rubric:
         help_ += "\n" + t["tpl_rubric"] + "\n" + rubric
     out.append("<!-- " + help_.replace("--", "—") + " -->")

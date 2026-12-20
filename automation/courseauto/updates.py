@@ -125,7 +125,7 @@ class Template:
 
 
 def course_versions(course: Course, template: Template, unlocked: list[str], *, org: str,
-                    course_repo: str) -> dict[str, Version]:
+                    course_repo: str, course_ref: str = "v1") -> dict[str, Version]:
     """What a student who unlocked ``unlocked`` should have, path by path (course files only)."""
     out: dict[str, Version] = {}
     for path, (sha, mode) in template.entries.items():
@@ -133,7 +133,7 @@ def course_versions(course: Course, template: Template, unlocked: list[str], *, 
             continue
         if path in setup_student.CALLER_WORKFLOWS:     # setup fills the course's coordinates in
             data = setup_student.fill_placeholders(template.read(path).decode("utf-8"), org,
-                                                   course_repo).encode("utf-8")
+                                                   course_repo, course_ref).encode("utf-8")
             out[path] = Version(git_blob_sha(data), mode, lambda d=data: d, "template")
         else:
             out[path] = Version(sha, mode, lambda p=path: template.read(p), "template")
@@ -213,7 +213,8 @@ def unlocked_of(course: Course, progress: dict) -> list[str]:
 
 def decide(versions: dict[str, Version], on_main: dict[str, str], record: dict[str, str],
            prs: list[dict], *, workflows: bool) -> tuple[list[str], list[str], list[tuple[str, str]]]:
-    """Pure: (deliver, record only, for the mentor) for every course path."""
+    """Pure: (deliver, record only, for the mentor) for every course path, including safe
+    deletions of files previously delivered that are no longer part of the course."""
     deliver, recorded, mentor = [], [], []
     for path in sorted(versions):
         new = versions[path].sha
@@ -238,6 +239,26 @@ def decide(versions: dict[str, Version], on_main: dict[str, str], record: dict[s
                                  "mentor's machine"))
             continue
         deliver.append(path)
+    # Files previously delivered by the course that no longer exist in template/materials
+    for path in sorted(set(record) - set(versions)):
+        if not is_course_file(path):
+            continue
+        cur, had = on_main.get(path), record.get(path)
+        if cur is None:
+            recorded.append(path)                     # already deleted on student's main
+            continue
+        if cur != had:
+            mentor.append((path, "removed by the course, but the student changed it"))
+            continue
+        touching = [pr["number"] for pr in prs if path in pr["_files"]]
+        if touching:
+            mentor.append((path, "removed by the course, but open PR " + ", ".join(f"#{n}" for n in touching) + " changes it"))
+            continue
+        if path.startswith(WORKFLOW_DIR) and not workflows:
+            mentor.append((path, "removed workflow file: run `courseauto.updates push --workflows` from the "
+                                 "mentor's machine"))
+            continue
+        deliver.append(path)
     return deliver, recorded, mentor
 
 
@@ -256,10 +277,13 @@ def notes_for(paths: list[str], lang: str, course_root: Path) -> list[str]:
     return out
 
 
-def student_note(lang: str, paths: list[str], notes: list[str], updated: list[int], failed: list[int]) -> str:
+def student_note(lang: str, paths: list[str], notes: list[str], updated: list[int], failed: list[int],
+                 removed: set[str] | None = None) -> str:
     t = S.get(lang, S["en"])
+    removed = removed or set()
+    tag = " (הוסר)" if lang == "he" else " (removed)"
     lines = [STUDENT_MARKER, t["intro"], ""]
-    lines += [f"- `{p}`" for p in paths]
+    lines += [f"- `{p}`{tag if p in removed else ''}" for p in paths]
     if notes:
         lines += [""] + notes
     lines += ["", t["pull"]]
@@ -272,12 +296,13 @@ def student_note(lang: str, paths: list[str], notes: list[str], updated: list[in
 
 
 def update_student(gh: GitHub, repo: str, course: Course, template: Template, *, org: str, course_repo: str,
-                   workflows: bool = False, dry_run: bool = False) -> Result:
+                   course_ref: str = "v1", workflows: bool = False, dry_run: bool = False) -> Result:
     res = Result(repo)
     on_main, progress, cfg = read_main(gh, repo)
     lang = norm_lang(cfg.get("language"))
     record = dict(progress.get("delivered") or {})
-    versions = course_versions(course, template, unlocked_of(course, progress), org=org, course_repo=course_repo)
+    versions = course_versions(course, template, unlocked_of(course, progress), org=org,
+                               course_repo=course_repo, course_ref=course_ref)
     prs = open_prs(gh, repo)
     deliver, recorded, mentor = decide(versions, on_main, record, prs, workflows=workflows)
     if not record:
@@ -287,11 +312,14 @@ def update_student(gh: GitHub, repo: str, course: Course, template: Template, *,
     res.delivered, res.recorded, res.mentor = deliver, recorded, mentor
     if dry_run or not (deliver or recorded):
         return res
-    files: dict[str, bytes | None] = {p: versions[p].load() for p in deliver}
+    files: dict[str, bytes | None] = {p: (versions[p].load() if p in versions else None) for p in deliver}
     for p in deliver + recorded:
-        record[p] = versions[p].sha
+        if p in versions:
+            record[p] = versions[p].sha
+        else:
+            record.pop(p, None)
     files[PROGRESS] = (PROGRESS_HEADER + dump_yaml(dict(progress, delivered=record))).encode("utf-8")
-    modes = {p: versions[p].mode for p in deliver}
+    modes = {p: versions[p].mode for p in deliver if p in versions}
     msg = ("Course update: " + ", ".join(deliver)) if deliver else "Record course files"
     res.commit = gh.commit_files(repo, DEFAULT_BRANCH, files, msg, skip_if_unchanged=True, modes=modes)
     if not deliver:
@@ -307,7 +335,9 @@ def update_student(gh: GitHub, repo: str, course: Course, template: Template, *,
             continue
         res.prs_updated.append(pr["number"])
         gh.comment(repo, pr["number"], PR_MARKER + "\n" + t["pr_comment"])
-    res.note = student_note(lang, deliver, notes_for(deliver, lang, course.root), res.prs_updated, res.prs_failed)
+    removed = {p for p in deliver if p not in versions}
+    res.note = student_note(lang, deliver, notes_for(deliver, lang, course.root), res.prs_updated,
+                            res.prs_failed, removed=removed)
     gh.post(f"/repos/{repo}/issues", {"title": t["title"], "body": res.note})
     return res
 
@@ -353,11 +383,12 @@ def run(gh: GitHub, course: Course, roster: dict, *, course_repo: str, only: str
             raise CourseError(f"{only} is not a roster repo")
     template = Template(gh, f"{org}/{tpl}")
     course_name = course_repo.split("/", 1)[1] if "/" in course_repo else course_repo
+    course_ref = str(roster.get("courseRef") or "v1").strip()
     results = []
     for repo in repos:
         try:
             res = update_student(gh, repo, course, template, org=org, course_repo=course_name,
-                                 workflows=workflows, dry_run=dry_run)
+                                 course_ref=course_ref, workflows=workflows, dry_run=dry_run)
         except CourseError as e:
             log(f"{repo}: {e}")
             continue
@@ -373,22 +404,23 @@ def run(gh: GitHub, course: Course, roster: dict, *, course_repo: str, only: str
 
 
 def adopt_record(gh: GitHub, repo: str, course: Course, template: Template, *, org: str, course_repo: str,
-                 pending: dict[str, bytes] | None = None) -> tuple[list[str], bytes]:
+                 course_ref: str = "v1", pending: dict[str, bytes] | None = None) -> tuple[list[str], bytes]:
     """The progress file with every course file on main (plus ``pending``, files about to be
     committed with it) recorded as delivered; only paths not recorded yet. -> (added, file)."""
     on_main, progress, _ = read_main(gh, repo)
     on_main = dict(on_main, **{p: git_blob_sha(d) for p, d in (pending or {}).items()})
     record = dict(progress.get("delivered") or {})
-    versions = course_versions(course, template, unlocked_of(course, progress), org=org, course_repo=course_repo)
+    versions = course_versions(course, template, unlocked_of(course, progress), org=org,
+                               course_repo=course_repo, course_ref=course_ref)
     added = sorted(p for p in versions if p in on_main and p not in record)
     record.update({p: on_main[p] for p in added})
     return added, (PROGRESS_HEADER + dump_yaml(dict(progress, delivered=record))).encode("utf-8")
 
 
 def adopt(gh: GitHub, repo: str, course: Course, template: Template, *, org: str, course_repo: str,
-          dry_run: bool = False) -> list[str]:
+          course_ref: str = "v1", dry_run: bool = False) -> list[str]:
     """Record the student's current course files as delivered (only paths not recorded yet)."""
-    added, data = adopt_record(gh, repo, course, template, org=org, course_repo=course_repo)
+    added, data = adopt_record(gh, repo, course, template, org=org, course_repo=course_repo, course_ref=course_ref)
     if added and not dry_run:
         gh.commit_files(repo, DEFAULT_BRANCH, {PROGRESS: data}, "Record course files", skip_if_unchanged=True)
     return added

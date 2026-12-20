@@ -65,10 +65,10 @@ checks:
     hints:
       - en: "When you let go of the button, what does your command do on its way out?"
         he: "כשאתם עוזבים את הכפתור, מה הפקודה שלכם עושה כשהיא מסתיימת?"
-      - en: "A motor keeps its last request until something changes it. Which of your factories, or which command method, sets it back to zero?"
-        he: "מנוע ממשיך עם הבקשה האחרונה שלו עד שמשהו משנה אותה. איזה factory שלכם, או איזו מתודה של פקודה, מחזירה אותו לאפס?"
-      - en: "Read the part of the chapter page about run and stop factories."
-        he: "קראו את החלק בעמוד הפרק על factories של run ו־stop."
+      - en: "A motor keeps its last request until something changes it. Which command helper runs an end action to set it back to zero when the command finishes?"
+        he: "מנוע ממשיך עם הבקשה האחרונה שלו עד שמשהו משנה אותה. איזה עזר של `SubsystemBase` מריץ פעולת סיום שמחזירה אותו לאפס כשהפקודה נגמרת?"
+      - en: "Read the part of the chapter page about the run() command's start-and-end lifecycle."
+        he: "קראו את החלק בעמוד הפרק על מחזור החיים של הפקודה `run()` (התחלה וסיום)."
         link: "chapters/ch0_1.md#task-2"
     patterns:
       never-stops: {en: "This looks like the indexer is never told to stop: it keeps the last voltage it got.", he: "נראה שאף אחד לא אומר ל־indexer לעצור: הוא ממשיך עם המתח האחרון שקיבל."}

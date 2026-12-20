@@ -1,6 +1,6 @@
 # Robot prep
 
-**About 0.5 hours** · Phase 1 · You write: the answers to a short quiz
+**Phase 1** · You write: the answers to a short quiz
 
 ## The pain {#the-pain}
 
@@ -21,8 +21,6 @@ There's no code in this chapter, and no simulation.
 
 ## Task 1: Read the robot-side guide {#task-1}
 
-*About 20 minutes.*
-
 Read the [robot-side guide](../robot-side.md) from the top: [safety](../robot-side.md#safety),
 [CAN wiring and IDs](../robot-side.md#can), [Phoenix Tuner X](../robot-side.md#tuner),
 [breakers and the PDH](../robot-side.md#power), and
@@ -34,8 +32,6 @@ termination, breaker sizes, where the log goes). They're marked **author to conf
 mentor how your robot does it.
 
 ## Task 2: The quiz {#task-2}
-
-*About 10 minutes.*
 
 Open `robot-prep/quiz.md` (English) or `robot-prep/quiz.he.md` (Hebrew) in your repo. For each
 question, tick **exactly one** box by changing `[ ]` to `[x]`. Leave the questions and the

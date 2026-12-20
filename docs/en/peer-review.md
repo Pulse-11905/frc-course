@@ -8,9 +8,8 @@ chapter after they merge it, and a teammate reviews yours.
 - **Who:** when someone merges a chapter, the course bot asks a teammate who has **already merged
   that chapter** to review it, taking turns. You never review yourself, and never the same person
   twice in a row. If nobody has done the chapter yet, an AI review and your mentor cover it.
-- **When:** a review never blocks anyone. The PR is already merged. Do it within a few days, while
+- **When:** a review never blocks anyone. The PR is already merged. Do it while
   the chapter is still fresh for both of you.
-- **How long:** about 15 minutes. That's outside the 40 hours of chapter work.
 - **Your first review** is in chapter [0.1](chapters/ch0_1.md): the course's sample PR, which has
   a few planted problems for you to find.
 
@@ -21,10 +20,12 @@ chapter after they merge it, and a teammate reviews yours.
    Typical lines: "Are units in names or types?", "Is anything left commented out?", "Does each
    command's name say what it does?"
 3. **Leave at least 2 comments tied to lines of code.** Hover over a line and click the blue
-   **+** to comment on it. An approval with nothing to say doesn't count as a review.
+   **+** to comment on it, then click **Start a review** (or **Add review comment**). An approval
+   with nothing to say doesn't count as a review.
 4. Read the proof too. Does the graph show what the text says?
-5. Finish with **Review changes → Comment** (or **Approve**, if you have no concerns), with one or
-   two sentences on the whole PR.
+5. Click **Finish your review** (top right) → **Comment** (or **Approve**, if you have no
+   concerns), with one or two sentences on the whole PR, then **Submit review**. Comments added
+   with **Start a review** stay *Pending* (invisible to everyone else) until you submit.
 
 You can write in English or Hebrew. Code names and log keys stay in English either way.
 

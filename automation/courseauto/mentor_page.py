@@ -127,7 +127,8 @@ def _days(a: dt.datetime | None, b: dt.datetime) -> float | None:
     return None if a is None else max(0.0, (b - a).total_seconds() / 86400.0)
 
 
-def collect(reader: RepoReader, roster: dict, course: Course, now: dt.datetime) -> tuple[list[Row], dict]:
+def collect(reader: RepoReader, roster: dict, course: Course, now: dt.datetime,
+            *, include_similarity: bool = True) -> tuple[list[Row], dict]:
     org = roster.get("org") or "COURSE_ORG"
     rows: list[Row] = []
     queue: dict[str, list] = {"proofs": [], "revise": [], "similar": [], "unsure": [], "checkins": [],
@@ -205,8 +206,8 @@ def collect(reader: RepoReader, roster: dict, course: Course, now: dt.datetime) 
                 queue["checkins"].append({"student": row.name, "milestone": m})
         rows.append(row)
 
-    # similarity per chapter (merged diffs only)
-    for cid, by_student in merged_by_chapter.items():
+    # similarity per chapter (merged diffs only; skipped on routine refreshes when include_similarity=False)
+    for cid, by_student in (merged_by_chapter.items() if include_similarity else ()):
         if len(by_student) < 2:
             continue
         diffs = {}
@@ -360,6 +361,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--course-root", default=".")
     ap.add_argument("--out", default="site/mentor/index.html")
     ap.add_argument("--weekly", action="store_true", help="also open the weekly summary issue")
+    ap.add_argument("--no-similarity", action="store_true",
+                    help="skip cross-student diff fetching (saves GitHub API quota on routine refreshes)")
     ap.add_argument("--page-url", default=os.environ.get("MENTOR_PAGE_URL"))
     ap.add_argument("--private-repo", default=os.environ.get("MENTOR_PRIVATE_REPO") or None,
                     help="owner/name of a PRIVATE repo for the weekly similarity issue (names)")
@@ -369,7 +372,8 @@ def main(argv: list[str] | None = None) -> int:
     gh = GitHub.from_env("COURSE_APP_TOKEN", "GITHUB_TOKEN")
     gh.comment_author = gh.comment_author or app_login(roster)   # only the course's own checklist counts
     now = utcnow()
-    rows, queue = collect(RepoReader(gh), roster, course, now)
+    rows, queue = collect(RepoReader(gh), roster, course, now,
+                          include_similarity=not args.no_similarity or args.weekly)
     build = build_status(course, rows)
     private = bool(args.private_repo)
     write_text(args.out, render_html(rows, queue, build, now, private))

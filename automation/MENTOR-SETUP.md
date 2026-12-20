@@ -412,3 +412,15 @@ The local tests (TESTING.md) can't check GitHub itself. On the first student PR,
   `course / grade` with the course App as its source.
 - **Hebrew looks wrong:** every Hebrew string is a machine draft; fix it in the module's `S["he"]`
   table (comments) or in chapter.yml (hints, rubrics) and move the tag.
+- **Mentor page privacy:** `mentor-page.yml` uploads `site/mentor/index.html` as a workflow
+  artifact by default instead of publishing student names/streaks to unauthenticated, search-indexed
+  public `gh-pages`. Download it from **Actions → `mentor-page` → Artifacts** (note: on a public
+  repo, signed-in GitHub users can still access Actions artifacts; configure `MENTOR_PRIVATE_REPO`
+  for strictly private mentor reporting). Set `MENTOR_PAGE_PUBLIC=true` only if you intentionally
+  want a public `/mentor/` page.
+- **WPILib 2027 alpha / PhotonLib snapshot pruned:** `world/build.gradle` and `ch4_1` pin a
+  PhotonLib dev snapshot (`dev-v2027.0.0-alpha-2-90-g36248706`). If PhotonVision prunes that
+  snapshot from `maven.photonvision.org/repository/snapshots`, bump `photonVersion` in
+  `world/build.gradle` and `chapters/ch4_1/materials/vendordeps/photonlib.json` to the newest
+  compatible 2027 snapshot/release (or publish the cached Maven artifacts into `docs.yml`'s
+  `site/maven`), re-prove `4.1`–`4.5`, and deliver the vendordep update via `courseauto.updates`.

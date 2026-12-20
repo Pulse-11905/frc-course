@@ -407,7 +407,8 @@ class Ops:
         want = self.course_sha()
         if not want:
             raise CourseError(f"can't resolve {self.course_repo}@{self.course_ref}")   # kept for a later pass
-        if refs[0].get("sha") != want:
+        run_wf_sha = refs[0].get("sha")
+        if run_wf_sha != want and not self._is_recent_course_ancestor(run_wf_sha, want):
             raise Rejected(f"the run used another version of the course's {target} "
                            f"(not {self.course_ref}); push again or re-run it")
         for ref in (run.get("head_sha"), DEFAULT_BRANCH):
@@ -446,6 +447,18 @@ class Ops:
             if v:
                 return v
         return None
+
+    def _is_recent_course_ancestor(self, run_sha: str | None, want_sha: str, max_ahead: int = 5) -> bool:
+        """Allow an in-flight student run started just before the course tag moved forward,
+        as long as ``run_sha`` is a recent ancestor of ``want_sha`` in ``self.course_repo``."""
+        if not run_sha or not want_sha:
+            return False
+        cmp_ = self.gh.request(
+            "GET", f"/repos/{self.course_repo}/compare/{run_sha}...{want_sha}", ok=(404, 422)
+        )
+        if not isinstance(cmp_, dict):
+            return False
+        return cmp_.get("status") == "ahead" and 1 <= int(cmp_.get("ahead_by") or 0) <= max_ahead
 
     def _is_app(self, app: dict) -> bool:
         if self.app_id:
@@ -600,9 +613,15 @@ class Ops:
         if self.gh.find_comments(repo, number, tag):
             return f"comment {comment_id} was already answered"
         issue = self.gh.get(f"/repos/{repo}/issues/{number}")
+        trusted = None
+        if "pull_request" in (issue or {}):
+            pr = self.gh.request("GET", f"/repos/{repo}/pulls/{number}", ok=(404,))
+            sha = ((pr or {}).get("head") or {}).get("sha") if isinstance(pr, dict) else None
+            if sha:
+                trusted = self.trusted_view(repo, sha)
         event = {"action": "created", "issue": issue, "comment": c, "repository": {"full_name": repo}}
         reply = hints.handle_comment(self.gh, event, self.course, self.student(repo)["cfg"]["language"],
-                                     self.docs_base, repo, self.roster)
+                                     self.docs_base, repo, self.roster, trusted_view=trusted)
         return f"comment {comment_id}: " + ("answered" if reply else "not a course command")
 
     def on_need_help(self, repo: str, pr: dict) -> str:

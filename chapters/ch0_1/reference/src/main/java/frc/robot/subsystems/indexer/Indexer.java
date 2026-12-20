@@ -19,9 +19,4 @@ public class Indexer extends SubsystemBase {
             () -> motor.setControl(request.withOutput(0)))
         .withName("Indexer.run");
   }
-
-  /** Stops the roller. */
-  public Command stop() {
-    return runOnce(() -> motor.setControl(request.withOutput(0))).withName("Indexer.stop");
-  }
 }

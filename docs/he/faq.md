@@ -15,7 +15,8 @@
 ב־Windows, או התיקייה של Gradle. עקבו אחרי [הכללים על תיקיות](setup.md#folders): שכפלו לתיקייה
 פשוטה כמו `C:\frc`, ואם בשם המשתמש שלכם ב־Windows יש אותיות בעברית, הגדירו את `GRADLE_USER_HOME`
 ל־`C:\frc\gradle`. אחר כך סגרו כל טרמינל וכל חלון של VS Code, פתחו אותם מחדש, והריצו
-`scripts\check-setup.ps1` מתיקיית ה־repo: הוא אומר איזו תיקייה עדיין בעייתית.
+`powershell -ExecutionPolicy Bypass -File scripts\check-setup.ps1` מתיקיית ה־repo: הוא אומר איזו
+תיקייה עדיין בעייתית.
 
 ### הבנייה הראשונה לוקחת הרבה זמן {#slow-first-build}
 
@@ -25,28 +26,35 @@
 
 ### ‏`gradlew` לא מזוהה {#gradlew}
 
-הריצו אותו מתיקיית ה־repo (זו שיש בה `build.gradle`). ב־PowerShell ובטרמינל של VS Code כתבו
-`./gradlew`; ב־`cmd` כתבו `gradlew`.
+הריצו אותו מתיקיית ה־repo (זו שיש בה `build.gradle`). ב־Windows PowerShell ובטרמינל של VS Code כתבו
+`.\gradlew.bat`; ב־`cmd` כתבו `gradlew`; ב־macOS או Linux כתבו `./gradlew`.
+
+### ‏PowerShell אומר `Task '.1' not found` ב־`courseGrade` או `courseScenario` {#ps-chapter-flag}
+
+‏Windows PowerShell מפצל את `-Pchapter=0.1` בנקודה לשני חלקים: `-Pchapter=0` ו־`.1`. שימו מירכאות
+סביב הדגל: `.\gradlew.bat courseGrade "-Pchapter=0.1"` (או `"-Pchapter=1.1"`).
 
 ### רשימת הבדיקה אומרת שבדיקת העיצוב נכשלה (Spotless) {#spotless}
 
 הקוד שלכם לא בעיצוב של הקורס. בנייה במחשב שלכם מעצבת אותו בשבילכם; או הריצו
-`./gradlew spotlessApply`. אחר כך עשו קומיט לקבצים שהשתנו ודחפו. ‏CI רק בודק את העיצוב, הוא אף פעם
-לא משנה את הקוד שלכם.
+`.\gradlew.bat spotlessApply` (ב־macOS או Linux: ‏`./gradlew spotlessApply`). אחר כך עשו קומיט
+לקבצים שהשתנו ודחפו. ‏CI רק בודק את העיצוב, הוא אף פעם לא משנה את הקוד שלכם.
 
 ### ‏AdvantageScope לא מראה את הרובוט {#advantagescope}
 
 - האם הסימולציה רצה? **WPILib: Simulate Robot Code** ב־VS Code, וחכו שחלון ה־Sim GUI ייפתח.
 - ב־AdvantageScope: ‏**File → Connect to Simulator**.
-- בלשונית **3D Field**, גררו את `RealOutputs/World/RobotPose3d` למגרש, ואת
-  `RealOutputs/World/ComponentPoses` לרובוט.
-- אם הרובוט הוא קופסה פשוטה, הריצו `scripts\setup-advantagescope.cmd` פעם אחת, ואז הפעילו מחדש את
-  AdvantageScope. בפרק [0.1](chapters/ch0_1.md#task-1) יש את השלבים.
+- בלשונית **3D Field**, גררו את `RealOutputs/World/RobotPose3d` לרשימת **Poses** (ובחרו **Course Bot**),
+  ואז גררו את `RealOutputs/World/ComponentPoses` על שורת הרובוט הזו ב־**Poses** כדי שיחוברו כרכיבים.
+- אם הרובוט הוא קופסה פשוטה, הריצו `.\scripts\setup-advantagescope.cmd` פעם אחת, ואז סגרו ופתחו
+  מחדש את AdvantageScope. בפרק [0.1](chapters/ch0_1.md#task-1) יש את השלבים.
 
 ### שום דבר לא זז בסימולציה כשאני לוחץ על כפתור {#enable}
 
 הרובוט צריך להיות **פעיל** (enabled): ב־Sim GUI, הגדירו את **Robot State** ל־**Teleoperated**.
-בדקו שה־Sim GUI רואה את השלט שלכם (גררו אותו ל־joystick 0), או השתמשו בג'ויסטיק המקלדת של ה־GUI.
+בדקו שה־Sim GUI רואה את השלט שלכם (גררו אותו ל־**Joystick 0**), או גררו את **Keyboard 0**
+ל־**Joystick 0** (פתחו **DS → Keyboard 0 Settings** כדי למפות מקשים לכפתורים; ב־WPILib
+{{ stack.year }} הכפתורים ממוספרים מ־`0` ו־right bumper הוא כפתור `10`).
 
 ## ‏Git ו־GitHub {#git}
 
@@ -134,7 +142,7 @@ git push -u origin ch1-2
 ### ביקשו ממני לעשות review ל־PR {#asked-to-review}
 
 כבר מיזגתם את הפרק הזה, אז אתם מכירים אותו. עקבו אחרי רשימת השאלות ל־review של הפרק ואחרי
-[מדריך ה־review](peer-review.md): בערך 15 דקות, לפחות 2 הערות על שורות מסוימות.
+[מדריך ה־review](peer-review.md): השאירו לפחות 2 הערות על שורות מסוימות.
 
 ### מותר להשתמש ב־ChatGPT, ‏Copilot או Claude? {#ai}
 

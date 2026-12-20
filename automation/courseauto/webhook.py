@@ -372,6 +372,48 @@ class WebhookApp:
         except Exception as e:
             print(f"[worker] ERROR failed to post mentor alert for {target}: {e}", flush=True)
 
+    def alert_mentor_error(self, target: str, reason: str, delivery: str = "",
+                           installation_id: int | None = None) -> None:
+        """Best-effort alert when an unhandled worker crash exhausts retries or enqueue fails."""
+        try:
+            inst_id = installation_id
+            if not isinstance(inst_id, int):
+                owner = self.course_repo.split("/")[0] if "/" in self.course_repo else None
+                inst_id = self.tokens.default_installation_id(owner)
+            gh = GitHub(self.tokens.get(inst_id), self.api, transport=self.transport)
+            roster = self.fallback_roster
+            mentor = str(roster.get("mentor") or "").strip().lstrip("@")
+            mention = f"@{mentor} — " if mentor else ""
+            marker = f"<!-- courseauto:ops-alert target={target} -->"
+            body = (
+                f"{marker}\n"
+                f"{mention}course-ops hit an unrecovered error for `{target}`"
+                + (f" (delivery `{delivery}`)" if delivery else "")
+                + f":\n\n`{reason[:400]}`\n\n"
+                "Check Cloud Run logs for `pulse-course-ops`, then run "
+                "**Actions → `course-ops` → Run workflow** once resolved."
+            )
+            open_issues = gh.get(
+                f"/repos/{self.course_repo}/issues",
+                params={"state": "open", "labels": ALERT_LABEL, "per_page": 50},
+            ) or []
+            for issue in open_issues:
+                if marker in (issue.get("body") or ""):
+                    gh.post(f"/repos/{self.course_repo}/issues/{issue['number']}/comments", {"body": body})
+                    return
+            gh.request(
+                "POST",
+                f"/repos/{self.course_repo}/labels",
+                {"name": ALERT_LABEL, "color": "d93f0b", "description": "Deferred course-ops grading alert"},
+                ok=(422,),
+            )
+            gh.post(
+                f"/repos/{self.course_repo}/issues",
+                {"title": f"course-ops: error for {target}", "body": body, "labels": [ALERT_LABEL]},
+            )
+        except Exception as e:
+            print(f"[worker] ERROR failed to post error alert for {target}: {e}", flush=True)
+
     def handle_event(
         self, event_name: str, payload: dict[str, Any], *, delivery: str = ""
     ) -> tuple[int, dict[str, Any]]:
@@ -404,7 +446,19 @@ class WebhookApp:
                 "installation_id": inst_id,
                 "delivery": delivery,
             }
-            task_name = self.enqueuer(task_payload)
+            try:
+                task_name = self.enqueuer(task_payload)
+            except Exception as first_err:
+                self.sleep(1.0)
+                try:
+                    task_name = self.enqueuer(task_payload)
+                except Exception as e:
+                    print(f"[webhook] CRITICAL enqueue failed for {repo_name} delivery={delivery}: {e}", flush=True)
+                    self.alert_mentor_error(
+                        repo_name, f"Cloud Tasks enqueue failed: {type(e).__name__}: {e}",
+                        delivery=delivery, installation_id=inst_id,
+                    )
+                    raise first_err from e
             return 202, {"ok": True, "queued": True, "repo": repo_name, "task": task_name}
 
         # Synchronous fallback (local dev / unit tests without Cloud Tasks)
@@ -621,6 +675,20 @@ def make_handler(app: WebhookApp) -> type[BaseHTTPRequestHandler]:
                 self._send(status, resp)
             except Exception as e:
                 traceback.print_exc()
+                if retry_count >= app.max_task_attempts - 1:
+                    target = str(payload.get("repo") or "all-roster").strip() or "all-roster"
+                    delivery = str(payload.get("delivery") or "").strip()
+                    inst_id = payload.get("installation_id")
+                    print(
+                        f"[worker] ERROR unhandled crash on final attempt ({retry_count + 1}/{app.max_task_attempts}) "
+                        f"for {target}: {type(e).__name__}: {e}",
+                        flush=True,
+                    )
+                    app.alert_mentor_error(
+                        target, f"{type(e).__name__}: {e}",
+                        delivery=delivery,
+                        installation_id=inst_id if isinstance(inst_id, int) else None,
+                    )
                 self._send(500, {"ok": False, "error": f"{type(e).__name__}: {e}"})
 
         def log_message(self, fmt: str, *args: Any) -> None:

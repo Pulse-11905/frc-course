@@ -23,6 +23,7 @@ import base64
 import json
 import os
 import re
+import time
 from pathlib import Path
 from typing import Any, Callable
 
@@ -116,10 +117,10 @@ S = {  # Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK
         "peer_thin": "ב־review הזה יש {n} הערות שקשורות לשורות קוד; review נחשב עם לפחות {m}. "
                      "הוסיפו הערות על השורות הספציפיות שאתם שואלים עליהן.",
         "skipped": "ה־AI לא קרא את ההוכחה: לא הוגדר `ANTHROPIC_API_KEY` ל־repo. המנטור יקרא את "
-                   "ההוכחה באצווה השבועית.",
+                   "ההוכחה בבדיקה השבועית.",
         "no_proof": "חלק ההוכחה ריק, אז לא היה ל־AI מה לקרוא.",
         "failed": "ה־AI לא קרא את ההוכחה הפעם ({why}). שום דבר לא חסום; המנטור יקרא את ההוכחה "
-                  "באצווה השבועית.",
+                  "בבדיקה השבועית.",
     },
 }
 
@@ -210,19 +211,48 @@ def build_peer_request(chapter: Chapter, review_text: str, comments: list[dict],
 
 # ------------------------------------------------------------------ calling the API
 
-def call_claude(body: dict, api_key: str, transport: Callable | None = None) -> dict:
+CLAUDE_RETRY_STATUSES = (429, 500, 502, 503, 504, 529)
+CLAUDE_RETRY_DELAYS_S = (2.0, 4.0, 8.0)
+
+
+def call_claude(body: dict, api_key: str, transport: Callable | None = None,
+                *, sleep: Callable[[float], None] = time.sleep) -> dict:
     transport = transport or urllib_transport
     headers = {"content-type": "application/json", "x-api-key": api_key,
                "anthropic-version": ANTHROPIC_VERSION, "user-agent": "courseauto"}
-    status, _, raw = transport("POST", API_URL, headers, json.dumps(body).encode("utf-8"))
-    try:
-        data = json.loads(raw.decode("utf-8"))
-    except ValueError:
-        raise CourseError(f"Claude API returned {status}, not JSON")
-    if status >= 400:
-        err = data.get("error") if isinstance(data, dict) else None
-        raise CourseError(f"Claude API error {status}: {(err or {}).get('message') if isinstance(err, dict) else err}")
-    return data
+    payload = json.dumps(body).encode("utf-8")
+    last_err: Exception | None = None
+    for attempt in range(len(CLAUDE_RETRY_DELAYS_S) + 1):
+        try:
+            status, resp_headers, raw = transport("POST", API_URL, headers, payload)
+        except (OSError, TimeoutError) as e:
+            last_err = e
+            if attempt < len(CLAUDE_RETRY_DELAYS_S):
+                sleep(CLAUDE_RETRY_DELAYS_S[attempt])
+                continue
+            raise CourseError(f"Claude API network error: {e}") from e
+        if status in CLAUDE_RETRY_STATUSES and attempt < len(CLAUDE_RETRY_DELAYS_S):
+            delay = CLAUDE_RETRY_DELAYS_S[attempt]
+            ra = (
+                next((v for k, v in resp_headers.items() if str(k).lower() == "retry-after"), None)
+                if isinstance(resp_headers, dict) else None
+            )
+            if ra is not None:
+                try:
+                    delay = min(max(float(ra), 0.5), 15.0)
+                except ValueError:
+                    pass
+            sleep(delay)
+            continue
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except ValueError:
+            raise CourseError(f"Claude API returned {status}, not JSON")
+        if status >= 400:
+            err = data.get("error") if isinstance(data, dict) else None
+            raise CourseError(f"Claude API error {status}: {(err or {}).get('message') if isinstance(err, dict) else err}")
+        return data
+    raise CourseError(f"Claude API failed after retries: {last_err}")
 
 
 def parse_answer(resp: dict) -> dict:

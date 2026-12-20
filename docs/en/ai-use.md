@@ -30,7 +30,7 @@ at your next check-in, so you get help with exactly the part you didn't write yo
 
 ## Check-ins: "explain your PR" {#check-ins}
 
-At each of the four milestones (M1–M4) you have a **10-minute check-in** with your mentor, in
+At each of the four milestones (M1–M4) you have a **short check-in** with your mentor, in
 person or on a call.
 
 - Your mentor opens one of your PRs merged since the last check-in, points at **one line or one

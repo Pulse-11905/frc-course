@@ -1,6 +1,6 @@
 # Phoenix Pro: fused CANcoder and FOC
 
-**About 1.5 hours (optional, outside the 40 hours)** · Phase 1 · You write: a Pro version of the arm's IO, and the switch to it
+**Optional** · Phase 1 · You write: a Pro version of the arm's IO, and the switch to it
 
 !!! info "Optional"
     This chapter is for teams with a **Phoenix Pro license**. It unlocks after 1.4 only if your
@@ -29,8 +29,6 @@ current). Are they worth it on this arm? The only honest answer is a measurement
 
 ## Task 1: The fused CANcoder {#task-1}
 
-*About 30 minutes.*
-
 ### The fused CANcoder {#fused-cancoder}
 
 With a remote CANcoder (1.4) the Talon's position *is* the CANcoder's, which arrives over CAN.
@@ -44,12 +42,10 @@ the same shape as 1.4's: the feedback source, the CANcoder's ID, and the same tw
    `ProMode.enabled()`, and with your `ArmIOTalonFX` otherwise.
 
 ```
-./gradlew courseScenario -Pchapter=pro -Pscenario=moves
+.\gradlew.bat courseScenario -Pchapter=pro -Pscenario=moves
 ```
 
 ## Task 2: FOC {#task-2}
-
-*About 20 minutes.*
 
 ### FOC {#foc}
 
@@ -60,7 +56,7 @@ make the arm's Motion Magic request use it.
 
 ## Task 3: Proof: Pro against non-Pro {#task-3}
 
-*About 30 minutes.* See [Proof](#proof).
+See [Proof](#proof).
 
 ### Comparing Pro with non-Pro {#compare}
 

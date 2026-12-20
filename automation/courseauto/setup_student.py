@@ -118,8 +118,12 @@ def ruleset_body(app_id: int | None) -> dict:
     return body
 
 
-def fill_placeholders(text: str, org: str, course_repo: str) -> str:
-    return text.replace("COURSE_ORG/COURSE_REPO", f"{org}/{course_repo}").replace("COURSE_ORG", org)
+def fill_placeholders(text: str, org: str, course_repo: str, course_ref: str = "v1") -> str:
+    out = text.replace("COURSE_ORG/COURSE_REPO", f"{org}/{course_repo}").replace("COURSE_ORG", org)
+    if course_ref and course_ref != "v1":
+        out = re.sub(r"(@)v1(\b)", lambda m: f"{m.group(1)}{course_ref}{m.group(2)}", out)
+        out = re.sub(r"(course-ref:\s*)v1(\b)", lambda m: f"{m.group(1)}{course_ref}{m.group(2)}", out)
+    return out
 
 
 class DryRun:
@@ -183,17 +187,21 @@ def setup(gh, roster: dict, *, github: str, name: str, language: str, pro: bool,
     if not GITHUB_LOGIN.match(github):
         raise CourseError(f"{github!r} doesn't look like a GitHub login")
     repo = f"{org}/{github}-robot"
-    gh.post(f"/repos/{org}/{template}/generate", {
-        "owner": org, "name": f"{github}-robot", "private": False, "include_all_branches": False,
-        "description": f"{name}'s robot code for the course"})
-    # template generation is asynchronous: wait for main to exist
-    if not isinstance(gh, DryRun):
-        for _ in range(30):
-            if gh.get_ref_sha(repo, "main"):
-                break
-            time.sleep(wait)
-        else:
-            raise CourseError(f"{repo} has no main branch after generation")
+    course_ref = str(roster.get("courseRef") or "v1").strip()
+    existing_repo = None if isinstance(gh, DryRun) else gh.request("GET", f"/repos/{repo}", ok=(404,))
+    repo_existed = isinstance(existing_repo, dict) and bool(existing_repo.get("full_name"))
+    if not repo_existed:
+        gh.post(f"/repos/{org}/{template}/generate", {
+            "owner": org, "name": f"{github}-robot", "private": False, "include_all_branches": False,
+            "description": f"{name}'s robot code for the course"})
+        # template generation is asynchronous: wait for main to exist
+        if not isinstance(gh, DryRun):
+            for _ in range(30):
+                if gh.get_ref_sha(repo, "main"):
+                    break
+                time.sleep(wait)
+            else:
+                raise CourseError(f"{repo} has no main branch after generation")
     gh.patch(f"/repos/{repo}", {"allow_merge_commit": True, "allow_squash_merge": False,
                                 "allow_rebase_merge": False, "delete_branch_on_merge": True,
                                 "has_issues": True, "has_wiki": False})
@@ -204,23 +212,33 @@ def setup(gh, roster: dict, *, github: str, name: str, language: str, pro: bool,
         gh.put(f"/orgs/{org}/teams/{team}/repos/{repo}", {"permission": "pull"})
     # The setup commit goes to main BEFORE the ruleset exists: afterwards only a bypass actor may
     # update main directly, and the token running setup (e.g. a mentor's admin token) may not be one.
-    files = {"course.yml": course_yml(name, language, pro).encode("utf-8")}
-    tpl = first_pr_template(course, language)
-    if tpl:
-        files[".github/pull_request_template.md"] = tpl
-    for wf in CALLER_WORKFLOWS:
-        raw = gh.get_file(repo, wf, "main")
-        if raw is not None:
-            files[wf] = fill_placeholders(raw.decode("utf-8"), org, course_repo).encode("utf-8")
-    if course is not None and not isinstance(gh, DryRun):
-        # the delivery record (``courseauto.updates``): every course file main will hold
-        from . import updates
-        _, files[updates.PROGRESS] = updates.adopt_record(gh, repo, course, updates.Template(gh, f"{org}/{template}"),
-                                                          org=org, course_repo=course_repo, pending=files)
-    gh.commit_files(repo, "main", files, "Set up course settings")
+    # If retrying on an already-configured repo (e.g. after a roster.yml commit failure), skip the
+    # initial setup commit so we never overwrite a student's later chapter template or settings.
+    already_configured = repo_existed and (gh.get_file(repo, "course.yml", "main") is not None)
+    if not already_configured:
+        files = {"course.yml": course_yml(name, language, pro).encode("utf-8")}
+        tpl = first_pr_template(course, language)
+        if tpl:
+            files[".github/pull_request_template.md"] = tpl
+        for wf in CALLER_WORKFLOWS:
+            raw = gh.get_file(repo, wf, "main")
+            if raw is not None:
+                files[wf] = fill_placeholders(raw.decode("utf-8"), org, course_repo, course_ref).encode("utf-8")
+        if course is not None and not isinstance(gh, DryRun):
+            # the delivery record (``courseauto.updates``): every course file main will hold
+            from . import updates
+            _, files[updates.PROGRESS] = updates.adopt_record(
+                gh, repo, course, updates.Template(gh, f"{org}/{template}"),
+                org=org, course_repo=course_repo, course_ref=course_ref, pending=files,
+            )
+        gh.commit_files(repo, "main", files, "Set up course settings")
     if not roster.get("appId"):
         print("warning: roster.yml has no appId: the ruleset can't pin the required check to the course App")
-    gh.post(f"/repos/{repo}/rulesets", ruleset_body(roster.get("appId")))
+    existing_rulesets = (
+        (gh.request("GET", f"/repos/{repo}/rulesets", ok=(404,)) or []) if repo_existed else []
+    )
+    if not any(isinstance(r, dict) and r.get("name") == "course-main" for r in existing_rulesets):
+        gh.post(f"/repos/{repo}/rulesets", ruleset_body(roster.get("appId")))
     for lname, color, desc in LABELS:
         gh.ensure_label(repo, lname, color, desc)
     return repo

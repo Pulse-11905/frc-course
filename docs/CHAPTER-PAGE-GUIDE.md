@@ -39,7 +39,7 @@ so they must be exactly these, in both languages.
 ````markdown
 # 1.2 Control on the motor
 
-**About 2 hours** · Phase 1 · You write: the arm's control requests and slot config
+**Phase 1** · You write: the arm's control requests and slot config
 
 ## The pain {#the-pain}
 
@@ -56,14 +56,10 @@ Two or three sentences: what goes wrong, in the student's words. No tool names y
 
 ## Task 1: Feel the stall {#task-1}
 
-*About 15 minutes.*
-
 What to run, what to graph (log keys in code: `Arm/PositionDegrees`), what to write down.
 For a pain task: which PR checkboxes to tick, word for word as chapter.yml's `painCheckboxes`.
 
 ## Task 2: Move the loop onto the Talon {#task-2}
-
-*About 35 minutes.*
 
 What to build, in steps. The idea, explained. Links to the vendor docs for the API.
 

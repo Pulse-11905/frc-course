@@ -3,7 +3,7 @@
 !!! info mt "תרגום מכונה"
     העמוד הזה תורגם במכונה ומחכה לבדיקה של אדם. אם משהו לא ברור או נראה לא נכון, הגרסה האנגלית (בתפריט השפות למעלה) היא הקובעת.
 
-**בערך שעה, פעם אחת.** עשו את זה לפני פרק 0.1. רוב הזמן הוא הורדות, אז הפעילו קודם את המתקין של
+**פעם אחת**, לפני פרק 0.1. רוב התהליך הוא הורדות, אז הפעילו קודם את המתקין של
 WPILib והמשיכו לקרוא בזמן שהוא רץ.
 
 הקורס בנוי על תוכנת FRC של **{{ stack.year }}**: ‏WPILib {{ stack.wpilib }}, ‏Phoenix 6
@@ -26,10 +26,13 @@ basicsim26 על המחשב הזה, עדיין צריך את ה־WPILib הזה: �
 הורידו את המתקין של **WPILib {{ stack.wpilib }}** (גרסה מוקדמת: הוא נמצא ב[דף הגרסאות של
 WPILib](https://github.com/wpilibsuite/allwpilib/releases), לא בדף ההורדה הראשי) ועקבו אחרי
 [מדריך ההתקנה של WPILib](https://docs.wpilib.org/en/stable/docs/zero-to-robot/step-2/wpilib-setup.html).
+במחשב Windows 64-bit רגיל, הורידו את הקובץ **`WPILib_Windows-{{ stack.wpilib }}.iso`** (לא Arm64),
+לחצו עליו לחיצה כפולה כדי לפתוח אותו, והריצו את `WPILibInstaller.exe` שבתוכו.
 בחרו **Everything** ו־**Install for this user**. הוא מתקין:
 
-- **‏WPILib VS Code**, ‏VS Code עם התוסף של WPILib ו־Java שכבר מוגדרים. השתמשו בו לקורס, לא ב־VS Code
-  אחר שאולי יש לכם;
+- **‏WPILib VS Code**, ‏VS Code עם התוסף של WPILib ו־Java שכבר מוגדרים. חפשו את האייקון האדום עם
+  האות **W** בשם **`{{ stack.year }} WPILib VS Code`** בתפריט Start או על שולחן העבודה — השתמשו
+  בו לקורס, לא באייקון הכחול הרגיל של VS Code אם יש לכם אחד;
 - **‏Java** (ה־JDK שבונים איתו את קוד הרובוט);
 - **‏AdvantageScope**, הכלי לצפייה בלוגים שמשמש אתכם בכל פרק.
 
@@ -37,7 +40,9 @@ WPILib](https://github.com/wpilibsuite/allwpilib/releases), לא בדף ההור
 
 1. התקינו **Git for Windows** ‏([המדריך של GitHub](https://docs.github.com/en/get-started/getting-started-with-git/set-up-git)).
    ברירות המחדל בסדר.
-2. אמרו ל־Git מי אתם, פעם אחת, בטרמינל חדש (השם והמייל שהקומיטים שלכם יראו):
+2. פתחו את **Windows PowerShell** (‏Start ← הקלידו `PowerShell`; אם חלון כבר היה פתוח לפני שהתקנתם
+   את Git, פתחו חלון חדש כדי שימצא את `git`) ואמרו ל־Git מי אתם, פעם אחת (השם והמייל שהקומיטים
+   שלכם יראו):
 
     ```
     git config --global user.name "Your Name"
@@ -96,7 +101,8 @@ WPILib](https://github.com/wpilibsuite/allwpilib/releases), לא בדף ההור
 - ‏`language`: ‏`en` או `he`, השפה של התגובות והרמזים של הבודק;
 - ‏`pro`: ‏`true` רק אם לקבוצה יש Phoenix Pro.
 
-אם משהו לא נכון, תקנו אותו ב־PR הראשון שלכם (פרק 0.1), או שאלו את המנטור.
+אם משהו לא נכון, בקשו מהמנטור לעדכן אותו ב־`main` (אל תערכו את `course.yml` ב־PR של פרק 0.1 —
+הבודק מסמן כל קובץ מחוץ לפרק).
 
 ## אתם מוכנים {#ready}
 

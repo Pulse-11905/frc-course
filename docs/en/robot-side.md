@@ -140,6 +140,46 @@ protected by its own breaker or fuse.
 - **Low battery voltage** (a "brownout") makes the robot turn things off to protect itself. If the
   log shows the voltage dipping under about 7 V, swap the battery before you blame the code.
 
+## Tuner X Swerve Project Generator {#tuner-x-swerve}
+
+In the course, the swerve base (`TunerConstants`, `Drive`, `ModuleIOTalonFX`) is already generated
+for you. On a real season robot, you generate it once with **Phoenix Tuner X → Swerve Project
+Generator**:
+
+1. Put the robot on blocks so all four wheels spin freely, and confirm all 8 TalonFXs, 4 CANcoders,
+   and the Pigeon 2 appear on the CAN bus with unique IDs and matching firmware.
+2. In Tuner X, enter the wheel radius, gear ratios, and module positions, then align all four wheels
+   straight forward (bevel gears facing the same side) to record the CANcoder magnet offsets.
+3. Run the guided azimuth and drive verification tests in Tuner X and export `TunerConstants.java`
+   into the robot project (wrapped by AdvantageKit's TalonFX swerve template, just like the course
+   template).
+
+## Driver Station, Radio (VH-109) & FMS Pit Checklist {#ds-radio-fms}
+
+Many "code bugs" in the pit are actually networking or Driver Station issues:
+
+- **Radio & networking:** Program the VH-109 radio with the official FRC Radio Configuration
+  Utility for your team number. In the pit, connect to the robot's 6 GHz / 2.4 GHz SSID (or
+  Ethernet) and verify **Communications** turns green in the Driver Station. If it stays red, check
+  Windows firewall rules, disable secondary Wi-Fi/VPN adapters, and verify DHCP / static IP
+  (`10.TE.AM.x`).
+- **FMS vs. Practice:** On the real field, the **FMS** (Field Management System) overrides your
+  Driver Station alliance color and drives the Autonomous → Teleop transition automatically. Always
+  read alliance from WPILib's `MatchState.getAlliance()` (never hardcode Blue/Red) and test a full
+  timed Practice match in the Driver Station before your first qualification match.
+- **DS Log Viewer:** Every match automatically records a Driver Station `.dslog` (battery voltage,
+  CAN utilization, packet loss, brownouts, joystick disconnects). Open it after any weird match
+  before changing robot code.
+
+## Match Fallbacks: Brownouts & Gyro Loss {#match-fallbacks}
+
+- **Brownouts:** A weak battery or un-limited stall current pulls battery voltage down until the
+  controller browns out subsystems. Prevent brownouts with proper stator/supply current limits
+  (Phase 1 & 3), and after a match always check the `.dslog` voltage trace alongside the `.wpilog`.
+- **Gyro-loss fallback:** Field-relative driving depends on the Pigeon 2. Always bind a driver
+  override button (e.g. a toggle or hold) to switch temporarily to **robot-relative** driving if
+  the gyro disconnects or resets mid-match—and log a persistent `Alert` when the gyro disconnects.
+
 ## Running a milestone on the robot {#milestone}
 
 Every milestone (M1–M4) is a self-test command. It must pass in sim to move on. Running it on the

@@ -54,8 +54,8 @@ Regression (M1 public scenario): ✓
 - **The regression line** runs the last milestone you passed. If a later chapter breaks earlier
   work, you see it here and fix it before merging.
 - **Files and the PR itself** are checked too: files outside the chapter, the code format
-  (Spotless: run `./gradlew spotlessApply`), the AI-use checkbox, the proof section and your
-  commit messages (that last line never blocks).
+  (Spotless: run `.\gradlew.bat spotlessApply`, or `./gradlew spotlessApply` on macOS/Linux), the
+  AI-use checkbox, the proof section and your commit messages (that last line never blocks).
 
 ## Hints: a ladder {#hints}
 
@@ -122,7 +122,7 @@ None of this blocks you:
 
 - **A summary.** The grader posts what you proved, the graphs, and the hints you used.
 - **Peer review.** A teammate who has already merged the chapter is asked to
-  [review your code](peer-review.md): about 15 minutes, at least 2 comments tied to code lines.
+  [review your code](peer-review.md): at least 2 comments tied to code lines.
   Reply to every comment ([when you're the one being reviewed](peer-review.md#being-reviewed)).
 - **AI advice on your proof.** An AI reads your proof against the chapter's three questions and
   comments. It sees only the proof text, the graphs and the questions; never your name or your
@@ -171,13 +171,16 @@ At each milestone you also have a short check-in with your mentor ([below](#ment
 
 ## Run a chapter's checks on your own computer {#local}
 
-You don't have to push to see a result. From the repo folder, in a terminal:
+You don't have to push to see a result. From the repo folder, in Windows PowerShell (or the VS Code
+terminal):
 
 ```
-./gradlew courseGrade -Pchapter=1.2
+.\gradlew.bat courseGrade "-Pchapter=1.2"
 ```
 
-On Windows in `cmd`, write `gradlew` in place of `./gradlew`. Change `1.2` to the chapter you're
+Keep the quotes around `"-Pchapter=1.2"` in PowerShell so it doesn't split the flag at the dot
+([FAQ](faq.md#ps-chapter-flag)). On macOS or Linux, write `./gradlew` in place of `.\gradlew.bat`;
+in Windows `cmd`, write `gradlew`. Change `1.2` to the chapter you're
 on. This runs the same public scenarios the grader runs on a push, prints a line per check, and
 writes the graphs to `build/course/results/graphs/` and the logs to `build/course/results/logs/`.
 To repeat the exact run from a checklist line, add the seed it shows: `-Pseed=3`.
@@ -185,7 +188,7 @@ To repeat the exact run from a checklist line, add the seed it shows: `-Pseed=3`
 To run one scenario while you work, and get its log:
 
 ```
-./gradlew courseScenario -Pchapter=1.2 -Pscenario=stall
+.\gradlew.bat courseScenario "-Pchapter=1.2" -Pscenario=stall
 ```
 
 The first time, this clones the course repo into `.course/` in your repo (Git ignores it) and builds
@@ -215,7 +218,7 @@ reviewers. Your mentor's time goes where a person matters:
 - **when you're stuck:** the `need help` label reaches them straight away;
 - **your proofs:** they read a sample each week and every proof at milestones, and decide on
   `revise`;
-- **check-ins:** at each milestone, 10 minutes. They pick one of your merged PRs, point at one
+- **check-ins:** a short check-in at each milestone. They pick one of your merged PRs, point at one
   line or one graph, and ask "why?" If you can't explain it, it's a learning gap to fix, not an
   accusation. The [AI-use page](ai-use.md#check-ins) has the details;
 - **the real robot:** they're there whenever you enable it.

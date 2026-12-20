@@ -1,23 +1,29 @@
-# The mentor page, hourly (plan 00 §5, plan 12 §6), and the weekly summary issue (Mondays).
+# The mentor page (twice daily + weekly Monday summary issue).
 #
-# Writes site/mentor/index.html with courseauto.mentor_page (which also runs the similarity check),
-# then publishes only that path to the `gh-pages` branch, under /mentor/. docs.yml publishes the
-# rest of the site to the same branch and leaves /mentor/ alone. Pages source: gh-pages, root.
+# Writes site/mentor/index.html with courseauto.mentor_page and uploads it as a GitHub Actions
+# artifact (keeping student names and progress off public unauthenticated/search-indexed GitHub
+# Pages; note that on a public repo, signed-in GitHub users can still download Actions artifacts —
+# set MENTOR_PRIVATE_REPO for strictly private mentor reporting). Set repo variable
+# MENTOR_PAGE_PUBLIC=true only if you explicitly want /mentor/ published on public GitHub Pages.
 name: mentor-page
 
 on:
   schedule:
-    - cron: "17 * * * *"     # hourly
-    - cron: "0 6 * * 1"      # Monday 06:00 UTC: page + weekly summary issue
+    - cron: "17 6,18 * * *"  # twice daily (avoids hourly API quota burn)
+    - cron: "0 6 * * 1"      # Monday 06:00 UTC: page + similarity + weekly summary issue
   workflow_dispatch:
     inputs:
       weekly:
         description: also open the weekly summary issue
         type: boolean
         default: false
+      similarity:
+        description: run cross-student diff similarity scan (always on for weekly)
+        type: boolean
+        default: true
 
 permissions:
-  contents: write     # push to gh-pages
+  contents: write     # push to gh-pages (only when MENTOR_PAGE_PUBLIC == 'true')
   issues: write       # weekly summary issue
 
 concurrency:
@@ -64,12 +70,22 @@ jobs:
         env:
           COURSE_APP_TOKEN: ${{ steps.app.outputs.token }}
           WEEKLY: ${{ github.event.schedule == '0 6 * * 1' || inputs.weekly == true }}
+          RUN_SIMILARITY: ${{ github.event.schedule == '0 6 * * 1' || inputs.weekly == true || inputs.similarity == true }}
         run: |
           ARGS=()
           if [ "$WEEKLY" = "true" ]; then ARGS+=(--weekly); fi
+          if [ "$RUN_SIMILARITY" != "true" ]; then ARGS+=(--no-similarity); fi
           python -m courseauto.mentor_page --course-root . --out site/mentor/index.html "${ARGS[@]}"
 
-      - name: Publish to gh-pages under /mentor/
+      - name: Upload mentor page artifact (off public gh-pages)
+        uses: actions/upload-artifact@v6
+        with:
+          name: mentor-page
+          path: site/mentor/index.html
+          retention-days: 14
+
+      - name: Publish to gh-pages under /mentor/ (opt-in only; public!)
+        if: ${{ vars.MENTOR_PAGE_PUBLIC == 'true' }}
         run: |
           set -euo pipefail
           PAGES="$RUNNER_TEMP/pages"

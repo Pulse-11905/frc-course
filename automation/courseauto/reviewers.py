@@ -30,14 +30,14 @@ MARKER = "<!-- courseauto:reviewer -->"
 S = {  # Hebrew = MACHINE DRAFT, NEEDS A HUMAN CHECK
     "en": {
         "assigned": "@{reviewer}, you've merged chapter {id} already, so you're this PR's peer "
-                    "reviewer. It takes about 15 minutes and never blocks anyone. Leave **at least 2 "
+                    "reviewer. It never blocks anyone. Leave **at least 2 "
                     "comments tied to code lines**, using the chapter checklist:",
         "none": "Nobody else has merged chapter {id} yet, so this PR gets the AI review plus the "
                 "mentor's weekly sample instead of a peer review.",
     },
     "he": {
         "assigned": "@{reviewer}, כבר מיזגתם את פרק {id}, אז אתם ה־reviewer של ה־PR הזה. זה "
-                    "לוקח בערך 15 דקות ולא חוסם אף אחד. השאירו **לפחות 2 הערות שקשורות לשורות "
+                    "אף פעם לא חוסם אף אחד. השאירו **לפחות 2 הערות שקשורות לשורות "
                     "קוד**, לפי רשימת השאלות ל־review של הפרק:",
         "none": "אף אחד אחר עוד לא מיזג את פרק {id}, אז ה־PR הזה מקבל review של ה־AI ודגימה "
                 "שבועית של המנטור במקום review של חבר צוות.",

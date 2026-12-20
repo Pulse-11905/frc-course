@@ -16,8 +16,4 @@ public class Indexer extends SubsystemBase {
     return run(() -> motor.setControl(request.withOutput(IndexerConstants.RUN_VOLTS)))
         .withName("Indexer.run");
   }
-
-  public Command stop() {
-    return runOnce(() -> motor.setControl(request.withOutput(0))).withName("Indexer.stop");
-  }
 }

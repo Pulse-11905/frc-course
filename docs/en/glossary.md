@@ -6,7 +6,7 @@ version of this page (language menu, at the top) gives the Hebrew word the cours
 
 ## The course {#course}
 
-- **Chapter:** one unit of the course, about 1–2 hours, done as one pull request. The
+- **Chapter:** one unit of the course, done as one pull request. The
   [course map](course-map.md) lists all of them.
 - **Task:** a step inside a chapter, numbered (task 1, task 2, ...). A chapter's tasks are commits
   on one branch, not separate PRs.
@@ -42,7 +42,7 @@ version of this page (language menu, at the top) gives the Hebrew word the cours
   from the real robot passes.
 - **Regression line:** a checklist line that reruns the last milestone you passed, so a change that
   breaks earlier work shows up straight away.
-- **Check-in:** 10 minutes with your mentor at each milestone, explaining one line or graph from
+- **Check-in:** a short conversation with your mentor at each milestone, explaining one line or graph from
   your merged PRs.
 - **Mentor page:** the page your mentor reads: where each student is, for how long, hints used,
   flags. It only sees what's pushed.
@@ -67,8 +67,8 @@ version of this page (language menu, at the top) gives the Hebrew word the cours
 - **Label:** a tag on a PR: `need help`, `revise`, `on-robot:M1`, ...
 - **CI (continuous integration):** checks that run on every push: here, the build, the format
   check and the grader.
-- **Spotless:** the code formatter. `./gradlew spotlessApply` formats your code; CI fails a PR
-  whose format is off.
+- **Spotless:** the code formatter. `.\gradlew.bat spotlessApply` (`./gradlew spotlessApply` on
+  macOS/Linux) formats your code; CI fails a PR whose format is off.
 
 ## Robot code {#robot-code}
 
@@ -146,8 +146,8 @@ version of this page (language menu, at the top) gives the Hebrew word the cours
   Chapter [1.3](chapters/ch1_3.md).
 - **Phoenix Tuner X:** CTRE's app for setting up and testing devices on the real robot
   ([robot-side guide](robot-side.md#tuner)).
-- **Gradle, `./gradlew`:** the build tool, and the script that runs it in your repo
-  (`gradlew` in Windows `cmd`).
+- **Gradle, `.\gradlew.bat`:** the build tool, and the script that runs it in your repo
+  (`gradlew` in Windows `cmd`, `./gradlew` on macOS/Linux).
 - **Deploy:** send your robot code to the real robot. (In chapters 1.1–1.2, `deploy()` is also the
   arm command that lowers it.)
 - **Enable / disable:** let the robot's motors move / stop them all. In sim you enable from the

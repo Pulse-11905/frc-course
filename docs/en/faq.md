@@ -12,7 +12,8 @@ A folder in the path has non-English letters, usually Hebrew: your repo's folder
 user folder, or Gradle's folder. Follow [the folder rules](setup.md#folders): clone into a plain
 folder such as `C:\frc`, and if your Windows user name has Hebrew letters, set `GRADLE_USER_HOME`
 to `C:\frc\gradle`. Then close every terminal and VS Code window, open them again, and run
-`scripts\check-setup.ps1` from the repo folder: it says which folder is still the problem.
+`powershell -ExecutionPolicy Bypass -File scripts\check-setup.ps1` from the repo folder: it says
+which folder is still the problem.
 
 ### The first build takes a long time {#slow-first-build}
 
@@ -22,29 +23,38 @@ with a network error, run it again.
 
 ### `gradlew` isn't recognized {#gradlew}
 
-Run it from the repo folder (the one with `build.gradle` in it). In PowerShell and in the VS Code
-terminal write `./gradlew`; in `cmd` write `gradlew`.
+Run it from the repo folder (the one with `build.gradle` in it). In Windows PowerShell and in the
+VS Code terminal write `.\gradlew.bat`; in `cmd` write `gradlew`; on macOS or Linux write
+`./gradlew`.
+
+### PowerShell says `Task '.1' not found` on `courseGrade` or `courseScenario` {#ps-chapter-flag}
+
+Windows PowerShell splits `-Pchapter=0.1` at the dot into `-Pchapter=0` and `.1`. Put quotes around
+the flag: `.\gradlew.bat courseGrade "-Pchapter=0.1"` (or `"-Pchapter=1.1"`).
 
 ### The checklist says the format check failed (Spotless) {#spotless}
 
 Your code isn't in the course's format. Building on your computer formats it for you; or run
-`./gradlew spotlessApply`. Then commit the files it changed and push. CI only checks the format, it
-never changes your code.
+`.\gradlew.bat spotlessApply` (on macOS or Linux: `./gradlew spotlessApply`). Then commit the files
+it changed and push. CI only checks the format, it never changes your code.
 
 ### AdvantageScope doesn't show the robot {#advantagescope}
 
 - Is the simulation running? **WPILib: Simulate Robot Code** in VS Code, and wait until the Sim
   GUI window opens.
 - In AdvantageScope: **File → Connect to Simulator**.
-- In the **3D Field** tab, drag `RealOutputs/World/RobotPose3d` onto the field, and
-  `RealOutputs/World/ComponentPoses` onto the robot.
-- If the robot is a plain box, run `scripts\setup-advantagescope.cmd` once, then restart
+- In the **3D Field** tab, drag `RealOutputs/World/RobotPose3d` onto the **Poses** list (pick
+  **Course Bot**), then drag `RealOutputs/World/ComponentPoses` onto that robot row in **Poses**
+  so it attaches as components.
+- If the robot is a plain box, run `.\scripts\setup-advantagescope.cmd` once, then close and reopen
   AdvantageScope. Chapter [0.1](chapters/ch0_1.md#task-1) has the steps.
 
 ### Nothing moves in sim when I press a button {#enable}
 
 The robot has to be **enabled**: in the Sim GUI, set **Robot State** to **Teleoperated**. Check
-that the Sim GUI sees your controller (drag it to joystick 0), or use the GUI's keyboard joystick.
+that the Sim GUI sees your controller (drag it to **Joystick 0**), or drag **Keyboard 0** to
+**Joystick 0** (open **DS → Keyboard 0 Settings** to map keys to buttons; in WPILib
+{{ stack.year }}, buttons are 0-based and Right Bumper is button 10).
 
 ## Git and GitHub {#git}
 
@@ -136,7 +146,7 @@ No new PR, and you're never held back.
 ### I was asked to review a PR {#asked-to-review}
 
 You've merged that chapter, so you know it. Follow the chapter's peer-review checklist and the
-[peer review guide](peer-review.md): about 15 minutes, at least 2 comments on specific lines.
+[peer review guide](peer-review.md): leave at least 2 comments on specific lines.
 
 ### Can I use ChatGPT, Copilot or Claude? {#ai}
 
