@@ -53,3 +53,9 @@ students:
     pro: false
     started: '2026-12-11'
     checkins: []
+  - github: pulse11905
+    name: Pulse
+    language: en
+    pro: false
+    started: '2026-12-20'
+    checkins: []
