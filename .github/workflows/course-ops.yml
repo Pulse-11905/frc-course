@@ -156,12 +156,19 @@ jobs:
           --interval "$INTERVAL" --repo "$ONLY_REPO"
 
       - name: Course update (courseauto.updates)
-        if: ${{ env.QUEUE != 'true' && env.TASK != 'poll' }}
+        if: ${{ env.QUEUE != 'true' && env.TASK == 'update' }}
         env:
           COURSE_APP_TOKEN: ${{ steps.app.outputs.token }}
           ONLY_REPO: ${{ inputs.repo || '' }}
-        run: |
-          set -euo pipefail
-          CMD=$([ "$TASK" = "update" ] && echo push || echo plan)
-          python -P -m courseauto.updates "$CMD" --course-root .course --roster roster.yml --repo "$ONLY_REPO" \
-            | tee -a "$GITHUB_STEP_SUMMARY"
+        run: >-
+          python -P -m courseauto.updates push --course-root .course --roster roster.yml --repo "$ONLY_REPO"
+          | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Course update plan (read-only)
+        if: ${{ env.QUEUE != 'true' && env.TASK == 'update-plan' }}
+        env:
+          COURSE_APP_TOKEN: ${{ steps.app.outputs.token }}
+          ONLY_REPO: ${{ inputs.repo || '' }}
+        run: >-
+          python -P -m courseauto.updates plan --course-root .course --roster roster.yml --repo "$ONLY_REPO"
+          | tee -a "$GITHUB_STEP_SUMMARY"

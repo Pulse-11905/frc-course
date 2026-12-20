@@ -26,6 +26,7 @@ from helpers import REAL_COURSE, REAL_TEMPLATE, placeholder_roster_text
 from courseauto import (assemble, materials, mentor_page, prchecks, review, reviewers, robot_run, setup_student,
                         state as st, wpilog)
 from courseauto.common import load_yaml_text
+from courseauto.gh import git_blob_sha
 import e2e_support as E
 from fakes import FakeGitHub
 from localgh import FakeNetwork, claude_answer, claude_error, cli, offline
@@ -180,6 +181,9 @@ class MaterialsDeliveryTest(unittest.TestCase):
             tpl = main[materials.PR_TEMPLATE].decode("utf-8")
             self.assertEqual(prchecks.chapter_from_body(tpl), "1.1")
             prog = load_yaml_text(main[materials.PROGRESS].decode("utf-8"))
+            delivered = prog.pop("delivered")          # the delivery record (courseauto.updates)
+            self.assertEqual(delivered, {p: git_blob_sha(main[p]) for p in delivered})
+            self.assertIn("src/main/java/frc/robot/MechanismBindings.java", delivered)
             self.assertEqual(prog, {"unlocked": ["0.1", "1.1"], "merged": ["0.1"],
                                     "reviews": [{"chapter": "0.1", "reviewer": None, "at": prog["reviews"][0]["at"],
                                                  "pr": 3}]})

@@ -240,6 +240,8 @@ class MaterialsTest(unittest.TestCase):
         files, prog, notes = materials.plan_unlock(c, "1.1", False, "en", {"unlocked": ["0.1", "1.1"], "merged": ["0.1"]})
         self.assertIn("src/main/java/frc/robot/subsystems/arm/ArmControl.java", files)
         self.assertEqual(files[".github/pull_request_template.md"], b"<!-- courseauto:chapter=1.2 -->\nOwn template for 1.2\n")
+        delivered = prog.pop("delivered")            # the delivery record (courseauto.updates)
+        self.assertEqual(set(delivered), {p for p in files if materials.is_course_file(p)})
         self.assertEqual(prog, {"unlocked": ["0.1", "1.1", "1.2"], "merged": ["0.1", "1.1"]})
         self.assertIn("Chapter `1.2` (Control on the motor) is unlocked", notes[0])
         # generated template when the materials don't ship one

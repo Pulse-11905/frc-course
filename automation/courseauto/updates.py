@@ -372,16 +372,24 @@ def run(gh: GitHub, course: Course, roster: dict, *, course_repo: str, only: str
     return results
 
 
-def adopt(gh: GitHub, repo: str, course: Course, template: Template, *, org: str, course_repo: str,
-          dry_run: bool = False) -> list[str]:
-    """Record the student's current course files as delivered (only paths not recorded yet)."""
+def adopt_record(gh: GitHub, repo: str, course: Course, template: Template, *, org: str, course_repo: str,
+                 pending: dict[str, bytes] | None = None) -> tuple[list[str], bytes]:
+    """The progress file with every course file on main (plus ``pending``, files about to be
+    committed with it) recorded as delivered; only paths not recorded yet. -> (added, file)."""
     on_main, progress, _ = read_main(gh, repo)
+    on_main = dict(on_main, **{p: git_blob_sha(d) for p, d in (pending or {}).items()})
     record = dict(progress.get("delivered") or {})
     versions = course_versions(course, template, unlocked_of(course, progress), org=org, course_repo=course_repo)
     added = sorted(p for p in versions if p in on_main and p not in record)
+    record.update({p: on_main[p] for p in added})
+    return added, (PROGRESS_HEADER + dump_yaml(dict(progress, delivered=record))).encode("utf-8")
+
+
+def adopt(gh: GitHub, repo: str, course: Course, template: Template, *, org: str, course_repo: str,
+          dry_run: bool = False) -> list[str]:
+    """Record the student's current course files as delivered (only paths not recorded yet)."""
+    added, data = adopt_record(gh, repo, course, template, org=org, course_repo=course_repo)
     if added and not dry_run:
-        record.update({p: on_main[p] for p in added})
-        data = (PROGRESS_HEADER + dump_yaml(dict(progress, delivered=record))).encode("utf-8")
         gh.commit_files(repo, DEFAULT_BRANCH, {PROGRESS: data}, "Record course files", skip_if_unchanged=True)
     return added
 

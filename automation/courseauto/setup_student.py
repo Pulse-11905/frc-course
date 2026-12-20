@@ -15,8 +15,8 @@ roster.yml):
    e.g. a student's own workflow token, doesn't count), merge method ``merge`` only, no
    force-push/deletion; the course App may bypass (it commits the materials to ``main``);
 6. one commit (Git Data API) writing ``course.yml`` (name, language, pro) and replacing the
-   ``COURSE_ORG/COURSE_REPO`` placeholders in the 4 caller workflows, then one more recording
-   every course file on main as delivered (``courseauto.updates``' delivery record);
+   ``COURSE_ORG/COURSE_REPO`` placeholders in the 4 caller workflows, and the progress file
+   recording every course file on main as delivered (``courseauto.updates``' delivery record);
 7. labels: need help, revise, revise-suggested, robot-run, on-robot:M1..M4.
 
 Runs on the mentor's machine, never in a workflow: needs COURSE_ADMIN_TOKEN (the mentor's own
@@ -212,12 +212,12 @@ def setup(gh, roster: dict, *, github: str, name: str, language: str, pro: bool,
         raw = gh.get_file(repo, wf, "main")
         if raw is not None:
             files[wf] = fill_placeholders(raw.decode("utf-8"), org, course_repo).encode("utf-8")
-    gh.commit_files(repo, "main", files, "Set up course settings")
     if course is not None and not isinstance(gh, DryRun):
-        # the delivery record (``courseauto.updates``): every course file main holds right now
+        # the delivery record (``courseauto.updates``): every course file main will hold
         from . import updates
-        updates.adopt(gh, repo, course, updates.Template(gh, f"{org}/{template}"), org=org,
-                      course_repo=course_repo)
+        _, files[updates.PROGRESS] = updates.adopt_record(gh, repo, course, updates.Template(gh, f"{org}/{template}"),
+                                                          org=org, course_repo=course_repo, pending=files)
+    gh.commit_files(repo, "main", files, "Set up course settings")
     if not roster.get("appId"):
         print("warning: roster.yml has no appId: the ruleset can't pin the required check to the course App")
     gh.post(f"/repos/{repo}/rulesets", ruleset_body(roster.get("appId")))
